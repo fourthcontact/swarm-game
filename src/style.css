@@ -1435,6 +1435,21 @@ button:disabled .cost { color: inherit; }
 .brood-pick .glyph, .brood-events .glyph { color: var(--accent); width: 16px; text-align: center; }
 .brood-pick .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
 .brood-pick small { color: var(--muted); font-size: 12px; margin-left: 0; }
+.brood-pick small.why { color: var(--muted); font-style: italic; white-space: normal; }
+/* #295: a wounded brood, and a fit one that won't fit in a full pick */
+.brood-pick.hurt:disabled { opacity: 0.85; }
+.brood-pick.hurt .glyph, .brood-pick.hurt b { color: var(--muted); }
+.brood-pick.hurt small.why { color: var(--hot); font-style: normal; }
+.brood-pick.full { opacity: 0.6; }
+.brood-pick.nudge { animation: nudge 0.3s ease-in-out; }
+.brood-pick.nudge small.why { color: var(--warn); }
+@keyframes nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .brood-pick.nudge { animation: none; } }
+.node-card .pick-count { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.field-rules { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.field-rules li + li { margin-top: 3px; }
+.field-rules b { color: var(--text); }
+body.mobile .brood-pick { min-height: 48px; }
 /* #109: choosing a strain's brood, with the brood you know from camp */
 .brood-pick.rich { align-items: center; padding: 8px 10px; }
 .brood-pick.rich .portrait { flex: none; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(45, 226, 230, 0.12), transparent 70%); }

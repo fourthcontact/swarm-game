@@ -4,12 +4,13 @@
  */
 
 import { growNote, lossNote } from './costs';
+import { fieldRules, fightButton, pickRow } from './fielding';
 import { nodeActions, nodeStatus } from './nodestatus';
 import { RESCUE, SEALED_SHUT, drawNodeBase, drawNodeTop, nodeCtx, nodeLook, nodeState } from './nodelook';
 import type { AudioEngine } from '../audio/engine';
 import { mountCreatures } from '../art/creature';
 import { BLOOM, BloomField, MapFx, battleMapCanvas, cardMap, bloomGapView, sigilCanvas, drawIcon, glyph, nodeRadius, tendrils, wobble } from './runmapfx';
-import { LONE_WOLF, bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
+import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
 import { FORTRESS_LABEL } from '../sim/fortify';
 import { STRONGHOLD_WEIGHT, TRAITS, trophyOf } from '../campaign/warlords';
 import { FORT_TEXT, KIND_LABEL, KIND_TEXT } from '../campaign/kinds';
@@ -24,7 +25,6 @@ import {
   maxFielded,
   moves,
   canStep,
-  retryCost,
   stranded,
   wayOn,
   rerollCost,
@@ -68,9 +68,6 @@ import { startDifficulty } from '../campaign/defeat';
 const SIZE_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
 const CAVE_LABEL = { off: 'Open', belt: 'Cave belt', full: 'Caves' } as const;
 const TERRAIN_LABEL = { none: 'No terrain', light: 'Light terrain', standard: 'Terrain', heavy: 'Heavy terrain' } as const;
-
-/** What a lost battle leaves a brood, in words. */
-const lossText = (keep: number) => (keep === 0.5 ? 'halved' : `cut to ${Math.round(keep * 100)}%`);
 
 /** A shape per unit kind, matching the in-battle silhouettes as closely as text allows. */
 export const KIND_GLYPH: Record<number, string> = { [Kind.Dot]: '●', [Kind.Tank]: '■', [Kind.Lancer]: '▲', [Kind.Swift]: '◆' };
@@ -1088,32 +1085,35 @@ export function runMap(
     for (const b of fitOnes) if (picked.size < max) picked.add(b.id);
     const foes = rivals(run, n.id);
     const draw = () => {
+      // #295: each row says why it can't go; the rules are one short line each.
       const rows = run.broods
-        .map(
-          (b) => `<button class="brood-pick${picked.has(b.id) ? ' on' : ''}" data-b="${b.id}" ${fit(b) ? '' : 'disabled'}>
+        .map((b) => {
+          const r = pickRow(run, b, picked);
+          return `<button class="brood-pick${r.on ? ' on' : ''}${r.full ? ' full' : ''}${fit(b) ? '' : ' hurt'}" data-b="${b.id}" ${fit(b) ? '' : 'disabled'} aria-pressed="${r.on}">
             <span class="glyph">${KIND_GLYPH[b.kind]}</span>
-            <span class="who"><b>${esc(b.name)}</b><small>${KIND_NAME[b.kind]} · ${b.size}/${b.cap}${veteran(b) ? ' · ★ veteran' : ''}${strainText(b, ' · ✦ ')}${b.wounded ? ' · wounded' : ''}</small></span>
-          </button>`,
-        )
+            <span class="who"><b>${esc(b.name)}</b><small>${KIND_NAME[b.kind]} · ${b.size}/${b.cap}${veteran(b) ? ' · ★ veteran' : ''}${strainText(b, ' · ✦ ')}</small>${r.why ? `<small class="why">${r.why}</small>` : ''}</span>
+          </button>`;
+        })
         .join('');
-      const count = picked.size;
+      const fight = fightButton(run, n.id, picked.size);
       panel.classList.remove('wide');
       // Head, body, foot like the node card (#272): Back and Fight stay in reach on a short sheet.
       panel.innerHTML = `
         <div class="nc-head">
           <button class="icon close" data-a="close" aria-label="Close">✕</button>
           <h3>Field your broods</h3>
+          ${fitOnes.length ? `<p class="pick-count">${picked.size} of ${max} picked</p>` : ''}
         </div>
         <div class="nc-body">
         <div class="facing"><span class="hint">Facing</span>${rivalStrip(foes, true, '', true)}</div>
-        <p class="hint">${max === 1 ? `One only (Lone wolf), at ${LONE_WOLF}× size, as veterans` : `Up to ${max}`}. They are your starting army: win and each keeps its own survivors, a share of the new units of its kind, and 2 more, but one with none of its kind left is wiped out; lose and they're wounded and ${lossText(RUN_DIFFICULTY[difficultyOf(run)].lossKeep)}.</p>
+        <ul class="field-rules">${fieldRules(run).map((l) => `<li>${l}</li>`).join('')}</ul>
         <div class="brood-list">${rows}</div>
-        ${fitOnes.length ? '' : '<p class="hint">Every brood is wounded. A militia of 10 Swarmers fights this one, and no brood is at risk.</p>'}
+        ${fight.note ? `<p class="hint pick-note">${fight.note}</p>` : ''}
         <p class="retry-note">${lossNote(run, n.id)}</p>
         </div>
         <div class="row nc-foot">
           <button data-a="back">Back</button>
-          <button class="primary grow1" data-a="fight" ${fitOnes.length && !count ? 'disabled' : ''}>${count ? `Fight with ${count} brood${count > 1 ? 's' : ''}` : 'Fight with the militia'}${run.sealed?.includes(n.id) ? ` · ${retryCost(run, n.id)} biomass` : ''}</button>
+          <button class="primary grow1" data-a="fight" ${fight.enabled ? '' : 'disabled'}>${fight.label}</button>
         </div>`;
       mountCreatures(panel, foes.map((r) => r.creature), 56);
       onRival(panel, (i) => showRival(panel, run, n, foes, i, { back: draw, close }));
@@ -1124,6 +1124,13 @@ export function runMap(
           const id = Number(btn.dataset.b);
           if (picked.has(id)) picked.delete(id);
           else if (picked.size < max) picked.add(id);
+          else {
+            // At the cap (#295): point at the reason instead of doing nothing.
+            btn.classList.remove('nudge');
+            void btn.offsetWidth;
+            btn.classList.add('nudge');
+            return;
+          }
           sfx.mapHover();
           draw();
         }),

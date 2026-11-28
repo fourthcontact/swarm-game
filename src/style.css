@@ -1445,6 +1445,8 @@ button:disabled .cost { color: inherit; }
 .brood-pick.nudge small.why { color: var(--warn); }
 @keyframes nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .brood-pick.nudge { animation: none; } }
+/* #295: read out by screen readers, not shown */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .node-card .pick-count { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .field-rules { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .field-rules li + li { margin-top: 3px; }

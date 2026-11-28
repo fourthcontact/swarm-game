@@ -1089,7 +1089,7 @@ export function runMap(
       const rows = run.broods
         .map((b) => {
           const r = pickRow(run, b, picked);
-          return `<button class="brood-pick${r.on ? ' on' : ''}${r.full ? ' full' : ''}${fit(b) ? '' : ' hurt'}" data-b="${b.id}" ${fit(b) ? '' : 'disabled'} aria-pressed="${r.on}">
+          return `<button class="brood-pick${r.on ? ' on' : ''}${r.full ? ' full' : ''}${r.hurt ? ' hurt' : ''}" data-b="${b.id}" ${r.hurt ? 'disabled' : ''} aria-pressed="${r.on}">
             <span class="glyph">${KIND_GLYPH[b.kind]}</span>
             <span class="who"><b>${esc(b.name)}</b><small>${KIND_NAME[b.kind]} · ${b.size}/${b.cap}${veteran(b) ? ' · ★ veteran' : ''}${strainText(b, ' · ✦ ')}</small>${r.why ? `<small class="why">${r.why}</small>` : ''}</span>
           </button>`;
@@ -1103,6 +1103,7 @@ export function runMap(
           <button class="icon close" data-a="close" aria-label="Close">✕</button>
           <h3>Field your broods</h3>
           ${fitOnes.length ? `<p class="pick-count">${picked.size} of ${max} picked</p>` : ''}
+          <p class="pick-live sr-only" role="status" aria-live="polite"></p>
         </div>
         <div class="nc-body">
         <div class="facing"><span class="hint">Facing</span>${rivalStrip(foes, true, '', true)}</div>
@@ -1129,6 +1130,9 @@ export function runMap(
             btn.classList.remove('nudge');
             void btn.offsetWidth;
             btn.classList.add('nudge');
+            sfx.fail();
+            const live = panel.querySelector('.pick-live');
+            if (live) live.textContent = btn.querySelector('.why')?.textContent ?? '';
             return;
           }
           sfx.mapHover();

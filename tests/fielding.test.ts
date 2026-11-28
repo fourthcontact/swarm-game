@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MILITIA, MAX_FIELDED, WIN_GROWTH, type BattleReport } from '../src/campaign/broods';
+import { COST, MILITIA, MAX_FIELDED, MIN_SIZE, WIN_GROWTH, type BattleReport } from '../src/campaign/broods';
 import { LONE_WOLF } from '../src/campaign/battle';
 import { moves, needsBattle, newRun, resolveTurn, retryCost, type RunDifficulty, type RunState } from '../src/campaign/run';
 import { fieldRules, fightButton, pickRow } from '../src/ui/fielding';
@@ -29,8 +29,8 @@ describe('the brood pick says what fielding means (#295)', () => {
     const { run } = firstFight();
     const [many, win, lose] = fieldRules(run);
     expect(many).toBe(`Field up to <b>${MAX_FIELDED}</b> broods. They are your starting army.`);
-    expect(win).toContain(`and ${WIN_GROWTH} more`);
-    expect(lose).toBe('<b>Lose:</b> each is halved and wounded, and sits out the next battle.');
+    expect(win).toContain(`and ${WIN_GROWTH} more, up to its cap`);
+    expect(lose).toBe(`<b>Lose:</b> each is halved and wounded, and sits out the next battle. One left below ${MIN_SIZE} dies.`);
   });
 
   it('Lone wolf fields one, at its size', () => {
@@ -50,8 +50,12 @@ describe('the brood pick says what fielding means (#295)', () => {
     resolveTurn(run, id, LOSS, [b.id], 0);
     expect(b.wounded).toBe(1);
     const row = pickRow(run, b, new Set());
-    expect(row.can).toBe(false);
-    expect(row.why).toBe('Wounded in a lost battle: sits out the next battle, or heal it at camp.');
+    expect(row.hurt).toBe(true);
+    run.biomass = COST.heal;
+    expect(pickRow(run, b, new Set()).why).toBe(`Wounded in a lost battle: sits out the next battle, or heal it at camp for ${COST.heal} biomass.`);
+    // Only offers healing it can pay for.
+    run.biomass = COST.heal - 1;
+    expect(pickRow(run, b, new Set()).why).toBe('Wounded in a lost battle: sits out the next battle.');
     b.wounded = 2;
     expect(pickRow(run, b, new Set()).why).toMatch(/sits out 2 battles/);
   });
@@ -60,9 +64,9 @@ describe('the brood pick says what fielding means (#295)', () => {
     const { run } = withBroods(MAX_FIELDED + 1);
     const picked = new Set(run.broods.slice(0, MAX_FIELDED).map((b) => b.id));
     const extra = pickRow(run, run.broods[MAX_FIELDED], picked);
-    expect(extra).toEqual({ on: false, can: false, full: true, why: `Up to ${MAX_FIELDED} broods: untick one to field this one.` });
+    expect(extra).toEqual({ on: false, hurt: false, full: true, why: `Up to ${MAX_FIELDED} broods: untick one to field this one.` });
     const inPick = pickRow(run, run.broods[0], picked);
-    expect(inPick).toEqual({ on: true, can: true, full: false, why: '' });
+    expect(inPick).toEqual({ on: true, hurt: false, full: false, why: '' });
   });
 
   it('Fight is blocked, with a note, when fit broods exist but none is picked', () => {

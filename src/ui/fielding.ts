@@ -1,5 +1,5 @@
 import { LONE_WOLF } from '../campaign/battle';
-import { fit, KIND_NAME, MILITIA, WIN_GROWTH, type Brood } from '../campaign/broods';
+import { COST, fit, KIND_NAME, MILITIA, MIN_SIZE, WIN_GROWTH, type Brood } from '../campaign/broods';
 import { difficultyOf, maxFielded, retryCost, RUN_DIFFICULTY, type RunState } from '../campaign/run';
 
 /**
@@ -18,16 +18,16 @@ export function fieldRules(run: RunState): string[] {
     max === 1
       ? `Lone wolf: field <b>one</b> brood. It fights at ${LONE_WOLF}× size, as veterans.`
       : `Field up to <b>${max}</b> broods. They are your starting army.`,
-    `<b>Win:</b> each keeps its survivors, a share of the new units of its kind, and ${WIN_GROWTH} more. One with none of its kind left is wiped out.`,
-    `<b>Lose:</b> each is ${keep} and wounded, and sits out the next battle.`,
+    `<b>Win:</b> each keeps its survivors, a share of the new units of its kind, and ${WIN_GROWTH} more, up to its cap. One with none of its kind left is wiped out.`,
+    `<b>Lose:</b> each is ${keep} and wounded, and sits out the next battle. One left below ${MIN_SIZE} dies.`,
   ];
 }
 
 export interface PickRow {
   /** in the pick */
   on: boolean;
-  /** can be tapped: fit, and picked or with room */
-  can: boolean;
+  /** wounded: can't be fielded at all */
+  hurt: boolean;
   /** fit, but the pick is full */
   full: boolean;
   /** why it can't go, or "" */
@@ -40,11 +40,12 @@ export function pickRow(run: RunState, b: Brood, picked: ReadonlySet<number>): P
   if (!fit(b)) {
     // Wounds only come from a lost battle (settleBroods), so that's the reason.
     const n = b.wounded;
-    return { on: false, can: false, full: false, why: `Wounded in a lost battle: sits out ${n === 1 ? 'the next battle' : `${n} battles`}, or heal it at camp.` };
+    const heal = run.biomass >= COST.heal ? `, or heal it at camp for ${COST.heal} biomass` : '';
+    return { on: false, hurt: true, full: false, why: `Wounded in a lost battle: sits out ${n === 1 ? 'the next battle' : `${n} battles`}${heal}.` };
   }
   const max = maxFielded(run);
   const full = !on && picked.size >= max;
-  return { on, can: !full, full, why: full ? `Up to ${max} brood${max > 1 ? 's' : ''}: untick one to field this one.` : '' };
+  return { on, hurt: false, full, why: full ? `Up to ${max} brood${max > 1 ? 's' : ''}: untick one to field this one.` : '' };
 }
 
 export interface FightButton {

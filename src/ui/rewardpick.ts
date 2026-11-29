@@ -10,7 +10,7 @@ import type { AudioEngine } from '../audio/engine';
 import { mountCreatures } from '../art/creature';
 import { KIND_NAME, KIND_ONE, MAX_ROSTER, type Brood } from '../campaign/broods';
 import { broodCreature } from '../campaign/character';
-import { POWER_LABEL, REWARD, STRAIN_SLOTS, type Family, type Reward } from '../campaign/rewards';
+import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, type Family, type Reward } from '../campaign/rewards';
 import { rerollCost, rerollOffer, skipRecruit, skipReward, strainHomes, takeRecruit, takeReward, type RunState } from '../campaign/run';
 import { KIND_GLYPH, strainText } from './campaign';
 import { RUN_SCREEN } from './cover';
@@ -25,16 +25,21 @@ const TIER_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare' } as c
 const FAMILY_MARK: Record<Family, string> = { strain: '✦', power: '⚡', perk: '◎', pact: '⛓' };
 
 const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Run `f` after `ms`, or now with reduced motion. */
-const later = (ms: number, f: () => void): void => {
+/**
+ * Run `f` after `ms` (now with reduced motion), but only if `root` is still on screen: another
+ * screen may have replaced the pick in the meantime (#297 review), and `f` would pull it back.
+ */
+const later = (root: Element, ms: number, f: () => void): void => {
   if (still()) f();
-  else window.setTimeout(f, ms);
+  else window.setTimeout(() => root.isConnected && f(), ms);
 };
 
 /** A reward's emblem: a strain's unit kind, a variant's power, else the family mark. */
 function emblem(r: Reward): string {
   const mark = r.kind !== undefined ? `${KIND_GLYPH[r.kind]}<i>${KIND_NAME[r.kind]}</i>` : r.power ? `${FAMILY_MARK.power}<i>${POWER_LABEL[r.power]}</i>` : FAMILY_MARK[r.family];
-  return `<span class="emblem" aria-hidden="true">${mark}</span>`;
+  // The glyphs are decoration; the family and kind are read out from the hidden label.
+  const say = `${FAMILY_LABEL[r.family]}${r.kind !== undefined ? ` for ${KIND_NAME[r.kind]}` : ''}`;
+  return `<span class="emblem" aria-hidden="true">${mark}</span><span class="sr-only">${say}:</span>`;
 }
 
 function chips(p: EffectParts): string {
@@ -62,9 +67,9 @@ function whereChips(run: RunState, r: Reward): string {
 }
 
 /** A reward card: emblem, name and tier, then effect chips, then where it goes. A strain no brood can take is disabled. */
-function rewardCard(run: RunState, r: Reward, i: number): string {
+function rewardCard(run: RunState, r: Reward, i: number, deal: boolean): string {
   const homeless = r.family === 'strain' && !strainHomes(run, r.id).length;
-  return `<button class="reward ${r.tier} fam-${r.family} deal" style="--i:${i}" data-r="${r.id}"${homeless ? ' disabled' : ''}>
+  return `<button class="reward ${r.tier} fam-${r.family}${deal ? ' deal' : ''}" style="--i:${i}" data-r="${r.id}"${homeless ? ' disabled' : ''}>
     <span class="head">${emblem(r)}<b>${r.name}</b><span class="tier">${TIER_LABEL[r.tier]}</span></span>
     ${chips(effectParts(r))}
     ${whereChips(run, r)}
@@ -94,7 +99,7 @@ export function recruitPick(run: RunState, sfx: AudioEngine, h: { done: () => vo
   };
   const rows = run.broods
     .map(
-      (b, i) => `<button class="brood-pick rich swap" data-b="${b.id}">
+      (b, i) => `<button class="brood-pick rich swap${lossChips(b) ? ' has-loss' : ''}" data-b="${b.id}">
         <span class="portrait" data-creature="${i + 1}"></span>
         <span class="who">
           <b>${KIND_GLYPH[b.kind]} ${esc(b.name)}</b>
@@ -140,14 +145,13 @@ export function recruitPick(run: RunState, sfx: AudioEngine, h: { done: () => vo
       sfx.mapHover();
       return arm(id);
     }
+    // Swap and save now; only the row fading out waits.
+    if (!takeRecruit(run, id)) return arm(-1);
     busy = true;
+    h.save();
     row.classList.add('leaving');
     sfx.mapSelect();
-    later(260, () => {
-      if (!takeRecruit(run, id)) return void (busy = false);
-      h.save();
-      h.done();
-    });
+    later(m, 260, h.done);
   });
   card.querySelector('[data-a=skip]')!.addEventListener('click', () => {
     if (busy) return;
@@ -167,21 +171,25 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
   const m = el(`<div class="${RUN_SCREEN}"><div class="card hub reward-card"></div></div>`);
   const card = m.firstElementChild as HTMLElement;
   let busy = false;
-  const finish = (r: Reward) => {
+  /** A reward is taken: sound and save now, then back to the map after `hold` ms. */
+  const finish = (r: Reward, hold = 0) => {
+    busy = true;
     if (r.family === 'pact') sfx.pactTaken();
     else sfx.rewardPick(r.tier);
     h.save();
-    h.done();
+    if (hold) later(m, hold, h.done);
+    else h.done();
   };
 
-  const offer = () => {
+  /** The offer; dealt in with the card sound when it's new, still when you come Back to it. */
+  const offer = (deal = true) => {
     busy = false;
     const ids = run.offer?.ids ?? [];
     const cost = rerollCost(run);
     card.innerHTML = `
       <div class="eyebrow">${esc(run.seedText)} · turn ${run.turn}<span class="bio">${run.biomass} biomass</span></div>
       <h2>Choose a reward</h2>
-      <div class="rewards">${ids.map((id, i) => rewardCard(run, REWARD[id], i)).join('')}</div>
+      <div class="rewards">${ids.map((id, i) => rewardCard(run, REWARD[id], i, deal)).join('')}</div>
       <div class="row">
         <button data-a="skip">Take nothing</button>
         <button class="grow1" data-a="reroll" ${run.biomass >= cost ? '' : 'disabled'}>Reroll · ${cost} biomass</button>
@@ -194,10 +202,9 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
         if (r.family === 'strain') return pickBrood(r);
         if (!takeReward(run, r.id)) return;
         // The pick lifts and the others dim for a moment before the map comes back.
-        busy = true;
         b.classList.add('picked');
         list.classList.add('chosen');
-        later(350, () => finish(r));
+        finish(r, 350);
       }),
     );
     card.querySelector('[data-a=skip]')!.addEventListener('click', () => {
@@ -213,7 +220,7 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
       sfx.rerollOffer();
       h.save();
       list.classList.add('out');
-      later(160, () => {
+      later(m, 160, () => {
         offer();
         sfx.cardsRevealed();
       });
@@ -271,7 +278,7 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
         ${back}`;
       mountCreatures(card, homes.map((h) => broodCreature(run, h.brood)), 48);
     }
-    card.querySelector('[data-a=back]')!.addEventListener('click', () => (full ? pickBrood(r) : offer()));
+    card.querySelector('[data-a=back]')!.addEventListener('click', () => (full ? pickBrood(r) : offer(false)));
     card.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((btn) =>
       btn.addEventListener('click', () => {
         const b = run.broods.find((o) => o.id === Number(btn.dataset.b))!;

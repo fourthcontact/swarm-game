@@ -1565,6 +1565,9 @@ body.mobile .bp-tile { min-height: 64px; }
 .pack small { color: var(--muted); font-size: 13px; }
 .card .eyebrow { color: var(--accent); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
 
+/* Read by screen readers, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* Campaign rewards (#64). #297: three cards side by side, each part in the same place on
    every card (emblem and name, effect chips, where it goes), so they compare at a glance. */
 .reward-card { max-width: 800px; }
@@ -1604,7 +1607,7 @@ body.mobile .bp-tile { min-height: 64px; }
 .reward .rest { font-size: 13px; line-height: 1.35; color: #d6daf2; }
 /* Where it goes, pinned to the bottom so the rows line up across cards. */
 .reward .where { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
-.reward .to { font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.reward .to { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
 .reward .to .pips { display: inline-flex; gap: 2px; margin-left: 2px; vertical-align: 1px; }
 .reward .to .pips i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid rgba(180, 255, 57, 0.6); }
 .reward .to .pips i.on { background: #b4ff39; }
@@ -1640,7 +1643,7 @@ body.mobile .bp-tile { min-height: 64px; }
 .brood-pick.swap .lost { font-size: 11px; padding: 0 6px; border-radius: 6px; border: 1px solid currentColor; color: #ff7a9c; text-decoration: line-through; }
 .brood-pick.swap.armed { border-color: var(--hot); background: rgba(255, 60, 172, 0.1); }
 .brood-pick.swap.armed .loss { display: flex; }
-.brood-pick.swap.armed .who small { display: none; }
+.brood-pick.swap.armed.has-loss .who small { display: none; }
 .brood-pick.swap.armed .act { color: #fff; background: var(--hot); border-color: var(--hot); }
 .brood-pick.swap { transition: opacity 0.25s ease-out, transform 0.25s ease-out; }
 .brood-pick.swap.leaving { opacity: 0; transform: translateX(-24px); }

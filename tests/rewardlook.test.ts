@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Kind } from '../src/sim/constants';
-import { REWARD, REWARDS, STRAIN_SLOTS } from '../src/campaign/rewards';
+import { POWER_LABEL, REWARD, REWARDS, STRAIN_SLOTS } from '../src/campaign/rewards';
 import { newRun, type RunState } from '../src/campaign/run';
 import { effectParts, recruitLoss, rewardWhere } from '../src/ui/rewardlook';
 
@@ -12,6 +12,14 @@ describe('reward cards show effects as chips (#297)', () => {
       const p = effectParts(r);
       expect(p.up.length + p.down.length > 0 || p.rest.length > 0, r.id).toBe(true);
       for (const c of [...p.up, ...p.down, p.rest]) expect(c, r.id).not.toMatch(/^\s|\s$/);
+      // The pieces add back up to the whole text (less a variant's power lead), and the cost is the last drawback.
+      const lead = r.power ? `${POWER_LABEL[r.power]}: ` : '';
+      const body = (r.text.startsWith(lead) ? r.text.slice(lead.length) : r.text).toLowerCase();
+      const down = r.cost ? p.down.slice(0, -1) : p.down;
+      if (r.cost) expect(p.down.at(-1), r.id).toBe(r.cost);
+      const pieces = [...p.up, ...down, p.rest].filter(Boolean);
+      for (const piece of pieces) expect(body, r.id).toContain(piece.toLowerCase());
+      expect(pieces.reduce((n, x) => n + x.length, 0) + 2 * (pieces.length - 1), r.id).toBe(body.length);
     }
   });
 

@@ -1,4 +1,3 @@
-import { COST, type Brood } from '../campaign/broods';
 import { difficultyOf, retriesLeft, retryCost, RUN_DIFFICULTY, type RunState } from '../campaign/run';
 
 /**
@@ -43,11 +42,4 @@ export function retryNote(run: RunState, id: number): string {
       : '🔒 This battle is sealed, and your retries are spent: find another way to the heart.';
   const tries = left === 1 ? 'your last retry this run' : `${left} retries left this run`;
   return `🔒 This battle is sealed. To fight here again, pay <b>${cost} biomass</b> from the map (${tries}). You have ${run.biomass}.`;
-}
-
-/** Raising a brood's cap costs more each time (COST.grow). */
-export function growNote(): string {
-  const at = (grows: number) => COST.grow({ grows } as Brood);
-  const step = at(1) - at(0);
-  return `Each raise costs ${step} biomass more than the last.`;
 }

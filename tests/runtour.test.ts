@@ -124,7 +124,7 @@ describe('camp reminder (#251)', () => {
     run.broods[0].wounded = 3;
     const [earned, heal, unlocks] = CAMP_HINT.map((s) => stepText(s, run));
     expect(earned).toContain('87 biomass');
-    expect(heal).toContain('One of your broods is wounded');
+    expect(heal).toContain('One brood is wounded');
     expect(unlocks).toMatch(/nest type costs \d+ now/);
     expect(stepsFor('camp', run)).toBe(CAMP_HINT);
     expect(stepsFor('map', run).map((s) => s.id)).toEqual(tourFor(run).map((s) => s.id));

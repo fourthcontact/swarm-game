@@ -533,7 +533,7 @@ button.crown.on { background: rgba(255, 209, 102, 0.16); }
   color: #f0c9cf;
   will-change: left;
 }
-.siege .wave svg { width: 100%; height: 100%; fill: currentColor; filter: drop-shadow(0 0 3px rgba(255, 90, 110, 0.6)); }
+.siege .wave svg { width: 100%; height: 100%; fill: currentColor; filter: drop-shadow(0 0 3px rgba(255, 60, 172, 0.6)); }
 .siege .wave.late { color: #ff7f8f; }
 .siege .wave b { position: absolute; right: -10px; top: -6px; font-size: 9px; color: #fff; }
 .siege .wave.arrived { animation: wave-in 0.6s ease-out forwards; }
@@ -1418,6 +1418,55 @@ button:disabled .cost { color: inherit; }
 .unlock-card .state { color: var(--accent); font-size: 12px; }
 .unlock-card button { flex: 0 0 auto; }
 
+/* #296: what each cost buys, shown on the card. Cap +4 previews the new cap on the size bar. */
+.size-bar.grow i { width: var(--fill); transition: width 0.25s ease-out; }
+.size-bar.grow .room {
+  position: absolute; top: 0; bottom: 0; left: var(--pcap); right: 0; opacity: 0; transition: opacity 0.2s;
+  border-left: 2px solid rgba(180, 255, 57, 0.9); background: repeating-linear-gradient(135deg, rgba(180, 255, 57, 0.28) 0 4px, transparent 4px 8px);
+}
+.size-bar.grow .peek, .brood-card .state .peek { display: none; }
+.brood-card.peek-grow .size-bar.grow i { width: var(--pfill); }
+.brood-card.peek-grow .size-bar.grow .room { opacity: 1; }
+.brood-card.peek-grow .size-bar.grow .now, .brood-card.peek-heal .state .now { display: none; }
+.brood-card.peek-grow .size-bar.grow .peek { display: block; color: #d8ff9a; }
+/* Heal previews the brood restored. */
+.brood-card .portrait { transition: filter 0.2s; }
+.brood-card.peek-heal .portrait { filter: none; }
+.brood-card.peek-heal .state .peek { display: inline; color: var(--accent); }
+.brood-card.healed { animation: healed 0.8s ease-out; }
+@keyframes healed { 0% { box-shadow: 0 0 0 0 rgba(45, 226, 230, 0.8); } 100% { box-shadow: 0 0 0 14px rgba(45, 226, 230, 0); } }
+.brood-card.grown .size-bar { animation: grown 0.8s ease-out; }
+@keyframes grown { 0% { box-shadow: 0 0 0 0 rgba(180, 255, 57, 0.9); } 100% { box-shadow: 0 0 0 8px rgba(180, 255, 57, 0); } }
+.brood-card .actions button.armed { border-color: #b4ff39; box-shadow: 0 0 0 1px #b4ff39 inset; }
+.brood-card .actions button.pulse { animation: pulse 0.9s ease-in-out 2; }
+@keyframes pulse { 50% { border-color: var(--accent); box-shadow: 0 0 12px rgba(45, 226, 230, 0.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .brood-card.healed, .brood-card.grown .size-bar, .brood-card .actions button.pulse { animation: none; }
+}
+/* A brood held back by a nest type you haven't unlocked: tap to open Unlocks (#134, #296). */
+.chip.lock { align-self: center; min-height: 0; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--warn); border-color: rgba(255, 182, 39, 0.5); }
+.camp-body .roster { margin: 2px 0 0; color: var(--muted); font-size: 12px; text-align: right; }
+/* Which of your broods an unlock is for. */
+.unlock-card .powers { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.unlock-card .powers i { font-style: normal; font-size: 12px; padding: 1px 7px; border-radius: 999px; background: rgba(45, 226, 230, 0.12); color: var(--accent); }
+.unlock-card.wanted { border-color: rgba(255, 182, 39, 0.55); }
+.unlock-card.wanted .powers i { background: rgba(255, 182, 39, 0.14); color: var(--warn); }
+/* ✚n wounded broods, on the camp's button and its Broods tab (#296). Lit when a heal is affordable. */
+.wound-badge { font-style: normal; font-weight: 700; font-size: 12px; color: var(--hot); padding: 0 6px; border-radius: 999px; border: 1px solid rgba(255, 60, 172, 0.5); line-height: 18px; margin-left: 6px; }
+.wound-badge.can { color: #fff; background: rgba(255, 60, 172, 0.35); animation: badge 1.6s ease-in-out infinite; }
+@keyframes badge { 50% { box-shadow: 0 0 10px rgba(255, 60, 172, 0.8); } }
+@media (prefers-reduced-motion: reduce) { .wound-badge.can { animation: none; } }
+
+/* Phones (#296): the camp fills the screen, tabs in a row, one brood card at a time with the next peeking in. */
+body.mobile .camp { padding: 8px; }
+body.mobile .camp-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); padding: 14px; height: 100%; width: 100%; }
+body.mobile .camp-tabs { flex-direction: row; }
+body.mobile .camp-tabs button { flex: 1; min-height: 44px; text-align: center; padding: 6px 4px; white-space: nowrap; font-size: 13px; }
+body.mobile .camp-tabs .wound-badge { margin-left: 4px; }
+body.mobile .brood-card { flex-basis: 78%; }
+body.mobile .brood-card .actions button, body.mobile .unlock-card button, body.mobile .chip.lock { min-height: 44px; }
+body.mobile .unlock-cards { grid-template-columns: minmax(0, 1fr); }
+/* A narrow desktop window gets the same stacking. */
 @media (max-width: 560px) {
   .camp { padding: 8px; }
   .camp-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); padding: 14px; height: 100%; }

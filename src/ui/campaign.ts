@@ -3,7 +3,7 @@
  * map (move, preview, watch the Bloom advance) and the after-battle debrief.
  */
 
-import { growNote } from './costs';
+import { growPreview, healable, unlockFor, waitsOn, woundedCount } from './campcosts';
 import { broodPick } from './broodpick';
 import { nodeActions, nodeStatus } from './nodestatus';
 import { RESCUE, SEALED_SHUT, drawNodeBase, drawNodeTop, nodeCtx, nodeLook, nodeState } from './nodelook';
@@ -589,6 +589,25 @@ function unlockIcon(u: Unlock): string {
   return `<svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${path}</svg>`;
 }
 
+/**
+ * A camp size bar that can preview Cap +COST.growBy (#296): the fill shrinks against the new
+ * cap and the added room shows as a ghost segment.
+ */
+function sizeBar(b: Brood): string {
+  const g = growPreview(b);
+  const fill = Math.min(100, (100 * b.size) / b.cap);
+  return `<div class="size-bar grow" title="${b.size} of ${b.cap} dots" style="--fill:${fill.toFixed(1)}%;--pfill:${g.sizePct.toFixed(1)}%;--pcap:${g.capPct.toFixed(1)}%">
+    <i></i><em class="room"></em><span class="now">${b.size}/${b.cap}</span><span class="peek">${b.size}/${b.cap} → ${g.next}</span></div>`;
+}
+
+/** ✚n wounded broods, lit when you can afford to heal one (#296). Empty when none are wounded. */
+export function woundBadge(run: RunState): string {
+  const n = woundedCount(run);
+  if (!n) return '';
+  const can = healable(run) > 0;
+  return `<i class="wound-badge${can ? ' can' : ''}" title="${n} wounded${can ? ': you can heal at the camp' : ''}">✚${n}</i>`;
+}
+
 type CampTab = 'broods' | 'unlocks' | 'rewards';
 const CAMP_TABS: { id: CampTab; label: string; icon: string }[] = [
   { id: 'broods', label: 'Broods', icon: '●' },
@@ -635,6 +654,19 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
     if (e.target === m) h.close();
   });
 
+  let pulsed = false;
+  /** The touch purchase waiting for its second tap (#296). */
+  let armed: string | null = null;
+  const disarm = () => {
+    armed = null;
+    body.querySelectorAll('.armed').forEach((b) => b.classList.remove('armed'));
+    body.querySelectorAll('.peek-grow, .peek-heal').forEach((c) => c.classList.remove('peek-grow', 'peek-heal'));
+  };
+  // A tap anywhere but the armed button drops the preview.
+  body.addEventListener('pointerdown', (e) => {
+    if (armed && !(e.target as Element).closest?.(`[data-act="${armed}"]`)) disarm();
+  });
+
   let tween = () => {};
   const spent = (from: number) => {
     const to = run.biomass;
@@ -650,11 +682,15 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
   const price = (cost: number, label: string, act: string) =>
     `<button data-act="${act}" ${run.biomass >= cost ? '' : 'disabled'}>${label} <span class="cost">${cost}</span></button>`;
 
-  /** Why a small brood stays small (#134): its kind's nest type isn't unlocked, so your nests make Swarmers instead. */
-  const smallWhy = (b: Brood) => {
-    const nest = KIND_NEST[b.kind];
-    if (b.size >= b.cap / 2 || b.kind === Kind.Dot || unlocked(run, nest as Unlock)) return '';
-    return `<p class="why">Your nests make Swarmers until you unlock ${UNLOCK_CARD[nest].name}s: unlock them to grow its ${KIND_NAME[b.kind]}.</p>`;
+  /**
+   * A brood whose nest type isn't unlocked (#134): your nests make Swarmers for it. A chip
+   * that opens the Unlocks tab, instead of a sentence (#296).
+   */
+  const lockChip = (b: Brood) => {
+    const u = waitsOn(run, b);
+    if (u === null) return '';
+    const name = UNLOCK_CARD[u].name;
+    return `<button class="chip lock" data-goto="unlocks" title="Your nests make Swarmers until you unlock ${name}s">🔒 ${name}</button>`;
   };
 
   const broodsTab = () => {
@@ -664,15 +700,15 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
         const r = REWARD[b.strains[k]];
         return r ? `<li class="strain-slot on" title="${esc(r.text)}"><b>✦ ${esc(r.name)}</b><small>${esc(r.text)}</small></li>` : '<li class="strain-slot">✦ empty strain slot</li>';
       }).join('');
-      return `<article class="brood-card${b.wounded ? ' hurt' : ''}${veteran(b) ? ' vet' : ''}">
+      return `<article class="brood-card${b.wounded ? ' hurt' : ''}${veteran(b) ? ' vet' : ''}" data-card="${b.id}">
         <div class="portrait" data-creature="${i}"></div>
         ${veteran(b) ? '<span class="badge vet" title="Veteran: its dots start tougher">★</span>' : ''}
         <span class="temper">${word}</span>
         <h4>${esc(b.name)}</h4>
         <p class="kind"><span class="glyph">${KIND_GLYPH[b.kind]}</span> ${KIND_NAME[b.kind]} · ${b.wins} win${b.wins === 1 ? '' : 's'}</p>
-        <div class="size-bar" title="${b.size} of ${b.cap} dots"><i style="width:${Math.min(100, (100 * b.size) / b.cap)}%"></i><span>${b.size}/${b.cap}</span></div>
-        <p class="state">${b.wounded ? `Wounded · sits out ${b.wounded} battle${b.wounded > 1 ? 's' : ''}` : 'Ready to fight'}</p>
-        ${smallWhy(b)}
+        ${sizeBar(b)}
+        <p class="state">${b.wounded ? `<span class="now">✚ sits out ${b.wounded} battle${b.wounded > 1 ? 's' : ''}</span><span class="peek">Ready to fight</span>` : 'Ready to fight'}</p>
+        ${lockChip(b)}
         <ul class="strains">${slots}</ul>
         <div class="actions">
           ${b.wounded ? price(COST.heal, 'Heal', `heal:${b.id}`) : ''}
@@ -681,7 +717,7 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
       </article>`;
     };
     body.innerHTML = `<div class="brood-cards">${run.broods.map(card).join('')}</div>
-      <p class="hint">${run.broods.length} of ${MAX_ROSTER} broods. Heal a wounded brood so it can fight next battle; raise its cap so it can grow larger. ${growNote()}</p>`;
+      <p class="roster">${run.broods.length} / ${MAX_ROSTER} broods</p>`;
     mountCreatures(body, run.broods.map((b) => broodCreature(run, b)), 112);
     const row = body.querySelector('.brood-cards') as HTMLElement;
     // A mouse wheel scrolls the row sideways.
@@ -700,14 +736,18 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
     const card = (u: Unlock) => {
       const d = UNLOCK_CARD[u];
       const own = unlocked(run, u);
-      return `<article class="unlock-card${own ? ' on' : ''}">
+      // Which of your broods it's for (#296): until it's unlocked, your nests make Swarmers for them.
+      const mine = unlockFor(run, u);
+      const powers = mine.length
+        ? `<span class="powers">${mine.map((b) => `<i title="${own ? '' : 'Spawns Swarmers until unlocked'}">${KIND_GLYPH[b.kind]} ${esc(b.name)}</i>`).join('')}</span>`
+        : '';
+      return `<article class="unlock-card${own ? ' on' : ''}${mine.length && !own ? ' wanted' : ''}">
         <span class="icon-art">${unlockIcon(u)}</span>
-        <div class="who"><b>${d.name}</b><small>${d.gives}</small><small>Power: ${d.power}</small></div>
+        <div class="who"><b>${d.name}</b><small>${d.gives}</small><small>⚡ ${d.power}</small>${powers}</div>
         ${own ? '<span class="state">Unlocked</span>' : price(unlockCost(run, u), 'Unlock', `unlock:${u}`)}
       </article>`;
     };
-    body.innerHTML = `<p class="hint">Until a nest type is unlocked, it spawns Swarmers for you and gives no power. Each nest type you unlock makes the next one cost more.</p>
-      <div class="unlock-cards">${UNLOCKS.map(card).join('')}</div>`;
+    body.innerHTML = `<div class="unlock-cards">${UNLOCKS.map(card).join('')}</div>`;
   };
 
   const rewardsTab = () => {
@@ -723,7 +763,7 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
 
   const draw = () => {
     nav.innerHTML = CAMP_TABS.map(
-      (t) => `<button role="tab" aria-selected="${t.id === tab}" class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}"><span>${t.icon}</span> ${t.label}</button>`,
+      (t) => `<button role="tab" aria-selected="${t.id === tab}" class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}"><span>${t.icon}</span> ${t.label}${t.id === 'broods' ? woundBadge(run) : ''}</button>`,
     ).join('');
     nav.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -739,8 +779,42 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
     else rewardsTab();
     const row = body.querySelector('.brood-cards') as HTMLElement | null;
     if (row) row.scrollLeft = keep;
-    body.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) =>
+    body.querySelectorAll<HTMLButtonElement>('[data-goto]').forEach((b) =>
+      b.addEventListener('click', () => {
+        tab = b.dataset.goto as CampTab;
+        sfx.mapHover();
+        draw();
+      }),
+    );
+    // Heal pulses once when the camp opens with a heal you can afford (#296).
+    if (!pulsed && tab === 'broods') {
+      pulsed = true;
+      if (healable(run) > 0) body.querySelectorAll('[data-act^="heal:"]:not(:disabled)').forEach((b) => b.classList.add('pulse'));
+    }
+    body.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
+      const [kind] = btn.dataset.act!.split(':');
+      const peek = kind === 'grow' ? 'peek-grow' : kind === 'heal' ? 'peek-heal' : '';
+      const card = btn.closest('.brood-card');
+      // What the button buys, shown on the card while you point at it (#296).
+      if (peek && card) {
+        const on = () => card.classList.add(peek);
+        const off = () => armed !== btn.dataset.act && card.classList.remove(peek);
+        btn.addEventListener('pointerenter', on);
+        btn.addEventListener('focus', on);
+        btn.addEventListener('pointerleave', off);
+        btn.addEventListener('blur', off);
+      }
       btn.addEventListener('click', () => {
+        // On touch there's no hover: the first tap previews, the second buys.
+        if (peek && card && isMobile() && armed !== btn.dataset.act) {
+          disarm();
+          armed = btn.dataset.act!;
+          btn.classList.add('armed');
+          card.classList.add(peek);
+          sfx.mapHover();
+          return;
+        }
+        armed = null;
         const [act, arg] = btn.dataset.act!.split(':');
         const from = run.biomass;
         const done =
@@ -753,8 +827,9 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
         h.changed();
         spent(from);
         draw();
-      }),
-    );
+        if (act !== 'unlock') body.querySelector(`[data-card="${arg}"]`)?.classList.add(act === 'heal' ? 'healed' : 'grown');
+      });
+    });
   };
   draw();
   return Object.assign(m, {
@@ -920,7 +995,9 @@ export function runMap(
   };
   const stats = m.querySelector('.run-stats') as HTMLElement;
   // Biomass on the camp's own button (#272): what you have, and where to spend it. Your broods live in the camp.
-  const showStats = () => (stats.innerHTML = `<span class="camp-icon" aria-hidden="true">⛺</span><span class="biomass"><b>${run.biomass}</b> <span class="lbl">biomass</span></span>`);
+  // ✚n on the camp's button (#296): wounded broods, lit when a heal is affordable. No nagging on leave.
+  const showStats = () =>
+    (stats.innerHTML = `<span class="camp-icon" aria-hidden="true">⛺</span><span class="biomass"><b>${run.biomass}</b> <span class="lbl">biomass</span></span>${woundBadge(run)}`);
   showStats();
   m.querySelector('[data-a=leave]')!.addEventListener('click', h.leave);
   // Not mid-march (the move's broods and price are already set) nor mid-tour (it drives the camp itself).

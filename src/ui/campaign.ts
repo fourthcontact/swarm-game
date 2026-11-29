@@ -3,8 +3,8 @@
  * map (move, preview, watch the Bloom advance) and the after-battle debrief.
  */
 
-import { growNote, lossNote } from './costs';
-import { fieldRules, fightButton, pickRow } from './fielding';
+import { growNote } from './costs';
+import { broodPick } from './broodpick';
 import { nodeActions, nodeStatus } from './nodestatus';
 import { RESCUE, SEALED_SHUT, drawNodeBase, drawNodeTop, nodeCtx, nodeLook, nodeState } from './nodelook';
 import type { AudioEngine } from '../audio/engine';
@@ -22,7 +22,6 @@ import {
   frontShape,
   grow,
   heal,
-  maxFielded,
   moves,
   canStep,
   stranded,
@@ -49,7 +48,7 @@ import {
   type TurnResult,
 } from '../campaign/run';
 import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, rewardText, type Family, type Reward } from '../campaign/rewards';
-import { COST, KIND_NAME, KIND_NEST, KIND_ONE, MAX_ROSTER, PACKS, UNLOCKS, fit, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
+import { COST, KIND_NAME, KIND_NEST, KIND_ONE, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
 import { KEYS, Kind, NestType, TICK_HZ } from '../sim/constants';
 import type { PastRun } from '../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
@@ -1077,74 +1076,17 @@ export function runMap(
   };
   preview();
 
-  /** Before a battle: pick up to three fit broods (last time's pick by default). */
-  const choose = (n: RunNode) => {
-    const fitOnes = run.broods.filter(fit);
-    const max = maxFielded(run);
-    const picked = new Set(run.fielded.filter((id) => fitOnes.some((b) => b.id === id)).slice(0, max));
-    for (const b of fitOnes) if (picked.size < max) picked.add(b.id);
-    const foes = rivals(run, n.id);
-    const draw = () => {
-      // #295: each row says why it can't go; the rules are one short line each.
-      const rows = run.broods
-        .map((b) => {
-          const r = pickRow(run, b, picked);
-          return `<button class="brood-pick${r.on ? ' on' : ''}${r.full ? ' full' : ''}${r.hurt ? ' hurt' : ''}" data-b="${b.id}" ${r.hurt ? 'disabled' : ''} aria-pressed="${r.on}">
-            <span class="glyph">${KIND_GLYPH[b.kind]}</span>
-            <span class="who"><b>${esc(b.name)}</b><small>${KIND_NAME[b.kind]} · ${b.size}/${b.cap}${veteran(b) ? ' · ★ veteran' : ''}${strainText(b, ' · ✦ ')}</small>${r.why ? `<small class="why">${r.why}</small>` : ''}</span>
-          </button>`;
-        })
-        .join('');
-      const fight = fightButton(run, n.id, picked.size);
-      panel.classList.remove('wide');
-      // Head, body, foot like the node card (#272): Back and Fight stay in reach on a short sheet.
-      panel.innerHTML = `
-        <div class="nc-head">
-          <button class="icon close" data-a="close" aria-label="Close">✕</button>
-          <h3>Field your broods</h3>
-          ${fitOnes.length ? `<p class="pick-count">${picked.size} of ${max} picked</p>` : ''}
-          <p class="pick-live sr-only" role="status" aria-live="polite"></p>
-        </div>
-        <div class="nc-body">
-        <div class="facing"><span class="hint">Facing</span>${rivalStrip(foes, true, '', true)}</div>
-        <ul class="field-rules">${fieldRules(run).map((l) => `<li>${l}</li>`).join('')}</ul>
-        <div class="brood-list">${rows}</div>
-        ${fight.note ? `<p class="hint pick-note">${fight.note}</p>` : ''}
-        <p class="retry-note">${lossNote(run, n.id)}</p>
-        </div>
-        <div class="row nc-foot">
-          <button data-a="back">Back</button>
-          <button class="primary grow1" data-a="fight" ${fight.enabled ? '' : 'disabled'}>${fight.label}</button>
-        </div>`;
-      mountCreatures(panel, foes.map((r) => r.creature), 56);
-      onRival(panel, (i) => showRival(panel, run, n, foes, i, { back: draw, close }));
-      panel.querySelector('[data-a=close]')!.addEventListener('click', close);
-      panel.querySelector('[data-a=back]')!.addEventListener('click', preview);
-      panel.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((btn) =>
-        btn.addEventListener('click', () => {
-          const id = Number(btn.dataset.b);
-          if (picked.has(id)) picked.delete(id);
-          else if (picked.size < max) picked.add(id);
-          else {
-            // At the cap (#295): point at the reason instead of doing nothing.
-            btn.classList.remove('nudge');
-            void btn.offsetWidth;
-            btn.classList.add('nudge');
-            sfx.fail();
-            const live = panel.querySelector('.pick-live');
-            if (live) live.textContent = btn.querySelector('.why')?.textContent ?? '';
-            return;
-          }
-          sfx.mapHover();
-          draw();
-        }),
-      );
-      panel.querySelector('[data-a=fight]')!.addEventListener('click', () => {
-        march(n, [...picked]);
-      });
-    };
-    draw();
-  };
+  /** Before a battle: pick who fights (#295, src/ui/broodpick.ts). */
+  const choose = (n: RunNode) =>
+    broodPick(panel, run, n, sfx, {
+      back: preview,
+      close,
+      fight: (picked) => march(n, picked),
+      healed: () => {
+        h.save();
+        showStats();
+      },
+    });
 
   const dpr = renderScale;
   const local = (e: { clientX: number; clientY: number }) => {

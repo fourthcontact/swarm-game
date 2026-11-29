@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { COST, MILITIA, MAX_FIELDED, MIN_SIZE, WIN_GROWTH, type BattleReport } from '../src/campaign/broods';
-import { LONE_WOLF } from '../src/campaign/battle';
-import { moves, needsBattle, newRun, resolveTurn, retryCost, type RunDifficulty, type RunState } from '../src/campaign/run';
-import { fieldRules, fightButton, pickRow } from '../src/ui/fielding';
+import { BROOD_PROD, LONE_WOLF } from '../src/campaign/battle';
+import { COST, MAX_FIELDED, MILITIA, MIN_SIZE, VETERAN_WINS, type BattleReport } from '../src/campaign/broods';
+import { moves, needsBattle, newRun, resolveTurn, retryCost, RUN_DIFFICULTY, type RunDifficulty, type RunState } from '../src/campaign/run';
+import { armyMeter, fieldRules, fightLabel, healHere, METER_FULL, retryLine, tile, togglePick } from '../src/ui/fielding';
 
 const LOSS: BattleReport = { won: false, survivors: [0, 0, 0, 0], nests: 0, seconds: 120 };
 
@@ -14,7 +14,7 @@ function firstFight(difficulty: RunDifficulty = 'standard'): { run: RunState; id
   return { run, id };
 }
 
-/** A run with at least `n` broods, all fit. */
+/** A run with `n` broods, all fit. */
 function withBroods(n: number): { run: RunState; id: number } {
   const f = firstFight();
   while (f.run.broods.length < n) {
@@ -24,71 +24,149 @@ function withBroods(n: number): { run: RunState; id: number } {
   return f;
 }
 
-describe('the brood pick says what fielding means (#295)', () => {
-  it('rules name the cap, the win growth and the loss', () => {
+describe('the brood pick shows the stakes on the broods (#295)', () => {
+  it('a tile shows what a loss leaves, and a skull when a loss would kill it', () => {
     const { run } = firstFight();
-    const [many, win, lose] = fieldRules(run);
-    expect(many).toBe(`Field up to <b>${MAX_FIELDED}</b> broods. They are your starting army.`);
-    expect(win).toContain(`and ${WIN_GROWTH} more, up to its cap`);
-    expect(lose).toBe(`<b>Lose:</b> each is halved and wounded, and sits out the next battle. One left below ${MIN_SIZE} dies.`);
+    const b = run.broods[0];
+    const keep = RUN_DIFFICULTY.standard.lossKeep;
+    b.size = 12;
+    expect(tile(run, b).loss).toBe(Math.floor(12 * keep));
+    // The smallest size that survives halving, and one below it.
+    b.size = Math.ceil(MIN_SIZE / keep);
+    expect(tile(run, b).loss).toBe(MIN_SIZE);
+    b.size -= 1;
+    expect(tile(run, b).loss).toBe('dies');
   });
 
-  it('Lone wolf fields one, at its size', () => {
-    const { run } = firstFight();
-    run.perks.push('lone-wolf');
-    expect(fieldRules(run)[0]).toBe(`Lone wolf: field <b>one</b> brood. It fights at ${LONE_WOLF}× size, as veterans.`);
-  });
-
-  it('Gentle says what share a loss keeps', () => {
-    const { run } = firstFight('gentle');
-    expect(fieldRules(run)[2]).toMatch(/cut to 75%/);
-  });
-
-  it('a brood wounded by a real loss says why and for how long', () => {
+  it('the skull agrees with a real loss', () => {
     const { run, id } = firstFight();
     const b = run.broods[0];
+    b.size = MIN_SIZE + 1;
+    expect(tile(run, b).loss).toBe('dies');
     resolveTurn(run, id, LOSS, [b.id], 0);
-    expect(b.wounded).toBe(1);
-    const row = pickRow(run, b, new Set());
-    expect(row.hurt).toBe(true);
-    run.biomass = COST.heal;
-    expect(pickRow(run, b, new Set()).why).toBe(`Wounded in a lost battle: sits out the next battle, or heal it at camp for ${COST.heal} biomass.`);
-    // Only offers healing it can pay for.
-    run.biomass = COST.heal - 1;
-    expect(pickRow(run, b, new Set()).why).toBe('Wounded in a lost battle: sits out the next battle.');
-    b.wounded = 2;
-    expect(pickRow(run, b, new Set()).why).toMatch(/sits out 2 battles/);
+    expect(run.broods.some((o) => o.id === b.id)).toBe(false);
   });
 
-  it('at the cap, an unpicked fit brood says why it cannot go', () => {
+  it('flags the win that would make a veteran', () => {
+    const { run } = firstFight();
+    const b = run.broods[0];
+    b.wins = VETERAN_WINS - 1;
+    expect(tile(run, b).vetNext).toBe(true);
+    b.wins = VETERAN_WINS;
+    expect(tile(run, b).vetNext).toBe(false);
+  });
+
+  it('Lone wolf tiles show the size it really fights at', () => {
+    const { run } = firstFight();
+    run.perks.push('lone-wolf');
+    const b = run.broods[0];
+    expect(tile(run, b).fights).toBe(b.size * LONE_WOLF);
+    expect(fieldRules(run)[0]).toMatch(/Lone wolf/);
+  });
+});
+
+describe('the army meter (#295)', () => {
+  it('counts the picked dots and the spawn bonus past the reference', () => {
+    const { run } = withBroods(3);
+    for (const b of run.broods) b.size = 12;
+    const ids = run.broods.map((b) => b.id);
+    const two = armyMeter(run, ids.slice(0, 2));
+    expect(two.dots).toBe(24);
+    expect(two.bonus).toBe(0);
+    for (const b of run.broods) b.size = 20;
+    const three = armyMeter(run, ids);
+    expect(three.dots).toBe(60);
+    expect(three.bonus).toBe(Math.round(BROOD_PROD.per * (60 - BROOD_PROD.ref) * 100));
+    expect(three.mark).toBeCloseTo(BROOD_PROD.ref / METER_FULL);
+    expect(three.fill).toBeCloseTo(60 / METER_FULL);
+  });
+
+  it('the bar is full where the bonus stops growing', () => {
+    expect(BROOD_PROD.per * (METER_FULL - BROOD_PROD.ref)).toBeCloseTo(BROOD_PROD.max - 1);
+  });
+
+  it('with nothing fit, the meter shows the militia', () => {
+    const { run } = firstFight();
+    for (const b of run.broods) b.wounded = 1;
+    expect(armyMeter(run, []).dots).toBe(MILITIA.count);
+  });
+});
+
+describe('picking (#295)', () => {
+  it('a full pick swaps out the latest pick instead of refusing', () => {
     const { run } = withBroods(MAX_FIELDED + 1);
-    const picked = new Set(run.broods.slice(0, MAX_FIELDED).map((b) => b.id));
-    const extra = pickRow(run, run.broods[MAX_FIELDED], picked);
-    expect(extra).toEqual({ on: false, hurt: false, full: true, why: `Up to ${MAX_FIELDED} broods: untick one to field this one.` });
-    const inPick = pickRow(run, run.broods[0], picked);
-    expect(inPick).toEqual({ on: true, hurt: false, full: false, why: '' });
+    const ids = run.broods.map((b) => b.id);
+    let picked = ids.slice(0, MAX_FIELDED);
+    picked = togglePick(run, picked, ids[MAX_FIELDED]);
+    expect(picked).toEqual([...ids.slice(0, MAX_FIELDED - 1), ids[MAX_FIELDED]]);
+    picked = togglePick(run, picked, ids[0]);
+    expect(picked).not.toContain(ids[0]);
   });
 
-  it('Fight is blocked, with a note, when fit broods exist but none is picked', () => {
+  it('Lone wolf picks are a radio', () => {
+    const { run } = withBroods(2);
+    run.perks.push('lone-wolf');
+    const [a, b] = run.broods.map((o) => o.id);
+    expect(togglePick(run, [a], b)).toEqual([b]);
+  });
+
+  it('a wounded brood cannot be picked', () => {
+    const { run } = withBroods(2);
+    run.broods[1].wounded = 1;
+    expect(togglePick(run, [], run.broods[1].id)).toEqual([]);
+  });
+
+  it('with nothing picked, Fight says what to do', () => {
     const { run, id } = firstFight();
-    expect(fightButton(run, id, 0)).toEqual({ label: 'Fight', enabled: false, note: 'Pick at least one brood to fight.' });
-    expect(fightButton(run, id, 2)).toEqual({ label: 'Fight with 2 broods', enabled: true, note: '' });
-    expect(fightButton(run, id, 1).label).toBe('Fight with 1 brood');
+    expect(fightLabel(run, id, 0)).toEqual({ label: 'Pick a brood', enabled: false });
+    expect(fightLabel(run, id, 2)).toEqual({ label: 'Fight with 2 broods', enabled: true });
   });
 
-  it('with every brood wounded, the militia fights and says so', () => {
+  it('with every brood wounded, the militia fights', () => {
     const { run, id } = firstFight();
     for (const b of run.broods) b.wounded = 1;
-    const f = fightButton(run, id, 0);
-    expect(f.enabled).toBe(true);
-    expect(f.label).toBe('Fight with the militia');
-    expect(f.note).toContain(`A militia of ${MILITIA.count} Swarmers`);
+    expect(fightLabel(run, id, 0)).toEqual({ label: 'Fight with the militia', enabled: true });
   });
 
-  it('on a sealed node, the label carries the retry price', () => {
+  it('on a sealed node, Fight carries the retry price', () => {
     const { run, id } = firstFight();
     resolveTurn(run, id, LOSS, [run.broods[0].id], 0);
     expect(run.sealed).toContain(id);
-    expect(fightButton(run, id, 1).label).toBe(`Fight with 1 brood · ${retryCost(run, id)} biomass`);
+    expect(fightLabel(run, id, 1).label).toBe(`Fight with 1 brood · ${retryCost(run, id)} biomass`);
+  });
+});
+
+describe('healing from the pick (#295)', () => {
+  it('is offered only when you can pay', () => {
+    const { run, id } = firstFight();
+    const b = run.broods[0];
+    expect(healHere(run, b, id)).toBe(0);
+    b.wounded = 1;
+    run.biomass = COST.heal;
+    expect(healHere(run, b, id)).toBe(COST.heal);
+    run.biomass = COST.heal - 1;
+    expect(healHere(run, b, id)).toBe(0);
+  });
+
+  it("never spends what a sealed node's retry needs", () => {
+    const { run, id } = firstFight();
+    resolveTurn(run, id, LOSS, [run.broods[0].id], 0);
+    const b = run.broods.find((o) => o.wounded)!;
+    run.biomass = retryCost(run, id) + COST.heal - 1;
+    expect(healHere(run, b, id)).toBe(0);
+    run.biomass += 1;
+    expect(healHere(run, b, id)).toBe(COST.heal);
+  });
+});
+
+describe('the loss line (#295)', () => {
+  it('is loud only when retries are nearly gone', () => {
+    const { run, id } = firstFight();
+    expect(retryLine(run, id).urgent).toBe(false);
+    expect(retryLine(run, id).text).toBe(`Lose: sealed · retry ${retryCost(run, id)} biomass`);
+    run.retried = RUN_DIFFICULTY.standard.retries - 1;
+    expect(retryLine(run, id).urgent).toBe(true);
+    run.retried = RUN_DIFFICULTY.standard.retries;
+    expect(retryLine(run, id)).toEqual({ text: 'Lose: sealed for good', urgent: true });
   });
 });

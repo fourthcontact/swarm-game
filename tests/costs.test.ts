@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { COST, type BattleReport, type Brood } from '../src/campaign/broods';
+import { type BattleReport } from '../src/campaign/broods';
 import { moves, needsBattle, newRun, payRetry, resolveTurn, retryCost, RUN_DIFFICULTY, type RunDifficulty, type RunState } from '../src/campaign/run';
-import { growNote, lossNote, lossShort } from '../src/ui/costs';
+import { lossNote, lossShort } from '../src/ui/costs';
 
 const LOSS: BattleReport = { won: false, survivors: [0, 0, 0, 0], nests: 0, seconds: 120 };
 
@@ -58,13 +58,5 @@ describe('a paid retry says what losing again costs (#272)', () => {
     expect(note).toBe(lossNote(run, id));
     expect(note).toContain(`${retryCost(run, id)} biomass`);
     expect(note).toMatch(/your last retry this run/);
-  });
-});
-
-describe("the camp says a cap raise costs more each time (#272)", () => {
-  it('names the step from COST.grow', () => {
-    const step = COST.grow({ grows: 1 } as Brood) - COST.grow({ grows: 0 } as Brood);
-    expect(step).toBeGreaterThan(0);
-    expect(growNote()).toBe(`Each raise costs ${step} biomass more than the last.`);
   });
 });

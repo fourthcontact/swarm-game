@@ -218,12 +218,12 @@ export const CAMP_HINT: TourStep[] = [
     id: 'heal-grow',
     title: 'Heal and grow',
     text: (run) => {
+      // Short (#296): the cards preview what Heal and Cap +4 buy, so the tour needn't explain it.
       const hurt = run.broods.filter((b) => b.wounded > 0).length;
-      const grow = run.broods.length ? Math.min(...run.broods.map((b) => COST.grow(b))) : null;
       const heal = hurt
-        ? `${hurt === 1 ? 'One of your broods is' : `${hurt} of your broods are`} wounded and will sit out battles. Healing costs ${COST.heal} and lets it fight next battle.`
-        : `A brood that loses comes back wounded and sits out battles. Healing costs ${COST.heal} and lets it fight next battle.`;
-      return `${heal} Growing a brood raises its cap by ${COST.growBy}${grow === null ? '' : ` from ${grow} biomass`}, and costs more each time.`;
+        ? `${hurt === 1 ? 'One brood is' : `${hurt} broods are`} wounded (✚) and ${hurt === 1 ? 'sits' : 'sit'} out battles until healed.`
+        : 'A brood that loses comes back wounded (✚) and sits out battles until healed.';
+      return `${heal} Heal and Cap +${COST.growBy} show on the card what they buy before you pay.`;
     },
     focus: (run) => at(run, run.at, 360),
     camp: 'broods',

@@ -26,20 +26,13 @@ import {
   canStep,
   stranded,
   wayOn,
-  rerollCost,
-  rerollOffer,
   revealed,
-  strainHomes,
   warlordAt,
   warlordFighting,
   DIFFICULTIES,
   RUN_DIFFICULTY,
   difficultyOf,
   type RunDifficulty,
-  skipRecruit,
-  skipReward,
-  takeRecruit,
-  takeReward,
   unlock,
   unlockCost,
   unlocked,
@@ -47,8 +40,8 @@ import {
   type RunState,
   type TurnResult,
 } from '../campaign/run';
-import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, rewardText, type Family, type Reward } from '../campaign/rewards';
-import { COST, KIND_NAME, KIND_NEST, KIND_ONE, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
+import { REWARD, STRAIN_SLOTS, rewardText } from '../campaign/rewards';
+import { COST, KIND_NAME, KIND_NEST, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
 import { KEYS, Kind, NestType, TICK_HZ } from '../sim/constants';
 import type { PastRun } from '../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
@@ -77,7 +70,7 @@ function broodChip(b: Brood): string {
 }
 
 /** A brood's strains as text ("" if none), after `sep`. */
-function strainText(b: Brood, sep: string): string {
+export function strainText(b: Brood, sep: string): string {
   return b.strains.length ? sep + b.strains.map((s) => REWARD[s]?.name ?? s).join(' + ') : '';
 }
 
@@ -1503,206 +1496,5 @@ export function starterPick(seed: string, h: { pick: (p: PackId, d: RunDifficult
     }),
   );
   m.querySelector('[data-a=back]')!.addEventListener('click', h.back);
-  return m;
-}
-
-// ---- reward pick ------------------------------------------------------------
-
-const TIER_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare' } as const;
-
-/** What a reward card says beyond its text: where it goes, and what it replaces. */
-function rewardNote(run: RunState, r: Reward): string {
-  if (r.family === 'strain') {
-    // Which broods could take it (#109): you choose among them next.
-    const homes = strainHomes(run, r.id);
-    // A rescue swap after the offer was rolled can leave no brood of its kind.
-    if (!homes.length) return `No ${KIND_ONE[r.kind!]} brood can take it now`;
-    if (homes.length === 1) {
-      const h = homes[0];
-      return `Goes to ${esc(h.brood.name)}${h.full ? ' (full: replaces one of its strains)' : ''}`;
-    }
-    const list = homes.map((h) => `${esc(h.brood.name)} (${h.full ? 'full' : `${h.brood.strains.length}/${STRAIN_SLOTS} strains`})`);
-    return `Goes to one of: ${list.join(', ')}. You choose next.`;
-  }
-  if (r.power) {
-    const held = run.perks.find((p) => REWARD[p]?.power === r.power);
-    return `Changes ${POWER_LABEL[r.power]}${held ? ` · replaces ${REWARD[held].name}` : ''}`;
-  }
-  return 'For the rest of the run';
-}
-
-/** Each family's mark in a reward card's corner (#109); a strain shows its unit kind. */
-const FAMILY_MARK: Record<Family, string> = { strain: '✦', power: '⚡', perk: '◎', pact: '⛓' };
-
-/** A reward card's head: its family mark (a strain's unit kind, a variant's power) beside a tag. */
-function rewardHead(r: Reward, tag: string): string {
-  const mark = r.kind !== undefined ? `${KIND_GLYPH[r.kind]}<i>✦</i>` : r.power ? `${FAMILY_MARK.power}<i>${POWER_LABEL[r.power]}</i>` : FAMILY_MARK[r.family];
-  return `<span class="head"><span class="emblem" aria-hidden="true">${mark}</span><span class="tag">${tag}</span></span>`;
-}
-
-/** A reward card: framed by family, its tier on the edge and tag (#109). A strain no brood can take is disabled. */
-function rewardCard(run: RunState, r: Reward): string {
-  const homeless = r.family === 'strain' && !strainHomes(run, r.id).length;
-  return `<button class="reward ${r.tier} fam-${r.family}" data-r="${r.id}"${homeless ? ' disabled' : ''}>
-    ${rewardHead(r, `${FAMILY_LABEL[r.family]} · ${TIER_LABEL[r.tier]}`)}
-    <b>${r.name}</b>
-    ${r.kind !== undefined ? `<span class="for">For your <b>${KIND_NAME[r.kind]}</b></span>` : ''}
-    <span>${r.text}</span>
-    ${r.cost ? `<span class="pact-cost"><b>Cost:</b> ${r.cost}</span>` : ''}
-    <small>${rewardNote(run, r)}</small>
-  </button>`;
-}
-
-/** After a won rescue with the roster full (#134): swap the rescued brood for one of yours, or let it go. */
-export function recruitPick(run: RunState, sfx: AudioEngine, h: { done: () => void; save: () => void }): HTMLDivElement {
-  const m = el(`<div class="${RUN_SCREEN}"><div class="card hub reward-card"></div></div>`);
-  const card = m.firstElementChild as HTMLElement;
-  const r = run.recruit!;
-  const rows = run.broods
-    .map(
-      (b) => `<button class="brood-pick" data-b="${b.id}">
-        <span class="glyph">${KIND_GLYPH[b.kind]}</span>
-        <span class="who"><b>Replace ${esc(b.name)}</b><small>${KIND_NAME[b.kind]} · ${b.size}/${b.cap}${b.wounded ? ' · wounded' : ''}${b.wins ? ` · ${b.wins} win${b.wins === 1 ? '' : 's'}` : ''}${strainText(b, ' · ✦ ')}</small></span>
-      </button>`,
-    )
-    .join('');
-  card.innerHTML = `
-    <div class="eyebrow">${esc(run.seedText)} · turn ${run.turn}</div>
-    <h2>A brood wants to join</h2>
-    <p class="hint"><span class="glyph">${KIND_GLYPH[r.kind]}</span> <b>${esc(r.name)}</b>, ${KIND_NAME[r.kind]}, ${r.size}/${r.cap}. Your roster is full (${MAX_ROSTER}): swap it for one of yours, or let it go. The one you replace leaves the run, with its strains.</p>
-    <div class="brood-list">${rows}</div>
-    <div class="row end"><button data-a="skip">Let it go</button></div>`;
-  card.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((btn) =>
-    btn.addEventListener('click', () => {
-      if (!takeRecruit(run, Number(btn.dataset.b))) return;
-      sfx.mapSelect();
-      h.save();
-      h.done();
-    }),
-  );
-  card.querySelector('[data-a=skip]')!.addEventListener('click', () => {
-    skipRecruit(run);
-    sfx.mapSelect();
-    h.save();
-    h.done();
-  });
-  return m;
-}
-
-/** After a won battle: pick 1 of 3 rewards, reroll for biomass, or skip. */
-export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => void; save: () => void }): HTMLDivElement {
-  const m = el(`<div class="${RUN_SCREEN}"><div class="card hub reward-card"></div></div>`);
-  const card = m.firstElementChild as HTMLElement;
-  const finish = (r: Reward) => {
-    if (r.family === 'pact') sfx.pactTaken();
-    else sfx.rewardPick(r.tier);
-    h.save();
-    h.done();
-  };
-
-  const offer = () => {
-    const ids = run.offer?.ids ?? [];
-    const cost = rerollCost(run);
-    card.innerHTML = `
-      <div class="eyebrow">${esc(run.seedText)} · turn ${run.turn}</div>
-      <h2>Choose a reward</h2>
-      <p class="hint">${run.biomass} biomass</p>
-      <div class="rewards">${ids.map((id) => rewardCard(run, REWARD[id])).join('')}</div>
-      <div class="row">
-        <button data-a="skip">Take nothing</button>
-        <button class="grow1" data-a="reroll" ${run.biomass >= cost ? '' : 'disabled'}>Reroll · ${cost} biomass</button>
-      </div>`;
-    card.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) =>
-      b.addEventListener('click', () => {
-        const r = REWARD[b.dataset.r!];
-        if (r.family === 'strain') return pickBrood(r);
-        if (takeReward(run, r.id)) finish(r);
-      }),
-    );
-    card.querySelector('[data-a=skip]')!.addEventListener('click', () => {
-      skipReward(run);
-      sfx.mapSelect();
-      h.save();
-      h.done();
-    });
-    card.querySelector('[data-a=reroll]')!.addEventListener('click', () => {
-      if (!rerollOffer(run)) return;
-      sfx.rerollOffer();
-      h.save();
-      offer();
-    });
-  };
-
-  /** A strain: which brood of its kind gets it (#109: portraits, pips, tags), and, if that brood is full, what it gives up. */
-  const pickBrood = (r: Reward, full: Brood | null = null) => {
-    sfx.mapHover();
-    const kind = KIND_NAME[r.kind!];
-    const one = KIND_ONE[r.kind!];
-    const back = `<div class="row end"><button data-a="back">Back</button></div>`;
-    if (full) {
-      // Old and new side by side: the new strain, and the ones it could replace.
-      const olds = full.strains
-        .map(
-          (s) => `<button class="brood-pick" data-replace="${s}">
-            <span class="glyph">✦</span>
-            <span class="who"><b>Give up ${esc(REWARD[s]?.name ?? s)}</b><small>${esc(REWARD[s]?.text ?? '')}</small></span>
-          </button>`,
-        )
-        .join('');
-      card.innerHTML = `
-        <div class="eyebrow">${r.name} · ${one} strain</div>
-        <h2>${esc(full.name)} has no room for ${r.name}</h2>
-        <p class="hint">A brood carries ${STRAIN_SLOTS} strains. Give one up for ${r.name}.</p>
-        <div class="strain-compare">
-          <div class="reward ${r.tier} fam-strain new">
-            ${rewardHead(r, 'New strain')}
-            <b>${r.name}</b>
-            <span>${r.text}</span>
-          </div>
-          <div class="olds">${olds}</div>
-        </div>
-        ${back}`;
-    } else {
-      const homes = strainHomes(run, r.id);
-      const pips = (b: Brood) =>
-        Array.from({ length: STRAIN_SLOTS }, (_, k) => `<i class="${b.strains[k] ? 'on' : ''}" title="${b.strains[k] ? esc(REWARD[b.strains[k]]?.name ?? '') : 'empty strain slot'}"></i>`).join('');
-      const rows = homes
-        .map(
-          ({ brood: b, full: f, fielded }, i) => `<button class="brood-pick rich${f ? ' full' : ''}" data-b="${b.id}">
-            <span class="portrait" data-creature="${i}"></span>
-            <span class="who">
-              <b>${esc(b.name)}</b>
-              <span class="size-bar" title="${b.size} of ${b.cap} dots"><i style="width:${Math.min(100, (100 * b.size) / b.cap)}%"></i><span>${b.size}/${b.cap}</span></span>
-              <small><span class="pips">${pips(b)}</span>${strainText(b, '') || 'No strains yet'}</small>
-            </span>
-            <span class="flags">${fielded ? '<span class="flag">fielded</span>' : ''}${b.wounded ? '<span class="flag hurt">wounded</span>' : ''}${f ? '<span class="flag full">full: you\'ll replace one</span>' : ''}</span>
-          </button>`,
-        )
-        .join('');
-      card.innerHTML = `
-        <div class="eyebrow">${r.name} · ${one} strain</div>
-        <h2>Give ${r.name} to which ${one} brood?</h2>
-        <p class="hint">${r.text}. It changes all the ${kind} you spawn in battles that brood fights.</p>
-        <div class="brood-list">${rows}</div>
-        ${back}`;
-      mountCreatures(card, homes.map((h) => broodCreature(run, h.brood)), 48);
-    }
-    card.querySelector('[data-a=back]')!.addEventListener('click', () => (full ? pickBrood(r) : offer()));
-    card.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((btn) =>
-      btn.addEventListener('click', () => {
-        const b = run.broods.find((o) => o.id === Number(btn.dataset.b))!;
-        if (b.strains.length >= STRAIN_SLOTS) return pickBrood(r, b);
-        if (takeReward(run, r.id, b.id)) finish(r);
-      }),
-    );
-    card.querySelectorAll<HTMLButtonElement>('[data-replace]').forEach((btn) =>
-      btn.addEventListener('click', () => {
-        if (takeReward(run, r.id, full!.id, btn.dataset.replace)) finish(r);
-      }),
-    );
-  };
-
-  offer();
-  sfx.cardsRevealed();
   return m;
 }

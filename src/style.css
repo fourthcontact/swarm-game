@@ -1565,41 +1565,103 @@ body.mobile .bp-tile { min-height: 64px; }
 .pack small { color: var(--muted); font-size: 13px; }
 .card .eyebrow { color: var(--accent); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
 
-/* Campaign rewards (#64) */
-.reward-card { max-width: 560px; }
-.rewards { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 6px; }
-.reward { display: flex; flex-direction: column; justify-content: flex-start; gap: 3px; text-align: left; padding: 12px 14px; border-left-width: 4px; }
-.reward .tag { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+/* Campaign rewards (#64). #297: three cards side by side, each part in the same place on
+   every card (emblem and name, effect chips, where it goes), so they compare at a glance. */
+.reward-card { max-width: 800px; }
+.reward-card .eyebrow .bio { float: right; color: #b4ff39; }
+.rewards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 6px; align-items: stretch; }
+.reward {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px;
+  text-align: left; padding: 12px 14px; border-left-width: 4px;
+}
 .reward b { font-size: 16px; }
-.reward small { color: var(--muted); font-size: 12px; }
-.reward.common { border-left-color: #8fa0c8; }
-.reward.uncommon { border-left-color: #2de2e6; }
-.reward.rare { border-left-color: #ffd166; background: rgba(255, 209, 102, 0.06); }
-.reward.rare .tag { color: #ffd166; }
-/* #109: the family frames the card (and marks its corner); the tier keeps the edge and the tag. */
-.reward .head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.reward.common { border-left-color: #8fa0c8; --tier: #8fa0c8; }
+.reward.uncommon { border-left-color: #2de2e6; --tier: #2de2e6; }
+.reward.rare { border-left-color: #ffd166; --tier: #ffd166; background: rgba(255, 209, 102, 0.06); }
+/* #109: the family frames the card (and marks its corner); the tier keeps the edge and the gem. */
+.reward .head { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.reward .head b { flex: 1; min-width: 0; }
+.reward .tier { flex: none; align-self: flex-start; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tier, var(--muted)); }
+.reward .tier::before { content: '◆ '; }
 .reward .emblem {
   flex: none; min-width: 30px; display: flex; flex-direction: column; align-items: center;
   font-size: 26px; line-height: 1; color: var(--fam, var(--muted)); text-shadow: 0 0 10px var(--fam, transparent);
 }
 .reward .emblem i { font-style: normal; font-size: 10px; letter-spacing: 0.04em; margin-top: 3px; text-shadow: none; }
-.reward small { margin-left: 0; }
 .reward.fam-strain { --fam: #b4ff39; --fam-line: rgba(180, 255, 57, 0.45); background: rgba(180, 255, 57, 0.05); }
 .reward.fam-power { --fam: #c9b4ff; --fam-line: rgba(201, 180, 255, 0.45); background: rgba(160, 123, 255, 0.07); }
 .reward.fam-pact { --fam: #e07ac0; --fam-line: rgba(192, 74, 154, 0.55); background: rgba(192, 74, 154, 0.09); }
 /* The family tints three sides; the left edge stays the tier's. */
 .reward[class*='fam-'] { border-top-color: var(--fam-line, var(--line-strong)); border-right-color: var(--fam-line, var(--line-strong)); border-bottom-color: var(--fam-line, var(--line-strong)); }
 .reward:disabled { opacity: 0.55; }
-.reward.fam-pact .tag { color: #e07ac0; }
-.reward .for { font-size: 13px; color: #b4ff39; }
-.reward .for b { font-size: 13px; }
-.reward .pact-cost { font-size: 13px; color: #f29ad4; }
-.reward .pact-cost b { font-size: 13px; }
-@media (min-width: 640px) {
-  .rewards { flex-direction: row; }
-  .reward { flex: 1; min-width: 0; }
+/* Gains and drawbacks as chips: green up, red down. */
+.reward .fxs { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.reward .fx { font-size: 13px; line-height: 1.3; padding: 2px 8px; border-radius: 6px; border: 1px solid currentColor; }
+.reward .fx.up { color: #b4ff39; background: rgba(180, 255, 57, 0.08); }
+.reward .fx.down { color: #ff7a9c; background: rgba(255, 60, 120, 0.08); }
+.reward .fx.up::before { content: '▲ '; font-size: 9px; vertical-align: 1px; }
+.reward .fx.down::before { content: '▼ '; font-size: 9px; vertical-align: 1px; }
+.reward .rest { font-size: 13px; line-height: 1.35; color: #d6daf2; }
+/* Where it goes, pinned to the bottom so the rows line up across cards. */
+.reward .where { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+.reward .to { font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.reward .to .pips { display: inline-flex; gap: 2px; margin-left: 2px; vertical-align: 1px; }
+.reward .to .pips i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid rgba(180, 255, 57, 0.6); }
+.reward .to .pips i.on { background: #b4ff39; }
+.reward .to.full { color: var(--warn); border-color: currentColor; }
+.reward .to.gone { text-decoration: line-through; color: #ff7a9c; border-color: currentColor; }
+.reward .to.none { color: var(--hot); border-color: currentColor; }
+/* Flair: dealt in one by one (in step with sfx.cardsRevealed), a glint on a rare, a lift on the pick. */
+.reward.deal { animation: deal-in 0.32s ease-out backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes deal-in { from { opacity: 0; transform: translateY(18px) scale(0.96); } }
+.reward.rare.deal::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 220, 140, 0.35) 50%, transparent 65%);
+  transform: translateX(-110%); animation: glint 0.7s ease-out forwards; animation-delay: calc(var(--i, 0) * 90ms + 0.35s);
 }
+@keyframes glint { to { transform: translateX(110%); } }
+.rewards .reward { transition: transform 0.2s ease-out, opacity 0.2s ease-out, box-shadow 0.2s ease-out; }
+.rewards.out .reward { opacity: 0; transform: translateY(-14px); transition-duration: 0.15s; }
+.rewards.chosen .reward:not(.picked) { opacity: 0.3; }
+.rewards .reward.picked { transform: translateY(-6px) scale(1.03); box-shadow: 0 0 22px var(--tier); }
 .reward-card .row button.grow1 { flex: 1; }
+/* Recruit pick (#297): the newcomer on top, then your broods; the first click arms a swap. */
+.recruit-new { display: flex; gap: 10px; align-items: center; padding: 10px 12px; margin: 10px 0; border: 1px solid rgba(180, 255, 57, 0.45); border-radius: 10px; background: rgba(180, 255, 57, 0.06); }
+.recruit-new .portrait { flex: none; width: 48px; height: 48px; border-radius: 50%; }
+.recruit-new .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.recruit-new .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recruit-new .size-bar { height: 12px; max-width: 160px; }
+.recruit-new .size-bar span { font-size: 10px; line-height: 12px; }
+.recruit-new small { color: var(--muted); font-size: 12px; }
+.recruit-new .flag { flex: none; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid currentColor; color: var(--warn); }
+.recruit-new.deal { animation: deal-in 0.35s ease-out backwards; }
+.brood-pick.swap .act { font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.brood-pick.swap .loss { display: none; flex-wrap: wrap; gap: 4px; }
+.brood-pick.swap .lost { font-size: 11px; padding: 0 6px; border-radius: 6px; border: 1px solid currentColor; color: #ff7a9c; text-decoration: line-through; }
+.brood-pick.swap.armed { border-color: var(--hot); background: rgba(255, 60, 172, 0.1); }
+.brood-pick.swap.armed .loss { display: flex; }
+.brood-pick.swap.armed .who small { display: none; }
+.brood-pick.swap.armed .act { color: #fff; background: var(--hot); border-color: var(--hot); }
+.brood-pick.swap { transition: opacity 0.25s ease-out, transform 0.25s ease-out; }
+.brood-pick.swap.leaving { opacity: 0; transform: translateX(-24px); }
+@media (max-width: 640px) {
+  .rewards { grid-template-columns: minmax(0, 1fr); }
+}
+/* Phones: one column of compact cards; chips wrap in a row beside the emblem's column. */
+body.mobile .rewards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+body.mobile .reward { gap: 6px; padding: 10px 12px; min-height: 44px; }
+body.mobile .reward .head { min-height: 0; }
+body.mobile .reward .fxs { flex-direction: row; flex-wrap: wrap; }
+body.mobile .reward .where { padding-top: 4px; }
+body.mobile .brood-pick.swap { min-height: 56px; }
+body.mobile .reward-card .row button { min-height: 44px; }
+body.mobile .recruit-new .flag { align-self: flex-start; }
+body.mobile .brood-pick.swap .act { padding: 8px 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .reward.deal, .recruit-new.deal, .reward.rare.deal::after { animation: none; }
+  .reward.rare.deal::after { display: none; }
+  .rewards .reward, .brood-pick.swap { transition: none; }
+}
 .run-difficulty { margin: 10px 0 2px; }
 .run-difficulty .seg { display: flex; }
 .run-difficulty .seg button { flex: 1; }

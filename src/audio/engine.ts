@@ -999,6 +999,13 @@ export class AudioEngine {
     this.tone(this.ui, this.note(7), 0.2, 'sine', 0.035, { slide: 1.6, delay: 0.05 });
   }
 
+  /** Recruit pick (#297): a rescued brood calls out, two rising notes over a flick. */
+  recruitArrives(): void {
+    if (!this.ctx) return;
+    this.noise(this.ui, 0.08, 0.025, 'highpass', 3000, 1500);
+    [0, 5].forEach((s, i) => this.tone(this.ui, this.note(s + 7), 0.35, 'triangle', 0.04, { delay: 0.04 + i * 0.14, slide: 1.06 }));
+  }
+
   /** Rewards: a pact taken. Power with a shadow: a low minor stab under the chime. */
   pactTaken(): void {
     if (!this.ctx) return;

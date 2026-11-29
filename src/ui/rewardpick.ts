@@ -200,8 +200,11 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
       b.addEventListener('click', () => {
         if (busy) return;
         const r = REWARD[b.dataset.r!];
-        if (r.family === 'strain') return pickBrood(r);
-        if (!takeReward(run, r.id)) return;
+        // A strain with one possible brood needs no "which brood?" step: the card already names it.
+        const homes = r.family === 'strain' ? strainHomes(run, r.id) : [];
+        if (homes.length === 1 && homes[0].full) return pickBrood(r, homes[0].brood, true);
+        if (r.family === 'strain' && homes.length !== 1) return pickBrood(r);
+        if (!takeReward(run, r.id, homes[0]?.brood.id)) return;
         // The pick lifts and the others dim for a moment before the map comes back.
         b.classList.add('picked');
         list.classList.add('chosen');
@@ -228,8 +231,11 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
     });
   };
 
-  /** A strain: which brood of its kind gets it (#109: portraits, pips, tags), and, if that brood is full, what it gives up. */
-  const pickBrood = (r: Reward, full: Brood | null = null) => {
+  /**
+   * A strain: which brood of its kind gets it (#109: portraits, pips, tags), and, if that brood is full, what it gives up.
+   * `solo`: the full brood was the only home (#297), so Back returns to the offer.
+   */
+  const pickBrood = (r: Reward, full: Brood | null = null, solo = false) => {
     sfx.mapHover();
     card.classList.remove('wide');
     const kind = KIND_NAME[r.kind!];
@@ -280,7 +286,7 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
         ${back}`;
       mountCreatures(card, homes.map((h) => broodCreature(run, h.brood)), 48);
     }
-    card.querySelector('[data-a=back]')!.addEventListener('click', () => (full ? pickBrood(r) : offer(false)));
+    card.querySelector('[data-a=back]')!.addEventListener('click', () => (full && !solo ? pickBrood(r) : offer(false)));
     card.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((btn) =>
       btn.addEventListener('click', () => {
         const b = run.broods.find((o) => o.id === Number(btn.dataset.b))!;

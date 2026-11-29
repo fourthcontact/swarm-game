@@ -70,7 +70,7 @@ function whereChips(run: RunState, r: Reward): string {
 function rewardCard(run: RunState, r: Reward, i: number, deal: boolean): string {
   const homeless = r.family === 'strain' && !strainHomes(run, r.id).length;
   return `<button class="reward ${r.tier} fam-${r.family}${deal ? ' deal' : ''}" style="--i:${i}" data-r="${r.id}"${homeless ? ' disabled' : ''}>
-    <span class="head">${emblem(r)}<b>${r.name}</b><span class="tier">${TIER_LABEL[r.tier]}</span></span>
+    <span class="head">${emblem(r)}<span class="title"><span class="tier">${TIER_LABEL[r.tier]}</span><b>${r.name}</b></span></span>
     ${chips(effectParts(r))}
     ${whereChips(run, r)}
   </button>`;
@@ -186,6 +186,7 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
     busy = false;
     const ids = run.offer?.ids ?? [];
     const cost = rerollCost(run);
+    card.classList.add('wide');
     card.innerHTML = `
       <div class="eyebrow">${esc(run.seedText)} · turn ${run.turn}<span class="bio">${run.biomass} biomass</span></div>
       <h2>Choose a reward</h2>
@@ -230,6 +231,7 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
   /** A strain: which brood of its kind gets it (#109: portraits, pips, tags), and, if that brood is full, what it gives up. */
   const pickBrood = (r: Reward, full: Brood | null = null) => {
     sfx.mapHover();
+    card.classList.remove('wide');
     const kind = KIND_NAME[r.kind!];
     const one = KIND_ONE[r.kind!];
     const back = `<div class="row end"><button data-a="back">Back</button></div>`;
@@ -249,7 +251,7 @@ export function rewardPick(run: RunState, sfx: AudioEngine, h: { done: () => voi
         <p class="hint">A brood carries ${STRAIN_SLOTS} strains. Give one up for ${r.name}.</p>
         <div class="strain-compare">
           <div class="reward ${r.tier} fam-strain new">
-            <span class="head">${emblem(r)}<b>${r.name}</b><span class="tier">New</span></span>
+            <span class="head">${emblem(r)}<span class="title"><span class="tier">New</span><b>${r.name}</b></span></span>
             ${chips(effectParts(r))}
           </div>
           <div class="olds">${olds}</div>

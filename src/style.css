@@ -1570,7 +1570,8 @@ body.mobile .bp-tile { min-height: 64px; }
 
 /* Campaign rewards (#64). #297: three cards side by side, each part in the same place on
    every card (emblem and name, effect chips, where it goes), so they compare at a glance. */
-.reward-card { max-width: 800px; }
+/* Only the offer is wide; the brood lists on the same card keep the hub width. */
+.card.hub.reward-card.wide { width: min(900px, 100%); }
 .reward-card .eyebrow .bio { float: right; color: #b4ff39; }
 .rewards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 6px; align-items: stretch; }
 .reward {
@@ -1583,8 +1584,10 @@ body.mobile .bp-tile { min-height: 64px; }
 .reward.rare { border-left-color: #ffd166; --tier: #ffd166; background: rgba(255, 209, 102, 0.06); }
 /* #109: the family frames the card (and marks its corner); the tier keeps the edge and the gem. */
 .reward .head { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-.reward .head b { flex: 1; min-width: 0; }
-.reward .tier { flex: none; align-self: flex-start; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tier, var(--muted)); }
+/* The tier sits on its own line above the name, so a long name never runs under it. */
+.reward .head .title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.reward .head b { overflow-wrap: anywhere; }
+.reward .tier { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tier, var(--muted)); }
 .reward .tier::before { content: '◆ '; }
 .reward .emblem {
   flex: none; min-width: 30px; display: flex; flex-direction: column; align-items: center;

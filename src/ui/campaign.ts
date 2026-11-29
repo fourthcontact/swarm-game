@@ -762,6 +762,8 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
   };
 
   const draw = () => {
+    // A redraw replaces the buttons, so a touch preview from before it no longer counts as the first tap.
+    armed = null;
     nav.innerHTML = CAMP_TABS.map(
       (t) => `<button role="tab" aria-selected="${t.id === tab}" class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}"><span>${t.icon}</span> ${t.label}${t.id === 'broods' ? woundBadge(run) : ''}</button>`,
     ).join('');
@@ -814,7 +816,7 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
           sfx.mapHover();
           return;
         }
-        armed = null;
+        disarm();
         const [act, arg] = btn.dataset.act!.split(':');
         const from = run.biomass;
         const done =

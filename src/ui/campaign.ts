@@ -3,13 +3,14 @@
  * map (move, preview, watch the Bloom advance) and the after-battle debrief.
  */
 
-import { growNote, lossNote } from './costs';
+import { growNote } from './costs';
+import { broodPick } from './broodpick';
 import { nodeActions, nodeStatus } from './nodestatus';
 import { RESCUE, SEALED_SHUT, drawNodeBase, drawNodeTop, nodeCtx, nodeLook, nodeState } from './nodelook';
 import type { AudioEngine } from '../audio/engine';
 import { mountCreatures } from '../art/creature';
 import { BLOOM, BloomField, MapFx, battleMapCanvas, cardMap, bloomGapView, sigilCanvas, drawIcon, glyph, nodeRadius, tendrils, wobble } from './runmapfx';
-import { LONE_WOLF, bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
+import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
 import { FORTRESS_LABEL } from '../sim/fortify';
 import { STRONGHOLD_WEIGHT, TRAITS, trophyOf } from '../campaign/warlords';
 import { FORT_TEXT, KIND_LABEL, KIND_TEXT } from '../campaign/kinds';
@@ -21,10 +22,8 @@ import {
   frontShape,
   grow,
   heal,
-  maxFielded,
   moves,
   canStep,
-  retryCost,
   stranded,
   wayOn,
   rerollCost,
@@ -49,7 +48,7 @@ import {
   type TurnResult,
 } from '../campaign/run';
 import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, rewardText, type Family, type Reward } from '../campaign/rewards';
-import { COST, KIND_NAME, KIND_NEST, KIND_ONE, MAX_ROSTER, PACKS, UNLOCKS, fit, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
+import { COST, KIND_NAME, KIND_NEST, KIND_ONE, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
 import { KEYS, Kind, NestType, TICK_HZ } from '../sim/constants';
 import type { PastRun } from '../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
@@ -68,9 +67,6 @@ import { startDifficulty } from '../campaign/defeat';
 const SIZE_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
 const CAVE_LABEL = { off: 'Open', belt: 'Cave belt', full: 'Caves' } as const;
 const TERRAIN_LABEL = { none: 'No terrain', light: 'Light terrain', standard: 'Terrain', heavy: 'Heavy terrain' } as const;
-
-/** What a lost battle leaves a brood, in words. */
-const lossText = (keep: number) => (keep === 0.5 ? 'halved' : `cut to ${Math.round(keep * 100)}%`);
 
 /** A shape per unit kind, matching the in-battle silhouettes as closely as text allows. */
 export const KIND_GLYPH: Record<number, string> = { [Kind.Dot]: '●', [Kind.Tank]: '■', [Kind.Lancer]: '▲', [Kind.Swift]: '◆' };
@@ -1080,60 +1076,17 @@ export function runMap(
   };
   preview();
 
-  /** Before a battle: pick up to three fit broods (last time's pick by default). */
-  const choose = (n: RunNode) => {
-    const fitOnes = run.broods.filter(fit);
-    const max = maxFielded(run);
-    const picked = new Set(run.fielded.filter((id) => fitOnes.some((b) => b.id === id)).slice(0, max));
-    for (const b of fitOnes) if (picked.size < max) picked.add(b.id);
-    const foes = rivals(run, n.id);
-    const draw = () => {
-      const rows = run.broods
-        .map(
-          (b) => `<button class="brood-pick${picked.has(b.id) ? ' on' : ''}" data-b="${b.id}" ${fit(b) ? '' : 'disabled'}>
-            <span class="glyph">${KIND_GLYPH[b.kind]}</span>
-            <span class="who"><b>${esc(b.name)}</b><small>${KIND_NAME[b.kind]} · ${b.size}/${b.cap}${veteran(b) ? ' · ★ veteran' : ''}${strainText(b, ' · ✦ ')}${b.wounded ? ' · wounded' : ''}</small></span>
-          </button>`,
-        )
-        .join('');
-      const count = picked.size;
-      panel.classList.remove('wide');
-      // Head, body, foot like the node card (#272): Back and Fight stay in reach on a short sheet.
-      panel.innerHTML = `
-        <div class="nc-head">
-          <button class="icon close" data-a="close" aria-label="Close">✕</button>
-          <h3>Field your broods</h3>
-        </div>
-        <div class="nc-body">
-        <div class="facing"><span class="hint">Facing</span>${rivalStrip(foes, true, '', true)}</div>
-        <p class="hint">${max === 1 ? `One only (Lone wolf), at ${LONE_WOLF}× size, as veterans` : `Up to ${max}`}. They are your starting army: win and each keeps its own survivors, a share of the new units of its kind, and 2 more, but one with none of its kind left is wiped out; lose and they're wounded and ${lossText(RUN_DIFFICULTY[difficultyOf(run)].lossKeep)}.</p>
-        <div class="brood-list">${rows}</div>
-        ${fitOnes.length ? '' : '<p class="hint">Every brood is wounded. A militia of 10 Swarmers fights this one, and no brood is at risk.</p>'}
-        <p class="retry-note">${lossNote(run, n.id)}</p>
-        </div>
-        <div class="row nc-foot">
-          <button data-a="back">Back</button>
-          <button class="primary grow1" data-a="fight" ${fitOnes.length && !count ? 'disabled' : ''}>${count ? `Fight with ${count} brood${count > 1 ? 's' : ''}` : 'Fight with the militia'}${run.sealed?.includes(n.id) ? ` · ${retryCost(run, n.id)} biomass` : ''}</button>
-        </div>`;
-      mountCreatures(panel, foes.map((r) => r.creature), 56);
-      onRival(panel, (i) => showRival(panel, run, n, foes, i, { back: draw, close }));
-      panel.querySelector('[data-a=close]')!.addEventListener('click', close);
-      panel.querySelector('[data-a=back]')!.addEventListener('click', preview);
-      panel.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((btn) =>
-        btn.addEventListener('click', () => {
-          const id = Number(btn.dataset.b);
-          if (picked.has(id)) picked.delete(id);
-          else if (picked.size < max) picked.add(id);
-          sfx.mapHover();
-          draw();
-        }),
-      );
-      panel.querySelector('[data-a=fight]')!.addEventListener('click', () => {
-        march(n, [...picked]);
-      });
-    };
-    draw();
-  };
+  /** Before a battle: pick who fights (#295, src/ui/broodpick.ts). */
+  const choose = (n: RunNode) =>
+    broodPick(panel, run, n, sfx, {
+      back: preview,
+      close,
+      fight: (picked) => march(n, picked),
+      healed: () => {
+        h.save();
+        showStats();
+      },
+    });
 
   const dpr = renderScale;
   const local = (e: { clientX: number; clientY: number }) => {

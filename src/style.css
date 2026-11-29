@@ -1435,6 +1435,55 @@ button:disabled .cost { color: inherit; }
 .brood-pick .glyph, .brood-events .glyph { color: var(--accent); width: 16px; text-align: center; }
 .brood-pick .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
 .brood-pick small { color: var(--muted); font-size: 12px; margin-left: 0; }
+/* #295: the brood pick. Stakes on the tiles, an army meter, rules behind ⓘ. */
+.node-card h3 .info { margin-left: 8px; padding: 0 7px; min-width: 0; font-size: 13px; vertical-align: 2px; color: var(--muted); }
+.node-card h3 .info.on { color: var(--accent); border-color: var(--accent); }
+.field-rules { margin: 8px 0 0; padding: 8px 10px 8px 26px; border-radius: 8px; background: rgba(150, 170, 255, 0.06); color: var(--text); font-size: 13px; line-height: 1.45; }
+.bp-army { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 12px 0 8px; font-size: 13px; color: var(--muted); }
+.bp-army .lbl b { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+.bp-army .bar { position: relative; height: 8px; border-radius: 4px; background: rgba(150, 170, 255, 0.12); }
+.bp-army .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--muted); transition: width 0.25s ease-out; }
+.bp-army .bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: 0.5; }
+.bp-army.boost .bar i { background: linear-gradient(90deg, rgba(45, 226, 230, 0.5), var(--accent)); box-shadow: 0 0 8px rgba(45, 226, 230, 0.5); }
+.bp-army .spd { font-variant-numeric: tabular-nums; }
+.bp-army.boost .spd { color: var(--accent); font-weight: 600; }
+.bp-tiles { display: flex; flex-direction: column; gap: 6px; }
+.bp-tile { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 6px 12px 6px 8px; text-align: left; border-color: var(--line); opacity: 0.62; transition: opacity 0.15s, border-color 0.15s, background 0.15s, transform 0.1s; }
+.bp-tile:hover:not(:disabled) { opacity: 0.85; }
+.bp-tile.on { opacity: 1; border-color: var(--accent); background: rgba(45, 226, 230, 0.1); box-shadow: inset 3px 0 0 var(--accent); }
+.bp-tile:active { transform: scale(0.98); }
+.bp-tile .check { position: absolute; top: 6px; right: 8px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
+.bp-tile.on .check { border-color: var(--accent); background: var(--accent); }
+.bp-tile.on .check::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--bg); font-size: 11px; font-weight: 700; }
+.bp-tile .portrait, .bp-rest .portrait { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, rgba(45, 226, 230, 0.12), transparent 70%); }
+.bp-tile.militia { cursor: default; }
+.bp-tile.militia .portrait { color: var(--accent); font-size: 22px; }
+.bp-tile .who, .bp-rest .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.bp-tile .who small, .bp-rest .who small { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bp-tile .size-bar { height: 14px; max-width: 180px; }
+.bp-tile .size-bar span { font-size: 10px; line-height: 14px; }
+.bp-tile .vet { color: var(--warn); }
+.bp-tile .soon { color: var(--warn); }
+.bp-tile .pips { display: inline-flex; gap: 3px; }
+.bp-tile .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid rgba(180, 255, 57, 0.6); }
+.bp-tile .pips i.on { background: #b4ff39; box-shadow: 0 0 6px rgba(180, 255, 57, 0.6); }
+.bp-tile .stake { flex: none; align-self: flex-end; display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.bp-tile .stake small { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; }
+.bp-tile .stake b { font-size: 14px; font-weight: 600; }
+.bp-tile.on .stake { color: #ff8fc8; border-color: rgba(255, 60, 172, 0.35); }
+.bp-tile .stake.dies { color: var(--hot); border-color: rgba(255, 60, 172, 0.5); }
+.bp-tile.on .stake.dies { background: rgba(255, 60, 172, 0.14); box-shadow: 0 0 10px rgba(255, 60, 172, 0.35); }
+.bp-resting { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.bp-rest { display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
+.bp-rest .portrait { width: 32px; height: 32px; filter: saturate(0.3) brightness(0.8); }
+.bp-rest .who b { color: var(--muted); font-weight: 500; }
+.bp-rest .who small { color: var(--hot); }
+.bp-foot .bp-retry { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-align: center; }
+.bp-foot .bp-retry.urgent { color: var(--warn); }
+.bp-foot .bp-retry:empty { display: none; }
+.bp-foot .row { margin-top: 0; }
+body.mobile:not(.land) .node-card .nc-foot.bp-foot { display: block; }
+body.mobile .bp-tile { min-height: 64px; }
 /* #109: choosing a strain's brood, with the brood you know from camp */
 .brood-pick.rich { align-items: center; padding: 8px 10px; }
 .brood-pick.rich .portrait { flex: none; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, rgba(45, 226, 230, 0.12), transparent 70%); }

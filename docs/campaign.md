@@ -190,6 +190,12 @@ Persistent named squads, each of one unit kind: Swarmers, Shields, Spears or Rai
   - Lines come in order of importance (`src/campaign/debrief.ts`): warlords broken or eaten, broods wiped out, wounded, rescued, made veteran, then the biomass gained or salvaged, a sealed node's retry note and a checkpoint reached. Broods that grew, shrank, held or recovered come last, in a quieter list.
   - The lines show one at a time, each with its sound, and the biomass counts up. A tap or a key shows the rest at once. With reduced motion, everything shows at once.
 - **The node card** (#272): first what the node means for you (what losing costs, or why you can't go there), then the battle's details, then the buttons, always in view. Its text comes from `src/ui/nodestatus.ts`. On an upright phone the card is a sheet over the lower part of the map, and the map glides the chosen node into view above it.
+- **The brood pick** (#295): Fight on the node card opens it (`src/ui/broodpick.ts`, numbers from `src/ui/fielding.ts`). It shows the stakes on the broods rather than explaining rules above them:
+  - **Army meter:** the dots the pick starts with, and the spawn bonus they give (#276). A mark shows where the bonus starts, so picking more broods visibly fills it.
+  - **Brood tiles:** portrait, size bar, strains, and an "if lost" chip with the size a loss would leave, or ☠ when it would die. "★ next win" marks a brood one win from veteran. A win's size isn't shown, because it depends on survivors.
+  - **Picking:** tap to toggle. When the pick is full, tapping another brood swaps out the latest pick. Under Lone wolf it works like a radio button, and each tile shows the size it fights at.
+  - **Wounded broods** sit in a short list below, with the battles they rest and a Heal button when you can pay. Healing never spends what a sealed node's retry needs.
+  - With every brood wounded, a Militia tile takes the place of the broods. The rules are three short lines behind ⓘ. One line under the buttons gives what a loss costs, in amber only when retries are nearly gone.
 - **The camp** opens from ⛺ in the top bar, which also shows your biomass, or by tapping your swarm.
 - **The defeat screen** (#271): a lost run gets a full screen (`src/ui/defeat.ts`), not a debrief card.
   - The run map fills it: the Bloom rolls over your camp and your swarm dims out. With reduced motion, only the last frame.

@@ -6,7 +6,7 @@
 import type { AudioEngine } from '../audio/engine';
 import { mountCreatures } from '../art/creature';
 import { rivals } from '../campaign/battle';
-import { debriefLines, debriefTitle, type DebriefLine, type DebriefSound } from '../campaign/debrief';
+import { debriefLines, debriefTitle, revealSounds, type DebriefLine, type DebriefSound } from '../campaign/debrief';
 import type { RunNode, RunState, TurnResult } from '../campaign/run';
 import { rivalStrip } from './battlepeek';
 import { KIND_GLYPH, broods, lordItem } from './campaign';
@@ -15,6 +15,7 @@ import { retryNote } from './costs';
 import { countUp } from './countUp';
 import { RUN_SCREEN } from './cover';
 import { el, esc } from './dom';
+import { stillMotion } from './motion';
 
 /** When the first line shows, and the gap between lines, in ms. */
 const FIRST = 350;
@@ -58,9 +59,11 @@ function steps(run: RunState, node: RunNode, lines: DebriefLine[]): Step[] {
 
 const SOUND: Record<DebriefSound, (s: AudioEngine) => void> = {
   domainBroken: (s) => s.domainBroken(),
+  swallow: (s) => s.swallow(0),
   broodLost: (s) => s.broodLost(),
   broodWounded: (s) => s.broodWounded(),
   broodRescued: (s) => s.broodRescued(),
+  broodVeteran: (s) => s.broodVeteran(),
   biomassGained: (s) => s.biomassGained(),
   checkpointReached: (s) => s.checkpointReached(),
 };
@@ -102,14 +105,14 @@ function reveal(m: HTMLElement, list: Step[], biomass: number, sfx: AudioEngine)
   const total = m.querySelector('.deb-total .total') as HTMLElement;
   const gained = list.find((s) => s.biomass)?.biomass ?? 0;
   const finishers: (() => void)[] = [];
-  const show = (i: number, sound: boolean) => {
+  const show = (i: number, live: boolean, sound = live) => {
     const node = items[i];
     node.classList.add('in');
     const s = list[i];
     if (sound && s.sound) SOUND[s.sound](sfx);
     if (s.biomass) {
       const gain = node.querySelector('.gain') as HTMLElement;
-      if (sound) {
+      if (live) {
         finishers.push(countUp(gain, 0, s.biomass, 700), countUp(total, biomass - s.biomass, biomass, 700));
       } else {
         gain.textContent = String(s.biomass);
@@ -117,8 +120,10 @@ function reveal(m: HTMLElement, list: Step[], biomass: number, sfx: AudioEngine)
       }
     }
   };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    list.forEach((_, i) => show(i, true));
+  if (stillMotion()) {
+    // Everything at once, and only the lead line's sound (#299).
+    const play = revealSounds(list, true);
+    list.forEach((_, i) => show(i, true, play[i] !== undefined));
     finishers.forEach((f) => f());
     return;
   }

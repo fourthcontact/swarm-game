@@ -72,5 +72,10 @@ export function mapSheet(h: SheetHost): MapSheet {
   });
   obs.observe(h.panel);
   obs.observe(h.canvas);
+  // The sheet slides up as it opens (#299), and the slide moves its measured top without a resize: fit once it lands.
+  h.panel.addEventListener('animationend', (e) => {
+    const n = h.chosen();
+    if (e.target === h.panel && n && !h.veil.hidden) fit(n.y);
+  });
   return { pad: () => pad, fit, drop, dispose: () => obs.disconnect() };
 }

@@ -14,7 +14,7 @@ export type DebriefKind = 'warlord' | 'died' | 'wounded' | 'rescued' | 'veteran'
 const RANK: Record<DebriefKind, number> = { warlord: 0, died: 1, wounded: 2, rescued: 3, veteran: 4, biomass: 5, sealed: 6, checkpoint: 7, minor: 8 };
 
 /** A sound the line plays as it shows (an AudioEngine method), if any. */
-export type DebriefSound = 'domainBroken' | 'broodLost' | 'broodWounded' | 'broodRescued' | 'biomassGained' | 'checkpointReached';
+export type DebriefSound = 'domainBroken' | 'swallow' | 'broodLost' | 'broodWounded' | 'broodRescued' | 'broodVeteran' | 'biomassGained' | 'checkpointReached';
 
 export interface DebriefLine {
   kind: DebriefKind;
@@ -37,7 +37,7 @@ const BROOD_KIND: Record<BroodEvent['what'], DebriefKind> = {
   held: 'minor',
   recovered: 'minor',
 };
-const BROOD_SOUND: Partial<Record<DebriefKind, DebriefSound>> = { died: 'broodLost', wounded: 'broodWounded', rescued: 'broodRescued' };
+const BROOD_SOUND: Partial<Record<DebriefKind, DebriefSound>> = { died: 'broodLost', wounded: 'broodWounded', rescued: 'broodRescued', veteran: 'broodVeteran' };
 
 /** True when the run goes on, the battle was lost, and its node is now sealed (a retry note applies). */
 export function sealedHere(run: RunState, node: RunNode, won: boolean, res: TurnResult): boolean {
@@ -49,7 +49,7 @@ export function debriefLines(run: RunState, node: RunNode, won: boolean, res: Tu
   // A checkpoint restore rewinds the run: what happened to the broods no longer stands.
   if (res.checkpoint === 'restored') return [];
   const lines: DebriefLine[] = [];
-  for (const w of res.warlords) lines.push({ kind: 'warlord', warlord: w, sound: w.what === 'broken' ? 'domainBroken' : undefined });
+  for (const w of res.warlords) lines.push({ kind: 'warlord', warlord: w, sound: w.what === 'broken' ? 'domainBroken' : 'swallow' });
   for (const e of res.events) {
     const kind = BROOD_KIND[e.what];
     lines.push({ kind, event: e, sound: BROOD_SOUND[kind] });
@@ -58,6 +58,15 @@ export function debriefLines(run: RunState, node: RunNode, won: boolean, res: Tu
   if (sealedHere(run, node, won, res)) lines.push({ kind: 'sealed' });
   if (res.checkpoint === 'reached') lines.push({ kind: 'checkpoint', sound: 'checkpointReached' });
   return lines.map((l, i) => ({ l, i })).sort((a, b) => RANK[a.l.kind] - RANK[b.l.kind] || a.i - b.i).map((x) => x.l);
+}
+
+/**
+ * The sound each line plays as it shows. With reduced motion every line shows at once (#299),
+ * and all their sounds at once are a smear: only the most important line's sound plays.
+ */
+export function revealSounds(lines: readonly { sound?: DebriefSound }[], still: boolean): (DebriefSound | undefined)[] {
+  const lead = lines.findIndex((l) => l.sound);
+  return lines.map((l, i) => (!still || i === lead ? l.sound : undefined));
 }
 
 /** The debrief's heading and summary. Biomass isn't in the summary: it has its own line. */

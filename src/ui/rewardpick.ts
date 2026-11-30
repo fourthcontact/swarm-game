@@ -15,6 +15,7 @@ import { rerollCost, rerollOffer, skipRecruit, skipReward, strainHomes, takeRecr
 import { KIND_GLYPH, strainText } from './campaign';
 import { RUN_SCREEN } from './cover';
 import { el, esc } from './dom';
+import { stillMotion } from './motion';
 import { effectParts, recruitLoss, rewardWhere, type EffectParts } from './rewardlook';
 
 // ---- shared bits ------------------------------------------------------------
@@ -24,13 +25,12 @@ const TIER_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare' } as c
 /** Each family's mark in a reward card's corner (#109); a strain shows its unit kind. */
 const FAMILY_MARK: Record<Family, string> = { strain: '✦', power: '⚡', perk: '◎', pact: '⛓' };
 
-const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /**
  * Run `f` after `ms` (now with reduced motion), but only if `root` is still on screen: another
  * screen may have replaced the pick in the meantime (#297 review), and `f` would pull it back.
  */
 const later = (root: Element, ms: number, f: () => void): void => {
-  if (still()) f();
+  if (stillMotion()) f();
   else window.setTimeout(() => root.isConnected && f(), ms);
 };
 

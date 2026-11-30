@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleReport, BroodEvent } from '../src/campaign/broods';
-import { debriefLines, debriefTitle } from '../src/campaign/debrief';
+import { debriefLines, debriefTitle, revealSounds } from '../src/campaign/debrief';
 import { moves, newRun, resolveTurn, type RunState, type TurnResult } from '../src/campaign/run';
 
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
@@ -32,6 +32,19 @@ describe('the debrief (#272)', () => {
     const run = newRun('debrief', 0, 'swarm', 0);
     const r = res({ events: [ev('a', 'died'), ev('b', 'held')], biomass: 5, warlords: [{ id: 0, what: 'broken' }] });
     expect(debriefLines(run, run.nodes[moves(run)[0]], true, r).map((l) => l.sound)).toEqual(['domainBroken', 'broodLost', 'biomassGained', undefined]);
+  });
+
+  it('sounds a brood made veteran and a stronghold the Bloom ate (#299)', () => {
+    const run = newRun('debrief', 0, 'swarm', 0);
+    const r = res({ events: [ev('a', 'veteran')], warlords: [{ id: 0, what: 'eaten' }] });
+    expect(debriefLines(run, run.nodes[moves(run)[0]], true, r).map((l) => l.sound)).toEqual(['swallow', 'broodVeteran']);
+  });
+
+  it('with reduced motion, plays only the lead line\'s sound (#299)', () => {
+    const lines = [{}, { sound: 'broodLost' as const }, { sound: 'biomassGained' as const }];
+    expect(revealSounds(lines, false)).toEqual([undefined, 'broodLost', 'biomassGained']);
+    expect(revealSounds(lines, true)).toEqual([undefined, 'broodLost', undefined]);
+    expect(revealSounds([], true)).toEqual([]);
   });
 
   it('shows biomass as its own line: pay for a win, salvage for a loss, none when nothing came in', () => {

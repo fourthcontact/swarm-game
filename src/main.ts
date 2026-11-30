@@ -54,6 +54,7 @@ import type { LobbyView } from './ui/lobby';
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
+import { FADE, Fader } from './ui/fade';
 
 /** the multiplayer code, loaded on first use */
 type Mp = typeof import('./net/mp');
@@ -206,6 +207,8 @@ class App {
   private modal: HTMLElement | null = null;
   /** an opaque modal (the run map #130, the room, the run's screens #270; see ui/cover.ts) hides the menu and the demo: both pause under it */
   private covered = false;
+  /** The campaign's fades between map, battle and debrief (#299): a veil over the whole page. */
+  private fader = new Fader(document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fade-veil' })));
   private endShown = false;
   /** a room's end screen while it's up, for its buttons to follow hosting (#233) */
   private endEl: HTMLElement | null = null;
@@ -460,7 +463,7 @@ class App {
     if (this.game) this.showMenu();
     this.setModal(
       runHub(listRuns(), loadHistory(), randomSeed(), this.sfx, {
-        resume: (run) => this.showRunMap(run),
+        resume: (run) => this.fader.through(() => this.showRunMap(run)),
         start: (seed) => this.startRun(seed),
         remove: (run) => {
           deleteRun(run.id);
@@ -483,7 +486,7 @@ class App {
             const run = newRun(seed, loadPrefs().color, pack, Date.now(), d);
             saveRun(run);
             this.sfx.runStart();
-            this.showRunMap(run);
+            this.fader.through(() => this.showRunMap(run));
           },
           back: () => this.showRunHub(),
         },
@@ -528,11 +531,11 @@ class App {
     }
     // A rescued brood waiting for a place, then a reward waiting to be picked, come first (also when resuming a run).
     if (run.recruit && run.status === 'active') {
-      this.setModal(recruitPick(run, this.sfx, { save: () => saveRun(run), done: () => this.showRunMap(run, intro, tour) }));
+      this.setModal(recruitPick(run, this.sfx, { save: () => saveRun(run), done: () => this.fader.through(() => this.showRunMap(run, this.arriving(intro), tour)) }));
       return;
     }
     if (run.offer && run.status === 'active') {
-      this.setModal(rewardPick(run, this.sfx, { save: () => saveRun(run), done: () => this.showRunMap(run, intro, tour) }));
+      this.setModal(rewardPick(run, this.sfx, { save: () => saveRun(run), done: () => this.fader.through(() => this.showRunMap(run, this.arriving(intro), tour)) }));
       return;
     }
     this.setModal(
@@ -556,8 +559,10 @@ class App {
 
   /** Out of a run: back to the run list, or to the playtests a playtest run came from. */
   private leaveRun(run: RunState): void {
-    if (run.id.startsWith(PLAYTEST)) this.showPlaytests();
-    else this.showRunHub();
+    this.fader.through(() => {
+      if (run.id.startsWith(PLAYTEST)) this.showPlaytests();
+      else this.showRunHub();
+    });
   }
 
   /** Playtests (?playtest): throwaway runs that open on one feature. Nothing is saved. */
@@ -645,7 +650,17 @@ class App {
       this.showRunMap(run, this.runIntro(from, res));
       return;
     }
-    this.fightRunBattle(run, id, fielded);
+    // An ordinary battle gets its sound as it fades in (#299); a warlord's ground has its sting.
+    const enter = () => !warlordOf(run, id) && this.sfx.battleEnter();
+    this.fader.through(() => {
+      try {
+        this.fightRunBattle(run, id, fielded);
+      } catch (err) {
+        // The map's own catch can't see a swap that runs after the fade (#299): never strand the run mid-march.
+        console.error('run move failed', err);
+        this.showRunMap(run);
+      }
+    }, FADE.battle, enter);
   }
 
   /**
@@ -697,12 +712,18 @@ class App {
     return res.checkpoint === 'restored' ? null : { from, fresh: res.fresh };
   }
 
+  /** A turn's map animation, held back until the fade in has finished (#299), so the Bloom's advance is seen. */
+  private arriving(intro: MapIntro | null): MapIntro | null {
+    return intro && { ...intro, delay: this.fader.arrival() / 1000 };
+  }
+
   private runSounds(res: TurnResult): void {
     const s = this.sfx;
     for (const e of res.events) {
       if (e.what === 'died') s.broodLost();
       else if (e.what === 'wounded') s.broodWounded();
       else if (e.what === 'rescued') s.broodRescued();
+      else if (e.what === 'veteran') s.broodVeteran();
     }
     if (res.warlords.some((w) => w.what === 'broken')) s.domainBroken();
     if (res.checkpoint === 'reached') s.checkpointReached();
@@ -736,7 +757,7 @@ class App {
 
   /** A lost run's defeat screen (#271), with the music darkened under it (after setModal, which clears it). */
   private showDefeat(run: RunState, res: TurnResult, left = false): void {
-    this.setModal(defeatScreen(run, res, { start: (seed, d) => this.startRun(seed, d), hub: () => this.leaveRun(run) }, left));
+    this.setModal(defeatScreen(run, res, { start: (seed, d) => this.startRun(seed, d), hub: () => this.leaveRun(run), burst: () => this.sfx.swallow(0) }, left));
     this.sfx.defeat();
     this.sfx.setBloom(1);
   }
@@ -755,12 +776,13 @@ class App {
       this.runSounds(res);
       return this.showDefeat(run, res, left);
     }
-    if (run.status === 'won') this.sfx.victory();
+    // The battle played its victory; the run's end gets its own (#299).
+    if (run.status === 'won') this.sfx.runWon();
     // A restore has no lines to carry its sound.
     if (res.checkpoint === 'restored') this.sfx.checkpointRestart();
     this.setModal(
       runDebrief(run, run.nodes[node], won, res, {
-        next: () => this.showRunMap(run, this.runIntro(from, res)),
+        next: () => this.fader.through(() => this.showRunMap(run, this.arriving(this.runIntro(from, res)))),
         hub: () => this.leaveRun(run),
       }, this.sfx, left),
     );
@@ -1983,8 +2005,13 @@ class App {
           quit: () => {
             if (!this.run) return this.showMenu();
             const report = this.battleReport(false);
-            this.showMenu();
-            this.finishRunBattle(report);
+            const r = this.run;
+            this.fader.through(() => {
+              // A second retreat (Esc, then Retreat again mid-fade) must not close the debrief the first one opened (#299).
+              if (this.run !== r) return;
+              this.showMenu();
+              this.finishRunBattle(report);
+            }, FADE.debrief);
           },
           quitLabel: this.run ? 'Retreat (counts as a loss)' : undefined,
           // Resignation (#291): skirmish only; a campaign battle retreats, a tutorial mission restarts.
@@ -2041,8 +2068,12 @@ class App {
     const won = g.result === 'victory';
     if (this.run) {
       const report = this.battleReport(won);
-      this.showMenu();
-      this.finishRunBattle(report);
+      const r = this.run;
+      this.fader.through(() => {
+        if (this.run !== r) return; // settled already, e.g. by a retreat mid-fade (#299)
+        this.showMenu();
+        this.finishRunBattle(report);
+      }, FADE.debrief);
       return;
     }
     if (g.mission) {

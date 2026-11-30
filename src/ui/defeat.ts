@@ -24,7 +24,7 @@ const BURY = 60;
 export interface DefeatHandlers {
   /** pick a swarm and start a run on `seed`, with `difficulty` chosen */
   start: (seed: string, difficulty: RunDifficulty) => void;
-  /** the Bloom closes over the camp: its sound (#299) */
+  /** the Bloom closes over your swarm: its sound (#299) */
   burst?: () => void;
   hub: () => void;
 }

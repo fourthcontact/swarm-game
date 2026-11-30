@@ -280,7 +280,7 @@ Every new sound is procedural WebAudio in `src/audio/engine.ts`, on the score's 
 | **Rewards and camp** | cards revealed; a pick, with chimes by rarity; reroll; biomass spent; brood healed; brood grown; pact taken (a darker tone) |
 | **Broods** | brood wounded; **brood lost** (a toll); brood rescued (a fanfare); brood made veteran (two rising notes) |
 | **Battles** | warlord trait announced at the start; Bloom swarm arrival (a variant of the wild-swarm cue); **Hold the line**: wave horn, final-10-second ticks, line held; the **Bloom's heart** pulse and its death |
-| **Run results** | run won (its own cadence, after the battle's victory); a warlord's stronghold eaten by the Bloom (a node swallowed); run lost (with the music darkened under the defeat screen, and a node swallowed as the Bloom covers your camp); checkpoint restart |
+| **Run results** | run won (its own cadence, after the battle's victory); a warlord's stronghold eaten by the Bloom (a node swallowed); run lost (with the music darkened under the defeat screen, and a node swallowed as the Bloom covers your swarm); checkpoint restart |
 | **Hub** | resume, new run, delete (with a weightier confirm) |
 
 - **Run-map music:** a calmer variant of the score that darkens as the Bloom gets closer. It uses the music themes from #57 if they exist by then.

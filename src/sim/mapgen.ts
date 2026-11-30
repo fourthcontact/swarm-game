@@ -2,6 +2,7 @@ import { fortify, type FortressInfo } from './fortify';
 import { KEYS, NEST_RADIUS, NestType, TERRAIN } from './constants';
 import { PI, TAU, datan2, dcos, dsin, fbm, ridged } from './mathx';
 import { Rng } from './rng';
+import { UnionFind, floodMask, pushSectorCopies, weightedIndex } from './util';
 import { T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
 
 export type MapSize = 'small' | 'medium' | 'large';
@@ -197,14 +198,7 @@ export interface MapSpec {
 export const DEFAULT_TYPE_WEIGHTS: readonly number[] = [20, 22, 22, 18, 14];
 
 function pickType(rng: Rng, weights: readonly number[]): number {
-  let total = 0;
-  for (const wt of weights) total += wt;
-  let r = rng.next() * total;
-  for (let t = 0; t < weights.length; t++) {
-    r -= weights[t];
-    if (r < 0) return t;
-  }
-  return NestType.Hive;
+  return weightedIndex(rng, weights, NestType.Hive);
 }
 
 export function terrainParams(t: MapParams['terrain']): TerrainParams {
@@ -337,25 +331,11 @@ function pickForm(rng: Rng, cp: CaveParams | null, tp: TerrainParams): MapForm {
             ['spiral', 2],
             ['islands', tp.rifts > 0 ? 2 : 0],
           ];
-  let total = 0;
-  for (const [, o] of odds) total += o;
-  let r = rng.next() * total;
-  for (const [f, o] of odds) {
-    r -= o;
-    if (r < 0) return f;
-  }
-  return odds[0][0];
+  return odds[weightedIndex(rng, odds.map(([, o]) => o), 0)][0];
 }
 
 function pickLayout(rng: Rng): MapLayout {
-  let total = 0;
-  for (const o of LAYOUT_ODDS) total += o;
-  let r = rng.next() * total;
-  for (let i = 0; i < MAP_LAYOUTS.length; i++) {
-    r -= LAYOUT_ODDS[i];
-    if (r < 0) return MAP_LAYOUTS[i];
-  }
-  return 'classic';
+  return MAP_LAYOUTS[weightedIndex(rng, LAYOUT_ODDS, 0)];
 }
 
 /**
@@ -862,11 +842,7 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   /** Copy a sector-local feature into every sector. */
   const rotate = (pc: PolarCapsule): Capsule[] => {
     const out: Capsule[] = [];
-    for (let k = 0; k < P; k++) {
-      const [x1, y1] = pos(pc.r1, base + pc.a1 + k * sector);
-      const [x2, y2] = pos(pc.r2, base + pc.a2 + k * sector);
-      out.push({ x1, y1, x2, y2, r: pc.rad });
-    }
+    pushSectorCopies(f, pc.r1, pc.a1, pc.r2, pc.a2, pc.rad, out);
     return out;
   };
   /** A px capsule in sector 0 (or just over its border), in polar terms for `rotate`. */
@@ -1514,13 +1490,7 @@ function generateCaves(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlac
   // Polar units are fractions of the map ellipse; this converts px to them (roughly).
   const unit = Math.min(w * 0.44, h * 0.42);
   const carves: Capsule[] = [];
-  const rotate = (r1: number, a1: number, r2: number, a2: number, rad: number) => {
-    for (let k = 0; k < P; k++) {
-      const [x1, y1] = pos(r1, base + a1 + k * sector);
-      const [x2, y2] = pos(r2, base + a2 + k * sector);
-      carves.push({ x1, y1, x2, y2, r: rad });
-    }
-  };
+  const rotate = (r1: number, a1: number, r2: number, a2: number, rad: number) => pushSectorCopies(f, r1, a1, r2, a2, rad, carves);
 
   // Sector 0's chambers. The center nest (r = 0) is shared by every sector.
   type Node = { r: number; a: number; R: number };
@@ -1580,8 +1550,7 @@ function generateCaves(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlac
   // the one nearest all the others, tunnels to every other). Ring is a tree
   // with many loops. The center joins the sectors.
   const topology = cp.topology ?? 'tree';
-  const parent = nodes.map((_, i) => i);
-  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const sets = new UnionFind(nodes.length);
   const degree = nodes.map(() => 0);
   const chosen: Edge[] = [];
   const inner = edges.filter((e) => !e.cross);
@@ -1597,9 +1566,7 @@ function generateCaves(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlac
     for (const e of inner) if (e.i === hub || e.j === hub) chosen.push(e);
   } else {
     for (const e of inner) {
-      const a = find(e.i), b = find(e.j);
-      if (a === b || (topology === 'chain' && (degree[e.i] >= 2 || degree[e.j] >= 2))) continue;
-      parent[a] = b;
+      if ((topology === 'chain' && (degree[e.i] >= 2 || degree[e.j] >= 2)) || !sets.union(e.i, e.j)) continue;
       degree[e.i]++;
       degree[e.j]++;
       chosen.push(e);
@@ -1607,9 +1574,7 @@ function generateCaves(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlac
     // A chain can strand a chamber whose neighbors are full: join it anyway.
     if (topology === 'chain') {
       for (const e of inner) {
-        const a = find(e.i), b = find(e.j);
-        if (a === b) continue;
-        parent[a] = b;
+        if (!sets.union(e.i, e.j)) continue;
         chosen.push(e);
       }
     }
@@ -1758,12 +1723,10 @@ function seaOfRift(spec: TerrainSpec, f: Frame, scale: number): void {
     }
   }
   edges.sort((a, b) => a.d - b.d);
-  const root = isl.map((_, k) => k);
-  const find = (k: number): number => (root[k] === k ? k : (root[k] = find(root[k])));
+  const sets = new UnionFind(isl.length);
   const chosen: typeof edges = [];
   for (const e of edges) {
-    if (e.cross || find(e.i) === find(e.j)) continue;
-    root[find(e.i)] = find(e.j);
+    if (e.cross || !sets.union(e.i, e.j)) continue;
     chosen.push(e);
   }
   const cross = edges.find((e) => e.cross);
@@ -1919,31 +1882,13 @@ const FIELD_CELL = 22;
 /** The open cells 4-connected to any of `seeds` (cell indices), wrapping round the angle. */
 function floodOpen(g: FieldGrid, seeds: number[]): Uint8Array {
   const { rows, cols, rock } = g;
-  const seen = new Uint8Array(rock.length);
-  const stack: number[] = [];
-  for (const k of seeds) {
-    if (rock[k] || seen[k]) continue;
-    seen[k] = 1;
-    stack.push(k);
-  }
-  while (stack.length) {
-    const k = stack.pop()!;
-    const i = Math.floor(k / cols), j = k % cols;
-    for (const [ii, jj] of [[i + 1, j], [i - 1, j], [i, (j + 1) % cols], [i, (j + cols - 1) % cols]]) {
-      if (ii < 0 || ii >= rows) continue;
-      const n = ii * cols + jj;
-      if (rock[n] || seen[n]) continue;
-      seen[n] = 1;
-      stack.push(n);
-    }
-  }
-  return seen;
+  const open = (k: number) => !rock[k];
+  return floodMask(cols, rows, seeds.filter(open), open, true);
 }
 
 /** Runs of up to 3 picked cells along each ring, as capsules (radius `rad`, in cells) in every sector. */
 function fieldCaps(g: FieldGrid, f: Frame, pick: (k: number) => boolean, rad = 0.78, cell = FIELD_CELL): Capsule[] {
   const { rows, cols, rAt, aAt } = g;
-  const { P, pos, base, sector } = f;
   const out: Capsule[] = [];
   for (let i = 0; i < rows; i++) {
     const r = rAt(i);
@@ -1954,11 +1899,7 @@ function fieldCaps(g: FieldGrid, f: Frame, pick: (k: number) => boolean, rad = 0
       }
       let e = j;
       while (e + 1 < cols && e - j < 2 && pick(i * cols + e + 1)) e++;
-      for (let k = 0; k < P; k++) {
-        const [x1, y1] = pos(r, base + aAt(j) + k * sector);
-        const [x2, y2] = pos(r, base + aAt(e) + k * sector);
-        out.push({ x1, y1, x2, y2, r: rad * cell });
-      }
+      pushSectorCopies(f, r, aAt(j), r, aAt(e), rad * cell, out);
       j = e + 1;
     }
   }

@@ -74,6 +74,7 @@ import { FACTION_HEX } from '../content/factions';
 import { DIFFICULTY_NAMES } from '../sim/ai/bot';
 import { isMobile } from './mobile';
 import { RUN_SCREEN } from './cover';
+import { stillMotion } from './motion';
 import { startDifficulty } from '../campaign/defeat';
 
 
@@ -968,6 +969,8 @@ export interface MapIntro {
   from: number;
   /** nodes it swallowed this turn */
   fresh: number[];
+  /** seconds to wait before playing it: the screen is still fading in (#299) */
+  delay?: number;
 }
 
 export function runMap(
@@ -1046,7 +1049,8 @@ export function runMap(
     moving = true;
     close();
     sfx.march();
-    const wait = fx.swarm.go(run.nodes[run.at], n, (performance.now() - t0) / 1000);
+    // Reduced motion (#299): no dots streaming along the link, the move comes at once.
+    const wait = still ? 0 : fx.swarm.go(run.nodes[run.at], n, (performance.now() - t0) / 1000);
     setTimeout(() => {
       try {
         h.go(n.id, fielded);
@@ -1059,6 +1063,7 @@ export function runMap(
     }, wait * 1000);
   };
   const t0 = performance.now();
+  const still = stillMotion();
   let swallowSounded = false;
 
   const sheet = mapSheet({
@@ -1376,7 +1381,7 @@ export function runMap(
 
   // The Bloom's advance plays when the map opens after a turn.
   const ANIM = 1.4;
-  if (intro && intro.from !== run.bloom.time) sfx.bloomAdvance();
+  let advanceSounded = !intro || intro.from === run.bloom.time;
   const frame = () => {
     if (!m.isConnected) {
       if (performance.now() - t0 > 3000) return sheet.dispose(); // never attached, or gone
@@ -1384,10 +1389,16 @@ export function runMap(
       return;
     }
     const time = (performance.now() - t0) / 1000;
-    const k = intro ? Math.min(1, time / ANIM) : 1;
+    // The turn's animation starts once the screen has faded in (#299); with reduced motion it shows its end.
+    const it = still ? Infinity : time - (intro?.delay ?? 0);
+    const k = intro ? Math.max(0, Math.min(1, it / ANIM)) : 1;
     const ease = k * k * (3 - 2 * k);
     const bloomT = intro ? intro.from + (run.bloom.time - intro.from) * ease : run.bloom.time;
-    const freshT = intro ? Math.max(0, Math.min(1, (time - ANIM * 0.5) / ANIM)) : 1;
+    const freshT = intro ? Math.max(0, Math.min(1, (it - ANIM * 0.5) / ANIM)) : 1;
+    if (!advanceSounded && it >= 0) {
+      advanceSounded = true;
+      sfx.bloomAdvance();
+    }
     if (!swallowSounded && freshT > 0 && fresh.size) {
       swallowSounded = true;
       [...fresh].forEach((_, i) => sfx.swallow(i));
@@ -1396,12 +1407,12 @@ export function runMap(
       cam = homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr());
     }
     // After a battle, the reminder waits for the Bloom's advance to finish playing.
-    if (tour && cam && time >= (intro ? ANIM * 1.5 : 0)) {
+    if (tour && cam && it >= (intro ? ANIM * 1.5 : 0)) {
       startTour(tour);
       tour = null;
     }
     if (fly && cam) {
-      const t = Math.min(1, (performance.now() - fly.t0) / FLY);
+      const t = still ? 1 : Math.min(1, (performance.now() - fly.t0) / FLY);
       const e = t * t * (3 - 2 * t);
       // Zoom moves in log space, so zooming in and out feel alike.
       cam.cx = fly.from.cx + (fly.to.cx - fly.from.cx) * e;
@@ -1411,7 +1422,7 @@ export function runMap(
     }
     fx.tick(time);
     // A burst of spores as each swallowed node goes under.
-    if (!fx.burstDone && freshT >= 1 && fresh.size) {
+    if (!fx.burstDone && freshT >= 1 && fresh.size && !still) {
       fx.burstDone = true;
       for (const id of fresh) fx.spores.burst(run.nodes[id].x, run.nodes[id].y, 36);
     }

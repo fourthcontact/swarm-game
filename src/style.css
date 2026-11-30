@@ -1813,3 +1813,20 @@ body.land .end .row { grid-column: 1 / -1; }
 .saved-match { margin-top: 6px; flex-wrap: nowrap; }
 .saved-match .grow { flex: 1; min-width: 0; font-size: 13px; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card.campaign .quick .hint { margin: 2px 0 0; font-size: 13px; color: var(--muted); min-height: 2.6em; }
+
+/* ---- campaign transitions (#299) ------------------------------------------- */
+
+/* The veil the campaign fades through between map, battle and debrief (ui/fade.ts sets opacity and taps). */
+.fade-veil { position: fixed; inset: 0; z-index: 100; background: #04050c; opacity: 0; visibility: hidden; pointer-events: none; }
+/* The node card and the camp come in instead of cutting in: a card rises, a phone's sheet slides up. */
+.node-veil:not([hidden]) { animation: veil-in 0.18s ease-out; }
+.node-veil:not([hidden]) > .node-card { animation: card-in 0.22s ease-out; }
+body.mobile:not(.land) .node-veil:not([hidden]) > .node-card { animation: sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.camp { animation: veil-in 0.18s ease-out; }
+.camp > .card { animation: card-in 0.22s ease-out; }
+@keyframes veil-in { from { opacity: 0; } }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .node-veil:not([hidden]), .node-veil:not([hidden]) > .node-card, .camp, .camp > .card { animation: none !important; }
+}

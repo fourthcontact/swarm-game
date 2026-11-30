@@ -12,10 +12,10 @@ import { rivalStrip } from './battlepeek';
 import { KIND_GLYPH, broods, lordItem } from './campaign';
 import { EVENT_TEXT } from '../campaign/text';
 import { retryNote } from './costs';
-import { countUp } from './countUp';
+import { countUp } from './common/countUp';
 import { RUN_SCREEN } from './cover';
-import { el, esc } from './dom';
-import { stillMotion } from './motion';
+import { el, esc } from './common/dom';
+import { stillMotion } from './common/motion';
 
 /** When the first line shows, and the gap between lines, in ms. */
 const FIRST = 350;

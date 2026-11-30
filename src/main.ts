@@ -38,8 +38,8 @@ import { runHowTo } from './ui/runtour';
 import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from './campaign/tour';
 import { DemoOverlay } from './ui/demo';
 import { Hud } from './ui/hud';
-import { ScreenAwake } from './ui/wakeLock';
-import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/mobile';
+import { ScreenAwake } from './ui/common/wakeLock';
+import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, resignText, RESIGN_LABEL } from './ui/resign';
 import { endNetSpec, leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
 import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, missionBriefing, missionDebrief, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, tutorialMenu, type SuggestedMatch } from './ui/screens';
@@ -49,13 +49,15 @@ import type { DesyncReport } from './net/desync';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from './net/lobby';
 import type { NetMatch } from './net/match';
 import type { Router, Transport } from './net/transport';
-import { DELAY_BAD_MS, DELAY_WARN_MS, formatTime } from './ui/hud';
+import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
+import { formatTime } from './ui/common/format';
+import { esc } from './ui/common/dom';
 import type { LobbyView } from './ui/lobby';
 import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSeatToken } from './net/roomStorage';
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
-import { FADE, Fader } from './ui/fade';
+import { FADE, Fader } from './ui/common/fade';
 
 /** the multiplayer code, loaded on first use */
 type Mp = typeof import('./net/mp');
@@ -1684,7 +1686,6 @@ class App {
     const lat = this.match?.session.lat ?? [];
     if (!lat.length) return '<p class="hint">Measuring…</p>';
     const me = this.game?.human;
-    const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     // the host, and who runs the match when that's someone else (#190): round trips are to them
     const owner = this.match?.ownerSeat ?? -1;
     const runs = this.match?.leaderSeat ?? -1;

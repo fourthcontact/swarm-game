@@ -277,6 +277,7 @@ src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSe
 src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to a distance texture; particles; camera
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)
+  common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
 src/audio/    procedural WebAudio sound effects
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)

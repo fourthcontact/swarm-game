@@ -7,7 +7,7 @@ import { REWARD, STRAIN_SLOTS } from '../campaign/rewards';
 import { heal, maxFielded, type RunNode, type RunState } from '../campaign/run';
 import { onRival, rivalStrip, showRival } from './battlepeek';
 import { KIND_GLYPH } from './campaign';
-import { esc } from './dom';
+import { esc } from './common/dom';
 import { armyMeter, fieldRules, fightLabel, healHere, retryLine, tile, togglePick } from './fielding';
 
 /**

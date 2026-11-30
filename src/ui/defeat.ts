@@ -11,8 +11,8 @@ import { KIND_GLYPH, drawMap, lordText } from './campaign';
 import { homeCam, type Cam } from './mapcam';
 import { EVENT_TEXT } from '../campaign/text';
 import { MapFx, bloomGapView } from './runmapfx';
-import { el, esc } from './dom';
-import { stillMotion } from './motion';
+import { el, esc } from './common/dom';
+import { stillMotion } from './common/motion';
 
 /** The animation's beats, in seconds: a held breath, the Bloom rolling in, the swarm going out. */
 const HOLD = 0.6;

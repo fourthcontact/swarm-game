@@ -12,9 +12,9 @@ import { TRAITS } from '../campaign/warlords';
 import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
 import { DIFFICULTY_NAMES, type Personality } from '../sim/ai/bot';
 import { battleMapCanvas, battleMarks, cardMap, homeOf } from './runmapfx';
-import { esc } from './dom';
+import { esc } from './common/dom';
+import { PERSONALITY_LABEL } from './common/labels';
 
-export const TEMPER_LABEL: Record<Personality, string> = { rusher: 'Rusher', turtler: 'Turtler', expander: 'Expander', opportunist: 'Opportunist' };
 export const TEMPER_HINT: Record<Personality, string> = {
   rusher: 'attacks early and often',
   turtler: 'digs in and defends',
@@ -28,8 +28,8 @@ export const rivalName = (r: Rival): string => (r.warlord ? `♛ ${esc(r.warlord
 /** Rival portraits (#72) as slots for `mountCreatures`; `names` adds each one's name and temper; `tap`: each opens its card (#249). */
 export function rivalStrip(list: Rival[], names: boolean, cls = '', tap = false): string {
   const one = (r: Rival, i: number) =>
-    `<span class="rival"${tap ? ` role="button" tabindex="0" data-rival="${i}"` : ''} style="--c:${FACTION_HEX[r.faction]}" title="${r.creature.name}: ${TEMPER_LABEL[r.personality]}, ${TEMPER_HINT[r.personality]}">
-      <span class="portrait" data-creature="${i}"></span>${names ? `<span class="who"><b>${rivalName(r)}</b><small>${r.warlord ? TRAITS[r.warlord.trait].name : TEMPER_LABEL[r.personality]}</small></span>` : ''}
+    `<span class="rival"${tap ? ` role="button" tabindex="0" data-rival="${i}"` : ''} style="--c:${FACTION_HEX[r.faction]}" title="${r.creature.name}: ${PERSONALITY_LABEL[r.personality]}, ${TEMPER_HINT[r.personality]}">
+      <span class="portrait" data-creature="${i}"></span>${names ? `<span class="who"><b>${rivalName(r)}</b><small>${r.warlord ? TRAITS[r.warlord.trait].name : PERSONALITY_LABEL[r.personality]}</small></span>` : ''}
     </span>`;
   return `<div class="rival-strip ${cls}">${list.map(one).join('')}</div>`;
 }
@@ -53,7 +53,7 @@ const head = (title: string) => `<button class="icon close" data-a="close" aria-
 export function showRival(panel: HTMLElement, run: RunState, n: RunNode, foes: Rival[], i: number, h: { back: () => void; close: () => void }): void {
   const r = foes[i];
   const slot = nodeSetup(run, n.id).players.filter((p) => p.bot)[i];
-  const rows: string[] = [`<dt>Temper</dt><dd>${TEMPER_LABEL[r.personality]}: ${TEMPER_HINT[r.personality]}</dd>`];
+  const rows: string[] = [`<dt>Temper</dt><dd>${PERSONALITY_LABEL[r.personality]}: ${TEMPER_HINT[r.personality]}</dd>`];
   if (slot?.bot) rows.push(`<dt>Strength</dt><dd>${DIFFICULTY_NAMES[slot.bot.difficulty]}</dd>`);
   if (slot?.prod !== undefined && Math.abs(slot.prod - 1) > 0.005) rows.push(`<dt>Production</dt><dd>×${slot.prod.toFixed(2)}${slot.prod > 1 ? ': spawns faster than you' : ': spawns slower than you'}</dd>`);
   if (r.warlord) {

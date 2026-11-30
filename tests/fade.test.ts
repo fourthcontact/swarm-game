@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FADE, Fader, type Veil } from '../src/ui/fade';
+import { FADE, Fader, type Veil } from '../src/ui/common/fade';
 
 const veil = (): Veil => ({ style: { opacity: '', transition: '', pointerEvents: '', visibility: '' } });
 

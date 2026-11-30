@@ -6,6 +6,7 @@
 import { KIND_NAME, type BroodEvent } from './broods';
 import { FORT_TEXT, KIND_TEXT } from './kinds';
 import type { RunNode } from './run';
+import { formatSecs } from '../ui/common/format';
 
 export const HUB_INTRO = "Cross a living map to the Bloom's heart. The Bloom swallows territory behind you, so keep moving.";
 export const SEED_HINT = 'Leave the seed blank for a random run, or type one to replay a map.';
@@ -28,7 +29,7 @@ export const HOLD_ENEMIES = "The Bloom: its field nests make its waves bigger";
 export const walledText = (style: string): string => `Walled (${style})`;
 
 export const siegeText = (seconds: number, every: number, size: number): string =>
-  `Hold ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} · a wave every ${every}s, from ${size} strong`;
+  `Hold ${formatSecs(seconds)} · a wave every ${every}s, from ${size} strong`;
 
 export const keyNestsText = (keys: number, sealSecs: number, guards: number): string =>
   `${keys}, ringed in gold · sealed for ${sealSecs === 60 ? 'the first minute' : `${sealSecs}s`} · ${guards}% more guards`;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BEAT_MS, type NetMatch } from '../src/net/match';
-import { ScreenAwake, type WakeLockApi } from '../src/ui/wakeLock';
+import { ScreenAwake, type WakeLockApi } from '../src/ui/common/wakeLock';
 import { FRAME, play } from './rig';
 
 /**

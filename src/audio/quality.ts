@@ -5,7 +5,7 @@
  * sounds at once. Chosen in Settings; Auto picks Low on phones.
  */
 
-import { isMobile } from '../ui/mobile';
+import { isMobile } from '../ui/common/mobile';
 
 export type AudioQuality = 'auto' | 'high' | 'low';
 export const AUDIO_QUALITIES: AudioQuality[] = ['auto', 'high', 'low'];

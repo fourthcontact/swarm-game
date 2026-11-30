@@ -9,7 +9,7 @@ import { BOON_RGB, DROP_RGB as DROP_MARK, FERAL, KEY_RGB, drawWorld } from '../r
 import { BLOOM_GLOW, BLOOM_RGB, bloomNestMask, growthTarget, type BloomView } from '../render/bloom';
 import { isAlly, possessive, teamName, verb } from '../ui/teams';
 import type { AudioEngine } from '../audio/engine';
-import { DAMAGE_VS, KEYS, dominationStatus, keyScoring, keyTeam, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../sim/index';
+import { DAMAGE_VS, dominationStatus, keyScoring, keyTeam, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../sim/index';
 import { barrageLaunch, feedNeed, hasPower, novaRadius, powerBoost, siphonWait, surgeCost } from '../sim/commands';
 import { inArmy, type Nest, type World } from '../sim/world';
 import { placingOf, type Placing } from './standing';
@@ -30,7 +30,7 @@ export interface Services {
   toast(msg: string, color?: string): void;
 }
 
-export type MatchResult = 'victory' | 'defeat';
+type MatchResult = 'victory' | 'defeat';
 
 /** Seconds the game holds when a tutorial instruction changes (missions with readPause). */
 const READ_PAUSE = 10;

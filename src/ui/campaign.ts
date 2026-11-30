@@ -39,10 +39,8 @@ import { renderScale } from '../render/resolution';
 import {
   MAP_H,
   MAP_W,
-  frontShape,
   grow,
   heal,
-  moves,
   canStep,
   stranded,
   wayOn,
@@ -61,27 +59,24 @@ import {
   type TurnResult,
 } from '../campaign/run';
 import { REWARD, STRAIN_SLOTS, rewardText } from '../campaign/rewards';
-import { COST, KIND_NAME, KIND_NEST, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type PackId, type Unlock } from '../campaign/broods';
+import { COST, KIND_NAME, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type PackId, type Unlock } from '../campaign/broods';
 import { KEYS, Kind, NestType, TICK_HZ } from '../sim/constants';
 import type { PastRun } from '../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
 import { mountTour, runHowTo, type Tour } from './runtour';
 import { onRival, rivalStrip, showBigMap, showRival } from './battlepeek';
-import { el, esc } from './dom';
-import { countUp } from './countUp';
+import { el, esc } from './common/dom';
+import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from './common/labels';
+import { countUp } from './common/countUp';
 import { mapSheet } from './mapsheet';
 import { VIEW_SPAN, camView, homeCam, homePoint, spanZoom, type Cam, type View } from './mapcam';
 import { FACTION_HEX } from '../content/factions';
 import { DIFFICULTY_NAMES } from '../sim/ai/bot';
-import { isMobile } from './mobile';
-import { RUN_SCREEN } from './cover';
-import { stillMotion } from './motion';
+import { isMobile } from './common/mobile';
+import { stillMotion } from './common/motion';
 import { startDifficulty } from '../campaign/defeat';
 
 
-const SIZE_LABEL = { small: 'Small', medium: 'Medium', large: 'Large' } as const;
-const CAVE_LABEL = { off: 'Open', belt: 'Cave belt', full: 'Caves' } as const;
-const TERRAIN_LABEL = { none: 'No terrain', light: 'Light terrain', standard: 'Terrain', heavy: 'Heavy terrain' } as const;
 
 /** A shape per unit kind, matching the in-battle silhouettes as closely as text allows. */
 export const KIND_GLYPH: Record<number, string> = { [Kind.Dot]: '●', [Kind.Tank]: '■', [Kind.Lancer]: '▲', [Kind.Swift]: '◆' };
@@ -294,7 +289,7 @@ export function drawMap(
 
   const me = FACTION_HEX[run.color];
   const ctx = nodeCtx(run, opts);
-  const { open, reach, sealed, swallowed: isSwallowed } = ctx;
+  const { open, reach, swallowed: isSwallowed } = ctx;
 
   // Warlord domains (#66): a soft wash in the warlord's colour over its nodes
   // and the links between them; grey once broken. An eaten domain has none (#287):
@@ -570,7 +565,7 @@ function sizeBar(b: Brood): string {
 }
 
 /** ✚n wounded broods, lit when you can afford to heal one (#296). Empty when none are wounded. */
-export function woundBadge(run: RunState): string {
+function woundBadge(run: RunState): string {
   const n = woundedCount(run);
   if (!n) return '';
   const can = healable(run) > 0;

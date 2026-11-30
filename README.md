@@ -291,6 +291,7 @@ src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to 
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)
   common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
+  campaign/     campaign screens: index.ts (hub, run map, camp, starter pick), text.ts (unit glyphs, brood chips, warlord fates)
 src/audio/    procedural WebAudio sound effects
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)

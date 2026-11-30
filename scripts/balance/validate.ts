@@ -41,7 +41,7 @@ await pool.close();
 console.log(`${pool.summary()}\n`);
 
 const table = pool.cache.read<ImpactTable>(IMPACT_FILE);
-if (!table) console.log('no reward-impact table for this code (npx vite-node scripts/reward-probe.ts): rewards count as the panel average');
+if (!table) console.log('no reward-impact table for this code (npx vite-node scripts/balance/reward-probe.ts): rewards count as the panel average');
 const fight = surrogateFight(panel, Object.fromEntries((table?.items ?? []).map((i) => [i.id, i.logit])));
 const pct = (x: number) => `${(100 * x).toFixed(0)}%`.padStart(4);
 const med = (xs: number[]) => xs[xs.length >> 1] ?? NaN;

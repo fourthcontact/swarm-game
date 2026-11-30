@@ -44,7 +44,7 @@ Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#roo
 - **The host runs the match** (the Sequencer) for everyone, and only the host can pause it. The host's pause menu has a Hosting group: Restart match, End match (back to lobby: everyone back to the room, to change settings or let someone in), and Leave room (stop hosting). If the host leaves (or closes the tab), hosting passes to the next player and the match goes on; if the host just vanishes, the players notice within a couple of seconds and elect a new one (desktop before phone, then seat order). The room moves with it, so the new host can end the match and start the next.
 - **Drops and rejoins:** a player whose page is hidden or whose connection drops is shown as away, and after the room's timeout (30 s, 1 min or 2 min, a lobby setting) an Easy bot plays their colour. Back on the same tab, even after a reload, they rejoin from a snapshot of the match and get their colour back. The seat token that proves it lives in that tab's sessionStorage and only the host sees it.
 - **Defeated players watch** the rest of the match; everyone gets the end screen together. There the host brings everyone back to the lobby, and guests wait for that. Leave room (end screen, pause menu, or the banner while watching) goes back to the main menu, and asks first.
-- **Desyncs** stop the match for everyone at the first hash mismatch. The host compares everyone's world at that tick and shows the first field that differs; anyone can download a report, and the host can resync everyone to the majority's world or play on. `npx vite-node scripts/desync.ts <report.json>` replays the host's report and says whose world left the true course, when, and where.
+- **Desyncs** stop the match for everyone at the first hash mismatch. The host compares everyone's world at that tick and shows the first field that differs; anyone can download a report, and the host can resync everyone to the majority's world or play on. `npx vite-node scripts/net/desync.ts <report.json>` replays the host's report and says whose world left the true course, when, and where.
 - The room link must open the same build: a player on another version is asked to refresh.
 - **Hide my IP** (Settings, or the Multiplayer card): connect only through the relay, so other players never see your address.
 
@@ -104,9 +104,17 @@ If you need a new dependency on the plane, there's no way to get it: note it and
 ## Tools: headless bot matches and probes
 The sim runs in Node, so balance questions are answered by running many bot-vs-bot games. Each script's header comment documents its arguments.
 
+`scripts/` is grouped by job (#327):
+- `probes/`: bot matches for balance and bot questions, the human proxy and `bench.ts`.
+- `balance/`: the campaign balance harness and its probes.
+- `maps/`: map generation stats and SVG sheets.
+- `replay/`: tools for recorded games.
+- `net/`: networked-match sims and desync tools.
+- The root keeps `env.ts` (shared options), `hashtrace.ts` and the golden dumps (`goldens.ts`, `mapdump.ts`, `rundump.ts`).
+
 **Shared options** (from `scripts/env.ts`):
 - **Map:** every probe takes `TERRAIN=none|light|standard|heavy`, `CAVES=off|belt|full`, `LAYOUT=classic|open|core|clusters|lanes` and `EVENTS=off|calm|normal|wild`. The defaults are `none`, `off`, picked by seed, and `off`.
-  - Example: `CAVES=full npx vite-node scripts/personality-probe.ts 4 medium 40 2`.
+  - Example: `CAVES=full npx vite-node scripts/probes/personality-probe.ts 4 medium 40 2`.
 - **Tuning overrides** (JSON):
   - `BOT='{"level":2,"surgeAt":6}'` changes one difficulty's knobs.
   - `PERS='{"turtler":{"reserve":0.2}}'` changes a personality's knobs.
@@ -117,33 +125,33 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
 
 **Balance and bots:**
 ```bash
-npx vite-node scripts/balance.ts 4 medium 10            # players, size, games: length, lead changes, stragglers
-npx vite-node scripts/personality-probe.ts 4 medium 120 # win rate per bot personality (last arg: difficulty)
-npx vite-node scripts/choke-probe.ts 400 2 2            # A/B: chokepoint play on vs off (games, difficulty, players)
-npx vite-node scripts/duel-probe.ts 12 2                # 1v1: each personality vs the human proxy (scripts/proxy.ts)
-npx vite-node scripts/dogpile-probe.ts 16 2             # FFA: share of bot attacks aimed at the proxy over time
-npx vite-node scripts/ffa-probe.ts                      # who attacks whom, knockout timing
-npx vite-node scripts/key-probe.ts 2,3,4 medium 20      # Domination: how matches end, winner behind on key nests
-npx vite-node scripts/collapse-probe.ts                 # how the first-out player loses
-npx vite-node scripts/kill-matrix.ts                    # winner vs loser kill shares
-npx vite-node scripts/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader
-npx vite-node scripts/supply-probe.ts 20                # army size vs nests held per minute
-npx vite-node scripts/hoard-probe.ts 20                 # idle hoarder vs bots under supply cap variants
-npx vite-node scripts/takeoff-probe.ts 24               # runaway leaders: top/2nd army ratio, comebacks
-npx vite-node scripts/power-value-probe.ts              # what each power is worth in a fight
-npx vite-node scripts/power-usage-probe.ts              # how often bots cast each power
-EVENTS=normal npx vite-node scripts/event-probe.ts 4 medium 20   # events per game, who profits
-npx vite-node scripts/trace.ts 5 large 1005             # 30 s timeline of one match
+npx vite-node scripts/probes/balance.ts 4 medium 10             # players, size, games: length, lead changes, stragglers
+npx vite-node scripts/probes/personality-probe.ts 4 medium 120  # win rate per bot personality (last arg: difficulty)
+npx vite-node scripts/probes/choke-probe.ts 400 2 2             # A/B: chokepoint play on vs off (games, difficulty, players)
+npx vite-node scripts/probes/duel-probe.ts 12 2                 # 1v1: each personality vs the human proxy (scripts/probes/proxy.ts)
+npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
+npx vite-node scripts/probes/ffa-probe.ts                       # who attacks whom, knockout timing
+npx vite-node scripts/probes/key-probe.ts 2,3,4 medium 20       # Domination: how matches end, winner behind on key nests
+npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses
+npx vite-node scripts/probes/kill-matrix.ts                     # winner vs loser kill shares
+npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader
+npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs nests held per minute
+npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
+npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks
+npx vite-node scripts/probes/power-value-probe.ts               # what each power is worth in a fight
+npx vite-node scripts/probes/power-usage-probe.ts               # how often bots cast each power
+EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
+npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
 ```
 
 **Campaign balance (#68):**
 ```bash
-npx vite-node scripts/run-probe.ts 24 1                 # whole runs: win %, run minutes, losses by depth, warlords, rewards
-IDS=spikes,echo N=8 npx vite-node scripts/reward-probe.ts   # win-rate change per reward, suggested tiers
-npx vite-node scripts/balance/early-check.ts            # is the early-decision rule safe to use on this code?
-npx vite-node scripts/surrogate-probe.ts 1000           # 1000 surrogate runs per difficulty × skill, in seconds
-npx vite-node scripts/balance/validate.ts               # surrogate vs 36 full runs per difficulty
-npx vite-node scripts/army-probe.ts base,vet 40         # army size vs win rate per node kind, with supply and ward stats (#274); variants for #276 (SLOW)
+npx vite-node scripts/balance/run-probe.ts 24 1          # whole runs: win %, run minutes, losses by depth, warlords, rewards
+IDS=spikes,echo N=8 npx vite-node scripts/balance/reward-probe.ts   # win-rate change per reward, suggested tiers
+npx vite-node scripts/balance/early-check.ts             # is the early-decision rule safe to use on this code?
+npx vite-node scripts/balance/surrogate-probe.ts 1000    # 1000 surrogate runs per difficulty × skill, in seconds
+npx vite-node scripts/balance/validate.ts                # surrogate vs 36 full runs per difficulty
+npx vite-node scripts/balance/army-probe.ts base,vet 40  # army size vs win rate per node kind, with supply and ward stats (#274); variants for #276 (SLOW)
 ```
 - **The run surrogate** (`scripts/balance/model.ts`) uses the real run logic and policies, but draws each battle's outcome from a model fitted to a fixed battle panel.
   - The panel crosses node kind, depth band, army size and bot shift, about 1500 battles taken from snapshots of real runs.
@@ -161,12 +169,12 @@ npx vite-node scripts/army-probe.ts base,vet 40         # army size vs win rate 
 
 **Maps:**
 ```bash
-npx vite-node scripts/terrain-probe.ts heavy 40 7 3     # terrain amounts, connectivity, gen time (+ ASCII map)
-npx vite-node scripts/map-variety.ts                    # layout stats and start fairness
-npx vite-node scripts/map-sheet.ts out.svg medium 4     # SVG contact sheet, one row per layout
-CAVES=full npx vite-node scripts/choke-sheet.ts out.svg # SVG of each nest's tunnel mouths and staging points
-npx vite-node scripts/map-mix.ts                        # nest-type mix across generated maps
-npx vite-node scripts/bastion-probe.ts                  # stress test: every neutral nest is a Bastion
+npx vite-node scripts/maps/terrain-probe.ts heavy 40 7 3      # terrain amounts, connectivity, gen time (+ ASCII map)
+npx vite-node scripts/maps/map-variety.ts                     # layout stats and start fairness
+npx vite-node scripts/maps/map-sheet.ts out.svg medium 4      # SVG contact sheet, one row per layout
+CAVES=full npx vite-node scripts/maps/choke-sheet.ts out.svg  # SVG of each nest's tunnel mouths and staging points
+npx vite-node scripts/maps/map-mix.ts                         # nest-type mix across generated maps
+npx vite-node scripts/maps/bastion-probe.ts                   # stress test: every neutral nest is a Bastion
 ```
 
 **Save fixtures (#319):**
@@ -175,13 +183,13 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts` and `recordings.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
-`scripts/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.
+`scripts/probes/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.
 
 For sim timing without vite-node overhead:
 ```bash
-npx esbuild scripts/bench.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/bench.mjs
+npx esbuild scripts/probes/bench.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/bench.mjs
 TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ```
 
@@ -206,8 +214,8 @@ npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
 2. Settings → Download exports everything as one JSON file. Nothing is uploaded.
 3. Analyze the export:
    ```bash
-   npx vite-node scripts/replay.ts swarm-recordings-*.json         # re-run headlessly, check the final hash
-   npx vite-node scripts/human-profile.ts swarm-recordings-*.json  # human vs bot tempo, expansion, attention, per scenario
+   npx vite-node scripts/replay/replay.ts swarm-recordings-*.json         # re-run headlessly, check the final hash
+   npx vite-node scripts/replay/human-profile.ts swarm-recordings-*.json  # human vs bot tempo, expansion, attention, per scenario
    ```
 
 Replays only reproduce on the commit that recorded them (stored as `build`); the trace and stats work on any build. Keep exports in `recordings/` (gitignored).

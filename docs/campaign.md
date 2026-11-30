@@ -13,6 +13,26 @@ Inspiration: *Bad North*. Its runs are about 2–3 hours of 2–3 minute island 
 
 **Target length:** 8–10 battles of 4–7 minutes each, about 45–60 minutes, with a mid-run checkpoint and save/resume.
 
+## Words
+Player-facing text uses one name for each thing (#298). The code and this doc still say *node* for a territory. Text helpers live in `src/campaign/` (`text.ts` for the run screens), and `tests/campaigntext.test.ts` checks them for retired words and length.
+
+| Thing | Say | Don't say |
+|---|---|---|
+| A point on the run map | **territory** | node, place, hop |
+| What happens there | **battle** (verb: fight) | |
+| Your force and its marker on the map | **swarm** | |
+| One of your persistent groups of one kind | **brood** | squad, unit |
+| Fielded strength in one battle | **army** (the brood pick's meter) | army for the roster |
+| What the Bloom sends at you | **waves** | swarms |
+| The ⛺ screen where biomass is spent | **camp** | camp for the start territory (it's **Start**) |
+| A way across the map | **route** | road, way on |
+| A battle's dots | **dots** | units |
+| Other sides in a battle | **enemies** | rivals |
+| A campaign leader with a domain | **warlord** | rival |
+| A warlord's home territory / its walled capital | **stronghold** / **citadel** | fortress |
+
+Keep prompts short: about 25 words for body text, 12 for hints, labels and buttons.
+
 ## Run map
 One seed generates everything: map, battles and reward offers. The run is deterministic and shareable.
 
@@ -201,7 +221,7 @@ Persistent named squads, each of one unit kind: Swarmers, Shields, Spears or Rai
   - The run map fills it: the Bloom rolls over your camp and your swarm dims out. With reduced motion, only the last frame.
   - It says why the run ended (your last brood, or the Bloom closing the way on), what the last battle did to your broods and warlords, and any biomass it salvaged.
   - The run in numbers (`src/campaign/defeat.ts`): difficulty, seed, turns, battles won and lost, biomass gathered, the broods lost by name, warlords broken, and how many hops from the heart you got.
-  - **New run** (a new seed) and **Same seed again** open the swarm pick with the run's difficulty already chosen. **Campaign** goes back to the hub. A playtest run only goes back.
+  - **New run** (a new seed) and **Same seed again** open the starter pick ("Choose your broods") with the run's difficulty already chosen. **Campaign** goes back to the hub. A playtest run only goes back.
 
 ## Biomass and the camp
 Biomass is earned per battle: nests held at the end, survivors, and speed. You spend it at a short camp screen between turns:

@@ -5,7 +5,7 @@
  * The glossary below is the same words, for the campaign's How to play.
  */
 
-import { COST, UNLOCKS } from './broods';
+import { COST, MAX_FIELDED, MAX_ROSTER, UNLOCKS, VETERAN_WINS } from './broods';
 import { REROLL } from './rewards';
 import { MAP_H, MAP_W, frontShape, living, moves, revealed, unlockCost, unlocked, type RunState } from './run';
 import type { Warlord } from './warlords';
@@ -92,7 +92,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'swarm',
     title: 'Your swarm',
-    text: 'This is your swarm, and the tent beside it is your camp. A run is a march across this map: one territory a turn, each one a battle.',
+    text: 'This is your swarm, and the tent beside it is your camp. Each turn you move one territory, and each move is a battle.',
     focus: (run) => at(run, run.at, 360),
     marks: (run) => [ring(run, run.at, 1.6)],
   },
@@ -106,7 +106,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'moves',
     title: 'Moving',
-    text: "Each turn, pick a highlighted territory linked to yours. Its card shows the battle: the enemies, the map, what wins it and what it pays. Win, and it's yours; you can march back through it without a fight.",
+    text: "Each turn, pick a highlighted territory next to yours. Its card shows the battle and what it pays. Territories you've taken, you march through freely.",
     focus: (run) => at(run, run.at, 460),
     marks: (run) => moves(run).map((id) => ring(run, id, 1.3)),
     select: (run) => moves(run)[0] ?? null,
@@ -114,7 +114,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'bloom',
     title: 'The Bloom',
-    text: "The Bloom waits off the left edge and grows every turn, spreading out from the places you've left. Anything it swallows is lost, and each territory it takes makes its swarms stronger. Keep moving, and don't let it cut off your road.",
+    text: 'The Bloom spreads from the left edge every turn. What it swallows is lost, and each territory it takes makes its waves stronger. Keep moving.',
     focus: (run) => {
       const e = bloomEdge(run);
       return { x: e.x + 80, y: e.y, span: 520 };
@@ -130,7 +130,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'warlord',
     title: 'Warlords',
-    text: "Rival warlords rule domains, washed in their colour. Each has a trait that changes how its battles play. The Bloom eats into their domains too, weakening them.",
+    text: 'Warlords rule domains, washed in their colour. Each has a trait that changes its battles. The Bloom weakens a domain as it eats in.',
     when: (run) => !!tourWarlord(run),
     focus: (run) => {
       const w = tourWarlord(run)!;
@@ -144,7 +144,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'stronghold',
     title: 'Strongholds',
-    text: "The crowned, walled node is the warlord's stronghold: a hard fight against its citadel, but it pays double, breaks the domain and wins you the warlord's trophy, a run-wide perk.",
+    text: "The crowned, walled territory is the warlord's stronghold. It's a hard battle, but it pays double, breaks the domain and wins the warlord's trophy.",
     when: (run) => !!tourWarlord(run),
     focus: (run) => at(run, tourWarlord(run)!.stronghold, 360),
     marks: (run) => [ring(run, tourWarlord(run)!.stronghold, 2)],
@@ -153,7 +153,7 @@ export const TOUR: TourStep[] = [
   {
     id: 'battles',
     title: 'Kinds of battle',
-    text: "Conquest: beat the rivals or hold most nests. Domination: score on the gold key nests. Hold the line: dig in behind your walls and outlast the Bloom's waves. Each card spells out what wins it, and the first time you play one, it's explained in the battle.",
+    text: "Conquest: beat every enemy or hold most nests. Domination: score on the gold key nests. Hold the line: outlast the Bloom's waves.",
     focus: (run) => {
       const id = battleNode(run);
       return id === null ? WHOLE : at(run, id, 520);
@@ -170,14 +170,15 @@ export const TOUR: TourStep[] = [
   {
     id: 'broods',
     title: 'Broods and strains',
-    text: 'Your army is your broods: squads that carry over from battle to battle. Pick up to three to field each fight. Winners grow and become veterans; losers come back wounded and smaller. Strains are rewards that change one brood for good.',
+    // The counts come from the rules (#298: the text said three when the roster holds four).
+    text: `Broods carry over between battles: keep up to ${MAX_ROSTER}, field up to ${MAX_FIELDED}. Winners grow; losers come back wounded. Strains change one brood for good.`,
     focus: (run) => at(run, run.at, 360),
     camp: 'broods',
   },
   {
     id: 'camp',
     title: 'The camp',
-    text: "Battles pay biomass (top right). Spend it at the camp, with ⛺ or by tapping your swarm: heal and grow broods, and unlock nest types. Until a nest type is unlocked, it only makes Swarmers for you. After each win you also pick a reward, kept on the Rewards tab.",
+    text: 'Battles pay biomass (top right). Spend it at the camp, with ⛺ or by tapping your swarm, to heal and grow broods and unlock nest types.',
     focus: (run) => at(run, run.at, 360),
     camp: 'unlocks',
     dom: '.run-stats',
@@ -209,7 +210,7 @@ export const CAMP_HINT: TourStep[] = [
   {
     id: 'earned',
     title: 'Biomass',
-    text: (run) => `You have ${run.biomass} biomass (at the top). Battles pay it, a loss pays a little, and it carries over from battle to battle. Spend it at the camp: tap ⛺ or your swarm.`,
+    text: (run) => `You have ${run.biomass} biomass (top). Battles pay it, even a loss, and it carries over. Spend it at the camp: tap ⛺ or your swarm.`,
     focus: (run) => at(run, run.at, 360),
     marks: (run) => [ring(run, run.at, 1.6)],
     dom: '.run-stats',
@@ -222,8 +223,8 @@ export const CAMP_HINT: TourStep[] = [
       const hurt = run.broods.filter((b) => b.wounded > 0).length;
       const heal = hurt
         ? `${hurt === 1 ? 'One brood is' : `${hurt} broods are`} wounded (✚) and ${hurt === 1 ? 'sits' : 'sit'} out battles until healed.`
-        : 'A brood that loses comes back wounded (✚) and sits out battles until healed.';
-      return `${heal} Heal and Cap +${COST.growBy} show on the card what they buy before you pay.`;
+        : 'A brood that loses comes back wounded (✚) and sits out until healed.';
+      return `${heal} The card shows what Heal and Cap +${COST.growBy} buy.`;
     },
     focus: (run) => at(run, run.at, 360),
     camp: 'broods',
@@ -233,9 +234,9 @@ export const CAMP_HINT: TourStep[] = [
     title: 'Unlocks',
     text: (run) => {
       const nest = nextNest(run);
-      const nests = nest === null ? 'Every nest type is unlocked.' : `Unlocking a nest type costs ${nest} now, and more for each one after. Until a type is unlocked, its nests make only Swarmers for you.`;
+      const nests = nest === null ? 'Every nest type is unlocked.' : `A nest type costs ${nest} now, more for each after. Until then, its nests make only Swarmers.`;
       const nova = run.unlocks.nova ? '' : ` Nova costs ${COST.nova}.`;
-      return `${nests}${nova} Rerolling a reward offer costs biomass too: ${REROLL.base} for the first.`;
+      return `${nests}${nova} A reward reroll costs ${REROLL.base}.`;
     },
     focus: (run) => at(run, run.at, 360),
     camp: 'unlocks',
@@ -244,15 +245,15 @@ export const CAMP_HINT: TourStep[] = [
 
 /** The campaign's terms, for How to play. */
 export const GLOSSARY: { term: string; text: string }[] = [
-  { term: 'The goal', text: "Cross the map one territory a turn and destroy the Bloom's heart, the star on the far side, before the Bloom swallows your road or your broods." },
-  { term: 'The Bloom', text: "It waits off the left edge and spreads from the places you've left, a turn behind you. What it swallows is lost, and each territory it takes makes its swarms stronger." },
-  { term: 'Warlords', text: 'Rivals who rule domains (washed in their colour). Each has a trait that shapes its battles; the Bloom eating their domain weakens them.' },
-  { term: 'Strongholds', text: "A warlord's walled, crowned node. Take its citadel to win: double pay, better rewards, the domain broken and the warlord's trophy perk." },
-  { term: 'Broods', text: 'Your squads, kept between battles: up to four, three fielded per fight. Winners grow and turn veteran after two wins; losers are wounded and cut down.' },
+  { term: 'The goal', text: "Cross the map one territory a turn and destroy the Bloom's heart, the star on the far side." },
+  { term: 'The Bloom', text: 'It spreads from the left edge, a turn behind you. What it swallows is lost, and each territory it takes makes its waves stronger.' },
+  { term: 'Warlords', text: 'They rule domains, washed in their colour. Each has a trait that shapes its battles. The Bloom eating a domain weakens it.' },
+  { term: 'Strongholds', text: "A warlord's walled, crowned territory. Take it for double biomass, better rewards, a broken domain and the warlord's trophy." },
+  { term: 'Broods', text: `Your broods carry over between battles: up to ${MAX_ROSTER}, ${MAX_FIELDED} fielded per battle. Winners grow and turn veteran after ${VETERAN_WINS} wins; losers are wounded.` },
   { term: 'Strains', text: 'Rewards that attach to one brood of the right kind, two slots each.' },
-  { term: 'The camp', text: 'Tap ⛺ at the top, or your swarm, to open it. Spend biomass to heal and grow broods and to unlock nest types and Nova; see your run-wide rewards.' },
+  { term: 'The camp', text: 'Tap ⛺ or your swarm to open it. Spend biomass to heal and grow broods and unlock nest types and Nova.' },
   { term: 'Rewards', text: 'After each win, pick one: a strain, a power variant, a perk or a pact.' },
-  { term: 'Battles', text: 'Conquest (beat the rivals or hold most nests; the Bloom surges in late), Domination (score on key nests), Hold the line (keep your walled capital against Bloom waves), strongholds, and the heart.' },
+  { term: 'Battles', text: "Conquest (beat every enemy or hold most nests), Domination (score on key nests), Hold the line (outlast the Bloom's waves), strongholds, and the heart." },
 ];
 
 // ---- seen ----------------------------------------------------------------

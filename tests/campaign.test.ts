@@ -299,7 +299,7 @@ describe('run difficulty', () => {
       run.swallowed = run.nodes.filter((n) => n.kind !== 'start' && n.kind !== 'finale').slice(0, 5).map((n) => n.id);
       const setup = nodeSetup(run, run.heart);
       expect(setup.heart).toEqual({ strength: 5, rule: difficulty === 'brutal' ? 'heart+rivals' : 'heart', wound: 0 });
-      expect(bloomLabel(run, run.heart)).toBe('The heart, fed by 5 nodes');
+      expect(bloomLabel(run, run.heart)).toBe('The heart, fed by 5 territories');
       const other = run.nodes.find((n) => n.kind === 'conquest')!;
       expect(nodeSetup(run, other.id).heart).toBeUndefined();
     }

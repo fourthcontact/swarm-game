@@ -9,7 +9,7 @@ import { DIFFICULTIES, RUN_DIFFICULTY, difficultyOf, hops, type RunDifficulty, t
 export function lossCause(run: RunState): string {
   if (run.lostTo === 'bloom') {
     return run.sealed?.some((n) => !run.swallowed.includes(n))
-      ? 'No way on: the heart is out of reach, and no lost battle can be fought again. The Bloom consumes your swarm.'
+      ? 'No route left: every way to the heart is sealed. The Bloom consumes your swarm.'
       : 'The Bloom closed every route. Your swarm is consumed.';
   }
   return 'Your last brood is gone.';
@@ -44,7 +44,7 @@ export function defeatStats(run: RunState): DefeatStat[] {
 function howFar(run: RunState): string {
   const d = hops(run.nodes, run.heart)[run.at];
   if (d === 0) return 'reached the heart';
-  return d > 0 ? `${d} hop${d === 1 ? '' : 's'} from the heart` : '—';
+  return d > 0 ? `${d} ${d === 1 ? 'territory' : 'territories'} from the heart` : '—';
 }
 
 /** A way out of the defeat screen. `seed`: the run to start (null: a new seed), on the lost run's difficulty. */

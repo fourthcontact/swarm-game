@@ -67,9 +67,10 @@ export interface Pack {
   unlock: Unlock;
 }
 export const PACKS: Record<PackId, Pack> = {
-  swarm: { name: 'Swarm', blurb: 'Two Swarmer broods, and Nova from the start.', kinds: [Kind.Dot, Kind.Dot], unlock: 'nova' },
-  wall: { name: 'Wall', blurb: 'Swarmers and Shields, with Forges unlocked: Shields keep coming, and Fortify.', kinds: [Kind.Dot, Kind.Tank], unlock: NestType.Forge },
-  raid: { name: 'Raid', blurb: 'Swarmers and Raiders, with Dens unlocked: fast captures, and Blink.', kinds: [Kind.Dot, Kind.Swift], unlock: NestType.Swift },
+  // Shown as "Swarmers" (#298: "swarm" means your whole force); the id stays for old saves.
+  swarm: { name: 'Swarmers', blurb: 'Two Swarmer broods, and Nova from the start.', kinds: [Kind.Dot, Kind.Dot], unlock: 'nova' },
+  wall: { name: 'Wall', blurb: 'Swarmers and Shields, with Forges and Fortify unlocked.', kinds: [Kind.Dot, Kind.Tank], unlock: NestType.Forge },
+  raid: { name: 'Raid', blurb: 'Swarmers and Raiders, with Dens and Blink unlocked.', kinds: [Kind.Dot, Kind.Swift], unlock: NestType.Swift },
 };
 
 /** A camp unlock: a nest type (its units and power), or Nova. */

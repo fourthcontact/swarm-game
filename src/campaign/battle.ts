@@ -207,12 +207,12 @@ export function bloomLabel(run: RunState, id: number): string {
   const s = bloomStrength(run);
   if (run.nodes[id].kind === 'finale') {
     const wound = run.heartWound ? `, ${Math.round(100 * run.heartWound)}% wounded` : '';
-    return (s > 0 ? `The heart, fed by ${s} node${s === 1 ? '' : 's'}` : 'The heart, unfed') + wound;
+    return (s > 0 ? `The heart, fed by ${s} ${s === 1 ? 'territory' : 'territories'}` : 'The heart, unfed') + wound;
   }
   const p = pressure(run, id);
   const word = p > 0.66 ? 'Close' : p > 0.2 ? 'Nearing' : 'Far';
-  const swarms = p > 0.66 ? 'its swarms come often' : p > 0.2 ? 'its swarms come' : 'wild swarms are rare';
-  return `${word}: ${swarms}${s > 0 && p > 0.2 ? `, ×${swarmScale(s).toFixed(1)} size` : ''}`;
+  const waves = p > 0.66 ? 'its waves come often' : p > 0.2 ? 'its waves come' : 'wild waves are rare';
+  return `${word}: ${waves}${s > 0 && p > 0.2 ? `, ×${swarmScale(s).toFixed(1)} size` : ''}`;
 }
 
 /** How a battle ended for the run: the human's survivors by kind (and each brood's own, #134), nests fully held, time. */

@@ -77,14 +77,14 @@ function hold(w: World): Step[] {
   const mins = Math.round((sg.until - w.tick) / TICK_HZ / 60);
   return [
     tour(
-      `<b>Hold the line.</b> You're dug in behind your own walls. Keep your capital (ringed) until the clock runs out${mins ? `, about ${mins} minute${mins > 1 ? 's' : ''}` : ''}: that's the win.`,
+      `<b>Hold the line.</b> Keep your walled capital (ringed) until the clock runs out${mins ? `, about ${mins} minute${mins > 1 ? 's' : ''}` : ''}.`,
       { highlight: () => [sg.defenders[0].capital], focus: onNest(sg.defenders[0].capital, 2) },
     ),
-    tour("The Bloom comes in waves. This timeline shows them marching toward now, and the clock at its end is how long you have left to hold.", {
+    tour('The Bloom comes in waves. This timeline shows them coming, and its clock is how long you have left to hold.', {
       spotlight: '.siege',
     }),
     tour(
-      `These are the Bloom's nests in the field (ringed): every one it holds makes its waves ${Math.round(SIEGE.perNest * 100)}% bigger. Sally out between waves and take them.`,
+      `The Bloom's field nests (ringed) each make its waves ${Math.round(SIEGE.perNest * 100)}% bigger. Sally out between waves and take them.`,
       { highlight: () => sg.bloomNests, focus: (c) => (sg.bloomNests.length ? { ...middle(c.w, sg.bloomNests), zoom: 1.1 } : null) },
     ),
     tour(
@@ -98,15 +98,15 @@ function domination(w: World): Step[] {
   const keys = [...w.keys];
   const seal = Math.round((w.keySealUntil - w.tick) / TICK_HZ);
   return [
-    tour('<b>Domination.</b> The <b>key nests</b> are ringed in gold, with a gold diamond above them; the strip at the top shows who holds each. Whoever holds them, uncontested, scores.', {
+    tour('<b>Domination.</b> The <b>key nests</b> are ringed in gold. The strip at the top shows who holds each.', {
       highlight: () => keys,
       focus: () => null,
     }),
-    tour(`Only the side holding the most key nests scores, one point for each; a tie at the top scores nothing. Hold every key nest for ${KEYS.points / TICK_HZ} seconds to win, or fewer of them for longer. The bars at the top show each side's score: the first to fill its bar wins. Wiping out every rival wins too.`, {
+    tour(`Only the side holding the most key nests scores. Hold them all for ${KEYS.points / TICK_HZ} seconds, or fewer for longer. First to fill its bar wins.`, {
       highlight: () => keys,
     }),
     homeStep(
-      `${seal > 0 ? `The key nests are sealed for ${seal === 60 ? 'the first minute' : duration(seal)}, and` : 'The key nests are'} better guarded than most. Build up on the nests around you first, then strike.`,
+      `${seal > 0 ? `The key nests are sealed for ${seal === 60 ? 'the first minute' : duration(seal)}, and` : 'The key nests are'} well guarded. Build up on the nests around you first.`,
     ),
   ];
 }
@@ -116,11 +116,11 @@ function stronghold(w: World, lord?: BriefLord): Step[] {
   // A skirmish's stronghold (#222) has no warlord: a bot holds it, and its guards grow with the sides attacking.
   const who = lord ? `${lord.name}'s` : "The holder's";
   const steps = [
-    tour(`<b>${lord ? "A warlord's stronghold" : 'The stronghold'}.</b> ${who} citadel (ringed) sits behind walls. Take it and the battle is won, even with rivals left.`, {
+    tour(`<b>${lord ? "A warlord's stronghold" : 'The stronghold'}.</b> ${who} citadel (ringed) sits behind walls. Take it and the battle is won, even with enemies left.`, {
       highlight: () => [cit],
       focus: onNest(cit, 1.8),
     }),
-    tour(`Walls stop your dots: find a gate. The citadel is heavily guarded, and its guards grow with ${lord ? 'the army you bring' : 'every side attacking it'}, so bring them all at once.`, {
+    tour(`Walls stop your dots: find a gate. The citadel's guards grow with ${lord ? 'the broods you bring' : 'every side attacking it'}, so strike all at once.`, {
       highlight: () => [cit],
     }),
   ];
@@ -130,7 +130,7 @@ function stronghold(w: World, lord?: BriefLord): Step[] {
         pulse: '.warlord-chip',
       }),
     );
-  steps.push(homeStep(`Or win the plain way: wipe out every rival, or hold ${Math.round(w.domShare * 100)}% of the nests for ${duration(DOMINATION.ticks / TICK_HZ)}.`));
+  steps.push(homeStep(`Or win the plain way: wipe out every enemy, or hold ${Math.round(w.domShare * 100)}% of the nests for ${duration(DOMINATION.ticks / TICK_HZ)}.`));
   return steps;
 }
 
@@ -139,18 +139,18 @@ function finale(w: World): Step[] {
   const nests = [...h.nests];
   const rivals = h.rule === 'heart+rivals';
   return [
-    tour("<b>The Bloom's heart.</b> Kill it to end the run. It pulses, lobs spores and calls defenders when you come close, and regrows if left alone.", {
+    tour("<b>The Bloom's heart.</b> Kill it to end the run. It lobs spores, calls defenders when you come close, and regrows if left alone.", {
       focus: (c) => ({ x: c.w.heart!.x, y: c.w.heart!.y, zoom: 1.6 }),
       spotlight: '.heartbar',
     }),
-    tour('<b>Its Bloom nests (ringed) shield it.</b> While any of them stands, the heart takes no damage at all. Take every one, then strike.', {
+    tour('<b>Its Bloom nests (ringed) shield it.</b> While any stands, the heart takes no damage. Take every one, then strike.', {
       highlight: () => nests,
       focus: () => null,
     }),
     homeStep(
       rivals
-        ? 'The rivals want it too, and on this difficulty they must be beaten after the heart falls. Good luck.'
-        : 'The rivals are fighting over it too. Let them wear it down if you like. Good luck.',
+        ? 'The other sides want it too, and on this difficulty you must beat them as well. Good luck.'
+        : 'The other sides fight over it too. Let them wear it down. Good luck.',
     ),
   ];
 }
@@ -158,10 +158,10 @@ function finale(w: World): Step[] {
 function conquest(w: World): Step[] {
   return [
     tour(
-      `<b>Conquest.</b> Wipe out every rival, or hold ${Math.round(w.domShare * 100)}% of the nests for ${duration(DOMINATION.ticks / TICK_HZ)}. This bar is your share of the nests.`,
+      `<b>Conquest.</b> Wipe out every enemy, or hold ${Math.round(w.domShare * 100)}% of the nests for ${duration(DOMINATION.ticks / TICK_HZ)}. This bar is your share.`,
       { pulse: '.nestshare' },
     ),
-    tour(`Don't stall: past ${SURGE.after / 60} minutes the Bloom surges in from the edges, every wave bigger than the last.`, { pulse: '.clock' }),
+    tour(`Don't stall: after ${SURGE.after / 60} minutes the Bloom surges in from the edges, every wave bigger.`, { pulse: '.clock' }),
   ];
 }
 

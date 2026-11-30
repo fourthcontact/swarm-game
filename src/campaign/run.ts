@@ -92,10 +92,10 @@ export interface DifficultyRules {
 }
 export const DIFFICULTIES: RunDifficulty[] = ['gentle', 'standard', 'hard', 'brutal'];
 export const RUN_DIFFICULTY: Record<RunDifficulty, DifficultyRules> = {
-  gentle: { name: 'Gentle', blurb: 'A slow Bloom that slows further after a loss, lighter losses, and easier battles.', pace: 0.45, lossStep: 0.5, bots: -1, finale: { rivals: 2, difficulty: 3 }, lossKeep: 0.75, rivalProd: 0.8, heartCarry: 0.75, salvage: 0.35, retries: 3 },
+  gentle: { name: 'Gentle', blurb: 'A slow Bloom, lighter losses and easier battles.', pace: 0.45, lossStep: 0.5, bots: -1, finale: { rivals: 2, difficulty: 3 }, lossKeep: 0.75, rivalProd: 0.8, heartCarry: 0.75, salvage: 0.35, retries: 3 },
   standard: { name: 'Standard', blurb: 'The Bloom leaves room for a lost battle or two.', pace: 0.45, lossStep: 1, bots: 0, finale: { rivals: 2, difficulty: 3 }, lossKeep: 0.5, rivalProd: 0.9, heartCarry: 0.5, salvage: 0.35, retries: 2 },
   hard: { name: 'Hard', blurb: 'A faster Bloom: little room for losses.', pace: 0.5, lossStep: 1, bots: 0, finale: { rivals: 2, difficulty: 3 }, lossKeep: 0.5, rivalProd: 1, heartCarry: 0.25, salvage: 0.2, retries: 1 },
-  brutal: { name: 'Brutal', blurb: 'Hard\'s Bloom, Brutal bots in the late battles, and a finale where the rivals must fall too.', pace: 0.5, lossStep: 1, bots: 1, finale: { rivals: 2, difficulty: 3 }, lossKeep: 0.5, rivalProd: 1, heartCarry: 0, salvage: 0, retries: 0 },
+  brutal: { name: 'Brutal', blurb: "Hard's Bloom, Brutal bots late on, and a finale where every enemy must fall.", pace: 0.5, lossStep: 1, bots: 1, finale: { rivals: 2, difficulty: 3 }, lossKeep: 0.5, rivalProd: 1, heartCarry: 0, salvage: 0, retries: 0 },
 };
 /** saves from before difficulty were Standard */
 export const difficultyOf = (run: { difficulty?: RunDifficulty }): RunDifficulty => run.difficulty ?? 'standard';

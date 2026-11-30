@@ -61,7 +61,7 @@ describe("a run map node's card: what it says and offers (#272)", () => {
   it('a sealed battle with no retries left offers none', () => {
     const { run, id } = sealedNext();
     run.retried = RUN_DIFFICULTY.standard.retries;
-    expect(nodeStatus(run, id)).toMatch(/sealed, and your retries are spent/);
+    expect(nodeStatus(run, id)).toMatch(/Sealed, and your retries are spent/);
     expect(nodeActions(run, id).retry).toBeNull();
     const brutal = sealedNext('brutal');
     expect(nodeStatus(brutal.run, brutal.id)).toMatch(/Brutal allows no retries/);

@@ -53,7 +53,7 @@ import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
 import { formatTime } from './ui/common/format';
 import { esc } from './ui/common/dom';
 import type { LobbyView } from './ui/lobby';
-import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSeatToken } from './app/room/storage';
+import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './app/room/storage';
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
@@ -90,13 +90,6 @@ interface Room {
   linkPoll: ReturnType<typeof setInterval> | null;
 }
 
-const ROOM_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
-const roomCode = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ROOM_CHARS[b % ROOM_CHARS.length]).join('');
-/** `#room=<id>.<secret>` anywhere in a link or hash */
-function parseRoom(s: string): { id: string; secret: string } | null {
-  const m = /#room=([a-z0-9]{6,32})\.([a-z0-9]{8,64})/.exec(s.trim());
-  return m ? { id: m[1], secret: m[2] } : null;
-}
 /** `?lag=400[&jitter=80&loss=0.02]` (#162): skirmishes run over a NetSession behind a simulated link */
 function lagLink(): { latency: number; jitter: number; loss: number } | null {
   const q = new URLSearchParams(location.search);

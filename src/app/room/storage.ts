@@ -1,9 +1,20 @@
 import type { LobbyState } from '../../net/lobby';
 
 /**
- * What a tab keeps about the rooms it's in, in sessionStorage. Moved out of
- * main.ts unchanged (#319) so tests can load saved entries through it.
+ * What a tab keeps about the rooms it's in, in sessionStorage, and the room
+ * link itself. Moved out of main.ts unchanged (#319, #328) so tests can load
+ * saved entries through it.
  */
+
+const ROOM_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
+/** A random room id or secret of `n` characters, with no look-alike letters. */
+export const roomCode = (n: number): string => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ROOM_CHARS[b % ROOM_CHARS.length]).join('');
+
+/** `#room=<id>.<secret>` anywhere in a link or hash */
+export function parseRoom(s: string): { id: string; secret: string } | null {
+  const m = /#room=([a-z0-9]{6,32})\.([a-z0-9]{8,64})/.exec(s.trim());
+  return m ? { id: m[1], secret: m[2] } : null;
+}
 
 /** Our seat token for a room from a saved match (#191): the seat to get back, from a new tab too. */
 export function setSeatToken(room: string, token: string): void {

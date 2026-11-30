@@ -1,8 +1,8 @@
-import { EVENTS, Kind, NEUTRAL, TICK_HZ, UNIT_STATS } from './constants';
-import { giantReward, releaseSwarm } from './events';
-import { TAU, dcos, dsin } from './mathx';
-import { queryRadius } from './spatial';
-import { pushFx, spawnUnit, WILD_HEART, WILD_SWARM, type HeartRule, type World } from './world';
+import { EVENTS, Kind, NEUTRAL, TICK_HZ, UNIT_STATS } from '../constants';
+import { giantReward, releaseSwarm } from '../events';
+import { TAU, dcos, dsin } from '../mathx';
+import { queryRadius } from '../spatial';
+import { pushFx, spawnUnit, WILD_HEART, WILD_SWARM, type HeartRule, type World } from '../world';
 
 /**
  * The Bloom's heart: the campaign finale's boss. A rooted giant near the map

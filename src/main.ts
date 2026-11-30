@@ -28,7 +28,7 @@ import { PLAYTEST, type Playtest } from './campaign/playtest';
 import { playtestMenu } from './ui/playtest';
 import { fortressGrid } from './ui/fortressGrid';
 import { mapGrid } from './ui/mapGrid';
-import { FORTIFY } from './sim/fortify';
+import { FORTIFY } from './sim/modes/fortify';
 import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from './campaign/store';
 import { abandoned, noteBattle, settleAbandoned, settledElsewhere, startBattle } from './campaign/inBattle';
 import { runDebrief } from './ui/debrief';

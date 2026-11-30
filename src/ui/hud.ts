@@ -6,8 +6,8 @@ import { formatSecs, formatTime } from './common/format';
 import { isMobile, LAYOUT_EVENT } from './common/mobile';
 import { MISSIONS } from '../game/tutorial';
 import { ALLY_MARK, sideOf, teamLayout, teamName, teamsLine, teamsList, verb, type TeamGroup, type TeamLayout } from './teams';
-import { heartSlot, standingNests } from '../sim/heart';
-import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../sim/siege';
+import { heartSlot, standingNests } from '../sim/modes/heart';
+import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../sim/modes/siege';
 import type { WaveKind } from '../sim/world';
 
 /** Seconds of upcoming waves the siege timeline shows (#67). */

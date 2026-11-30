@@ -3,7 +3,7 @@ import { nodeSetup } from '../src/campaign/battle';
 import { PLAYTEST, PLAYTESTS } from '../src/campaign/playtest';
 import { newRun, type RunState } from '../src/campaign/run';
 import { NestType, TICK_HZ } from '../src/sim/constants';
-import { FORTIFY } from '../src/sim/fortify';
+import { FORTIFY } from '../src/sim/modes/fortify';
 import { resolveDamage } from '../src/sim/combat';
 import { worldHash } from '../src/sim/hash';
 import { generateMap, type MapSize } from '../src/sim/mapgen';

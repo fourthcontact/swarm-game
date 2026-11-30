@@ -9,7 +9,7 @@ import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '..
 import { hashString } from '../sim/rng';
 import { OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
-import { siegeAt, type SiegeSetup } from '../sim/siege';
+import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { readJson, writeJson } from '../common/storage';
 
 export interface BotRow {

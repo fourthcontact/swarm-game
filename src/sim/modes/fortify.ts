@@ -1,8 +1,8 @@
-import { NEST_RADIUS, NestType } from './constants';
-import { TAU, dcos, dsin } from './mathx';
-import type { MapSize, MapSpec, NestSpec } from './mapgen';
-import type { Rng } from './rng';
-import { Terrain, capsuleDist, segDist2, type Capsule } from './terrain';
+import { NEST_RADIUS, NestType } from '../constants';
+import { TAU, dcos, dsin } from '../mathx';
+import type { MapSize, MapSpec, NestSpec } from '../mapgen';
+import type { Rng } from '../rng';
+import { Terrain, capsuleDist, segDist2, type Capsule } from '../terrain';
 
 /**
  * A fortress (#100, #67): a generated map with one player walled in. Its

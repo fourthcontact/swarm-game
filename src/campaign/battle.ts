@@ -1,13 +1,13 @@
 import { creature, type Creature } from '../art/creature';
 import { DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot';
 import type { PlayerSetup } from '../sim/setup';
-import { siegeAt, type SiegeSetup } from '../sim/siege';
+import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { defaultMods, POWER_LOCK, type FactionMods } from '../sim/mods';
 import type { EventParams } from '../sim/mapgen';
 import { Rng, hashString } from '../sim/rng';
 import type { MatchSetup } from '../sim/setup';
 import { SURGE, TICK_HZ } from '../sim/constants';
-import { heartSlot } from '../sim/heart';
+import { heartSlot } from '../sim/modes/heart';
 import type { World } from '../sim/world';
 import { DOMINATION_SHARE, STRONGHOLD_PROD, keyNests } from '../game/matchSetup';
 import { MILITIA, fighters, veteran, type BattleReport } from './broods';

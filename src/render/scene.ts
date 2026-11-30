@@ -1,7 +1,7 @@
 import { FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
 import { bastionRange, keyRates, keyScores, DAMAGE_VS, EVENTS, KEYS, Kind, NEUTRAL, NestType, POWER, TERRAIN, UNIT_FEEDING, UNIT_RETREAT, UNIT_STATS, UPGRADE_COST, VARIANTS } from '../sim/index';
-import { HEART, heartSlot, standingNests } from '../sim/heart';
-import { SIEGE } from '../sim/siege';
+import { HEART, heartSlot, standingNests } from '../sim/modes/heart';
+import { SIEGE } from '../sim/modes/siege';
 import { WILD_HEART, type Drop, type World } from '../sim/world';
 import type { Renderer } from './renderer';
 import { domThrob } from './throb';

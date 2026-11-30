@@ -11,7 +11,7 @@ import type { AudioEngine } from '../audio/engine';
 import { mountCreatures } from '../art/creature';
 import { BLOOM, BloomField, MapFx, battleMapCanvas, cardMap, bloomGapView, sigilCanvas, drawIcon, glyph, nodeRadius, tendrils, wobble } from './runmapfx';
 import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
-import { FORTRESS_LABEL } from '../sim/fortify';
+import { FORTRESS_LABEL } from '../sim/modes/fortify';
 import { STRONGHOLD_WEIGHT, TRAITS, trophyOf } from '../campaign/warlords';
 import { KIND_LABEL } from '../campaign/kinds';
 import {

@@ -6,7 +6,7 @@ import { newRun, type RunState } from '../src/campaign/run';
 import { MissionRun } from '../src/game/tutorial';
 import type { TimedCommand } from '../src/game/session';
 import { createWorld } from '../src/sim/setup';
-import { stubStorage } from './helpers';
+import { stubStorage } from './storage';
 
 /** A battle of each type: playtest scenes for the rare ones, plain run nodes for the rest. */
 function battleOf(type: BattleType): { run: RunState; node: number } {

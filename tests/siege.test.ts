@@ -113,22 +113,15 @@ describe('holding the line', () => {
     const w = createWorld(siege(4, { ...SIEGE_SETUP, first: 2, every: 40 }));
     const sg = w.siege!;
     const fx: { x: number; y: number }[] = [];
-    for (let t = 0; t < sg.waves[0].at + 2; t++) {
-      step(w, []);
-      for (const e of w.fx) if (e.type === 'siegeWave') fx.push({ x: e.x, y: e.y });
-      w.fx = [];
-    }
+    const waves = (w: World) => void w.fx.forEach((e) => e.type === 'siegeWave' && fx.push({ x: e.x, y: e.y }));
+    runTicks(w, sg.waves[0].at + 2, { each: waves });
     expect(sg.bloomNests.some((id) => w.nests[id].x === fx[0].x && w.nests[id].y === fx[0].y)).toBe(true);
     for (const id of sg.bloomNests) w.nests[id].owner = 0;
     // Clear the first wave, so it can't take the capital before the next one comes.
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] !== 0) w.dmg[i] = 1e9;
     resolveDamage(w);
     fx.length = 0;
-    for (let t = 0; t < 41 * TICK_HZ && !fx.length; t++) {
-      step(w, []);
-      for (const e of w.fx) if (e.type === 'siegeWave') fx.push({ x: e.x, y: e.y });
-      w.fx = [];
-    }
+    runTicks(w, 41 * TICK_HZ, { each: (w) => (waves(w), fx.length > 0) });
     expect(sg.spawns.some(([x, y]) => x === fx[0].x && y === fx[0].y)).toBe(true);
   });
 

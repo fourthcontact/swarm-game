@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BattleReport } from '../src/campaign/broods';
 import { DIFFICULTIES, MAP_H, MAP_W, moves, newRun, resolveTurn, type RunState } from '../src/campaign/run';
 import { CAMP_HINT, GLOSSARY, TOUR, loadGuide, saveGuide, stepText, stepsFor, tourFor, tourWarlord, wantsCampHint, wantsTour } from '../src/campaign/tour';
-import { stubStorage } from './helpers';
+import { stubStorage } from './storage';
 
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
 

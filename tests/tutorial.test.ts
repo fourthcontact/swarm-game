@@ -7,7 +7,8 @@ import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { defaultMods } from '../src/sim/mods';
 import { step } from '../src/sim/step';
 import { UNIT_FEEDING, type World } from '../src/sim/world';
-import { runTicks, stubStorage } from './helpers';
+import { runTicks } from './helpers';
+import { stubStorage } from './storage';
 
 /**
  * A plain autopilot: it only uses player commands, sends everything at the
@@ -155,6 +156,8 @@ describe('tutorial bots', () => {
           biggest = Math.max(biggest, w.unitCount[1]);
         },
       });
+      // runTicks stops when a match ends, where the old loop hung (#322): it must run the full three minutes
+      expect(w.over).toBe(false);
       expect(lowest).toBe(before);
       // ...and stays small, so taking its home is quick however long you took.
       expect(biggest).toBeLessThanOrEqual(m.setup().players[1].unitCap!);
@@ -172,6 +175,7 @@ describe('tutorial pacing', () => {
     const log: TimedCommand[] = [];
     // Dawdle: jump straight to the Nova step only after a minute and a half.
     runTicks(w, 90 * TICK_HZ - w.tick);
+    expect(w.over).toBe(false);
     expect(w.events!.swarms.length).toBe(0);
     run.step = m.steps.findIndex((s) => s.enter);
     const start = w.tick;

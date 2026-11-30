@@ -7,7 +7,7 @@ import { Kind, NestType } from '../src/sim/constants';
 import { DIFFICULTY } from '../src/sim/ai/bot';
 import { heartSlot } from '../src/sim/heart';
 import { createWorld } from '../src/sim/setup';
-import { stubStorage } from './helpers';
+import { stubStorage } from './storage';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => `seed-${i}`);
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };

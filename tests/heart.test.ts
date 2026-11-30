@@ -163,7 +163,7 @@ describe("the Bloom's heart", () => {
     const firstGoal = (n: number) => {
       const w = arena();
       // A plain neutral nest (not a ward: the heart has already picked them) near the proxy.
-      w.nests.push({ ...w.nests[0], id: w.nests.length, x: 330, y: 160, rallyX: 330, rallyY: 160 });
+      nest(w, NEUTRAL, 330, 160);
       units(w, 0, Kind.Dot, n, 160, 160);
       const first = proxyOrders(w).find((c) => c.t === 'move') as Extract<Command, { t: 'move' }>;
       return first.nest;

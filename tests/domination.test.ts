@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arena, botMatch, nest } from './helpers';
+import { arena, botMatch, nest, runTicks } from './helpers';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { restoreWorld, snapshotWorld } from '../src/sim/snapshot';
 import { DOMINATION, Kind, TICK_HZ } from '../src/sim/constants';
@@ -20,11 +20,7 @@ describe('domination', () => {
   it('announces itself, counts down, and ends the match by domination', () => {
     const w = dominated();
     let started = false;
-    for (let t = 0; t < 20 && !started; t++) {
-      step(w, []);
-      started = w.fx.some((e) => e.type === 'domStart' && e.f === 0);
-      w.fx = [];
-    }
+    runTicks(w, 20, { each: (w) => (started = w.fx.some((e) => e.type === 'domStart' && e.f === 0)) });
     expect(started).toBe(true);
     const ds = dominationStatus(w)!;
     expect(ds.team).toBe(0);
@@ -44,11 +40,7 @@ describe('domination', () => {
     expect(dominationStatus(w)).not.toBeNull();
     w.nests[3].owner = 1;
     let broke = false;
-    for (let t = 0; t < 20 && !broke; t++) {
-      step(w, []);
-      broke = w.fx.some((e) => e.type === 'domBreak' && e.f === 0);
-      w.fx = [];
-    }
+    runTicks(w, 20, { each: (w) => (broke = w.fx.some((e) => e.type === 'domBreak' && e.f === 0)) });
     expect(broke).toBe(true);
     expect(dominationStatus(w)).toBeNull();
   });

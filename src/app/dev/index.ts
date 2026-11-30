@@ -29,8 +29,8 @@ export function devStart(app: DevContext, q: URLSearchParams): boolean {
 
 /**
  * `window.swarm` (dev builds and `?debug`): the whole app, for poking at state
- * from the console. README names `swarm.sfx`, `swarm.netLog()` and
- * `swarm.turnGaps()`; the rest is there but may move as flows leave main.ts.
+ * from the console. README > Development names `swarm.sfx`, `swarm.netLog()`
+ * and `swarm.turnGaps()`; the rest is there but may move as flows leave main.ts.
  */
 export function exposeApp(app: object): void {
   (window as unknown as { swarm: object }).swarm = app;

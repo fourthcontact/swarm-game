@@ -1,5 +1,5 @@
 /**
- * How a run map node looks in each state (#287): one table that the map (drawMap in ui/campaign.ts)
+ * How a run map node looks in each state (#287): one table that the map (drawMap in ui/campaign/index.ts)
  * and the key in the `?` card both draw from, so the key can't drift from the map.
  */
 import { moves, reachable, reopenable, retriesLeft, type RunState } from '../campaign/run';

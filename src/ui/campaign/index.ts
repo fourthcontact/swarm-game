@@ -3,17 +3,17 @@
  * map (move, preview, watch the Bloom advance) and the after-battle debrief.
  */
 
-import { growPreview, healable, unlockFor, waitsOn, woundedCount } from './campcosts';
-import { broodPick } from './broodpick';
-import { nodeActions, nodeStatus } from './nodestatus';
-import { RESCUE, SEALED_SHUT, drawNodeBase, drawNodeTop, nodeCtx, nodeLook, nodeState } from './nodelook';
-import type { AudioEngine } from '../audio/engine';
-import { mountCreatures } from '../art/creature';
-import { BLOOM, BloomField, MapFx, battleMapCanvas, cardMap, bloomGapView, sigilCanvas, drawIcon, glyph, nodeRadius, tendrils, wobble } from './runmapfx';
-import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
-import { FORTRESS_LABEL } from '../sim/fortify';
-import { STRONGHOLD_WEIGHT, TRAITS, trophyOf } from '../campaign/warlords';
-import { KIND_LABEL } from '../campaign/kinds';
+import { growPreview, healable, unlockFor, waitsOn, woundedCount } from '../campcosts';
+import { broodPick } from '../broodpick';
+import { nodeActions, nodeStatus } from '../nodestatus';
+import { RESCUE, SEALED_SHUT, drawNodeBase, drawNodeTop, nodeCtx, nodeLook, nodeState } from '../nodelook';
+import type { AudioEngine } from '../../audio/engine';
+import { mountCreatures } from '../../art/creature';
+import { BLOOM, BloomField, MapFx, battleMapCanvas, cardMap, bloomGapView, sigilCanvas, drawIcon, glyph, nodeRadius, tendrils, wobble } from '../runmapfx';
+import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../../campaign/battle';
+import { FORTRESS_LABEL } from '../../sim/fortify';
+import { STRONGHOLD_WEIGHT, TRAITS, trophyOf } from '../../campaign/warlords';
+import { KIND_LABEL } from '../../campaign/kinds';
 import {
   BRIEFS_TITLE,
   CAMP_TITLE,
@@ -33,9 +33,9 @@ import {
   strongholdText,
   walledText,
   winText,
-} from '../campaign/text';
-import { broodCreature, broodTemper } from '../campaign/character';
-import { renderScale } from '../render/resolution';
+} from '../../campaign/text';
+import { broodCreature, broodTemper } from '../../campaign/character';
+import { renderScale } from '../../render/resolution';
 import {
   MAP_H,
   MAP_W,
@@ -57,25 +57,25 @@ import {
   type RunNode,
   type RunState,
   type TurnResult,
-} from '../campaign/run';
-import { REWARD, STRAIN_SLOTS, rewardText } from '../campaign/rewards';
-import { COST, KIND_NAME, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type PackId, type Unlock } from '../campaign/broods';
-import { KEYS, Kind, NestType, TICK_HZ } from '../sim/constants';
-import type { PastRun } from '../campaign/store';
-import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
-import { mountTour, runHowTo, type Tour } from './runtour';
-import { onRival, rivalStrip, showBigMap, showRival } from './battlepeek';
-import { el, esc } from './common/dom';
-import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from './common/labels';
-import { countUp } from './common/countUp';
-import { mapSheet } from './mapsheet';
-import { VIEW_SPAN, camView, homeCam, homePoint, spanZoom, type Cam, type View } from './mapcam';
-import { FACTION_HEX } from '../content/factions';
-import { DIFFICULTY_NAMES } from '../sim/ai/bot';
-import { isMobile } from './common/mobile';
-import { stillMotion } from './common/motion';
-import { startDifficulty } from '../campaign/defeat';
-import { readKey, writeKey } from '../common/storage';
+} from '../../campaign/run';
+import { REWARD, STRAIN_SLOTS, rewardText } from '../../campaign/rewards';
+import { COST, KIND_NAME, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type PackId, type Unlock } from '../../campaign/broods';
+import { KEYS, Kind, NestType, TICK_HZ } from '../../sim/constants';
+import type { PastRun } from '../../campaign/store';
+import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../../campaign/tour';
+import { mountTour, runHowTo, type Tour } from '../runtour';
+import { onRival, rivalStrip, showBigMap, showRival } from '../battlepeek';
+import { el, esc } from '../common/dom';
+import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from '../common/labels';
+import { countUp } from '../common/countUp';
+import { mapSheet } from '../mapsheet';
+import { VIEW_SPAN, camView, homeCam, homePoint, spanZoom, type Cam, type View } from '../mapcam';
+import { FACTION_HEX } from '../../content/factions';
+import { DIFFICULTY_NAMES } from '../../sim/ai/bot';
+import { isMobile } from '../common/mobile';
+import { stillMotion } from '../common/motion';
+import { startDifficulty } from '../../campaign/defeat';
+import { readKey, writeKey } from '../../common/storage';
 
 
 

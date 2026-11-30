@@ -1,0 +1,19 @@
+{
+ "kind": "campaign-history",
+ "about": "One finished run in the history (store.ts finishRun).",
+ "captured": {
+  "tag": "3f5e2bb",
+  "date": "2026-11-30"
+ },
+ "storage": "localStorage",
+ "key": "swarm.runHistory",
+ "value": [
+  {
+   "seedText": "fixture-tide",
+   "status": "won",
+   "turns": 17,
+   "biomass": 140,
+   "ended": 1796043600000
+  }
+ ]
+}

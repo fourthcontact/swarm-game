@@ -169,6 +169,12 @@ npx vite-node scripts/map-mix.ts                        # nest-type mix across g
 npx vite-node scripts/bastion-probe.ts                  # stress test: every neutral nest is a Bastion
 ```
 
+**Save fixtures (#319):**
+```bash
+npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capture.ts   # this build's saves into tests/fixtures/saves/
+```
+`tests/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
+
 Also in `scripts/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts` and `recordings.ts`.
 
 `scripts/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.

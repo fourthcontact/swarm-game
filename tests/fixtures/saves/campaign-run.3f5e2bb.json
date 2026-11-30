@@ -1,0 +1,852 @@
+{
+ "kind": "campaign-run",
+ "about": "An active Hard run four turns in, mid-battle, with a reward offer open (store.ts saveRun).",
+ "captured": {
+  "tag": "3f5e2bb",
+  "date": "2026-11-30"
+ },
+ "storage": "localStorage",
+ "key": "swarm.run.v2.mx37udc0-of",
+ "value": {
+  "v": 2,
+  "finaleRules": 1,
+  "id": "mx37udc0-of",
+  "seedText": "fixture-ember",
+  "seed": 3765373359,
+  "color": 2,
+  "nodes": [
+   {
+    "id": 0,
+    "x": 772,
+    "y": 466,
+    "links": [
+     18,
+     19,
+     21
+    ],
+    "kind": "domination",
+    "depth": 5,
+    "seed": 2555325870,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 3,
+    "difficulty": 2,
+    "reward": 52,
+    "rescue": 1,
+    "domain": 0
+   },
+   {
+    "id": 1,
+    "x": 230,
+    "y": 534,
+    "links": [
+     9,
+     10,
+     26,
+     20
+    ],
+    "kind": "domination",
+    "depth": 1,
+    "seed": 2572103489,
+    "size": "small",
+    "caves": "full",
+    "terrain": "standard",
+    "rivals": 1,
+    "difficulty": 0,
+    "reward": 21,
+    "rescue": 3
+   },
+   {
+    "id": 2,
+    "x": 541,
+    "y": 143,
+    "links": [
+     12,
+     13,
+     14,
+     17,
+     27
+    ],
+    "kind": "conquest",
+    "depth": 3,
+    "seed": 2521770632,
+    "size": "medium",
+    "caves": "full",
+    "terrain": "light",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 27,
+    "rescue": 3
+   },
+   {
+    "id": 3,
+    "x": 859,
+    "y": 116,
+    "links": [
+     8,
+     15,
+     24,
+     25
+    ],
+    "kind": "conquest",
+    "depth": 6,
+    "seed": 2538548251,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 3,
+    "difficulty": 2,
+    "reward": 39,
+    "rescue": 1
+   },
+   {
+    "id": 4,
+    "x": 579,
+    "y": 382,
+    "links": [
+     11,
+     18,
+     19,
+     27,
+     28
+    ],
+    "kind": "conquest",
+    "depth": 4,
+    "seed": 2622436346,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "heavy",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 29
+   },
+   {
+    "id": 5,
+    "x": 235,
+    "y": 229,
+    "links": [
+     6,
+     9,
+     12,
+     20,
+     22
+    ],
+    "kind": "conquest",
+    "depth": 1,
+    "seed": 2639213965,
+    "size": "small",
+    "caves": "belt",
+    "terrain": "heavy",
+    "rivals": 1,
+    "difficulty": 0,
+    "reward": 17,
+    "rescue": 1
+   },
+   {
+    "id": 6,
+    "x": 267,
+    "y": 122,
+    "links": [
+     5,
+     12,
+     14,
+     16
+    ],
+    "kind": "conquest",
+    "depth": 2,
+    "seed": 2588881108,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "light",
+    "rivals": 2,
+    "difficulty": 0,
+    "reward": 31,
+    "domain": 1,
+    "rescue": 0
+   },
+   {
+    "id": 7,
+    "x": 430,
+    "y": 297,
+    "links": [
+     12,
+     22,
+     27,
+     28
+    ],
+    "kind": "conquest",
+    "depth": 3,
+    "seed": 2605658727,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "light",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 27,
+    "rescue": 0
+   },
+   {
+    "id": 8,
+    "x": 835,
+    "y": 239,
+    "links": [
+     3,
+     15,
+     18,
+     21,
+     23,
+     24
+    ],
+    "kind": "domination",
+    "depth": 6,
+    "seed": 2421104918,
+    "size": "medium",
+    "caves": "belt",
+    "terrain": "light",
+    "rivals": 3,
+    "difficulty": 2,
+    "reward": 43
+   },
+   {
+    "id": 9,
+    "x": 212,
+    "y": 370,
+    "links": [
+     1,
+     5,
+     10,
+     20,
+     22
+    ],
+    "kind": "conquest",
+    "depth": 1,
+    "seed": 2437882537,
+    "size": "small",
+    "caves": "full",
+    "terrain": "standard",
+    "rivals": 1,
+    "difficulty": 0,
+    "reward": 17,
+    "rescue": 1
+   },
+   {
+    "id": 10,
+    "x": 379,
+    "y": 482,
+    "links": [
+     1,
+     9,
+     11,
+     22,
+     26,
+     28
+    ],
+    "kind": "hold",
+    "depth": 2,
+    "seed": 3366432483,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 0,
+    "difficulty": 0,
+    "reward": 24
+   },
+   {
+    "id": 11,
+    "x": 497,
+    "y": 542,
+    "links": [
+     4,
+     10,
+     19,
+     26,
+     28
+    ],
+    "kind": "conquest",
+    "depth": 3,
+    "seed": 3349654864,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "heavy",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 35,
+    "domain": 2,
+    "rescue": 1
+   },
+   {
+    "id": 12,
+    "x": 355,
+    "y": 207,
+    "links": [
+     2,
+     5,
+     6,
+     7,
+     14,
+     22
+    ],
+    "kind": "domination",
+    "depth": 2,
+    "seed": 3399987721,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "light",
+    "rivals": 2,
+    "difficulty": 0,
+    "reward": 28
+   },
+   {
+    "id": 13,
+    "x": 658,
+    "y": 109,
+    "links": [
+     2,
+     15,
+     17,
+     25
+    ],
+    "kind": "conquest",
+    "depth": 4,
+    "seed": 3383210102,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 29,
+    "checkpoint": true
+   },
+   {
+    "id": 14,
+    "x": 361,
+    "y": 88,
+    "links": [
+     2,
+     6,
+     12
+    ],
+    "kind": "domination",
+    "depth": 3,
+    "seed": 3433542959,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "light",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 70,
+    "domain": 1,
+    "rescue": 1
+   },
+   {
+    "id": 15,
+    "x": 763,
+    "y": 162,
+    "links": [
+     3,
+     8,
+     13,
+     17,
+     25
+    ],
+    "kind": "conquest",
+    "depth": 5,
+    "seed": 3416765340,
+    "size": "medium",
+    "caves": "belt",
+    "terrain": "heavy",
+    "rivals": 3,
+    "difficulty": 2,
+    "reward": 36
+   },
+   {
+    "id": 16,
+    "x": 165,
+    "y": 91,
+    "links": [
+     6,
+     20
+    ],
+    "kind": "conquest",
+    "depth": 1,
+    "seed": 3467098197,
+    "size": "small",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 1,
+    "difficulty": 0,
+    "reward": 17
+   },
+   {
+    "id": 17,
+    "x": 653,
+    "y": 224,
+    "links": [
+     2,
+     13,
+     15,
+     18,
+     27
+    ],
+    "kind": "domination",
+    "depth": 4,
+    "seed": 3450320578,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 3,
+    "difficulty": 1,
+    "reward": 48,
+    "rescue": 2,
+    "domain": 0
+   },
+   {
+    "id": 18,
+    "x": 705,
+    "y": 375,
+    "links": [
+     0,
+     4,
+     8,
+     17,
+     19,
+     21
+    ],
+    "kind": "conquest",
+    "depth": 5,
+    "seed": 3500653435,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 2,
+    "difficulty": 2,
+    "reward": 72,
+    "rescue": 2,
+    "domain": 0
+   },
+   {
+    "id": 19,
+    "x": 614,
+    "y": 554,
+    "links": [
+     0,
+     4,
+     11,
+     18
+    ],
+    "kind": "domination",
+    "depth": 4,
+    "seed": 3483875816,
+    "size": "medium",
+    "caves": "full",
+    "terrain": "standard",
+    "rivals": 3,
+    "difficulty": 1,
+    "reward": 37,
+    "rescue": 2
+   },
+   {
+    "id": 20,
+    "x": 85,
+    "y": 232,
+    "links": [
+     5,
+     9,
+     16,
+     1
+    ],
+    "kind": "start",
+    "depth": 0,
+    "seed": 1453342632,
+    "size": "small",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 1,
+    "difficulty": 0,
+    "reward": 0
+   },
+   {
+    "id": 21,
+    "x": 848,
+    "y": 381,
+    "links": [
+     0,
+     8,
+     18,
+     23
+    ],
+    "kind": "domination",
+    "depth": 6,
+    "seed": 1470120251,
+    "size": "medium",
+    "caves": "full",
+    "terrain": "standard",
+    "rivals": 3,
+    "difficulty": 2,
+    "reward": 56,
+    "rescue": 3,
+    "domain": 0
+   },
+   {
+    "id": 22,
+    "x": 316,
+    "y": 318,
+    "links": [
+     5,
+     7,
+     9,
+     10,
+     12
+    ],
+    "kind": "conquest",
+    "depth": 2,
+    "seed": 1486897870,
+    "size": "medium",
+    "caves": "full",
+    "terrain": "standard",
+    "rivals": 2,
+    "difficulty": 0,
+    "reward": 24,
+    "rescue": 2
+   },
+   {
+    "id": 23,
+    "x": 934,
+    "y": 303,
+    "links": [
+     8,
+     21,
+     24
+    ],
+    "kind": "conquest",
+    "depth": 7,
+    "seed": 1503675489,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "light",
+    "rivals": 2,
+    "difficulty": 2,
+    "reward": 38
+   },
+   {
+    "id": 24,
+    "x": 963,
+    "y": 190,
+    "links": [
+     3,
+     8,
+     23
+    ],
+    "kind": "finale",
+    "depth": 7,
+    "seed": 1520453108,
+    "size": "large",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 2,
+    "difficulty": 3,
+    "reward": 0
+   },
+   {
+    "id": 25,
+    "x": 760,
+    "y": 49,
+    "links": [
+     3,
+     13,
+     15
+    ],
+    "kind": "hold",
+    "depth": 5,
+    "seed": 1537230727,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 0,
+    "difficulty": 2,
+    "reward": 32
+   },
+   {
+    "id": 26,
+    "x": 332,
+    "y": 584,
+    "links": [
+     1,
+     10,
+     11
+    ],
+    "kind": "conquest",
+    "depth": 2,
+    "seed": 1554008346,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "heavy",
+    "rivals": 2,
+    "difficulty": 0,
+    "reward": 48,
+    "rescue": 1,
+    "domain": 2
+   },
+   {
+    "id": 27,
+    "x": 545,
+    "y": 259,
+    "links": [
+     2,
+     4,
+     7,
+     17,
+     28
+    ],
+    "kind": "domination",
+    "depth": 4,
+    "seed": 1570785965,
+    "size": "medium",
+    "caves": "off",
+    "terrain": "standard",
+    "rivals": 3,
+    "difficulty": 1,
+    "reward": 37
+   },
+   {
+    "id": 28,
+    "x": 468,
+    "y": 403,
+    "links": [
+     4,
+     7,
+     10,
+     11,
+     27
+    ],
+    "kind": "conquest",
+    "depth": 3,
+    "seed": 1319121680,
+    "size": "medium",
+    "caves": "belt",
+    "terrain": "standard",
+    "rivals": 2,
+    "difficulty": 1,
+    "reward": 27
+   }
+  ],
+  "start": 20,
+  "heart": 24,
+  "at": 4,
+  "visited": [
+   20,
+   1,
+   10,
+   11,
+   4
+  ],
+  "swallowed": [
+   20,
+   1,
+   5,
+   10,
+   16,
+   6,
+   9,
+   11,
+   22,
+   26,
+   28
+  ],
+  "bloom": {
+   "front": 27.99620430587086,
+   "step": 61.567537235716976,
+   "time": 4,
+   "seeds": [
+    {
+     "x": 85,
+     "y": 232,
+     "born": 0
+    },
+    {
+     "x": 230,
+     "y": 534,
+     "born": 1
+    },
+    {
+     "x": 379,
+     "y": 482,
+     "born": 2
+    },
+    {
+     "x": 497,
+     "y": 542,
+     "born": 3
+    }
+   ],
+   "bulge": 146.5705630928278,
+   "waves": [
+    [
+     14.93257809896022,
+     0.01316764631215483,
+     0.4640668584759476
+    ],
+    [
+     9.006716168951243,
+     0.036057189223356545,
+     4.643533636671816
+    ]
+   ]
+  },
+  "turn": 4,
+  "difficulty": "hard",
+  "broods": [
+   {
+    "id": 0,
+    "name": "Lumenspark",
+    "kind": 0,
+    "size": 16,
+    "cap": 20,
+    "wins": 4,
+    "wounded": 0,
+    "grows": 1,
+    "strains": []
+   },
+   {
+    "id": 1,
+    "name": "Shardveil",
+    "kind": 0,
+    "size": 16,
+    "cap": 16,
+    "wins": 4,
+    "wounded": 0,
+    "grows": 0,
+    "strains": []
+   },
+   {
+    "id": 2,
+    "name": "Gloamspark",
+    "kind": 3,
+    "size": 14,
+    "cap": 16,
+    "wins": 3,
+    "wounded": 0,
+    "grows": 0,
+    "strains": []
+   },
+   {
+    "id": 3,
+    "name": "Sablespark",
+    "kind": 1,
+    "size": 8,
+    "cap": 16,
+    "wins": 0,
+    "wounded": 0,
+    "grows": 0,
+    "strains": []
+   }
+  ],
+  "nextBrood": 4,
+  "fielded": [
+   0,
+   1,
+   2
+  ],
+  "unlocks": {
+   "nests": 1,
+   "nova": true
+  },
+  "biomass": 166,
+  "perks": [
+   "overdrive",
+   "drops",
+   "crystals"
+  ],
+  "warlords": [
+   {
+    "id": 0,
+    "faction": 0,
+    "name": "Brakka the Stormcaller",
+    "trait": "stormcaller",
+    "personality": "turtler",
+    "stronghold": 18,
+    "nodes": [
+     18,
+     0,
+     17,
+     21
+    ],
+    "broken": false
+   },
+   {
+    "id": 1,
+    "faction": 1,
+    "name": "Ilith the Swarmlord",
+    "trait": "swarmlord",
+    "personality": "turtler",
+    "stronghold": 14,
+    "nodes": [
+     14,
+     6
+    ],
+    "broken": false
+   },
+   {
+    "id": 2,
+    "faction": 5,
+    "name": "Kael the Raider-king",
+    "trait": "raider-king",
+    "personality": "turtler",
+    "stronghold": 26,
+    "nodes": [
+     26,
+     11
+    ],
+    "broken": false
+   }
+  ],
+  "status": "active",
+  "checkpointUsed": false,
+  "created": 1796040000000,
+  "updated": 1796040240000,
+  "log": [
+   {
+    "turn": 1,
+    "node": 1,
+    "won": true
+   },
+   {
+    "turn": 2,
+    "node": 10,
+    "won": true
+   },
+   {
+    "turn": 3,
+    "node": 11,
+    "won": true
+   },
+   {
+    "turn": 4,
+    "node": 4,
+    "won": true
+   }
+  ],
+  "gathered": 181,
+  "fallen": [],
+  "sealed": [],
+  "offer": {
+   "ids": [
+    "bulwark",
+    "wide",
+    "mend"
+   ],
+   "rerolls": 0
+  },
+  "fighting": {
+   "node": 18,
+   "fielded": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "turn": 4
+  }
+ }
+}

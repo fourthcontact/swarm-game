@@ -1,0 +1,14 @@
+{
+ "kind": "run-guide",
+ "about": "The run tour seen, the camp reminder not (tour.ts saveGuide).",
+ "captured": {
+  "tag": "3f5e2bb",
+  "date": "2026-11-30"
+ },
+ "storage": "localStorage",
+ "key": "swarm.runGuide",
+ "value": {
+  "toured": true,
+  "campHinted": false
+ }
+}

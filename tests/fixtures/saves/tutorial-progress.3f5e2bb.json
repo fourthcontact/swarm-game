@@ -1,0 +1,20 @@
+{
+ "kind": "tutorial-progress",
+ "about": "Three missions done and graduated by winning the 1v1 (tutorial.ts saveProgress).",
+ "captured": {
+  "tag": "3f5e2bb",
+  "date": "2026-11-30"
+ },
+ "storage": "localStorage",
+ "key": "swarm.tutorial",
+ "value": {
+  "done": [
+   "move",
+   "rally",
+   "final"
+  ],
+  "graduated": true,
+  "offered": true,
+  "next": "ffa"
+ }
+}

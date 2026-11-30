@@ -1,0 +1,11 @@
+{
+ "kind": "seat-token",
+ "about": "This tab's seat token for a room (roomStorage.ts seatToken).",
+ "captured": {
+  "tag": "3f5e2bb",
+  "date": "2026-11-30"
+ },
+ "storage": "sessionStorage",
+ "key": "swarm-seat:testroom",
+ "raw": "49e1156a108ecd36ba452f6ce85c9659"
+}

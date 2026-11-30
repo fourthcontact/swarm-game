@@ -14,10 +14,10 @@ import { createWorld, mapParamsOf } from '../sim/setup';
 import { ROCK_RES, rockGrid } from '../sim/terrain';
 
 export const BLOOM = '#c04a9a';
-export const DIFF_COLOR = ['#b4ff39', '#ffb627', '#ff6b4a', '#ff3cac'] as const;
+const DIFF_COLOR = ['#b4ff39', '#ffb627', '#ff6b4a', '#ff3cac'] as const;
 
 /** The front's offset at y. Matches `frontShape` on the map, but the bulge stops growing past its edges, so the front can be drawn endlessly. */
-export function bloomShape(b: Bloom, y: number): number {
+function bloomShape(b: Bloom, y: number): number {
   const e = Math.max(-1, Math.min(1, (y - MAP_H / 2) / (MAP_H / 2)));
   let s = b.bulge * e * e;
   for (const [amp, k, ph] of b.waves) s += amp * Math.sin(y * k + ph);
@@ -34,11 +34,11 @@ export function bloomShape(b: Bloom, y: number): number {
  * - constellation: the battle map's nests as linked stars, rival starts in their colours;
  * - minimap: a tiny top-down thumbnail of the battle map.
  */
-export type IconStyle = 'glyph' | 'sigil' | 'constellation' | 'minimap';
-export const ICON_STYLES: readonly IconStyle[] = ['glyph', 'sigil', 'constellation', 'minimap'];
-export const DEFAULT_ICONS: IconStyle = 'sigil';
+type IconStyle = 'glyph' | 'sigil' | 'constellation' | 'minimap';
+const ICON_STYLES: readonly IconStyle[] = ['glyph', 'sigil', 'constellation', 'minimap'];
+const DEFAULT_ICONS: IconStyle = 'sigil';
 
-export function iconStyle(): IconStyle {
+function iconStyle(): IconStyle {
   try {
     const q = new URLSearchParams(location.search).get('runicons');
     if (q && (ICON_STYLES as readonly string[]).includes(q)) return q as IconStyle;
@@ -74,7 +74,7 @@ function artFor(run: RunState, n: RunNode): NodeArt {
 
 let mapBudget = 0;
 /** Generate at most one battle map per frame, so opening the map never stalls. */
-export function resetMapBudget(): void {
+function resetMapBudget(): void {
   mapBudget = 1;
 }
 function mapFor(run: RunState, n: RunNode): MapSpec | null {
@@ -160,7 +160,7 @@ function mapSprite(run: RunState, n: RunNode, style: 'constellation' | 'minimap'
 const ROCK = [70, 85, 150];
 
 /** What a battle has beyond its map spec (#249): the finale's heart and the Bloom nests that ward it. */
-export interface BattleMarks {
+interface BattleMarks {
   heart?: { x: number; y: number };
   wards?: { x: number; y: number }[];
 }
@@ -894,7 +894,7 @@ export const wobble = (x: number, y: number, time: number): number =>
 const MAX_DOTS = 28;
 
 /** Your swarm's dots: they orbit your node loosely, and stream along a link when you move. */
-export class SwarmDots {
+class SwarmDots {
   readonly n: number;
   private ang = new Float32Array(MAX_DOTS);
   private spd = new Float32Array(MAX_DOTS);

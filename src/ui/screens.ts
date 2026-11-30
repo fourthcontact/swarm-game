@@ -4,7 +4,8 @@ import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel,
 import type { MatchSetup } from '../sim/setup';
 import type { World } from '../sim/world';
 import { NEUTRAL, POWER, TICK_HZ } from '../sim/constants';
-import { formatTime } from './hud';
+import { formatTime } from './common/format';
+import { CAVE_LABEL, PERSONALITY_LABEL } from './common/labels';
 import type { AudioEngine, VolumeKind } from '../audio/engine';
 import { THEMES } from '../audio/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../game/recordStore';
@@ -17,15 +18,8 @@ import { AUDIO_QUALITIES, type AudioQuality } from '../audio/quality';
 import { el } from './common/dom';
 
 
-const PERSONA_LABEL: Record<Personality | 'random', string> = {
-  random: 'Random',
-  rusher: 'Rusher',
-  turtler: 'Turtler',
-  expander: 'Expander',
-  opportunist: 'Opportunist',
-};
 
-export const CONTROLS_HTML = `
+const CONTROLS_HTML = `
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
@@ -42,7 +36,7 @@ export const CONTROLS_HTML = `
     <dt>Touch</dt><dd>Drag selects, tap sends, two fingers pan and zoom</dd>
   </dl>`;
 
-export const TOUCH_CONTROLS_HTML = `
+const TOUCH_CONTROLS_HTML = `
   <dl class="controls">
     <dt>Drag</dt><dd>Select your dots</dd>
     <dt>Tap</dt><dd>Send the selected dots there · tap a nest to send them onto it</dd>
@@ -56,7 +50,7 @@ export const TOUCH_CONTROLS_HTML = `
   </dl>`;
 
 /** Controls list for the current interface mode. */
-export function controlsHtml(): string {
+function controlsHtml(): string {
   return isMobile() ? TOUCH_CONTROLS_HTML : CONTROLS_HTML;
 }
 
@@ -544,7 +538,6 @@ export function howToPlay(onBack: () => void): HTMLDivElement {
   return m;
 }
 
-const CAVE_LABEL: Record<CaveLevel, string> = { off: 'Open', belt: 'Cave belt', full: 'Caves' };
 const LAYOUT_LABEL: Record<MapLayout | 'random', string> = { random: 'Random', classic: 'Classic', open: 'Open center', core: 'Core', clusters: 'Clusters', lanes: 'Lanes' };
 
 /** Fixed scenarios for recording sessions (#29), replayed on the same seeds so games compare. */
@@ -559,7 +552,7 @@ interface Scenario {
 }
 
 const SCENARIOS: Scenario[] = [
-  ...PERSONALITIES.map((p): Scenario => ({ name: `1v1 vs ${PERSONA_LABEL[p]}`, seed: `rec-duel-${p}`, size: 'small', caves: 'off', bots: [p] })),
+  ...PERSONALITIES.map((p): Scenario => ({ name: `1v1 vs ${PERSONALITY_LABEL[p]}`, seed: `rec-duel-${p}`, size: 'small', caves: 'off', bots: [p] })),
   { name: '4-player FFA', seed: 'rec-ffa-4', size: 'medium', caves: 'off', bots: ['random', 'random', 'random'] },
   { name: '1v1 on Caves', seed: 'rec-caves', size: 'small', caves: 'full', bots: ['random'] },
   { name: '1v1 on Cave belt', seed: 'rec-belt', size: 'small', caves: 'belt', bots: ['random'] },
@@ -774,7 +767,7 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
         <div class="bot" data-i="${i}">
           <button class="sw small on" data-a="color" style="--c:${FACTION_HEX[b.faction]}" title="Change color"></button>
           <select data-a="diff" title="${DIFFICULTY_BLURBS[b.difficulty] ?? ''}">${difficultyOptions(b.difficulty)}</select>
-          <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === b.personality ? ' selected' : ''}>${PERSONA_LABEL[p]}</option>`).join('')}</select>
+          <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === b.personality ? ' selected' : ''}>${PERSONALITY_LABEL[p]}</option>`).join('')}</select>
           <select data-a="team" ${prefs.teams ? '' : 'hidden'}>${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t === b.team ? ' selected' : ''}>Team ${'ABCDEF'[t]}${t === 0 ? ' (ally)' : ''}</option>`).join('')}</select>
           ${prefs.mode === 'stronghold' ? `<button class="small icon crown${i === prefs.holder ? ' on' : ''}" data-a="holder" title="${i === prefs.holder ? 'Holds the stronghold' : 'Hold the stronghold'}">♛</button>` : ''}
           <button class="small icon" data-a="del" title="Remove" ${prefs.bots.length <= 1 ? 'disabled' : ''}>✕</button>

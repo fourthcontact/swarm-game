@@ -49,7 +49,9 @@ import type { DesyncReport } from './net/desync';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from './net/lobby';
 import type { NetMatch } from './net/match';
 import type { Router, Transport } from './net/transport';
-import { DELAY_BAD_MS, DELAY_WARN_MS, formatTime } from './ui/hud';
+import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
+import { formatTime } from './ui/common/format';
+import { esc } from './ui/common/dom';
 import type { LobbyView } from './ui/lobby';
 import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSeatToken } from './net/roomStorage';
 import { FACTION_NAMES } from './content/factions';
@@ -1684,7 +1686,6 @@ class App {
     const lat = this.match?.session.lat ?? [];
     if (!lat.length) return '<p class="hint">Measuring…</p>';
     const me = this.game?.human;
-    const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     // the host, and who runs the match when that's someone else (#190): round trips are to them
     const owner = this.match?.ownerSeat ?? -1;
     const runs = this.match?.leaderSeat ?? -1;

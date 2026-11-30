@@ -1,7 +1,7 @@
 import { playerCharacter } from '../game/character';
 import { applyMode, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, randomMap, randomSeed, seedOf, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
 import { PERSONALITIES, validDifficulty, type Personality } from '../sim/ai/bot';
-import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '../sim/mapgen';
+import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../sim/mapgen';
 import { OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
 import { decodeMsg, encodeMsg } from './codec';
@@ -94,11 +94,9 @@ export const RESEND_MS = 3000;
 export const BOT_SECS = [30, 60, 120] as const;
 export type BotSecs = (typeof BOT_SECS)[number];
 
-const SIZES: readonly MapSize[] = ['small', 'medium', 'large'];
-const TERRAINS: readonly TerrainLevel[] = ['none', 'light', 'standard', 'heavy'];
-const CAVES: readonly CaveLevel[] = ['off', 'belt', 'full'];
-const EVENTS: readonly EventLevel[] = ['off', 'calm', 'normal', 'wild'];
-const LAYOUTS: readonly (MapLayout | 'random')[] = ['random', 'classic', 'open', 'core', 'clusters', 'lanes'];
+// The choices a guest may send, read from mapgen's own lists (#323) so a new level can't be missed here.
+const SIZES = Object.keys(MAP_SIZES) as MapSize[];
+const LAYOUTS: readonly (MapLayout | 'random')[] = ['random', ...MAP_LAYOUTS];
 const MAX_SEED_TEXT = 64;
 
 export const humans = (s: LobbyState) => s.rows.filter((r) => r.k === 'human').length;
@@ -155,9 +153,9 @@ export function parseLobby(json: string): LobbyState | null {
       o.seed.length <= MAX_SEED_TEXT &&
       m &&
       SIZES.includes(m.size) &&
-      TERRAINS.includes(m.terrain) &&
-      CAVES.includes(m.caves) &&
-      EVENTS.includes(m.events) &&
+      TERRAIN_LEVELS.includes(m.terrain) &&
+      CAVE_LEVELS.includes(m.caves) &&
+      EVENT_LEVELS.includes(m.events) &&
       LAYOUTS.includes(m.layout) &&
       Array.isArray(o.rows) &&
       o.rows.length === MAX_SEATS &&

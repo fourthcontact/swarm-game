@@ -1,7 +1,8 @@
 import { FACTION_NAMES } from '../content/factions';
 import { hex, type GameView } from '../game/gameView';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+import { esc } from './common/dom';
+import { formatSecs, formatTime } from './common/format';
 import { isMobile, LAYOUT_EVENT } from './common/mobile';
 import { MISSIONS } from '../game/tutorial';
 import { ALLY_MARK, sideOf, teamLayout, teamName, teamsLine, teamsList, verb, type TeamGroup, type TeamLayout } from './teams';
@@ -21,7 +22,7 @@ const WAVE_ICON: Record<WaveKind, string> = {
   pincer: svg('<path d="M1 8l4-4v3h6V4l4 4-4 4V9H5v3z"/>'),
   colossus: svg('<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="8" cy="8" r="2"/>'),
 };
-import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, DOMINATION, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../sim/index';
+import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../sim/index';
 
 const TIPS = [
   'Drag to select your dots, right-click to send them. Tap on touch.',
@@ -66,14 +67,9 @@ const ENEMY_TIPS = [
 export const DELAY_WARN_MS = 200;
 export const DELAY_BAD_MS = 350;
 
-export type HudAction =
+type HudAction =
   | 'all' | 'surge' | 'nova' | 'upgrade' | 'clear' | 'nearest' | 'pause' | 'mute'
   | 'fortify' | 'barrage' | 'blink' | 'lockdown' | 'skip' | 'go' | 'next';
-
-export function formatTime(ticks: number): string {
-  const s = Math.floor(ticks / TICK_HZ);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
 
 /** DOM heads-up display. Refreshed ~10x/s so it never costs layout every frame. */
 /** How long GO shows (#235), ticks. */
@@ -655,10 +651,7 @@ export class Hud {
     this.keyStrip.hidden = !on;
     this.el.classList.toggle('has-keys', on);
     if (!on) return;
-    const clock = (t: number) => {
-      const secs = Math.ceil(t / TICK_HZ);
-      return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    };
+    const clock = (t: number) => formatSecs(Math.ceil(t / TICK_HZ));
     const target = keyTarget(w);
     const title = `Key nests, marked in gold on the map. Only the side holding the most of them uncontested scores; a tie at the top scores nothing. Holding all ${w.keys.length} wins in ${clock(target / w.keys.length)}, holding one alone in ${clock(target)}. The bars show each side's score; the first to fill its bar wins.`;
     if (this.keyStrip.title !== title) this.keyStrip.title = title;
@@ -923,7 +916,7 @@ export class Hud {
       this.dom.style.setProperty('--c', col);
       this.dom.classList.toggle('urgent', secs <= 10);
       this.dom.classList.toggle('mine', mine);
-      (this.dom.children[0] as HTMLElement).textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      (this.dom.children[0] as HTMLElement).textContent = formatSecs(secs);
       // In a team match, name the team (#74): "Your team", "Magenta + Lime".
       const who = teamName(w, g.human, ds.face, layout);
       (this.dom.children[1] as HTMLElement).innerHTML = ds.keys

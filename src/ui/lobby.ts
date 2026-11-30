@@ -14,15 +14,10 @@ import { DIFFICULTY_NAMES, PERSONALITIES, type Personality } from '../sim/ai/bot
 import { relayOnly } from '../net/ice';
 import { difficultyOptions, mapFields, relayField, type MapChoice } from './screens';
 
-function el(html: string): HTMLDivElement {
-  const t = document.createElement('template');
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLDivElement;
-}
+import { el, esc } from './common/dom';
+import { PERSONALITY_LABEL } from './common/labels';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const TEAM = 'ABCDEF';
-const PERSONA: Record<Personality | 'random', string> = { random: 'Random', rusher: 'Rusher', turtler: 'Turtler', expander: 'Expander', opportunist: 'Opportunist' };
 
 /** A dialog with a title, a line of text and some buttons (a lost host, a refused join…). */
 export function messageCard(title: string, text: string, buttons: { label: string; primary?: boolean; on: () => void }[]): HTMLDivElement {
@@ -446,8 +441,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     } else if (r.k === 'bot') {
       who = isHost
         ? `<span class="bot-tag">Bot</span><select data-a="diff">${difficultyOptions(r.difficulty)}</select>
-           <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === r.personality ? ' selected' : ''}>${PERSONA[p]}</option>`).join('')}</select>`
-        : `<span class="bot-tag">Bot</span> ${DIFFICULTY_NAMES[r.difficulty]} · ${PERSONA[r.personality]}`;
+           <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === r.personality ? ' selected' : ''}>${PERSONALITY_LABEL[p]}</option>`).join('')}</select>`
+        : `<span class="bot-tag">Bot</span> ${DIFFICULTY_NAMES[r.difficulty]} · ${PERSONALITY_LABEL[r.personality]}`;
       // Stronghold (#222): a crown on the bot holding the citadel; the host can hand it to another bot
       if (state!.mode === 'stronghold') {
         const holds = holderSeat(state!) === i;

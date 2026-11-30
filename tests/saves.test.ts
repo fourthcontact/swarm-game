@@ -9,7 +9,7 @@ import { loadProgress, MISSIONS, type TutorialProgress } from '../src/game/tutor
 import { HostLobby, parseLobby, type LobbyState } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
 import { canResume, type MatchSave } from '../src/net/matchSave';
-import { hostsAgain, loadHosted, loadTold, seatToken } from '../src/net/roomStorage';
+import { hostsAgain, loadHosted, loadTold, seatToken } from '../src/app/room/storage';
 import { LOBBY_KINDS, MATCH_KINDS } from '../src/net/transport';
 import { fullHash } from '../src/sim/snapshot';
 import { allFixtures, memoryStorage, rawOf, revive, type SaveFixture } from './fixtures/saves/fixture';

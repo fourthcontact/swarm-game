@@ -53,7 +53,7 @@ import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
 import { formatTime } from './ui/common/format';
 import { esc } from './ui/common/dom';
 import type { LobbyView } from './ui/lobby';
-import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSeatToken } from './net/roomStorage';
+import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSeatToken } from './app/room/storage';
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';

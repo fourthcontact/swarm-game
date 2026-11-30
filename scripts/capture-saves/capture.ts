@@ -27,7 +27,7 @@ const { saveGuide } = await import('../../src/campaign/tour');
 const { markBriefSeen } = await import('../../src/campaign/briefings');
 const { saveProgress } = await import('../../src/game/tutorial');
 const { loadPrefs, savePrefs } = await import('../../src/game/matchSetup');
-const { addTold, saveHosted, seatToken } = await import('../../src/net/roomStorage');
+const { addTold, saveHosted, seatToken } = await import('../../src/app/room/storage');
 const { play, prefs, room: testRoom, ROOM_KEY } = await import('../../tests/rig');
 const { LONELY_MS } = await import('../../src/net/match');
 
@@ -113,11 +113,11 @@ local.clear();
 
 const ROOM = ROOM_KEY.split('.')[0];
 seatToken(ROOM);
-take('seat-token', 'sessionStorage', `swarm-seat:${ROOM}`, "This tab's seat token for a room (roomStorage.ts seatToken).");
+take('seat-token', 'sessionStorage', `swarm-seat:${ROOM}`, "This tab's seat token for a room (app/room/storage.ts seatToken).");
 
 addTold(ROOM, 'peer-hhhhhhhh');
 addTold(ROOM, 'peer-bbbbbbbb');
-take('told', 'sessionStorage', `swarm-told:${ROOM}`, 'Two peers told our seat token (roomStorage.ts addTold).');
+take('told', 'sessionStorage', `swarm-told:${ROOM}`, 'Two peers told our seat token (app/room/storage.ts addTold).');
 
 // The host's room while players gather, as main.ts saves it on every change before the match (#184).
 {
@@ -130,7 +130,7 @@ take('told', 'sessionStorage', `swarm-told:${ROOM}`, 'Two peers told our seat to
   if (h.lobby.state.phase !== 'lobby') throw new Error(`hosted-room: the room is ${h.lobby.state.phase}`);
   saveHosted(ROOM, h.lobby.state);
 }
-take('hosted-room', 'sessionStorage', `swarm-hosted:${ROOM}`, 'A room this tab hosts, before its match started (roomStorage.ts saveHosted).');
+take('hosted-room', 'sessionStorage', `swarm-hosted:${ROOM}`, 'A room this tab hosts, before its match started (app/room/storage.ts saveHosted).');
 
 // A guest's match saved when everyone lost touch (#191), as main.ts saveRoomMatch builds it.
 const p = play({ botSecs: 30 });

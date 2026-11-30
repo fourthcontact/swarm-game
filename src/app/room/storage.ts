@@ -1,4 +1,4 @@
-import type { LobbyState } from './lobby';
+import type { LobbyState } from '../../net/lobby';
 
 /**
  * What a tab keeps about the rooms it's in, in sessionStorage. Moved out of

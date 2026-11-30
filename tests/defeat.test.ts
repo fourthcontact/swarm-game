@@ -33,7 +33,7 @@ describe('the defeat screen (#271)', () => {
     expect(run.gathered).toBeGreaterThan(0);
     // Every brood that died, by name.
     for (const f of run.fallen!) expect(stat(run, 'Broods lost')).toContain(f.name);
-    expect(stat(run, 'How far')).toMatch(/hops? from the heart/);
+    expect(stat(run, 'How far')).toMatch(/(territory|territories) from the heart/);
   });
 
   it('names the Bloom when it closed the way on, and a sealed battle that could no longer be reopened', () => {
@@ -42,7 +42,7 @@ describe('the defeat screen (#271)', () => {
     run.lostTo = 'bloom';
     expect(lossCause(run)).toBe('The Bloom closed every route. Your swarm is consumed.');
     run.sealed = [moves(run)[0]];
-    expect(lossCause(run)).toMatch(/^No way on/);
+    expect(lossCause(run)).toMatch(/^No route left/);
   });
 
   it('a run from an older build, without the history, shows dashes, not guesses', () => {

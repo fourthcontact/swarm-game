@@ -68,7 +68,7 @@ export function showRival(panel: HTMLElement, run: RunState, n: RunNode, foes: R
     ${head(r.warlord ? 'Warlord' : 'Rival')}
     <div class="rival-card" style="--c:${FACTION_HEX[r.faction]}">
       <span class="portrait" data-creature="0"></span>
-      <span class="who"><b>${rivalName(r)}</b><small>${FACTION_NAMES[r.faction]} ${r.warlord ? 'warlord' : 'rival'}</small></span>
+      <span class="who"><b>${rivalName(r)}</b><small>${FACTION_NAMES[r.faction]} ${r.warlord ? 'warlord' : 'enemy'}</small></span>
     </div>
     <dl>${rows.join('')}</dl>
     <button data-a="back">Back</button>`;

@@ -11,7 +11,7 @@ export function nodeStatus(run: RunState, id: number): string {
   if (id === run.at) return 'Your swarm is here, at its camp.';
   if (run.swallowed.includes(id)) return 'Lost to the Bloom.';
   if (run.sealed?.includes(id))
-    return sealedMoves(run).includes(id) ? retryNote(run, id).replace(' from the map', '') : '🔒 You lost here: sealed. Only a step away can you pay to fight here again.';
+    return sealedMoves(run).includes(id) ? retryNote(run, id).replace(' from the map', '') : '🔒 Sealed. Stand next to it to pay for a retry.';
   if (run.visited.includes(id)) return 'Taken: march through without a battle.';
   if (moves(run).includes(id)) return needsBattle(run, id) ? lossShort(run, id) : '';
   return whyNot(run, id);

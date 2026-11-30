@@ -38,8 +38,8 @@ export function retryNote(run: RunState, id: number): string {
   const cost = retryCost(run, id);
   if (left === 0)
     return RUN_DIFFICULTY[difficultyOf(run)].retries === 0
-      ? '🔒 This battle is sealed. Brutal allows no retries: find another way to the heart.'
-      : '🔒 This battle is sealed, and your retries are spent: find another way to the heart.';
+      ? '🔒 Sealed. Brutal allows no retries: find another route.'
+      : '🔒 Sealed, and your retries are spent: find another route.';
   const tries = left === 1 ? 'your last retry this run' : `${left} retries left this run`;
-  return `🔒 This battle is sealed. To fight here again, pay <b>${cost} biomass</b> from the map (${tries}). You have ${run.biomass}.`;
+  return `🔒 Sealed. To fight here again, pay <b>${cost} biomass</b> from the map (${tries}). You have ${run.biomass}.`;
 }

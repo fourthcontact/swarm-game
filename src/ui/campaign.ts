@@ -13,7 +13,27 @@ import { BLOOM, BloomField, MapFx, battleMapCanvas, cardMap, bloomGapView, sigil
 import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../campaign/battle';
 import { FORTRESS_LABEL } from '../sim/fortify';
 import { STRONGHOLD_WEIGHT, TRAITS, trophyOf } from '../campaign/warlords';
-import { FORT_TEXT, KIND_LABEL, KIND_TEXT } from '../campaign/kinds';
+import { KIND_LABEL } from '../campaign/kinds';
+import {
+  BRIEFS_TITLE,
+  CAMP_TITLE,
+  HOLD_ENEMIES,
+  HUB_INTRO,
+  MAP_HINT,
+  REWARDS_EMPTY,
+  SEED_HINT,
+  STARTER_HINT,
+  STARTER_TITLE,
+  campWarning,
+  checkpointText,
+  enemiesText,
+  keyNestsText,
+  rescueText,
+  siegeText,
+  strongholdText,
+  walledText,
+  winText,
+} from '../campaign/text';
 import { broodCreature, broodTemper } from '../campaign/character';
 import { renderScale } from '../render/resolution';
 import {
@@ -41,7 +61,7 @@ import {
   type TurnResult,
 } from '../campaign/run';
 import { REWARD, STRAIN_SLOTS, rewardText } from '../campaign/rewards';
-import { COST, KIND_NAME, KIND_NEST, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type BroodEvent, type PackId, type Unlock } from '../campaign/broods';
+import { COST, KIND_NAME, KIND_NEST, MAX_ROSTER, PACKS, UNLOCKS, veteran, type Brood, type PackId, type Unlock } from '../campaign/broods';
 import { KEYS, Kind, NestType, TICK_HZ } from '../sim/constants';
 import type { PastRun } from '../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
@@ -638,7 +658,7 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
   const warnReserve = () => {
     const keep = wayOn(run).reserve;
     warn.hidden = keep === 0;
-    warn.innerHTML = keep ? `🔒 Your only way on is a sealed battle. Keep <b>${keep} biomass</b> to fight it again: below that, the Bloom takes your swarm.` : '';
+    warn.innerHTML = keep ? campWarning(keep) : '';
   };
   warnReserve();
   m.querySelector('[data-a=close]')!.addEventListener('click', h.close);
@@ -751,7 +771,7 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
             return `<article class="unlock-card on"><span class="icon-art reward">✦</span><div class="who"><b>${esc(r?.name ?? p)}</b><small>${esc(r ? rewardText(r) : '')}</small></div></article>`;
           })
           .join('')}</div>`
-      : '<p class="hint">No run-wide rewards yet. Win battles to pick them; strains show on their brood\'s card.</p>';
+      : `<p class="hint">${REWARDS_EMPTY}</p>`;
   };
 
   const draw = () => {
@@ -857,7 +877,7 @@ export function runHub(
     <div class="screen modal">
       <div class="card hub">
         <h2>Procedural campaign</h2>
-        <p class="hint">Cross a living map toward the Bloom's heart. The Bloom swallows territory behind you every turn, so pick your route. Phase 1 preview: battles, the Bloom and saves; broods and rewards come next.</p>
+        <p class="hint">${HUB_INTRO}</p>
         <h3>Runs in progress</h3>
         <div class="runs"></div>
         <h3>New run</h3>
@@ -865,9 +885,9 @@ export function runHub(
           <input data-a="seed" type="text" spellcheck="false" placeholder="${esc(suggestion)}" aria-label="Run seed">
           <button class="primary" data-a="new">Start run</button>
         </div>
-        <p class="hint">Leave the seed blank for a random run, or type one to replay a map.</p>
+        <p class="hint">${SEED_HINT}</p>
         <div class="past-wrap"></div>
-        <div class="row end"><button data-a="howto">How to play</button><button data-a="briefs" title="Explain each kind of battle again the next time you meet it">Replay battle briefings</button><button data-a="back">Back</button></div>
+        <div class="row end"><button data-a="howto">How to play</button><button data-a="briefs" title="${BRIEFS_TITLE}">Replay battle briefings</button><button data-a="back">Back</button></div>
       </div>
     </div>`);
   m.querySelector('[data-a=howto]')!.addEventListener('click', h.howto);
@@ -963,14 +983,14 @@ export function runMap(
       <div class="runmap-frame">
         <header>
           <div class="run-title"><b>${esc(run.seedText)}</b><span class="diff">${RUN_DIFFICULTY[difficultyOf(run)].name} ·</span><span class="turn">turn ${run.turn}</span></div>
-          <button class="small run-stats" data-a="camp" title="The camp: spend biomass to heal, grow and unlock"></button>
+          <button class="small run-stats" data-a="camp" title="${CAMP_TITLE}"></button>
           <button class="small" data-a="howto" title="How to play" aria-label="How to play">?</button>
           <button class="small" data-a="leave">← All runs</button>
         </header>
         <div class="map-wrap">
           <canvas class="map-fog"></canvas>
           <canvas class="map-canvas"></canvas>
-          <p class="map-hint">Tap a highlighted territory next to your swarm. Each move is a battle, then the Bloom advances. Open the camp with ⛺ or by tapping your swarm. Drag to look around.</p>
+          <p class="map-hint">${MAP_HINT}</p>
           <div class="node-veil" hidden><div class="card node-card" role="dialog"></div></div>
         </div>
       </div>
@@ -1069,19 +1089,19 @@ export function runMap(
       foes = rivals(run, n.id);
       rows.push(
         n.kind === 'hold'
-          ? `<dt>Enemies</dt><dd>The Bloom: every nest it holds in the field makes its waves bigger</dd>`
-          : `<dt>Enemies</dt><dd>${n.rivals} rival${n.rivals > 1 ? 's' : ''} · ${DIFFICULTY_NAMES[n.difficulty]}${rivalStrip(foes, true, 'small', true)}</dd>`,
+          ? `<dt>Enemies</dt><dd>${HOLD_ENEMIES}</dd>`
+          : `<dt>Enemies</dt><dd>${enemiesText(n.rivals)} · ${DIFFICULTY_NAMES[n.difficulty]}${rivalStrip(foes, true, 'small', true)}</dd>`,
       );
       // Strongholds and Hold the line are fortresses, each in its own style (#67).
       const fort = fortress || n.kind === 'hold' ? cardMap(run, n).fortress : undefined;
-      const ground = fort ? `Fortress (${FORTRESS_LABEL[fort.style]})` : CAVE_LABEL[n.caves];
+      const ground = fort ? walledText(FORTRESS_LABEL[fort.style]) : CAVE_LABEL[n.caves];
       rows.push(`<dt>Map</dt><dd>${SIZE_LABEL[n.size]} · ${ground} · ${TERRAIN_LABEL[n.terrain]}<button class="battle-map-slot" data-a="bigmap" aria-label="Show the battle map large"><span class="enlarge">⤢ ${isMobile() ? 'Tap' : 'Click'} to enlarge</span></button></dd>`);
       if (n.kind === 'hold') {
         const sg = siegeFor(run, n.depth);
-        rows.push(`<dt>Siege</dt><dd>Hold for ${Math.floor(sg.seconds / 60)}:${String(sg.seconds % 60).padStart(2, '0')} · a wave every ${sg.every}s, the first ${sg.size} strong and growing</dd>`);
+        rows.push(`<dt>Siege</dt><dd>${siegeText(sg.seconds, sg.every, sg.size)}</dd>`);
       }
       // #87: what wins it.
-      if (n.kind === 'domination' && !fortress) rows.push(`<dt>Key nests</dt><dd>${keyNests(n.rivals)}, ringed in gold · sealed for the first ${KEYS.seal / TICK_HZ / 60 === 1 ? 'minute' : `${KEYS.seal / TICK_HZ}s`}, with ${Math.round((KEYS.garrison - 1) * 100)}% more guards</dd>`);
+      if (n.kind === 'domination' && !fortress) rows.push(`<dt>Key nests</dt><dd>${keyNestsText(keyNests(n.rivals), KEYS.seal / TICK_HZ, Math.round((KEYS.garrison - 1) * 100))}</dd>`);
       rows.push(`<dt>Bloom</dt><dd>${bloomLabel(run, n.id)}</dd>`);
       const lord = warlordOf(run, n.id);
       if (lord) {
@@ -1091,16 +1111,15 @@ export function runMap(
         const w = warlordFighting(run, n.id);
         if (w && w.stronghold === n.id) {
           rows.push(
-            `<dt>Stronghold</dt><dd>Taking it breaks the domain: ${Math.round(STRONGHOLD_WEIGHT.rare)}% rare picks, and its trophy: ${esc(TRAITS[w.trait].trophy.text)}</dd>`,
+            `<dt>Stronghold</dt><dd>${strongholdText(Math.round(STRONGHOLD_WEIGHT.rare), esc(TRAITS[w.trait].trophy.text))}</dd>`,
           );
         }
       }
       if (n.reward) {
-        const rescue =
-          n.rescue === undefined ? '' : run.broods.length < MAX_ROSTER ? ` · rescue a ${KIND_NAME[n.rescue]} brood` : ` · a ${KIND_NAME[n.rescue]} brood waits: your roster is full (${MAX_ROSTER}), so you may swap it for one of yours`;
+        const rescue = n.rescue === undefined ? '' : rescueText(n.rescue, run.broods.length >= MAX_ROSTER);
         rows.push(`<dt>Reward</dt><dd>+${n.reward}+ biomass${rescue}</dd>`);
       }
-      if (n.checkpoint) rows.push(`<dt>Checkpoint</dt><dd>${run.checkpointUsed ? 'Already used' : 'Reach it to save the run here, once'}</dd>`);
+      if (n.checkpoint) rows.push(`<dt>Checkpoint</dt><dd>${checkpointText(!!run.checkpointUsed)}</dd>`);
     }
     const status = nodeStatus(run, n.id);
     const act = nodeActions(run, n.id);
@@ -1114,7 +1133,7 @@ export function runMap(
         ${status ? `<p class="hint nc-status">${status}</p>` : ''}
       </div>
       <div class="nc-body">
-        <p>${fortress ? `Take the warlord's citadel to win, even with rivals left. Or: ${(FORT_TEXT[n.kind] ?? KIND_TEXT[n.kind]).charAt(0).toLowerCase()}${(FORT_TEXT[n.kind] ?? KIND_TEXT[n.kind]).slice(1)}` : KIND_TEXT[n.kind]}</p>
+        <p>${winText(n.kind, fortress)}</p>
         ${rows.length ? `<dl>${rows.join('')}</dl>` : ''}
       </div>
       ${verb || act.retry || act.camp ? `<div class="nc-foot">
@@ -1409,16 +1428,7 @@ export function runMap(
 
 // ---- after a battle ---------------------------------------------------------
 
-export const EVENT_TEXT: Record<BroodEvent['what'], (e: BroodEvent) => string> = {
-  grew: (e) => `grew to ${e.size}`,
-  shrank: (e) => `came back with ${e.size}`,
-  held: (e) => `held at ${e.size}`,
-  wounded: (e) => `is wounded and down to ${e.size}: it sits out the next battle`,
-  died: () => 'was wiped out',
-  rescued: (e) => `joins you: a ${KIND_NAME[e.kind]} brood of ${e.size}`,
-  veteran: () => 'is now veteran ★: its dots start tougher',
-  recovered: () => 'has recovered',
-};
+
 
 /** What happened to warlords this turn: a domain you broke, a stronghold the Bloom ate. */
 export function lordText(run: RunState, res: TurnResult): string {
@@ -1453,12 +1463,12 @@ export function starterPick(seed: string, h: { pick: (p: PackId, d: RunDifficult
     <div class="screen modal">
       <div class="card hub">
         <div class="eyebrow">${esc(seed)}</div>
-        <h2>Choose your swarm</h2>
+        <h2>${STARTER_TITLE}</h2>
         <div class="field run-difficulty">
           <div class="seg wrap">${DIFFICULTIES.map((d) => `<button data-d="${d}">${RUN_DIFFICULTY[d].name}</button>`).join('')}</div>
           <p class="hint" data-a="blurb"></p>
         </div>
-        <p class="hint">Your first broods, and what you can already use. Everything else is unlocked at the camp with biomass.</p>
+        <p class="hint">${STARTER_HINT}</p>
         <div class="packs">
           ${ids
             .map(

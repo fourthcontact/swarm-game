@@ -92,9 +92,10 @@ function animate(c: HTMLCanvasElement, run: RunState, onBurst?: () => void): voi
     bloom.front = from + push * e;
     const fade = Math.max(0, Math.min(1, (t - FADE_FROM) / FADE));
     fx.tick(time);
-    if (!still && !burst && e > 0.85) {
+    // With reduced motion there are no spores, but the sound still plays, once, on the still frame (#299).
+    if (!burst && (still || e > 0.85)) {
       burst = true;
-      fx.spores.burst(camp.x, camp.y, 48);
+      if (!still) fx.spores.burst(camp.x, camp.y, 48);
       onBurst?.();
     }
     if (c.clientWidth <= 0 || c.clientHeight <= 0) return;

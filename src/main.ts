@@ -652,7 +652,15 @@ class App {
     }
     // An ordinary battle gets its sound as it fades in (#299); a warlord's ground has its sting.
     const enter = () => !warlordOf(run, id) && this.sfx.battleEnter();
-    this.fader.through(() => this.fightRunBattle(run, id, fielded), FADE.battle, enter);
+    this.fader.through(() => {
+      try {
+        this.fightRunBattle(run, id, fielded);
+      } catch (err) {
+        // The map's own catch can't see a swap that runs after the fade (#299): never strand the run mid-march.
+        console.error('run move failed', err);
+        this.showRunMap(run);
+      }
+    }, FADE.battle, enter);
   }
 
   /**
@@ -1997,7 +2005,10 @@ class App {
           quit: () => {
             if (!this.run) return this.showMenu();
             const report = this.battleReport(false);
+            const r = this.run;
             this.fader.through(() => {
+              // A second retreat (Esc, then Retreat again mid-fade) must not close the debrief the first one opened (#299).
+              if (this.run !== r) return;
               this.showMenu();
               this.finishRunBattle(report);
             }, FADE.debrief);
@@ -2057,7 +2068,9 @@ class App {
     const won = g.result === 'victory';
     if (this.run) {
       const report = this.battleReport(won);
+      const r = this.run;
       this.fader.through(() => {
+        if (this.run !== r) return; // settled already, e.g. by a retreat mid-fade (#299)
         this.showMenu();
         this.finishRunBattle(report);
       }, FADE.debrief);

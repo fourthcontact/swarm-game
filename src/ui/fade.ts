@@ -83,7 +83,13 @@ export class Fader {
     this.timer = undefined;
     const p = this.pending;
     this.pending = null;
-    if (p) p();
+    if (!p) return;
+    // A failed swap must not abort the new fade and leave the veil up.
+    try {
+      p();
+    } catch (err) {
+      console.error('fade swap failed', err);
+    }
   }
 
   private rest(): void {

@@ -5,7 +5,10 @@ const veil = (): Veil => ({ style: { opacity: '', transition: '', pointerEvents:
 
 describe('Fader (#299)', () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('swaps once the veil is up, then clears it and runs then', () => {
     const v = veil();
@@ -56,6 +59,21 @@ describe('Fader (#299)', () => {
     });
     expect(() => vi.advanceTimersByTime(FADE.screen.out)).toThrow('boom');
     vi.advanceTimersByTime(FADE.screen.in);
+    expect(v.style.opacity).toBe('0');
+    expect(v.style.pointerEvents).toBe('none');
+  });
+
+  it('starts a new fade even when the waiting swap throws', () => {
+    const v = veil();
+    const f = new Fader(v, () => false);
+    const log: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    f.through(() => {
+      throw new Error('boom');
+    });
+    f.through(() => log.push('b'));
+    vi.advanceTimersByTime(FADE.screen.out + FADE.screen.in);
+    expect(log).toEqual(['b']);
     expect(v.style.opacity).toBe('0');
     expect(v.style.pointerEvents).toBe('none');
   });

@@ -7,6 +7,7 @@ import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { defaultMods } from '../src/sim/mods';
 import { step } from '../src/sim/step';
 import { UNIT_FEEDING, type World } from '../src/sim/world';
+import { runTicks, stubStorage } from './helpers';
 
 /**
  * A plain autopilot: it only uses player commands, sends everything at the
@@ -111,21 +112,25 @@ describe('tutorial (#17)', () => {
         const log: TimedCommand[] = [];
         const locked = new Set(m.locked);
         // A match that ends early (an early knockout) must fail the test, not spin forever.
-        while (!run.complete && !w.over && w.tick < 6 * 60 * TICK_HZ && !w.factions[me].eliminated) {
-          const cmds = [...run.take({ w, human: me, log }), ...(w.tick % 30 === 0 ? autopilot(w, me, run, locked) : [])];
-          for (const c of cmds) log.push({ tick: w.tick + 1, cmd: c });
-          step(w, cmds);
-          w.fx = [];
-          w.deaths = [];
-          // A player reads each tour step and presses Next.
-          if (run.current?.next) run.ack();
-          run.update({ w, human: me, log });
-          // Every step's demo must build from live state without throwing.
-          if (w.tick % 90 === 0) {
-            expect(Array.isArray(run.current?.demo?.({ w, human: me, log }) ?? [])).toBe(true);
-            run.current?.status?.({ w, human: me, log });
-          }
-        }
+        runTicks(w, 6 * 60 * TICK_HZ - w.tick, {
+          think: (w) => {
+            const cmds = [...run.take({ w, human: me, log }), ...(w.tick % 30 === 0 ? autopilot(w, me, run, locked) : [])];
+            for (const c of cmds) log.push({ tick: w.tick + 1, cmd: c });
+            return cmds;
+          },
+          // (MissionRun never reads fx, so running this before they're cleared changes nothing)
+          each: (w) => {
+            // A player reads each tour step and presses Next.
+            if (run.current?.next) run.ack();
+            run.update({ w, human: me, log });
+            // Every step's demo must build from live state without throwing.
+            if (w.tick % 90 === 0) {
+              expect(Array.isArray(run.current?.demo?.({ w, human: me, log }) ?? [])).toBe(true);
+              run.current?.status?.({ w, human: me, log });
+            }
+            return run.complete || w.factions[me].eliminated;
+          },
+        });
         times.push(`${m.id} ${(w.tick / TICK_HZ).toFixed(0)}s`);
         expect(run.step, `stuck on step ${run.step + 1} (over: ${w.over} ${w.winReason} team ${w.winnerTeam}, energy ${w.factions[me].energy.toFixed(0)}, enemy nests ${w.nests.filter((n) => n.owner === 1).length} dots ${w.unitCount[1]}): ${run.current?.text.desktop.slice(0, 30)}`).toBe(m.steps.length);
         expect(w.factions[me].eliminated).toBe(false);
@@ -144,13 +149,12 @@ describe('tutorial bots', () => {
       const w = createWorld(m.setup());
       const before = w.nests.filter((n) => n.owner === 0).length;
       let lowest = before, biggest = 0;
-      while (w.tick < 3 * 60 * TICK_HZ) {
-        step(w, []);
-        w.fx = [];
-        w.deaths = [];
-        lowest = Math.min(lowest, w.nests.filter((n) => n.owner === 0).length);
-        biggest = Math.max(biggest, w.unitCount[1]);
-      }
+      runTicks(w, 3 * 60 * TICK_HZ - w.tick, {
+        each: (w) => {
+          lowest = Math.min(lowest, w.nests.filter((n) => n.owner === 0).length);
+          biggest = Math.max(biggest, w.unitCount[1]);
+        },
+      });
       expect(lowest).toBe(before);
       // ...and stays small, so taking its home is quick however long you took.
       expect(biggest).toBeLessThanOrEqual(m.setup().players[1].unitCap!);
@@ -167,22 +171,18 @@ describe('tutorial pacing', () => {
     const run = new MissionRun(m, i);
     const log: TimedCommand[] = [];
     // Dawdle: jump straight to the Nova step only after a minute and a half.
-    while (w.tick < 90 * TICK_HZ) {
-      step(w, []);
-      w.fx = [];
-      w.deaths = [];
-    }
+    runTicks(w, 90 * TICK_HZ - w.tick);
     expect(w.events!.swarms.length).toBe(0);
     run.step = m.steps.findIndex((s) => s.enter);
     const start = w.tick;
     let seen = -1;
-    while (w.tick < start + 15 * TICK_HZ && seen < 0) {
-      const cmds = run.take({ w, human: 0, log });
-      step(w, cmds);
-      w.fx = [];
-      w.deaths = [];
-      if (w.events!.swarms.length) seen = w.tick;
-    }
+    runTicks(w, 15 * TICK_HZ, {
+      think: (w) => run.take({ w, human: 0, log }),
+      each: (w) => {
+        if (w.events!.swarms.length) seen = w.tick;
+        return seen >= 0;
+      },
+    });
     expect(seen).toBeGreaterThan(start);
     expect((seen - start) / TICK_HZ).toBeLessThan(8);
   });
@@ -425,18 +425,11 @@ describe('the graduation match (#147)', () => {
   });
 
   it('old saves that already won the 1v1 load with it done', () => {
-    const store = new Map<string, string>();
-    const g = globalThis as { localStorage?: unknown };
-    const before = g.localStorage;
-    g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-    try {
-      store.set('swarm.tutorial', JSON.stringify({ done: ['domination'], graduated: true, offered: true, next: 'ffa' }));
-      expect(loadProgress().done).toContain('final');
-      // Graduated but lost (or never played) the old 1v1: still to do.
-      store.set('swarm.tutorial', JSON.stringify({ done: ['domination'], graduated: true, offered: true, next: 'graduate' }));
-      expect(loadProgress().done).not.toContain('final');
-    } finally {
-      g.localStorage = before;
-    }
+    const store = stubStorage();
+    store.set('swarm.tutorial', JSON.stringify({ done: ['domination'], graduated: true, offered: true, next: 'ffa' }));
+    expect(loadProgress().done).toContain('final');
+    // Graduated but lost (or never played) the old 1v1: still to do.
+    store.set('swarm.tutorial', JSON.stringify({ done: ['domination'], graduated: true, offered: true, next: 'graduate' }));
+    expect(loadProgress().done).not.toContain('final');
   });
 });

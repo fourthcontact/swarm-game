@@ -5,17 +5,7 @@ import { TICK_HZ } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { decodeSnap, diffSnaps, encodeSnap, fullHash, restoreWorld, serializeWorld, snapshotWorld } from '../src/sim/snapshot';
-import { step } from '../src/sim/step';
-import type { World } from '../src/sim/world';
-import { botMatch } from './helpers';
-
-const run = (w: World, ticks: number) => {
-  for (let t = 0; t < ticks && !w.over; t++) {
-    step(w, []);
-    w.fx = [];
-    w.deaths = [];
-  }
-};
+import { botMatch, runTicks } from './helpers';
 
 function finale(seed: number): MatchSetup {
   const r = newRun(`finale-${seed}`, 0, 'swarm', 0);
@@ -70,7 +60,7 @@ describe('World snapshots', () => {
     it(`${name}: a restored world plays on exactly like the original`, () => {
       const A = 45 * TICK_HZ, B = 15 * TICK_HZ, C = 45 * TICK_HZ;
       const orig = createWorld(setup);
-      run(orig, A);
+      runTicks(orig, A);
       const bytes = serializeWorld(orig);
       const copy = restoreWorld(setup, decodeSnap(bytes));
       expect(fullHash(copy)).toBe(fullHash(orig));
@@ -78,12 +68,12 @@ describe('World snapshots', () => {
       // and re-encoding the copy gives the very same bytes
       expect(serializeWorld(copy)).toEqual(bytes);
 
-      run(orig, B);
-      run(copy, B);
+      runTicks(orig, B);
+      runTicks(copy, B);
       expect(diffSnaps(snapshotWorld(copy), snapshotWorld(orig))).toEqual([]);
       expect(fullHash(copy)).toBe(fullHash(orig));
-      run(orig, C);
-      run(copy, C);
+      runTicks(orig, C);
+      runTicks(copy, C);
       expect(fullHash(copy)).toBe(fullHash(orig));
       expect(worldHash(copy)).toBe(worldHash(orig));
     });
@@ -91,7 +81,7 @@ describe('World snapshots', () => {
 
   it('fullHash sees what worldHash misses', () => {
     const w = createWorld(botMatch(2));
-    run(w, 20 * TICK_HZ);
+    runTicks(w, 20 * TICK_HZ);
     const full = fullHash(w), cheap = worldHash(w);
     const i = w.alive.indexOf(1);
     w.vx[i] += 0.5; // velocities aren't in worldHash
@@ -104,7 +94,7 @@ describe('World snapshots', () => {
 
   it('a round trip through bytes keeps every value exactly, NaN, infinities and -0 included', () => {
     const w = createWorld({ ...botMatch(7), events: 'wild' });
-    run(w, 10 * TICK_HZ);
+    runTicks(w, 10 * TICK_HZ);
     w.nests[0].spawnAcc = -0;
     w.nests[1].rallyX = Infinity;
     w.factions[0].energy = NaN;
@@ -119,7 +109,7 @@ describe('World snapshots', () => {
 
   it('the diff names the field and the unit that changed', () => {
     const w = createWorld(botMatch(9));
-    run(w, 15 * TICK_HZ);
+    runTicks(w, 15 * TICK_HZ);
     const a = snapshotWorld(w);
     const i = w.alive.indexOf(1);
     w.hp[i] -= 1;

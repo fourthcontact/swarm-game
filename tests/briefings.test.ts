@@ -6,6 +6,7 @@ import { newRun, type RunState } from '../src/campaign/run';
 import { MissionRun } from '../src/game/tutorial';
 import type { TimedCommand } from '../src/game/session';
 import { createWorld } from '../src/sim/setup';
+import { stubStorage } from './helpers';
 
 /** A battle of each type: playtest scenes for the rare ones, plain run nodes for the rest. */
 function battleOf(type: BattleType): { run: RunState; node: number } {
@@ -93,28 +94,17 @@ describe('battle briefings (#218)', () => {
   });
 
   it('remembers which briefings were seen, and forgets on reset', () => {
-    const store = new Map<string, string>();
-    const g = globalThis as { localStorage?: unknown };
-    const before = g.localStorage;
-    g.localStorage = {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    };
-    try {
-      expect(briefsSeen()).toEqual([]);
-      markBriefSeen('hold');
-      markBriefSeen('hold');
-      markBriefSeen('domination');
-      expect(briefsSeen()).toEqual(['hold', 'domination']);
-      store.set('swarm.battleBriefs', '{not json');
-      expect(briefsSeen()).toEqual([]);
-      markBriefSeen('finale');
-      resetBriefs();
-      expect(briefsSeen()).toEqual([]);
-    } finally {
-      g.localStorage = before;
-    }
+    const store = stubStorage();
+    expect(briefsSeen()).toEqual([]);
+    markBriefSeen('hold');
+    markBriefSeen('hold');
+    markBriefSeen('domination');
+    expect(briefsSeen()).toEqual(['hold', 'domination']);
+    store.set('swarm.battleBriefs', '{not json');
+    expect(briefsSeen()).toEqual([]);
+    markBriefSeen('finale');
+    resetBriefs();
+    expect(briefsSeen()).toEqual([]);
   });
 
   it('works without storage', () => {

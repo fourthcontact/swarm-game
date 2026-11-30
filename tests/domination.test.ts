@@ -1,26 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { botMatch } from './helpers';
+import { arena, botMatch, nest } from './helpers';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { restoreWorld, snapshotWorld } from '../src/sim/snapshot';
-import { DOMINATION, Kind, NestType, TICK_HZ } from '../src/sim/constants';
+import { DOMINATION, Kind, TICK_HZ } from '../src/sim/constants';
 import { dominationStatus, step } from '../src/sim/step';
 import { spawnUnit, World } from '../src/sim/world';
 
 /** Player 0 holds 4 of 5 nests (80% ≥ 70%); player 1 holds 1. */
 function dominated(): World {
-  const w = new World(4, 900, 500);
-  for (const f of [0, 1]) {
-    w.factions[f].active = true;
-    w.setTeam(f, f);
-  }
+  const w = arena(4, 900, 500);
   const owners = [0, 0, 0, 0, 1];
-  owners.forEach((owner, id) => {
-    const x = 100 + id * 170, y = 250;
-    w.nests.push({
-      id, x, y, r: 26, type: NestType.Hive, owner, level: 1, control: 1, controller: owner, spawnAcc: -1e9,
-      rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0,
-    });
-  });
+  owners.forEach((owner, id) => nest(w, owner, 100 + id * 170, 250, { spawnAcc: -1e9 }));
   spawnUnit(w, 0, Kind.Dot, 50, 50, 50, 50, 4);
   spawnUnit(w, 1, Kind.Dot, 850, 450, 850, 450, 4);
   return w;

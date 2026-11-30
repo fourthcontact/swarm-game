@@ -7,21 +7,16 @@ import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { capsuleDist, riftDps, Terrain, type TerrainSpec } from '../src/sim/terrain';
 import { spawnUnit, World } from '../src/sim/world';
-import { botMatch } from './helpers';
+import { arena, botMatch } from './helpers';
 
 /** 800x500 arena with a vertical wall down the middle, open at the bottom. */
 function walled(extra: Partial<TerrainSpec> = {}): World {
-  const w = new World(5, 800, 500, {
+  return arena(5, 800, 500, {
     walls: [{ x1: 400, y1: -20, x2: 400, y2: 360, r: 18 }],
     fields: [],
     crystals: [],
     ...extra,
   });
-  for (const f of [0, 1]) {
-    w.factions[f].active = true;
-    w.setTeam(f, f);
-  }
-  return w;
 }
 
 function insideWall(w: World, i: number): boolean {

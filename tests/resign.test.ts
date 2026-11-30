@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
-import { Kind, NestType } from '../src/sim/constants';
+import { Kind } from '../src/sim/constants';
 import { sanitizeCommand } from '../src/sim/sanitize';
 import { step } from '../src/sim/step';
 import { fullHash } from '../src/sim/snapshot';
-import { removeUnit, spawnUnit, World } from '../src/sim/world';
-import { play } from './rig';
+import { spawnUnit, World } from '../src/sim/world';
+import { nest } from './helpers';
+import { play, wipe } from './rig';
 
 /**
  * Resignation (#291). `teams[f]` is faction f's team; `humans` are human seats;
@@ -18,13 +19,7 @@ function match(teams: number[], humans: number[], nests: number[], dots: number[
     w.factions[f].human = humans.includes(f);
     w.setTeam(f, t);
   });
-  nests.forEach((owner, id) => {
-    const x = 80 + id * 120, y = 300;
-    w.nests.push({
-      id, x, y, r: 26, type: NestType.Hive, owner, level: 1, control: 1, controller: owner, spawnAcc: -1e9,
-      rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0,
-    });
-  });
+  nests.forEach((owner, id) => nest(w, owner, 80 + id * 120, 300, { spawnAcc: -1e9 }));
   // Far apart, so nobody fights during the test.
   dots.forEach((n, f) => {
     for (let k = 0; k < n; k++) spawnUnit(w, f, Kind.Dot, 60 + f * 220, 40 + k * 3, 60 + f * 220, 40 + k * 3, 4);
@@ -107,8 +102,7 @@ describe('resignation (#291)', () => {
     applyCommand(w, { t: 'resign', p: 0 });
     settle(w);
     expect(w.over).toBe(false); // human 2 still stands
-    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 2) removeUnit(w, i);
-    w.nests[1].owner = -1;
+    wipe(w, 2); // its dots, and nest 1, its only nest
     settle(w);
     expect(w.over).toBe(true);
     expect(w.winnerTeam).toBe(0);

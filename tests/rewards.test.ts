@@ -7,15 +7,12 @@ import { worldHash } from '../src/sim/hash';
 import { bastionRange, supplyCap } from '../src/sim/nests';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
-import { World, spawnUnit, type Nest } from '../src/sim/world';
+import { spawnUnit, type Nest, type World } from '../src/sim/world';
+import { arena as field } from './helpers';
 
 /** An empty field with the human (0) against one rival (1), no nests. */
 function arena(reward?: string): World {
-  const w = new World(5, 1600, 1600);
-  for (const f of [0, 1]) {
-    w.factions[f].active = true;
-    w.setTeam(f, f);
-  }
+  const w = field(5, 1600, 1600);
   if (reward) REWARD[reward].apply(w.factions[0].mods);
   return w;
 }
@@ -30,7 +27,12 @@ const run = (w: World, ticks: number) => {
   for (let t = 0; t < ticks; t++) step(w, []);
 };
 
-/** A stand-in nest (enough for powers, lockdown and the Bastion range). */
+/**
+ * A stand-in nest (enough for powers, lockdown and the Bastion range).
+ * Kept apart from helpers' `nest()` on purpose (#322): it is partial, so its
+ * spawnAcc is undefined and it never spawns, and its id is fixed rather than
+ * its slot. Swapping in a full Nest would change what these tests run.
+ */
 const fakeNest = (o: Partial<Nest>): Nest =>
   ({ id: 0, x: 0, y: 0, r: 30, type: NestType.Hive, owner: 0, level: 1, control: 1, controller: 0, lockedUntil: 0, capital: false, ...o }) as Nest;
 

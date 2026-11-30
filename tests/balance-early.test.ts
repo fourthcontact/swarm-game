@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { callOf, lead, playBattle, strength } from '../scripts/balance/battle';
 import { TICK_HZ } from '../src/sim/constants';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
-import { removeUnit } from '../src/sim/world';
+import { wipe } from './rig';
 
 const setup: MatchSetup = {
   seed: 7,
@@ -19,8 +19,7 @@ describe('balance harness early decision (#68)', () => {
     const s = strength(w);
     expect(s.get(0)).toBeCloseTo(s.get(1)!);
     expect(lead(w).share).toBeCloseTo(0.5);
-    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 1) removeUnit(w, i);
-    for (const n of w.nests) if (n.owner === 1) n.owner = -1;
+    wipe(w, 1);
     expect(lead(w)).toEqual({ team: 0, share: 1 });
   });
 

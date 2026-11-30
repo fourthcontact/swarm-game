@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../src/sim/ai/bot';
 import { nestMouths } from '../src/sim/ai/chokes';
-import { Kind, NestType } from '../src/sim/constants';
+import { Kind } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
-import { spawnUnit, World } from '../src/sim/world';
+import { spawnUnit, type World } from '../src/sim/world';
+import { arena, nest } from './helpers';
 
 // Bots play chokepoints (#25).
 
 /** Two chambers joined by one straight tunnel 56 px wide; side 0 holds the west one, side 1 the east. */
 function tunnel(): World {
-  const w = new World(11, 1000, 600, {
+  const w = arena(11, 1000, 600, {
     walls: [], fields: [], crystals: [],
     cave: {
       zone: null,
@@ -22,16 +23,7 @@ function tunnel(): World {
       ],
     },
   });
-  for (const f of [0, 1]) {
-    w.factions[f].active = true;
-    w.setTeam(f, f);
-  }
-  for (const [x, owner] of [[200, 0], [800, 1]]) {
-    w.nests.push({
-      id: w.nests.length, x, y: 300, r: 26, type: NestType.Hive, owner, level: 1, control: 1, controller: owner, spawnAcc: -1e9,
-      rallyX: x, rallyY: 300, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0,
-    });
-  }
+  for (const [x, owner] of [[200, 0], [800, 1]]) nest(w, owner, x, 300, { spawnAcc: -1e9 });
   return w;
 }
 

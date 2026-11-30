@@ -11,6 +11,7 @@ import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Terrain } from '../src/sim/terrain';
 import { Proxy } from '../src/proxy/proxy';
+import { runTicks } from './helpers';
 
 const SIZES: MapSize[] = ['small', 'medium', 'large'];
 
@@ -88,11 +89,7 @@ describe('the citadel', () => {
   it('replays identically', () => {
     const play = () => {
       const w = createWorld(holdSetup(7));
-      for (let t = 0; t < 90 * TICK_HZ && !w.over; t++) {
-        step(w, []);
-        w.fx = [];
-        w.deaths = [];
-      }
+      runTicks(w, 90 * TICK_HZ);
       return worldHash(w);
     };
     expect(play()).toBe(play());
@@ -132,11 +129,7 @@ describe('stronghold nodes', () => {
       for (const b of run.broods) b.size = 16;
       const w = createWorld(nodeSetup(run, id, run.broods.map((b) => b.id)));
       const proxy = new Proxy(run.color, { skill: 1 });
-      while (!w.over && w.tick < 12 * 60 * TICK_HZ) {
-        step(w, proxy.think(w));
-        w.fx = [];
-        w.deaths = [];
-      }
+      runTicks(w, 12 * 60 * TICK_HZ - w.tick, { think: (w) => proxy.think(w) });
       return w.over && w.winnerTeam === w.teamOf[run.color];
     });
     expect(win).toBeDefined();

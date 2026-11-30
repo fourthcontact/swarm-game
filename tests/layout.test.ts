@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShortWide } from '../src/ui/mobile';
+import { isShortWide } from '../src/ui/common/mobile';
 
 describe('landscape layout detection (#113)', () => {
   it.each([

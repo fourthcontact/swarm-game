@@ -38,8 +38,8 @@ import { runHowTo } from './ui/runtour';
 import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from './campaign/tour';
 import { DemoOverlay } from './ui/demo';
 import { Hud } from './ui/hud';
-import { ScreenAwake } from './ui/wakeLock';
-import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/mobile';
+import { ScreenAwake } from './ui/common/wakeLock';
+import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, resignText, RESIGN_LABEL } from './ui/resign';
 import { endNetSpec, leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
 import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, missionBriefing, missionDebrief, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, tutorialMenu, type SuggestedMatch } from './ui/screens';
@@ -55,7 +55,7 @@ import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSe
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
-import { FADE, Fader } from './ui/fade';
+import { FADE, Fader } from './ui/common/fade';
 
 /** the multiplayer code, loaded on first use */
 type Mp = typeof import('./net/mp');

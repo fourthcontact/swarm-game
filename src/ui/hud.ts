@@ -2,7 +2,7 @@ import { FACTION_NAMES } from '../content/factions';
 import { hex, type GameView } from '../game/gameView';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-import { isMobile, LAYOUT_EVENT } from './mobile';
+import { isMobile, LAYOUT_EVENT } from './common/mobile';
 import { MISSIONS } from '../game/tutorial';
 import { ALLY_MARK, sideOf, teamLayout, teamName, teamsLine, teamsList, verb, type TeamGroup, type TeamLayout } from './teams';
 import { heartSlot, standingNests } from '../sim/heart';

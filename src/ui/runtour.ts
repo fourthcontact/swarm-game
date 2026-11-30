@@ -6,7 +6,7 @@
 
 import { GLOSSARY, stepText, type TourCamp, type TourFocus, type TourMark, type TourStep } from '../campaign/tour';
 import type { RunState } from '../campaign/run';
-import { el, esc } from './dom';
+import { el, esc } from './common/dom';
 import { FACTION_HEX } from '../content/factions';
 import { NODE_KEY, NODE_STATES, keyCanvas } from './nodelook';
 

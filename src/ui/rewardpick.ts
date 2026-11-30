@@ -14,8 +14,8 @@ import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, type Family, type Rewa
 import { rerollCost, rerollOffer, skipRecruit, skipReward, strainHomes, takeRecruit, takeReward, type RunState } from '../campaign/run';
 import { KIND_GLYPH, strainText } from './campaign';
 import { RUN_SCREEN } from './cover';
-import { el, esc } from './dom';
-import { stillMotion } from './motion';
+import { el, esc } from './common/dom';
+import { stillMotion } from './common/motion';
 import { effectParts, recruitLoss, rewardWhere, type EffectParts } from './rewardlook';
 
 // ---- shared bits ------------------------------------------------------------

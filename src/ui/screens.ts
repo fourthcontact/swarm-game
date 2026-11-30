@@ -11,10 +11,10 @@ import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled,
 import { buildSetup, loadPrefs, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomMap, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
 import { relayOnly, setRelayOnly, TURN_URL } from '../net/ice';
 import { MISSIONS, missionUnlocked, type Mission, type NextStep, type TutorialProgress } from '../game/tutorial';
-import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from './mobile';
+import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from './common/mobile';
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../audio/quality';
-import { el } from './dom';
+import { el } from './common/dom';
 
 
 const PERSONA_LABEL: Record<Personality | 'random', string> = {

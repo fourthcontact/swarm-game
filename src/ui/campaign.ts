@@ -67,15 +67,15 @@ import type { PastRun } from '../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../campaign/tour';
 import { mountTour, runHowTo, type Tour } from './runtour';
 import { onRival, rivalStrip, showBigMap, showRival } from './battlepeek';
-import { el, esc } from './dom';
-import { countUp } from './countUp';
+import { el, esc } from './common/dom';
+import { countUp } from './common/countUp';
 import { mapSheet } from './mapsheet';
 import { VIEW_SPAN, camView, homeCam, homePoint, spanZoom, type Cam, type View } from './mapcam';
 import { FACTION_HEX } from '../content/factions';
 import { DIFFICULTY_NAMES } from '../sim/ai/bot';
-import { isMobile } from './mobile';
+import { isMobile } from './common/mobile';
 import { RUN_SCREEN } from './cover';
-import { stillMotion } from './motion';
+import { stillMotion } from './common/motion';
 import { startDifficulty } from '../campaign/defeat';
 
 

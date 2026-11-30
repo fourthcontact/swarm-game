@@ -12,7 +12,7 @@ import { TRAITS } from '../campaign/warlords';
 import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
 import { DIFFICULTY_NAMES, type Personality } from '../sim/ai/bot';
 import { battleMapCanvas, battleMarks, cardMap, homeOf } from './runmapfx';
-import { esc } from './dom';
+import { esc } from './common/dom';
 
 export const TEMPER_LABEL: Record<Personality, string> = { rusher: 'Rusher', turtler: 'Turtler', expander: 'Expander', opportunist: 'Opportunist' };
 export const TEMPER_HINT: Record<Personality, string> = {

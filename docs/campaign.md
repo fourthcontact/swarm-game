@@ -127,7 +127,7 @@ They are deliberately separate, and each has one job.
 
 Each also rolls its radius (±15%), 2–3 gates (one always facing the middle), the gate width and some cover. Everyone who has to must still be able to walk in, or the gates widen, then fall back to a plain ring. Review them with `?fortress`.
 
-**Stronghold battles** (#100, `src/sim/fortify.ts`).
+**Stronghold battles** (#100, `src/sim/modes/fortify.ts`).
 - **The map:** the usual generated map, then fortified on its own seeded stream.
   - The warlord's capital becomes the **citadel**, a normal level-1 capital, inside a ring of walls.
   - The ring has three gates that face the middle of the map.
@@ -161,7 +161,7 @@ Each node turns into a `MatchSetup` (`src/sim/setup.ts`) plus an objective. Obje
 
 - **Conquest:** eliminate the rivals, or hold 80% of the nests for 30 seconds, so two turtling rivals can't stall it.
 - **Domination:** hold the share of nests (`domShare`) for the countdown. Shorter and racier.
-- **Hold the line** (#67, `src/sim/siege.ts`):
+- **Hold the line** (#67, `src/sim/modes/siege.ts`):
   - **Placement:** at most one per depth, past the first, never in a domain. You start dug in behind your own fortress: the same procedural walls as a stronghold, around you.
   - **The waves:** the Bloom comes in waves on a schedule rolled up front.
     - Each wave hunts your capital; Raiders go for your outer nests first.
@@ -257,7 +257,7 @@ After every won node, **pick 1 of 3** offers.
 - **In the sim:** a deterministic per-faction modifier table (`FactionMods` in `mods.ts`), read where stats are used (`combat.ts`, `movement.ts`, `nests.ts`, and the power code in `commands.ts` and `step.ts`). The v1 items are all numeric multipliers; the behaviour items switch on rules in the same places. Champion modifiers on enemies will reuse the same table.
 
 ## Finale: the Bloom's heart
-- **Map:** a large map overrun by the Bloom, with its swarms at full pressure. The heart, a rooted boss (`src/sim/heart.ts`), sits near the centre.
+- **Map:** a large map overrun by the Bloom, with its swarms at full pressure. The heart, a rooted boss (`src/sim/modes/heart.ts`), sits near the centre.
 - **Bloom nests:** the 2–4 neutral nests nearest the heart that can be walked to from it. While the Bloom holds them, they release swarms and **shield** the heart: while any one of them stands, it takes no damage at all (#252). Take them all, then strike. Units don't fire at a shielded heart on their own, so they pass it by on the way to the wards. A ward once taken stays down, even if it goes wild again.
 - **The heart fights back:**
   - a **pulse:** a telegraphed shockwave (pull back during the wind-up);

@@ -278,6 +278,7 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   terrain.ts    walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
   events.ts     living-map director: wild swarms, supply drops, the Colossus, garrison regrowth
   mathx.ts      table-based deterministic sin/cos
+  modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
 src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)

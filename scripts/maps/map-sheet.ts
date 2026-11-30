@@ -1,5 +1,5 @@
 // Draw generated maps as one SVG contact sheet: one row per layout (#38).
-//   npx vite-node scripts/map-sheet.ts [out.svg] [size] [players]
+//   npx vite-node scripts/maps/map-sheet.ts [out.svg] [size] [players]
 import { writeFileSync } from 'node:fs';
 import { generateMap, MAP_LAYOUTS, type MapSize } from '../../src/sim/mapgen';
 import { NEST_RADIUS } from '../../src/sim/constants';

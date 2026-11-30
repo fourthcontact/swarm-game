@@ -1,7 +1,7 @@
 // Rock-paper-scissors check: equal-cost armies of each unit kind fight in the
 // open. Cost = production time at nest level 1, so armies are comparable.
 // Prints win rate and the winner's surviving share of its starting value.
-// Usage: npx vite-node scripts/matchup-probe.ts [budgetSeconds] [trials]
+// Usage: npx vite-node scripts/probes/matchup-probe.ts [budgetSeconds] [trials]
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
 import { Kind, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';

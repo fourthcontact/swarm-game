@@ -1,6 +1,6 @@
 // Runaway leaders: how far ahead does the top army get, and how often does an
 // early leader get caught? Compares supply cap variants on the same seeds.
-//   npx esbuild scripts/takeoff-probe.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/to.mjs && TERRAIN=standard EVENTS=normal node $TMPDIR/to.mjs 24
+//   npx esbuild scripts/probes/takeoff-probe.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/to.mjs && TERRAIN=standard EVENTS=normal node $TMPDIR/to.mjs 24
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { botMatch } from '../../tests/helpers';
 import { createWorld } from '../../src/sim/setup';

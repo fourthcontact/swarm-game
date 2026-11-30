@@ -1,6 +1,6 @@
 // The human proxy (src/proxy/proxy.ts) against bots, measured like the recordings (#29, #37):
 // win rate, K/L, where each side dies, nest timing, tempo, group size, powers and upgrades.
-// Usage: npx vite-node scripts/proxy-probe.ts [duel|ffa] [games] [difficulty] [skill]
+// Usage: npx vite-node scripts/probes/proxy-probe.ts [duel|ffa] [games] [difficulty] [skill]
 //   duel: 1v1 against each personality on small and medium maps, seats swapped
 //   ffa:  4 players on medium maps, the proxy against three random personalities
 // Knob overrides: PROXY='{"react":4}'

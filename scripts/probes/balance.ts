@@ -1,6 +1,6 @@
 // Headless balance probe: run bot FFAs and report match length, how they
 // ended, and how often the lead changed hands.
-// Usage: npx vite-node scripts/balance.ts [players] [size] [games] [difficulty]
+// Usage: npx vite-node scripts/probes/balance.ts [players] [size] [games] [difficulty]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';

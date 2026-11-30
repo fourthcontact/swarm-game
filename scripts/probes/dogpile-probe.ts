@@ -1,7 +1,7 @@
 // FFA pile-ons (#28): 4 players, the human proxy plus 3 bots. Per time window, the share
 // of bot attack dots aimed at the proxy (fair share: 1 in 3 rivals) next to the proxy's
 // share of all units, so "everyone jumps the human the moment it leads" shows up.
-// Usage: npx vite-node scripts/dogpile-probe.ts [games] [difficulty]
+// Usage: npx vite-node scripts/probes/dogpile-probe.ts [games] [difficulty]
 import '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import type { Command } from '../../src/sim/commands';

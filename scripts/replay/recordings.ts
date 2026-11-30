@@ -5,7 +5,7 @@ import type { Recording } from '../../src/game/recording';
 
 export function loadRecordings(paths: string[]): Recording[] {
   if (!paths.length) {
-    console.error('usage: npx vite-node scripts/<script>.ts swarm-recordings-*.json [...]');
+    console.error('usage: npx vite-node scripts/<folder>/<script>.ts swarm-recordings-*.json [...]');
     process.exit(2);
   }
   const out: Recording[] = [];

@@ -1,6 +1,6 @@
 // Living-map events: how often each fires, who profits, and whether the
 // profits decide matches. Every game seats all personalities, rotated.
-// Usage: EVENTS=normal TERRAIN=standard npx vite-node scripts/event-probe.ts [players] [size] [games] [difficulty]
+// Usage: EVENTS=normal TERRAIN=standard npx vite-node scripts/probes/event-probe.ts [players] [size] [games] [difficulty]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';

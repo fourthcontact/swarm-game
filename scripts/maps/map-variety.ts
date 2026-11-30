@@ -1,6 +1,6 @@
 // Layout variety across many seeds (#38, #98): archetype mix, shape, density,
 // nest count, spacing, start placement, and how evenly the starts are served.
-//   npx vite-node scripts/map-variety.ts [seeds]
+//   npx vite-node scripts/maps/map-variety.ts [seeds]
 import { expansionSpread, generateMap, MAP_LAYOUTS, type MapLayout, type MapSize } from '../../src/sim/mapgen';
 
 const SEEDS = Number(process.argv[2] ?? 200);

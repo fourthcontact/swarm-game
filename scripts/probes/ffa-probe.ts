@@ -1,6 +1,6 @@
 // Why do FFAs collapse to two players? Logs who bots attack (by victim size
 // rank), who actually takes nests from whom, and when each player drops out.
-// Usage: npx vite-node scripts/ffa-probe.ts [players] [size] [games]
+// Usage: npx vite-node scripts/probes/ffa-probe.ts [players] [size] [games]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';

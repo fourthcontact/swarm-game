@@ -1,6 +1,6 @@
 // Draw the chokepoint map bots read (#25): rock tiles, nests, and each nest's
 // mouths (red), guard posts (green) and staging points (yellow), as one SVG.
-//   CAVES=full npx vite-node scripts/choke-sheet.ts [out.svg] [size] [players] [maps]
+//   CAVES=full npx vite-node scripts/maps/choke-sheet.ts [out.svg] [size] [players] [maps]
 import { writeFileSync } from 'node:fs';
 import { CAVES, LAYOUT, TERRAIN } from '../env';
 import { nestMouths } from '../../src/sim/ai/chokes';

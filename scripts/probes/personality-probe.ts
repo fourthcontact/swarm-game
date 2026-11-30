@@ -2,7 +2,7 @@
 // Every game seats all personalities, rotated across seats, so map position
 // doesn't bias results. Finish order: winner 1st, then survivors by nests,
 // then eliminated players by how long they lasted.
-// Usage: npx vite-node scripts/personality-probe.ts [players] [size] [games] [difficulty]
+// Usage: npx vite-node scripts/probes/personality-probe.ts [players] [size] [games] [difficulty]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES, type Personality } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';

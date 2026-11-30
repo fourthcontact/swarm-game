@@ -1,8 +1,8 @@
 // Desync reports (#165): replay a report bundle downloaded from a match and
 // say whose world left the true course, when, and in which fields.
 // Usage:
-//   npx vite-node scripts/desync.ts swarm-desync-<tick>.json
-//   npx vite-node scripts/desync.ts bundle.json --dump <seat> out.snap   that seat's world at the desync tick
+//   npx vite-node scripts/net/desync.ts swarm-desync-<tick>.json
+//   npx vite-node scripts/net/desync.ts bundle.json --dump <seat> out.snap   that seat's world at the desync tick
 // The host's bundle holds the whole match; a guest's only what that guest saw.
 // Exit code 1 when any seat diverged.
 import { readFileSync, writeFileSync } from 'node:fs';

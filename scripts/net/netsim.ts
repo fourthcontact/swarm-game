@@ -2,9 +2,9 @@
 // over link quality. One host (its own client at 0 ms) and one friend; the
 // friend's link varies. Prints order-to-effect latency, buffer and stalls
 // for co-op and PvP, and whether every hash matched.
-//   npx vite-node scripts/netsim.ts [secs=120]
-//   npx vite-node scripts/netsim.ts --only=300 [secs]   (just the 300 ms rows)
-//   npx vite-node scripts/netsim.ts --seq='{"dMin":2}' --net='{"marginMs":33}'   (other settings, #198)
+//   npx vite-node scripts/net/netsim.ts [secs=120]
+//   npx vite-node scripts/net/netsim.ts --only=300 [secs]   (just the 300 ms rows)
+//   npx vite-node scripts/net/netsim.ts --seq='{"dMin":2}' --net='{"marginMs":33}'   (other settings, #198)
 import { runNetMatch, type NetMatchReport } from '../../src/net/harness';
 import type { MatchSetup } from '../../src/sim/setup';
 

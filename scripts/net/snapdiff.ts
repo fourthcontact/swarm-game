@@ -1,7 +1,7 @@
 // World snapshots (#155): diff two snapshots, or dump one from a recording.
 // Usage:
-//   npx vite-node scripts/snapdiff.ts a.snap b.snap [max]     first differing fields (default 20)
-//   npx vite-node scripts/snapdiff.ts --dump rec.json <tick> out.snap
+//   npx vite-node scripts/net/snapdiff.ts a.snap b.snap [max]     first differing fields (default 20)
+//   npx vite-node scripts/net/snapdiff.ts --dump rec.json <tick> out.snap
 //       replay a recording (its first match) to <tick> and write that tick's snapshot
 // Exit code 1 when the snapshots differ, so it can gate scripts.
 import { readFileSync, writeFileSync } from 'node:fs';

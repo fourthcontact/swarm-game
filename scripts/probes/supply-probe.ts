@@ -1,6 +1,6 @@
 // Army size vs nests held over a match: how big armies get, and how much
 // headroom a supply cap (base + perNest x nests) would leave.
-//   npx esbuild scripts/supply-probe.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/sp.mjs && TERRAIN=standard EVENTS=normal node $TMPDIR/sp.mjs 20
+//   npx esbuild scripts/probes/supply-probe.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/sp.mjs && TERRAIN=standard EVENTS=normal node $TMPDIR/sp.mjs 20
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { botMatch } from '../../tests/helpers';
 import { createWorld } from '../../src/sim/setup';

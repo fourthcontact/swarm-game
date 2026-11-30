@@ -4,8 +4,8 @@
 // rule: a rule fires once a team holds its need for DOMINATION.ticks.
 // Bots react to a team that is dominating, so this is an approximation; LIVE=1
 // plays the match with the shipped rule instead and reports how it really ended.
-// Usage: npx vite-node scripts/team-dom-probe.ts [splits] [size] [games]
-//   e.g. npx vite-node scripts/team-dom-probe.ts 2v2,3v2,4v2,5v1,2v1,2v2v2,2v2v1 medium 12
+// Usage: npx vite-node scripts/probes/team-dom-probe.ts [splits] [size] [games]
+//   e.g. npx vite-node scripts/probes/team-dom-probe.ts 2v2,3v2,4v2,5v1,2v1,2v2v2,2v2v1 medium 12
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';

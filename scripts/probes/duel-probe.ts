@@ -1,7 +1,7 @@
-// 1v1: each bot personality against the human proxy (scripts/proxy.ts), seats swapped.
+// 1v1: each bot personality against the human proxy (scripts/probes/proxy.ts), seats swapped.
 // Reports the bot's win rate, match length, and opening/power numbers next to the proxy's,
 // which are tuned to look like the recorded human (2nd/3rd nest at ~19/36 s).
-// Usage: npx vite-node scripts/duel-probe.ts [games per personality] [difficulty] [sizes, e.g. small,medium]
+// Usage: npx vite-node scripts/probes/duel-probe.ts [games per personality] [difficulty] [sizes, e.g. small,medium]
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { Bot, PERSONALITIES, type Personality } from '../../src/sim/ai/bot';
 import type { Command } from '../../src/sim/commands';

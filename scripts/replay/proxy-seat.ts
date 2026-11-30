@@ -1,7 +1,7 @@
 // Put the human proxy in the human's seat of a recording: same map, seed and bots (#29, #37).
 // Shows how the proxy fares in the exact game the human played. The game diverges from the
 // recording at once, so compare outcomes, not moments.
-// Usage: npx vite-node scripts/proxy-seat.ts recordings/<file>.json [index]   (PROXY='{...}' for knobs)
+// Usage: npx vite-node scripts/replay/proxy-seat.ts recordings/<file>.json [index]   (PROXY='{...}' for knobs)
 import { readFileSync } from 'node:fs';
 import { TICK_HZ } from '../../src/sim/constants';
 import { createWorld } from '../../src/sim/setup';

@@ -1,5 +1,5 @@
 // How often do bots use each power, and what do armies end up made of?
-// Usage: npx vite-node scripts/power-usage-probe.ts [games] [players] [size]
+// Usage: npx vite-node scripts/probes/power-usage-probe.ts [games] [players] [size]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';

@@ -5,7 +5,7 @@
 // Blood price needs a playtest (the proxy doesn't know to spare its energy).
 // The table is written to the cache (reward-impact.json) for the surrogate.
 // Battles run on the balance pool (WORKERS, BUDGET_MIN, NOCACHE) and are cached.
-// Usage: [IDS=spikes,echo] [SEEDS=0] [SIZE=10] [DIFF=3] npx vite-node scripts/reward-probe.ts
+// Usage: [IDS=spikes,echo] [SEEDS=0] [SIZE=10] [DIFF=3] npx vite-node scripts/balance/reward-probe.ts
 import { REWARD } from '../../src/campaign/rewards';
 import { IMPACT_FILE, measureImpact, verdicts, type ImpactTable } from './impact';
 import { BudgetError, Pool } from './pool';

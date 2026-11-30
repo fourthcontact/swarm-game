@@ -1,6 +1,6 @@
 // Stronghold battles (#100), headless: the human proxy against each run's first
 // stronghold, fortified and the same node without walls. A sanity probe for #68.
-// Usage: [RUSH=1] [SIZE=14] npx vite-node scripts/stronghold-probe.ts [seeds]
+// Usage: [RUSH=1] [SIZE=14] npx vite-node scripts/probes/stronghold-probe.ts [seeds]
 import { nodeSetup } from '../../src/campaign/battle';
 import { newRun } from '../../src/campaign/run';
 import { createWorld } from '../../src/sim/setup';

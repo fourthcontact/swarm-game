@@ -1,6 +1,6 @@
 // Hold the line (#67), headless: the human proxy holds each run's first hold
 // node, or (IDLE=1) nobody gives an order at all, which should lose. A sanity
-// probe for #68. Usage: [IDLE=1] [MILITIA=1] [SIZE=14] npx vite-node scripts/siege-probe.ts [seeds]
+// probe for #68. Usage: [IDLE=1] [MILITIA=1] [SIZE=14] npx vite-node scripts/probes/siege-probe.ts [seeds]
 import { nodeSetup } from '../../src/campaign/battle';
 import { newRun } from '../../src/campaign/run';
 import { createWorld } from '../../src/sim/setup';

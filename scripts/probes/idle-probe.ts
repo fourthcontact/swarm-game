@@ -1,6 +1,6 @@
 // How well does a player who never issues a command do against bots?
 // Runs the same games with individual anti-snowball rules switched off.
-// Usage: npx vite-node scripts/idle-probe.ts [games] [size] [bots]
+// Usage: npx vite-node scripts/probes/idle-probe.ts [games] [size] [bots]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';

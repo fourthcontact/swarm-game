@@ -5,7 +5,7 @@
 // WORKERS, BUDGET_MIN, EARLY, NOCACHE), and battles are cached.
 // Reports run outcomes and length, battle win rates by node kind, difficulty
 // and depth, brood attrition, biomass and reward picks.
-// Usage: npx vite-node scripts/run-probe.ts [runs] [skill] [first seed]
+// Usage: npx vite-node scripts/balance/run-probe.ts [runs] [skill] [first seed]
 //   PACK=swarm|wall|raid (default: rotate)   DIFFICULTY=gentle|standard|hard|brutal   PROXY='{...}' knob overrides
 //   CAMP=old|army: the camp policy (#96; scripts/balance/runs.ts, default old)
 import type { PackId } from '../../src/campaign/broods';

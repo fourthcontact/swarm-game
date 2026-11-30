@@ -2,7 +2,7 @@
 // off (choke: 0). Same personality on every seat per game (rotated across
 // games) and seats alternated, so only choke play differs. Reports the win
 // rate of the choke-on side. Ablate one behavior with CHOKE='{"stage":false}'.
-// Usage: CAVES=full npx vite-node scripts/choke-probe.ts [games] [difficulty] [players] [size] [seed offset]
+// Usage: CAVES=full npx vite-node scripts/probes/choke-probe.ts [games] [difficulty] [players] [size] [seed offset]
 import { CAVES, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';

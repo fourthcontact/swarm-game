@@ -1,5 +1,5 @@
 // How the human plays vs how the bots in the same matches play (#29).
-// Usage: npx vite-node scripts/human-profile.ts swarm-recordings-*.json [...]
+// Usage: npx vite-node scripts/replay/human-profile.ts swarm-recordings-*.json [...]
 // Human numbers come from the recorded trace; bot tempo needs a replay, so it is
 // only shown for recordings that still replay to their recorded hash.
 import type { Command } from '../../src/sim/commands';

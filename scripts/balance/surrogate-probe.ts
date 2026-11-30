@@ -5,7 +5,7 @@
 // cached, so only a code change measures it again.
 // Reports win % per difficulty × skill against the targets, losses by depth
 // band, run minutes, the biomass curve and warlords.
-// Usage: npx vite-node scripts/surrogate-probe.ts [runs] [first seed]
+// Usage: npx vite-node scripts/balance/surrogate-probe.ts [runs] [first seed]
 //   DIFFICULTY=gentle,standard (default: all four)   SKILLS=1,0.5 (default: those with targets)
 //   CAMP=old|army: the camp policy (#96; scripts/balance/runs.ts, default old)
 import { IMPACT_FILE, type ImpactTable } from './impact';
@@ -36,7 +36,7 @@ await pool.close();
 console.log(`${pool.summary()}\n`);
 
 const table = pool.cache.read<ImpactTable>(IMPACT_FILE);
-if (!table) console.log('no reward-impact table for this code (npx vite-node scripts/reward-probe.ts): rewards count as the panel average');
+if (!table) console.log('no reward-impact table for this code (npx vite-node scripts/balance/reward-probe.ts): rewards count as the panel average');
 const fight = surrogateFight(panel, Object.fromEntries((table?.items ?? []).map((i) => [i.id, i.logit])));
 const t0 = performance.now();
 for (const difficulty of DIFFS) {

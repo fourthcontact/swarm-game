@@ -5,8 +5,8 @@
 // Reports per player count: how matches end, their length, and for key-nest
 // wins how much of the winner's scoring time it spent behind a rival on key
 // nests, or on a single key nest.
-// Usage: npx vite-node scripts/key-probe.ts [players] [size] [games]
-//   e.g. npx vite-node scripts/key-probe.ts 2,3,4 medium 20
+// Usage: npx vite-node scripts/probes/key-probe.ts [players] [size] [games]
+//   e.g. npx vite-node scripts/probes/key-probe.ts 2,3,4 medium 20
 // Env: the shared TERRAIN/CAVES/EVENTS/LAYOUT options (scripts/env.ts); MINUTES caps a match (default 30).
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';

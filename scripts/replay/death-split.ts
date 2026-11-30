@@ -1,7 +1,7 @@
 // Kill/loss and where units died, human vs bots, from recordings (#29, #37).
-// Replays need the build that recorded them (see scripts/replay.ts); run this
+// Replays need the build that recorded them (see scripts/replay/replay.ts); run this
 // in a worktree of that build. Recordings that don't reproduce are skipped.
-// Usage: npx vite-node scripts/death-split.ts recordings/*.json
+// Usage: npx vite-node scripts/replay/death-split.ts recordings/*.json
 import type { Command } from '../../src/sim/commands';
 import { TICK_HZ } from '../../src/sim/constants';
 import { worldHash } from '../../src/sim/hash';

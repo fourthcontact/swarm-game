@@ -1,7 +1,7 @@
 // What is a power worth in a straight fight? Two equal blobs clash; side 0
 // casts one power at first contact. Measures side 0's surviving share (and
 // enemies the power itself killed) against a no-power baseline.
-// Usage: npx vite-node scripts/power-value-probe.ts [armySize] [trials]
+// Usage: npx vite-node scripts/probes/power-value-probe.ts [armySize] [trials]
 import { applyCommand } from '../../src/sim/commands';
 import { Kind, NestType, POWER, TICK_HZ } from '../../src/sim/constants';
 import { step } from '../../src/sim/step';

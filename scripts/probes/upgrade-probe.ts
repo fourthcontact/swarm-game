@@ -1,6 +1,6 @@
 // Do upgrades pay? Mirror matches between the same personality, where one
 // side upgrades eagerly and the other never does. Seats swap every game.
-// Usage: npx vite-node scripts/upgrade-probe.ts [personality] [size] [games] [difficulty]
+// Usage: npx vite-node scripts/probes/upgrade-probe.ts [personality] [size] [games] [difficulty]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { type Personality } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';

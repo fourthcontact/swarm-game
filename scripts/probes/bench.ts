@@ -1,5 +1,5 @@
 // Headless sim benchmark. Bundle it first, since vite-node adds its own overhead:
-//   npx esbuild scripts/bench.ts --bundle --platform=node --outfile=$TMPDIR/bench.mjs --format=esm
+//   npx esbuild scripts/probes/bench.ts --bundle --platform=node --outfile=$TMPDIR/bench.mjs --format=esm
 //
 // Classic mode, the same scene as ?bench=N: two blobs of Dots marching into
 // each other on a large map:

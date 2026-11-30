@@ -12,7 +12,7 @@
 //   slow    every player's production × SLOW, so the opening army is a bigger share   SLOW=0.6
 // Per kind and size: win %, seconds at the supply cap, nests at 1/2/3 min,
 // units the nests made, and for the finale the wards taken and when.
-// Usage: npx vite-node scripts/army-probe.ts [variants] [battles per kind]
+// Usage: npx vite-node scripts/balance/army-probe.ts [variants] [battles per kind]
 //   (default base,vet,slow and 40)   WORKERS=8 BUDGET_MIN=120
 import { defaultMods } from '../../src/sim/mods';
 import type { MatchSetup } from '../../src/sim/setup';

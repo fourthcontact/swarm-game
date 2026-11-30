@@ -1,5 +1,5 @@
 // Timeline of one bot match: units/nests per player every 30s.
-// Usage: npx vite-node scripts/trace.ts [players] [size] [seed]
+// Usage: npx vite-node scripts/probes/trace.ts [players] [size] [seed]
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';

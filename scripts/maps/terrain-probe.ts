@@ -1,12 +1,12 @@
 // Terrain generation probe: feature counts, connectivity and build time per
 // size, players and preset; optionally prints one map as ASCII.
-// Usage: npx vite-node scripts/terrain-probe.ts [preset] [seeds] [ascii-seed]
+// Usage: npx vite-node scripts/maps/terrain-probe.ts [preset] [seeds] [ascii-seed]
 //
 // Match mode (#114): bot games on the preset, reporting how much the terrain
 // is used per match: crystal hold time, unit-seconds spent in nebula, and for
 // rifts (#58) the times a unit walks in, unit-seconds inside, damage dealt and
 // units that die inside. Report only; tuning is #68.
-// Usage: npx vite-node scripts/terrain-probe.ts match [games] [players] [preset]
+// Usage: npx vite-node scripts/maps/terrain-probe.ts match [games] [players] [preset]
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { DT, TICK_HZ } from '../../src/sim/constants';
 import { generateMap, MAP_SIZES, type MapSize, type TerrainLevel } from '../../src/sim/mapgen';

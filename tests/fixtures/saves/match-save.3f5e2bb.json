@@ -2,7 +2,7 @@
  "kind": "match-save",
  "about": "Guest A's match saved 10 s in after everyone lost touch (recordStore.ts saveMatch; IndexedDB, so `snap` is base64).",
  "captured": {
-  "tag": "de9818c",
+  "tag": "3f5e2bb",
   "date": "2026-11-30"
  },
  "storage": "indexedDB",

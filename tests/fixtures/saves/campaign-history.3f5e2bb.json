@@ -2,7 +2,7 @@
  "kind": "campaign-history",
  "about": "One finished run in the history (store.ts finishRun).",
  "captured": {
-  "tag": "de9818c",
+  "tag": "3f5e2bb",
   "date": "2026-11-30"
  },
  "storage": "localStorage",

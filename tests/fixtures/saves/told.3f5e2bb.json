@@ -2,7 +2,7 @@
  "kind": "told",
  "about": "Two peers told our seat token (roomStorage.ts addTold).",
  "captured": {
-  "tag": "de9818c",
+  "tag": "3f5e2bb",
   "date": "2026-11-30"
  },
  "storage": "sessionStorage",

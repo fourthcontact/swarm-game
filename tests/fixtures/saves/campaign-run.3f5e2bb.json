@@ -2,7 +2,7 @@
  "kind": "campaign-run",
  "about": "An active Hard run four turns in, mid-battle, with a reward offer open (store.ts saveRun).",
  "captured": {
-  "tag": "de9818c",
+  "tag": "3f5e2bb",
   "date": "2026-11-30"
  },
  "storage": "localStorage",

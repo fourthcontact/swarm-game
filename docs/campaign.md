@@ -208,7 +208,8 @@ Persistent named squads, each of one unit kind: Swarmers, Shields, Spears or Rai
 - **The run ends** when you have no broods left to field, or no way on: the heart is out of reach, and no sealed node in reach can be reopened, with the biomass you have or could still earn in a battle in reach (#253). The map checks this too, and so does closing the camp, since spending can leave you short of a retry's price. The camp warns you first. The checkpoint saves you once.
 - **The debrief** (#272): after a battle the run goes on from, a card says what changed (`src/ui/debrief.ts`).
   - Lines come in order of importance (`src/campaign/debrief.ts`): warlords broken or eaten, broods wiped out, wounded, rescued, made veteran, then the biomass gained or salvaged, a sealed node's retry note and a checkpoint reached. Broods that grew, shrank, held or recovered come last, in a quieter list.
-  - The lines show one at a time, each with its sound, and the biomass counts up. A tap or a key shows the rest at once. With reduced motion, everything shows at once.
+  - The lines show one at a time, each with its sound, and the biomass counts up. A tap or a key shows the rest at once. With reduced motion, everything shows at once, with only the top line's sound.
+- **Transitions** (#299): the campaign fades through black between the run map, a battle, the debrief, the picks and the hub (`src/ui/fade.ts`). The veil takes taps while it shows, so a button can't fire twice. A turn's Bloom advance waits for the map to fade in. The node card and the camp rise in; on an upright phone the card slides up as a sheet. With reduced motion there are no fades, and the run map skips the march, camera flights and the Bloom's advance, showing where they end.
 - **The node card** (#272): first what the node means for you (what losing costs, or why you can't go there), then the battle's details, then the buttons, always in view. Its text comes from `src/ui/nodestatus.ts`. On an upright phone the card is a sheet over the lower part of the map, and the map glides the chosen node into view above it.
 - **The brood pick** (#295): Fight on the node card opens it (`src/ui/broodpick.ts`, numbers from `src/ui/fielding.ts`). It shows the stakes on the broods rather than explaining rules above them:
   - **Army meter:** the dots the pick starts with, and the spawn bonus they give (#276). A mark shows where the bonus starts, so picking more broods visibly fills it.
@@ -275,11 +276,11 @@ Every new sound is procedural WebAudio in `src/audio/engine.ts`, on the score's 
 
 | Where | Sounds |
 |---|---|
-| **Run map** | node hover and select; the move along a path; the **Bloom advancing** (a low swell at the end of each turn); a **node swallowed** (a wet crunch); entering a **warlord domain** (that warlord's sting); checkpoint reached |
+| **Run map** | node hover and select; the move along a path; an ordinary **battle fading in** (a low swell and a drum hit); the **Bloom advancing** (a low swell at the end of each turn); a **node swallowed** (a wet crunch); entering a **warlord domain** (that warlord's sting); checkpoint reached |
 | **Rewards and camp** | cards revealed; a pick, with chimes by rarity; reroll; biomass spent; brood healed; brood grown; pact taken (a darker tone) |
-| **Broods** | brood wounded; **brood lost** (a toll); brood rescued (a fanfare) |
+| **Broods** | brood wounded; **brood lost** (a toll); brood rescued (a fanfare); brood made veteran (two rising notes) |
 | **Battles** | warlord trait announced at the start; Bloom swarm arrival (a variant of the wild-swarm cue); **Hold the line**: wave horn, final-10-second ticks, line held; the **Bloom's heart** pulse and its death |
-| **Run results** | run won; run lost (with the music darkened under the defeat screen); checkpoint restart |
+| **Run results** | run won (its own cadence, after the battle's victory); a warlord's stronghold eaten by the Bloom (a node swallowed); run lost (with the music darkened under the defeat screen, and a node swallowed as the Bloom covers your camp); checkpoint restart |
 | **Hub** | resume, new run, delete (with a weightier confirm) |
 
 - **Run-map music:** a calmer variant of the score that darkens as the Bloom gets closer. It uses the music themes from #57 if they exist by then.

@@ -2,8 +2,9 @@ import { DOMINATION, KEYS, NEUTRAL } from '../constants';
 import { pushFx, type World } from '../world';
 
 /**
- * Key nests (#87) and domination: the win checks step.ts runs, and the
- * readouts the HUD, scene and music use. Moved out of step.ts (#326).
+ * Key nests (#87) and domination: the key-nest win check, and the readouts
+ * the HUD, scene and music use. The nest-share domination countdown stays in
+ * step.ts checkVictory. Moved out of step.ts (#326).
  */
 
 /** How often (ticks) the match checks for a winner, and key nests score. */

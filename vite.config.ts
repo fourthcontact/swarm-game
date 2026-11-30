@@ -16,14 +16,17 @@ export default defineConfig({
   build: { target: 'es2022' },
   define: { __BUILD__: JSON.stringify(build()) },
   test: {
-    // Only this checkout's suites. Without this, a run from the main checkout
-    // also ran every copy under .claude/worktrees/ (#321).
+    // Only this checkout's suites (#321). Without a config, a run from the
+    // main checkout also ran every worktree's copy under .claude/worktrees/.
+    // The include does the filtering; the exclude keeps it so if the include
+    // is ever widened.
     include: ['tests/**/*.test.ts'],
     exclude: [...configDefaults.exclude, '.claude/**'],
-    // The slowest test without its own timeout takes about 7 s locally and
-    // about twice that on CI (#321). Vitest 2 checks the timeout only for
-    // async tests, and none of those takes over 1.5 s, so 30 s catches a hang
-    // without failing a slow runner.
+    // Vitest 2 starts the timer after a sync test returns, so it never times
+    // out a sync test: all the sim and bot matches are sync. The limit only
+    // stops hung async tests, which all finish in under 1.5 s. 30 s also
+    // covers every sync test on CI (the slowest takes about 15 s there), in
+    // case a later Vitest checks them; the heart matches set their own (#321).
     testTimeout: 30_000,
   },
 });

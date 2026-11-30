@@ -7,9 +7,21 @@ import { hashString } from '../src/sim/rng';
 import { nodeSetup } from '../src/campaign/battle';
 import { DIFFICULTIES, newRun } from '../src/campaign/run';
 
-/** A stable hash of any plain value: typed arrays as arrays, floats exactly as JSON writes them. */
+/** A number JSON can't tell apart from another (NaN, ±Infinity, -0), as a string. */
+const num = (x: number): number | string => (Object.is(x, -0) ? '-0' : Number.isFinite(x) ? x : String(x));
+
+/**
+ * A stable hash of any plain value. Object keys are sorted, so building the
+ * same object in another order hashes the same. Typed arrays hash as arrays,
+ * floats exactly as JSON writes them, and NaN, ±Infinity and -0 apart.
+ */
 export function hashOf(v: unknown): string {
-  const json = JSON.stringify(v, (_k, x: unknown) => (ArrayBuffer.isView(x) && !(x instanceof DataView) ? Array.from(x as unknown as ArrayLike<number>) : x));
+  const json = JSON.stringify(v, (_k, x: unknown) => {
+    if (typeof x === 'number') return num(x);
+    if (ArrayBuffer.isView(x) && !(x instanceof DataView)) return Array.from(x as unknown as ArrayLike<number>, num);
+    if (x && typeof x === 'object' && !Array.isArray(x)) return Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]]));
+    return x;
+  });
   return hashString(json ?? 'undefined').toString(16).padStart(8, '0');
 }
 
@@ -42,7 +54,12 @@ export function mapDump(every = 1): string[] {
   return out;
 }
 
-/** One line per run: the run map from newRun, and every node's battle setup, over a spread of seeds and difficulties. */
+/**
+ * One line per run: the run map from newRun, and every node's battle setup, over a spread of
+ * seeds and difficulties. The run map uses Math.sin, Math.atan2 and friends
+ * (src/campaign/ is not the sim), so this golden is checked on Node only; it
+ * matched under Bun 1.4.4 when it was made.
+ */
 export function runDump(): string[] {
   const out: string[] = [];
   for (let k = 0; k < 12; k++)

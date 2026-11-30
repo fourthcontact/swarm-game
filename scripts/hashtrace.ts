@@ -3,9 +3,11 @@
 // against the code before it (run on both, diff the output).
 //   npx vite-node scripts/hashtrace.ts > after.txt
 //   npx vite-node scripts/hashtrace.ts 60 --full   (fullHash: every bit of state, as clients compare it)
-// The first cases run for the given length; the rest (#318) have fixed short
-// lengths and cover what those miss: other difficulties and personalities,
-// human seats, game modes, small maps and forced map forms.
+// The first cases run for the given length. The rest (#318) always run for
+// their own fixed lengths (20 s to about 6 min of match time, a few seconds
+// to compute), whatever the argument, and cover what the first miss: other
+// difficulties and personalities, human seats, game modes, small maps and
+// forced map forms.
 // CI checks `60 --full` against tests/fixtures/golden/hashtrace.txt (README > Tools).
 import { worldHash } from '../src/sim/hash';
 import { fullHash } from '../src/sim/snapshot';
@@ -74,8 +76,10 @@ CASES.push(['opportunists small', seats(402, 'small', [[1, 'opportunist'], [2, '
 CASES.push(['beginners vs human', seats(403, 'medium', ['human', [4, 'rusher'], [4, 'opportunist'], [4, 'expander']]), 180]);
 CASES.push(['brutal vs human', seats(404, 'small', ['human', [3, 'rusher'], [0, 'opportunist']]), 30]);
 CASES.push(['passive', seats(405, 'medium', ['human', [1, 'expander', { passive: true }], [2, 'turtler', { passive: true }]]), 30]);
-// A warlord's stronghold (#100), set up as a skirmish's (game/matchSetup.ts).
-CASES.push(['stronghold', seats(406, 'medium', ['human', [2, 'turtler', { citadel: true }], [1, 'rusher']], { caves: 'off', domShare: 0.8, stronghold: { player: 1, scale: 1.4 } }), 30]);
+// A warlord's stronghold (#100), like a skirmish's (game/matchSetup.ts: STRONGHOLD_PROD, STRONGHOLD_SHARE, two attacking sides).
+const hold = seats(406, 'medium', ['human', [2, 'turtler', { citadel: true }], [1, 'rusher']], { caves: 'off', domShare: 0.8, stronghold: { player: 1, scale: 1.25 } });
+hold.players[1].prod = 0.7;
+CASES.push(['stronghold', hold, 30]);
 // Hold the line (#67), alone and in co-op (#228): past the first wave at 20 s.
 CASES.push(['hold the line', seats(407, 'medium', ['human'], { caves: 'off', events: 'calm', siege: siegeAt(0.5) }), 45]);
 CASES.push(['hold the line co-op', { ...seats(408, 'medium', ['human', 'human'], { caves: 'off', events: 'normal', siege: siegeAt(0.8, 1.3) }), players: [0, 1].map((f) => ({ faction: f, team: 0, human: true })) }, 45]);

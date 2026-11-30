@@ -182,7 +182,7 @@ TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:
 - `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, forced map forms and a campaign heart. CI checks it.
-- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress. `npm test` checks every 10th map. CI checks all of them, under Node and Bun.
+- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress. `npm test` checks every 7th map. CI checks all of them, under Node and Bun.
 - `rundump.txt`: `scripts/rundump.ts`, a hash of `newRun` and of every node's battle setup, for 12 seeds × 4 difficulties. `npm test` checks it.
 
 A change meant to alter outcomes regenerates them, so the change shows in the PR diff:

@@ -4,10 +4,10 @@ import { mapDump, runDump } from '../scripts/goldens';
 // Golden outputs (#318): refactors must leave maps and run maps bit-identical.
 // A change meant to alter them regenerates the files (README > Tools > Golden outputs).
 const FILES = import.meta.glob<string>('./fixtures/golden/*.txt', { query: '?raw', import: 'default', eager: true });
-const golden = (name: string): string[] => (FILES[`./fixtures/golden/${name}`] ?? '').trimEnd().split('\n');
+const golden = (name: string): string[] => (FILES[`./fixtures/golden/${name}`] ?? '').trimEnd().split(/\r?\n/);
 
-/** Every 10th map here; CI checks all of them under Node and Bun. */
-const MAP_EVERY = 10;
+/** Every 7th map here (7 shares no factor with the 20 combos per size, so the sample covers them all); CI checks every map under Node and Bun. */
+const MAP_EVERY = 7;
 
 describe('golden outputs (#318)', () => {
   it('campaign run maps and their battle setups match rundump.txt', () => {

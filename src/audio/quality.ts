@@ -6,6 +6,7 @@
  */
 
 import { isMobile } from '../ui/common/mobile';
+import { readKey, writeKey } from '../common/storage';
 
 export type AudioQuality = 'auto' | 'high' | 'low';
 export const AUDIO_QUALITIES: AudioQuality[] = ['auto', 'high', 'low'];
@@ -35,12 +36,8 @@ const PROFILES: Record<AudioLevel, AudioProfile> = {
 const KEY = 'swarm.audioQuality';
 
 function load(): AudioQuality {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === 'high' || v === 'low' ? v : 'auto';
-  } catch {
-    return 'auto';
-  }
+  const v = readKey(KEY);
+  return v === 'high' || v === 'low' ? v : 'auto';
 }
 
 let current: AudioQuality | null = null;
@@ -51,11 +48,7 @@ export function audioQuality(): AudioQuality {
 
 export function setAudioQuality(q: AudioQuality): void {
   current = q;
-  try {
-    localStorage.setItem(KEY, q);
-  } catch {
-    /* storage unavailable: this session only */
-  }
+  writeKey(KEY, q); // storage unavailable: this session only
 }
 
 /** `?latency=interactive|balanced|playback|<seconds>` overrides the hint, to A/B on a phone. */

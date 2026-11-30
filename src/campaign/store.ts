@@ -5,6 +5,7 @@
 
 import { PLAYTEST } from './playtest';
 import { difficultyOf, FINALE_RULES, RUN_DIFFICULTY, RUN_VERSION, type RunState, type RunStatus } from './run';
+import { readJson, removeKey, storedKeys, writeJson } from '../common/storage';
 
 const PREFIX = `swarm.run.v${RUN_VERSION}.`;
 /** every run version's saves start with this (the history key doesn't) */
@@ -22,17 +23,12 @@ export interface PastRun {
 export function saveRun(run: RunState): void {
   // Playtest runs (?playtest) are throwaway.
   if (run.id.startsWith(PLAYTEST)) return;
-  try {
-    localStorage.setItem(PREFIX + run.id, JSON.stringify(run));
-  } catch {
-    /* storage full or unavailable */
-  }
+  writeJson(PREFIX + run.id, run);
 }
 
 export function loadRun(id: string): RunState | null {
-  try {
-    const raw = localStorage.getItem(PREFIX + id);
-    const run = raw ? (JSON.parse(raw) as RunState) : null;
+  // The migrations below run inside readJson's catch: a save they can't read loads as nothing.
+  return readJson(PREFIX + id, (run: RunState | null): RunState | null => {
     if (!run || run.v !== RUN_VERSION) return null;
     // Saves from before rewards (#64) have no perks or strains.
     run.perks ??= [];
@@ -47,45 +43,30 @@ export function loadRun(id: string): RunState | null {
       run.finaleRules = FINALE_RULES;
     }
     return run;
-  } catch {
-    return null;
-  }
+  }, null);
 }
 
 /** Active runs, most recently played first. Unreadable saves are skipped; older versions' are deleted. */
 export function listRuns(): RunState[] {
   const out: RunState[] = [];
-  try {
-    const stale: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(OLD_PREFIX) && !key.startsWith(PREFIX)) stale.push(key);
-      if (!key?.startsWith(PREFIX)) continue;
-      const run = loadRun(key.slice(PREFIX.length));
-      if (run && run.status === 'active') out.push(run);
-    }
-    for (const key of stale) localStorage.removeItem(key);
-  } catch {
-    /* ignore */
+  const stale: string[] = [];
+  for (const key of storedKeys()) {
+    if (key.startsWith(OLD_PREFIX) && !key.startsWith(PREFIX)) stale.push(key);
+    if (!key.startsWith(PREFIX)) continue;
+    const run = loadRun(key.slice(PREFIX.length));
+    if (run && run.status === 'active') out.push(run);
   }
+  for (const key of stale) removeKey(key);
   return out.sort((a, b) => b.updated - a.updated);
 }
 
 export function deleteRun(id: string): void {
-  try {
-    localStorage.removeItem(PREFIX + id);
-  } catch {
-    /* ignore */
-  }
+  removeKey(PREFIX + id);
 }
 
 export function loadHistory(): PastRun[] {
-  try {
-    const raw = localStorage.getItem(HISTORY);
-    return raw ? (JSON.parse(raw) as PastRun[]) : [];
-  } catch {
-    return [];
-  }
+  // Always an array (#324): finishRun spreads it outside any catch.
+  return readJson(HISTORY, (h): PastRun[] => (Array.isArray(h) ? h : []), []);
 }
 
 /** A run ended: drop its save and remember it (newest first, last 12). */
@@ -93,9 +74,5 @@ export function finishRun(run: RunState): void {
   if (run.id.startsWith(PLAYTEST)) return;
   deleteRun(run.id);
   const past: PastRun = { seedText: run.seedText, status: run.status, turns: run.turn, biomass: run.biomass, ended: run.updated };
-  try {
-    localStorage.setItem(HISTORY, JSON.stringify([past, ...loadHistory()].slice(0, 12)));
-  } catch {
-    /* ignore */
-  }
+  writeJson(HISTORY, [past, ...loadHistory()].slice(0, 12));
 }

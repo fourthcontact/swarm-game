@@ -10,6 +10,7 @@ import { broodName } from '../campaign/broods';
 import { TEMPER_WORDS } from '../campaign/character';
 import { PERSONALITIES, type Personality } from '../sim/ai/bot';
 import { Rng } from '../sim/rng';
+import { readKey, writeKey } from '../common/storage';
 
 export interface Character {
   seed: number;
@@ -47,18 +48,10 @@ const KEY = 'swarm.character';
 
 /** The character last played as, if any. */
 export function loadCharacter(): Character | null {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === null || !/^\d+$/.test(v) ? null : playerCharacter(Number(v));
-  } catch {
-    return null;
-  }
+  const v = readKey(KEY);
+  return v === null || !/^\d+$/.test(v) ? null : playerCharacter(Number(v));
 }
 
 export function saveCharacter(c: Character): void {
-  try {
-    localStorage.setItem(KEY, String(c.seed));
-  } catch {
-    /* ignore */
-  }
+  writeKey(KEY, String(c.seed));
 }

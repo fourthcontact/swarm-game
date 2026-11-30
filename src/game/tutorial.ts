@@ -11,6 +11,7 @@ import { inArmy, UNIT_FEEDING, WILD_SWARM } from '../sim/world';
 import { queryRadius } from '../sim/spatial';
 import { defaultMods } from '../sim/mods';
 import type { TimedCommand } from './session';
+import { readJson, writeJson } from '../common/storage';
 
 /**
  * The tutorial (#17): five short missions on hand-authored maps that grow in
@@ -908,26 +909,20 @@ export type NextStep = 'graduate' | 'ffa' | 'rematch';
 const KEY = 'swarm.tutorial';
 
 export function loadProgress(): TutorialProgress {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const p: TutorialProgress = { done: [], graduated: false, offered: false, ...JSON.parse(raw) };
+  return readJson(
+    KEY,
+    (saved): TutorialProgress => {
+      const p: TutorialProgress = { done: [], graduated: false, offered: false, ...saved };
       // Saved before the 1v1 was a mission (#147): having won it shows as 'ffa'.
       if (p.graduated && p.next === 'ffa' && !p.done.includes('final')) p.done.push('final');
       return p;
-    }
-  } catch {
-    /* ignore */
-  }
-  return { done: [], graduated: false, offered: false };
+    },
+    { done: [], graduated: false, offered: false },
+  );
 }
 
 export function saveProgress(p: TutorialProgress): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    /* ignore */
-  }
+  writeJson(KEY, p);
 }
 
 /**

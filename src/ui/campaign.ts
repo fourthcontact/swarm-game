@@ -75,6 +75,7 @@ import { DIFFICULTY_NAMES } from '../sim/ai/bot';
 import { isMobile } from './common/mobile';
 import { stillMotion } from './common/motion';
 import { startDifficulty } from '../campaign/defeat';
+import { readKey, writeKey } from '../common/storage';
 
 
 
@@ -1418,13 +1419,8 @@ const LAST_DIFFICULTY = 'swarm.runDifficulty';
 /** `preset`: start on this difficulty, not the last one picked (a new run from the defeat screen, #271). */
 export function starterPick(seed: string, h: { pick: (p: PackId, d: RunDifficulty) => void; back: () => void }, preset?: RunDifficulty): HTMLDivElement {
   const ids = Object.keys(PACKS) as PackId[];
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(LAST_DIFFICULTY);
-  } catch {
-    /* storage unavailable: Standard */
-  }
-  let difficulty = startDifficulty(preset, stored);
+  // Storage unavailable reads as nothing stored: Standard.
+  let difficulty = startDifficulty(preset, readKey(LAST_DIFFICULTY));
   const m = el(`
     <div class="screen modal">
       <div class="card hub">
@@ -1463,11 +1459,7 @@ export function starterPick(seed: string, h: { pick: (p: PackId, d: RunDifficult
   showDifficulty();
   m.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) =>
     b.addEventListener('click', () => {
-      try {
-        localStorage.setItem(LAST_DIFFICULTY, difficulty);
-      } catch {
-        /* not remembered */
-      }
+      writeKey(LAST_DIFFICULTY, difficulty);
       h.pick(b.dataset.p as PackId, difficulty);
     }),
   );

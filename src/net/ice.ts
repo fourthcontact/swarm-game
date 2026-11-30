@@ -9,6 +9,8 @@
  * see your IP address.
  */
 
+import { readKey, removeKey, writeKey } from '../common/storage';
+
 /** The Worker's URL, set at build time (`VITE_TURN_URL`); empty: no relay. */
 export const TURN_URL: string = (import.meta.env.VITE_TURN_URL as string | undefined) ?? '';
 
@@ -44,18 +46,10 @@ const KEY = 'swarm.relayOnly';
 
 /** "Hide my IP": connect only through the relay. */
 export function relayOnly(): boolean {
-  try {
-    return localStorage.getItem(KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readKey(KEY) === '1';
 }
 
 export function setRelayOnly(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(KEY, '1');
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
-  }
+  if (on) writeKey(KEY, '1');
+  else removeKey(KEY);
 }

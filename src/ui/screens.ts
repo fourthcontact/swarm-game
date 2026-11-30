@@ -16,6 +16,7 @@ import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from './common/mob
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../audio/quality';
 import { el } from './common/dom';
+import { readKey, writeKey } from '../common/storage';
 
 
 
@@ -113,13 +114,9 @@ export function difficultyOptions(selected: number): string {
 const QUICK_KEY = 'swarm.quickDifficulty';
 
 function quickDifficulty(): number {
-  try {
-    const raw = localStorage.getItem(QUICK_KEY);
-    const v = Number(raw);
-    return raw !== null && validDifficulty(v) ? v : 1;
-  } catch {
-    return 1;
-  }
+  const raw = readKey(QUICK_KEY);
+  const v = Number(raw);
+  return raw !== null && validDifficulty(v) ? v : 1;
 }
 
 /** Pick from weighted options with Math.random (menus only; the match itself is seeded). */
@@ -175,11 +172,7 @@ export function skirmishMenu(h: { quick: (difficulty: number) => void; custom: (
   segs.forEach((b) =>
     b.addEventListener('click', () => {
       difficulty = Number(b.dataset.v);
-      try {
-        localStorage.setItem(QUICK_KEY, String(difficulty));
-      } catch {
-        /* ignore */
-      }
+      writeKey(QUICK_KEY, String(difficulty));
       mark();
     }),
   );

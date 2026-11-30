@@ -3,27 +3,13 @@
  * wording. Auto-detected from the device, overridable in Settings.
  */
 
+import { readKey, writeKey } from '../../common/storage';
+
 export type UiMode = 'auto' | 'mobile' | 'desktop';
 export const UI_MODES: UiMode[] = ['auto', 'mobile', 'desktop'];
 
 const MODE_KEY = 'swarm.uiMode';
 const NOTICE_KEY = 'swarm.mobileNoticeSeen';
-
-function load(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function save(key: string, v: string): void {
-  try {
-    localStorage.setItem(key, v);
-  } catch {
-    /* storage unavailable */
-  }
-}
 
 /** Touch-first device: the primary pointer is coarse and can't hover. No user-agent sniffing. */
 export function detectMobile(): boolean {
@@ -32,7 +18,7 @@ export function detectMobile(): boolean {
 }
 
 export function uiMode(): UiMode {
-  const m = load(MODE_KEY);
+  const m = readKey(MODE_KEY);
   return m === 'mobile' || m === 'desktop' ? m : 'auto';
 }
 
@@ -42,7 +28,7 @@ export function isMobile(): boolean {
 }
 
 export function setUiMode(m: UiMode): void {
-  save(MODE_KEY, m);
+  writeKey(MODE_KEY, m);
   applyUiMode();
 }
 
@@ -81,11 +67,11 @@ export function initUiMode(): void {
 
 /** First time auto-detection turns mobile mode on, say so once. */
 export function shouldShowMobileNotice(): boolean {
-  return uiMode() === 'auto' && detectMobile() && load(NOTICE_KEY) !== '1';
+  return uiMode() === 'auto' && detectMobile() && readKey(NOTICE_KEY) !== '1';
 }
 
 export function markMobileNoticeSeen(): void {
-  save(NOTICE_KEY, '1');
+  writeKey(NOTICE_KEY, '1');
 }
 
 /**

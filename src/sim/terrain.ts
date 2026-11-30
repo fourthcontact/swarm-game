@@ -1,4 +1,5 @@
 import { CELL, TERRAIN } from './constants';
+import { floodGrid, floodMask } from './util';
 
 /**
  * Static map terrain: impassable walls plus fields that change how units
@@ -169,19 +170,10 @@ function plug(d: Float32Array, cols: number, rows: number, tiles: [number, numbe
   // Specks: enclosed open patches too small to hold a path tile, so mapgen
   // can't list them. Smaller than a crystal's hold ring, nothing needs them.
   const seen = new Uint8Array(n), queue = new Int32Array(n);
+  const open = (k: number) => !mark[k] && d[k] > 0;
   for (let s0 = 0; s0 < n; s0++) {
-    if (seen[s0] || mark[s0] || d[s0] <= 0) continue;
-    let head = 0, tail = 0;
-    seen[s0] = 1;
-    queue[tail++] = s0;
-    while (head < tail) {
-      const k = queue[head++], x = k % cols;
-      for (const v of [x > 0 ? k - 1 : -1, x < cols - 1 ? k + 1 : -1, k - cols, k + cols]) {
-        if (v < 0 || v >= n || seen[v] || mark[v] || d[v] <= 0) continue;
-        seen[v] = 1;
-        queue[tail++] = v;
-      }
-    }
+    if (seen[s0] || !open(s0)) continue;
+    const tail = floodGrid(cols, rows, [s0], open, false, seen, queue);
     if (tail < SPECK_CELLS) {
       for (let q = 0; q < tail; q++) mark[queue[q]] = 1;
       any = true;
@@ -769,26 +761,8 @@ export class Terrain {
 
   /** Tiles a walker can reach from (x, y), 4-connected. */
   private reach(x: number, y: number): Uint8Array {
-    const n = this.cols * this.rows;
-    const seen = new Uint8Array(n);
     const start = this.nearestFree(this.tileOf(x, y));
-    const queue = new Int32Array(n);
-    let head = 0, tail = 0;
-    queue[tail++] = start;
-    seen[start] = 1;
-    while (head < tail) {
-      const u = queue[head++];
-      const ux = u % this.cols, uy = (u / this.cols) | 0;
-      for (let k = 0; k < 4; k++) {
-        const x = ux + NX[k], y = uy + NY[k];
-        if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) continue;
-        const v = y * this.cols + x;
-        if (seen[v] || this.flags[v] & T_BLOCK) continue;
-        seen[v] = 1;
-        queue[tail++] = v;
-      }
-    }
-    return seen;
+    return floodMask(this.cols, this.rows, [start], (v) => !(this.flags[v] & T_BLOCK));
   }
 
   /** Can a walker get from (x, y) to a point? One flood fill, for many checks. */

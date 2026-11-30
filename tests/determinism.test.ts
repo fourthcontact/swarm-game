@@ -6,6 +6,9 @@ const INEXACT = /Math\.(hypot|pow|exp|expm1|log|log1p|log2|log10|sin|cos|tan|asi
 /** `**` is only trusted for squaring (engines special-case integer exponents) */
 const POW_OP = /\*\*\s*(?!2\b)[\w(]/;
 
+/** Wall-clock, environment and unseeded random reads (#318): the sim uses rng.ts and the tick. */
+const ENV = /\bMath\.random\b|\bDate\.now\b|\bnew Date\b|\bperformance\.now\b|\b(document|window|globalThis|navigator|localStorage)\b/;
+
 const SOURCES = import.meta.glob<string>('../src/sim/**/*.ts', { query: '?raw', import: 'default', eager: true });
 
 describe('determinism (#26)', () => {
@@ -22,6 +25,31 @@ describe('determinism (#26)', () => {
         });
     }
     expect(bad).toEqual([]);
+  });
+
+  it('the sim reads no clock, environment or Math.random, and imports only src/sim/ (#318)', () => {
+    const bad: string[] = [];
+    for (const [f, src] of Object.entries(SOURCES)) {
+      // Block comments may span lines: blank them out before scanning (keeping line numbers).
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/\/\/.*$/gm, '');
+      code.split('\n').forEach((line, i) => {
+        if (ENV.test(line.replace(/'[^']*'|"[^"]*"/g, "''"))) bad.push(`${f}:${i + 1}: ${line.trim()}`);
+      });
+      // static, re-export and dynamic imports alike
+      for (const m of code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+        const spec = m[1];
+        const dir = f.slice(0, f.lastIndexOf('/') + 1);
+        const path = spec.startsWith('.') ? new URL(spec, `file:///x/tests/${dir}`).pathname.replace(/^\/x\//, '') : spec;
+        if (!path.startsWith('src/sim/')) bad.push(`${f}: imports ${spec}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('the lint above catches what it bans', () => {
+    // Guards the regexes themselves: each of these must be reported.
+    for (const line of ['const r = Math.random();', 'let t = Date.now()', 'performance.now()', 'document.body', 'if (window.x)']) expect(ENV.test(line), line).toBe(true);
+    for (const line of ['w.rng.next()', 'const windowed = 1', 'w.documented', 'nowTick']) expect(ENV.test(line), line).toBe(false);
   });
 
   it('dlog / dexp / dpow match Math to ~1e-14', () => {

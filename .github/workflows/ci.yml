@@ -42,6 +42,20 @@ jobs:
           bun scripts/hashtrace.ts 60 --full > hash-bun.txt
           diff hash-node.txt hash-bun.txt
 
+      # Golden outputs (#318): a refactor must leave outcomes unchanged, so
+      # Node's hashes must match the committed ones, not only Bun's. A change
+      # meant to alter outcomes regenerates them (README > Tools). npm test
+      # checks the run maps and a sample of the maps; this checks every map.
+      - name: Same hashes and maps as the goldens
+        run: |
+          diff tests/fixtures/golden/hashtrace.txt hash-node.txt
+          npx vite-node scripts/mapdump.ts > map-node.txt & node_pid=$!
+          bun scripts/mapdump.ts > map-bun.txt & bun_pid=$!
+          wait $node_pid
+          wait $bun_pid
+          diff tests/fixtures/golden/mapdump.txt map-node.txt
+          diff map-node.txt map-bun.txt
+
       - run: npm run build
         env:
           # The TURN credentials Worker (#163); unset: players connect directly only.

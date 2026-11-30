@@ -179,6 +179,20 @@ npx esbuild scripts/bench.ts --bundle --platform=node --format=esm --outfile=$TM
 TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ```
 
+### Golden outputs (#318)
+Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:
+- `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, forced map forms and a campaign heart. CI checks it.
+- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress. `npm test` checks every 10th map. CI checks all of them, under Node and Bun.
+- `rundump.txt`: `scripts/rundump.ts`, a hash of `newRun` and of every node's battle setup, for 12 seeds × 4 difficulties. `npm test` checks it.
+
+A change meant to alter outcomes regenerates them, so the change shows in the PR diff:
+```bash
+npx vite-node scripts/hashtrace.ts 60 --full > tests/fixtures/golden/hashtrace.txt
+npx vite-node scripts/mapdump.ts > tests/fixtures/golden/mapdump.txt   # about a minute
+npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
+```
+`tests/determinism.test.ts` also lints `src/sim/`. It bans engine-dependent `Math`, `Math.random`, clock reads (`Date`, `performance.now`), browser globals (`document`, `window`, …), and imports from outside `src/sim/`.
+
 ### Recording your own games (#29)
 1. Turn on Settings → Recording → "Record my games".
    - Each match is stored in the browser (IndexedDB) with its setup, command log and a client trace: camera, selections, input source, nest alerts, pauses, and per-faction stats every 5 s.

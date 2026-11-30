@@ -70,6 +70,7 @@ import { onRival, rivalStrip, showBigMap, showRival } from './battlepeek';
 import { el, esc } from './dom';
 import { countUp } from './countUp';
 import { mapSheet } from './mapsheet';
+import { VIEW_SPAN, camView, homeCam, homePoint, spanZoom, type Cam, type View } from './mapcam';
 import { FACTION_HEX } from '../content/factions';
 import { DIFFICULTY_NAMES } from '../sim/ai/bot';
 import { isMobile } from './mobile';
@@ -108,52 +109,6 @@ function ago(t: number): string {
 }
 
 // ---- drawing ----------------------------------------------------------------
-
-interface View {
-  s: number;
-  ox: number;
-  oy: number;
-}
-
-/** Where the map is looked at from: a point in map space and a zoom over "whole map fits". */
-export interface Cam {
-  cx: number;
-  cy: number;
-  zoom: number;
-}
-
-const ZOOM_MAX = 4;
-/** the default zoom shows about this much of the map's width */
-const VIEW_SPAN = 520;
-
-function fitScale(cw: number, ch: number): number {
-  const pad = 40;
-  return Math.min(cw / (MAP_W + pad * 2), ch / (MAP_H + pad * 2));
-}
-
-/**
- * The view for a camera, clamping it so the map can't be dragged away.
- * `pad`: canvas pixels at the bottom hidden under a sheet (#272); the map clamps to the part above it.
- */
-function camView(cw: number, ch: number, cam: Cam, pad = 0): View {
-  cam.zoom = Math.max(1, Math.min(ZOOM_MAX, cam.zoom));
-  const s = fitScale(cw, ch) * cam.zoom;
-  const clamp = (c: number, size: number, span: number) => {
-    const half = span / s / 2;
-    return half * 2 >= size + 80 ? size / 2 : Math.max(half - 40, Math.min(size + 40 - half, c));
-  };
-  cam.cx = clamp(cam.cx, MAP_W, cw);
-  // Clamp the point at the middle of the visible part, then shift back to the canvas's middle.
-  const shift = pad / s / 2;
-  cam.cy = clamp(cam.cy - shift, MAP_H, ch - pad) + shift;
-  return { s, ox: cw / 2 - cam.cx * s, oy: ch / 2 - cam.cy * s };
-}
-
-/** Start zoomed in on the swarm, looking a little ahead toward the heart. */
-export function homeCam(run: RunState, cw: number, ch: number): Cam {
-  const n = run.nodes[run.at];
-  return { cx: n.x + 90, cy: n.y, zoom: cw / VIEW_SPAN / fitScale(cw, ch) };
-}
 
 /** The fog's resolution, as a share of the map canvas's: it is all soft gradients, so a quarter is plenty (#130). */
 const FOG_RES = 0.25;
@@ -260,7 +215,7 @@ export function drawMap(
     c.height = ch;
   }
   const g = c.getContext('2d')!;
-  const v = camView(cw, ch, opts.cam ?? { cx: MAP_W / 2, cy: MAP_H / 2, zoom: 1 }, opts.pad);
+  const v = camView(cw, ch, opts.cam ?? { cx: MAP_W / 2, cy: MAP_H / 2, zoom: 1 }, opts.pad, homePoint(run));
   const X = (x: number) => v.ox + x * v.s, Y = (y: number) => v.oy + y * v.s;
   const u = opts.thumb ? dpr * 0.35 : dpr; // pixel unit
   const known = revealed(run);
@@ -861,7 +816,8 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
 function thumbnail(run: RunState): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.className = 'run-thumb';
-  requestAnimationFrame(() => drawMap(c, run, { bloomT: run.bloom.time, selected: null, hover: null, time: 0, fresh: new Set(), freshT: 1, thumb: true }));
+  // Not laid out yet: a zero-size canvas gives a view with no scale (#304).
+  requestAnimationFrame(() => c.clientWidth > 0 && c.clientHeight > 0 && drawMap(c, run, { bloomT: run.bloom.time, selected: null, hover: null, time: 0, fresh: new Set(), freshT: 1, thumb: true }));
   return c;
 }
 
@@ -1076,7 +1032,7 @@ export function runMap(
     view: () => view,
     flying: () => fly?.to ?? null,
     glide: (to) => cam && (fly = { from: { ...cam }, to, t0: performance.now() }),
-    settle: (to) => camView(c.width, c.height, to),
+    settle: (to) => camView(c.width, c.height, to, 0, homePoint(run)),
     chosen: () => (selected === null ? null : run.nodes[selected]),
   });
 
@@ -1211,11 +1167,13 @@ export function runMap(
   // or a pinch zooms. Starts zoomed in on the swarm.
   let cam: Cam | null = null;
   const zoomAt = (px: number, py: number, factor: number) => {
-    if (!cam) return;
+    // A view with no scale (#304) has no map point under the pointer.
+    if (!cam || view.s <= 0) return;
     // Keep the map point under (px, py) where it is.
     const mx = (px - view.ox) / view.s, my = (py - view.oy) / view.s;
     cam.zoom *= factor;
-    const v = camView(c.width, c.height, cam, sheet.pad());
+    const v = camView(c.width, c.height, cam, sheet.pad(), homePoint(run));
+    if (v.s <= 0) return;
     cam.cx += mx - (px - v.ox) / v.s;
     cam.cy += my - (py - v.oy) / v.s;
   };
@@ -1300,7 +1258,7 @@ export function runMap(
   const wrap = m.querySelector('.map-wrap') as HTMLElement;
   const camFor = (f: TourFocus): Cam => {
     const cw = c.clientWidth * dpr(), ch = c.clientHeight * dpr();
-    return { cx: f.x, cy: f.y, zoom: f.span === null || cw <= 0 ? 1 : cw / f.span / fitScale(cw, ch) };
+    return { cx: f.x, cy: f.y, zoom: f.span === null ? 1 : spanZoom(f.span, cw, ch) };
   };
   let active: Tour | null = null;
   const startTour = (kind: TourKind = 'map') => {
@@ -1335,7 +1293,8 @@ export function runMap(
         m.classList.remove('touring');
         close();
         closeCamp();
-        if (cam) fly = { from: { ...cam }, to: homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr()), t0: performance.now() };
+        // homeCam needs both sizes for its zoom (#304).
+        if (cam && c.clientWidth > 0 && c.clientHeight > 0) fly = { from: { ...cam }, to: homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr()), t0: performance.now() };
         h.toured?.(kind);
       },
     });
@@ -1403,7 +1362,8 @@ export function runMap(
       swallowSounded = true;
       [...fresh].forEach((_, i) => sfx.swallow(i));
     }
-    if (!cam && c.clientWidth > 0) {
+    // Both sizes: a zero height gives no zoom to start from (#304).
+    if (!cam && c.clientWidth > 0 && c.clientHeight > 0) {
       cam = homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr());
     }
     // After a battle, the reminder waits for the Bloom's advance to finish playing.

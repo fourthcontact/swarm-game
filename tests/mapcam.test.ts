@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRun } from '../src/campaign/run';
-import { VIEW_SPAN, camView, fitScale, homeCam, type Cam } from '../src/ui/mapcam';
+import { VIEW_SPAN, camView, fitScale, homeCam, spanZoom, type Cam } from '../src/ui/mapcam';
 
 const finite = (c: Cam) => [c.cx, c.cy, c.zoom].every(Number.isFinite);
 
@@ -11,8 +11,14 @@ describe('run map camera on a canvas with no size (#304)', () => {
     for (const [w, h] of [[992, 0], [0, 600], [0, 0]]) expect(finite(homeCam(run, w, h))).toBe(true);
   });
 
-  it('homeCam at a real size keeps the default zoom', () => {
-    expect(homeCam(run, 992, 600).zoom).toBeCloseTo(992 / VIEW_SPAN / fitScale(992, 600));
+  it('homeCam at a real size shows VIEW_SPAN of the map across the canvas', () => {
+    const v = camView(992, 600, homeCam(run, 992, 600));
+    expect(v.s * VIEW_SPAN).toBeCloseTo(992);
+  });
+
+  it('spanZoom falls back to 1 when a side is 0', () => {
+    for (const [w, h] of [[992, 0], [0, 600]]) expect(spanZoom(300, w, h)).toBe(1);
+    expect(spanZoom(300, 992, 600)).toBeCloseTo(992 / 300 / fitScale(992, 600));
   });
 
   it('camView at zero height leaves the camera finite', () => {

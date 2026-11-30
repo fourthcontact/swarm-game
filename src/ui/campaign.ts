@@ -816,7 +816,8 @@ function campModal(run: RunState, sfx: AudioEngine, h: { save: () => void; close
 function thumbnail(run: RunState): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.className = 'run-thumb';
-  requestAnimationFrame(() => drawMap(c, run, { bloomT: run.bloom.time, selected: null, hover: null, time: 0, fresh: new Set(), freshT: 1, thumb: true }));
+  // Not laid out yet: a zero-size canvas gives a view with no scale (#304).
+  requestAnimationFrame(() => c.clientWidth > 0 && c.clientHeight > 0 && drawMap(c, run, { bloomT: run.bloom.time, selected: null, hover: null, time: 0, fresh: new Set(), freshT: 1, thumb: true }));
   return c;
 }
 
@@ -1166,11 +1167,13 @@ export function runMap(
   // or a pinch zooms. Starts zoomed in on the swarm.
   let cam: Cam | null = null;
   const zoomAt = (px: number, py: number, factor: number) => {
-    if (!cam) return;
+    // A view with no scale (#304) has no map point under the pointer.
+    if (!cam || view.s <= 0) return;
     // Keep the map point under (px, py) where it is.
     const mx = (px - view.ox) / view.s, my = (py - view.oy) / view.s;
     cam.zoom *= factor;
     const v = camView(c.width, c.height, cam, sheet.pad());
+    if (v.s <= 0) return;
     cam.cx += mx - (px - v.ox) / v.s;
     cam.cy += my - (py - v.oy) / v.s;
   };
@@ -1290,7 +1293,8 @@ export function runMap(
         m.classList.remove('touring');
         close();
         closeCamp();
-        if (cam) fly = { from: { ...cam }, to: homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr()), t0: performance.now() };
+        // homeCam needs both sizes for its zoom (#304).
+        if (cam && c.clientWidth > 0 && c.clientHeight > 0) fly = { from: { ...cam }, to: homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr()), t0: performance.now() };
         h.toured?.(kind);
       },
     });

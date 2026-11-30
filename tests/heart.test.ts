@@ -319,5 +319,5 @@ describe('the finale', () => {
       return w.winReason === 'heart' && w.winnerTeam === w.teamOf[run.color];
     });
     expect(win).toBeDefined();
-  }, 240_000);
+  }, 90_000);
 });

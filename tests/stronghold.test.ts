@@ -140,7 +140,7 @@ describe('stronghold nodes', () => {
       return w.over && w.winnerTeam === w.teamOf[run.color];
     });
     expect(win).toBeDefined();
-  }, 240_000);
+  });
 });
 
 describe('playtests', () => {

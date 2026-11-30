@@ -235,7 +235,7 @@ describe('Hold the line in runs', () => {
     }
     expect(outcomes).toContain('held');
     expect(outcomes).toContain('fallen');
-  }, 240_000);
+  });
 });
 
 describe('the Bloom look (#94)', () => {

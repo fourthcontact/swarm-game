@@ -131,7 +131,7 @@ describe('tutorial (#17)', () => {
         expect(w.factions[me].eliminated).toBe(false);
         // The last lesson is domination: it should be how the mission is won.
         if (m.id === 'domination') expect(w.winReason).toBe('domination');
-      }, 30000);
+      });
     }
   }
   it('fits in about ten minutes of autopilot play', () => console.log('mission times:', times.join(', ')));

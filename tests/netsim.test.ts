@@ -44,7 +44,7 @@ describe('net-sim (#160)', () => {
     for (const s of r.seats) expect(s.stallMs).toBeLessThan(10000);
     // an idle turn stream is cheap: a few hundred bytes a second
     expect(r.downBps).toBeLessThan(1000);
-  }, 120_000);
+  });
 
   it('a peer frozen for 10 s stalls nobody else, then catches up', () => {
     const r = runNetMatch({
@@ -59,7 +59,7 @@ describe('net-sim (#160)', () => {
     // 10 s behind is 300 turns, stepped back to back once it thaws
     expect(frozen.caughtUp).toBeGreaterThan(250);
     expect(frozen.tick).toBe(host.tick);
-  }, 60_000);
+  });
 
   it('fair in PvP: the host waits as long as its 300 ms rival (uncapped), by ~100 ms at most (the default); fast in co-op', () => {
     const peers = [{ seat: 0, rtt: 0, net: { fixedBuffer: 1 } }, { seat: 1, rtt: 300, jitter: 80 }];
@@ -79,7 +79,7 @@ describe('net-sim (#160)', () => {
     healthy(capped);
     expect(capped.seats[0].effect.p50 - coop.seats[0].effect.p50).toBeLessThanOrEqual(100 + TICK);
     expect(capped.seats[0].effect.p50).toBeLessThan(capped.seats[1].effect.p50 - 150);
-  }, 90_000);
+  });
 
   it('a 60 ms friend gets their orders in about 150 ms, the host in under 100 (#198)', () => {
     const r = runNetMatch({ setup: table([[0, 0], [1, 0]]), secs: 60, peers: [{ seat: 0, rtt: 0, net: { fixedBuffer: 1 } }, { seat: 1, rtt: 60, jitter: 10 }] });
@@ -90,7 +90,7 @@ describe('net-sim (#160)', () => {
     expect(friend.effect.p50).toBeLessThanOrEqual(167);
     // a clean link: almost never waiting on a turn
     expect(friend.stallMs / 60).toBeLessThan(10); // ms per second
-  }, 60_000);
+  });
 
   it('refuses a seat that is not a human player in the match', () => {
     const s = table([[0, 0]]);
@@ -107,7 +107,7 @@ describe('net-sim (#160)', () => {
       seed: 4,
     });
     healthy(r);
-  }, 60_000);
+  });
 });
 
 describe('FakeNetwork', () => {

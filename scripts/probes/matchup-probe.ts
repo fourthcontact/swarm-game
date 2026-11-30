@@ -2,6 +2,8 @@
 // open. Cost = production time at nest level 1, so armies are comparable.
 // Prints win rate and the winner's surviving share of its starting value.
 // Usage: npx vite-node scripts/probes/matchup-probe.ts [budgetSeconds] [trials]
+// With small budgets (20 s or less) the armies can stop short of each other, and the larger
+// head count at the 90 s cap wins: "100% (100%)" cells there mean no contact.
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
 import { Kind, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
@@ -13,6 +15,10 @@ const kinds = [Kind.Dot, Kind.Tank, Kind.Lancer, Kind.Swift];
 
 function fight(a: number, b: number, seed: number): { winner: number; left: number } {
   const w = new World(seed, 800, 500);
+  // No nests, so every side meets Domination's 0-nest need and the match ends at
+  // 30 s; step() then stops advancing tick and the loop never exits (#366).
+  // The fight decides the winner here, not the match rules.
+  w.endless = true;
   for (const f of [0, 1]) {
     w.factions[f].active = true;
     w.setTeam(f, f);
@@ -26,7 +32,11 @@ function fight(a: number, b: number, seed: number): { winner: number; left: numb
     return n;
   };
   const na = army(0, a, 150), nb = army(1, b, 600);
-  while (w.tick < 90 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0) step(w, []);
+  while (!w.over && w.tick < 90 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0) {
+    step(w, []);
+    w.fx = [];
+    w.deaths = [];
+  }
   const winner = w.unitCount[0] > w.unitCount[1] ? 0 : w.unitCount[1] > w.unitCount[0] ? 1 : -1;
   const left = winner === 0 ? w.unitCount[0] / na : winner === 1 ? w.unitCount[1] / nb : 0;
   return { winner, left };

@@ -5,7 +5,7 @@ import { Kind, NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { resolveDamage, updateCombat } from '../src/sim/combat';
 import { initEvents } from '../src/sim/events';
 import { worldHash } from '../src/sim/hash';
-import { HEART, heartSlot, heartWard, initHeart, shieldedHeart, standingNests } from '../src/sim/heart';
+import { HEART, heartSlot, heartWard, initHeart, shieldedHeart, standingNests } from '../src/sim/modes/heart';
 import type { EventParams } from '../src/sim/mapgen';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';

@@ -9,7 +9,7 @@ import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { removeUnit } from '../src/sim/world';
 import { keyTarget, step } from '../src/sim/step';
 import { Proxy } from '../src/proxy/proxy';
-import { siegeAt } from '../src/sim/siege';
+import { siegeAt } from '../src/sim/modes/siege';
 
 /** A skirmish: you (0) against three Normal bots, in a mode. */
 const prefs = (over: Partial<SetupPrefs> = {}): SetupPrefs => ({

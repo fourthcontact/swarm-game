@@ -14,7 +14,7 @@ import { fullHash } from '../src/sim/snapshot';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Kind, TICK_HZ } from '../src/sim/constants';
-import { siegeAt } from '../src/sim/siege';
+import { siegeAt } from '../src/sim/modes/siege';
 import { spawnUnit, type World } from '../src/sim/world';
 import type { Personality } from '../src/sim/ai/bot';
 

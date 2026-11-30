@@ -1,8 +1,8 @@
-import { ENERGY, EVENTS, Kind, MAX_LEVEL, NEUTRAL, TICK_HZ } from './constants';
-import { captureDrop, DROP_STEP, releaseSwarm, steerSwarm } from './events';
-import { TAU, dcos, dpow, dsin } from './mathx';
-import { Rng } from './rng';
-import { pushFx, spawnUnit, WILD_COLOSSUS, type BoonId, type Defender, type SiegeState, type Wave, type WaveKind, type World } from './world';
+import { ENERGY, EVENTS, Kind, MAX_LEVEL, NEUTRAL, TICK_HZ } from '../constants';
+import { captureDrop, DROP_STEP, releaseSwarm, steerSwarm } from '../events';
+import { TAU, dcos, dpow, dsin } from '../mathx';
+import { Rng } from '../rng';
+import { pushFx, spawnUnit, WILD_COLOSSUS, type BoonId, type Defender, type SiegeState, type Wave, type WaveKind, type World } from '../world';
 
 /**
  * Hold the line (#67): you're dug in behind your own walls and must still

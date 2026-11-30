@@ -3,8 +3,8 @@ import { defaultMods, type FactionMods } from './mods';
 import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
 import { generateMap, type MapParams, type MapSpec, type CaveLevel, type CaveParams, type EventLevel, type EventParams, type MapFill, type MapForm, type MapLayout, type MapSize, type TerrainLevel, type TerrainParams } from './mapgen';
 import { initEvents } from './events';
-import { initHeart } from './heart';
-import { initSiege, type SiegeSetup } from './siege';
+import { initHeart } from './modes/heart';
+import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
 import { spawnUnit, World, type HeartRule } from './world';
 

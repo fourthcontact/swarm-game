@@ -1,5 +1,5 @@
 import { DOMINATION, KEYS, SURGE, TICK_HZ } from '../sim/constants';
-import { SIEGE } from '../sim/siege';
+import { SIEGE } from '../sim/modes/siege';
 import { CONQUEST_SHARE } from './battle';
 import type { RunNode } from './run';
 

@@ -1,5 +1,5 @@
 import { FACTION_HEX } from '../content/factions';
-import { FORTRESS_LABEL } from '../sim/fortify';
+import { FORTRESS_LABEL } from '../sim/modes/fortify';
 import { generateMap, type MapSize } from '../sim/mapgen';
 import { drawBattleMap } from './runmapfx';
 

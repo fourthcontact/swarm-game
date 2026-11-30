@@ -60,7 +60,7 @@ export function updateMovement(w: World): void {
   const W = w.width, H = w.height;
   const tr = w.terrain;
   for (let i = 0; i < n; i++) {
-    // The Bloom's heart is rooted (heart.ts).
+    // The Bloom's heart is rooted (modes/heart.ts).
     if (!w.alive[i] || w.wild[i] === WILD_HEART) continue;
     const st = UNIT_STATS[w.kind[i]];
     const x = w.x[i], y = w.y[i];

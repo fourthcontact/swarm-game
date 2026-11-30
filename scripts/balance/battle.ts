@@ -8,7 +8,7 @@ import { LEVEL_SPAWN_MULT, NEST_KIND, NEST_SPAWN_MULT, NEUTRAL, TICK_HZ, UNIT_ST
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { supplyCap } from '../../src/sim/nests';
-import { standingNests } from '../../src/sim/heart';
+import { standingNests } from '../../src/sim/modes/heart';
 import { inArmy, type World } from '../../src/sim/world';
 import { Proxy, type ProxyOptions } from '../../src/proxy/proxy';
 

@@ -1,5 +1,5 @@
 import { DOMINATION, KEYS, SURGE, TICK_HZ } from '../sim/constants';
-import { SIEGE } from '../sim/siege';
+import { SIEGE } from '../sim/modes/siege';
 import type { World } from '../sim/world';
 import { same, type Hint, type Mission, type Step, type StepCtx } from '../game/tutorial';
 import { KIND_TEXT } from './kinds';

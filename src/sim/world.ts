@@ -221,7 +221,7 @@ export interface EventState {
 
 export const WILD_SWARM = 1;
 export const WILD_COLOSSUS = 2;
-/** the Bloom's heart: a rooted boss (campaign finale, see heart.ts) */
+/** the Bloom's heart: a rooted boss (campaign finale, see modes/heart.ts) */
 export const WILD_HEART = 3;
 
 /** How the finale ends: the heart alone, or the heart and then the rivals (Brutal). */

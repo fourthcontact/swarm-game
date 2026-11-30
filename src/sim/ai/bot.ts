@@ -2,7 +2,7 @@ import { ESCALATION, EVENTS, Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, bastionT
 import { applyCommand, barrageLaunch, feedNeed, hasPower, type Command } from '../commands';
 import { Rng } from '../rng';
 import { nestMouths, type Mouth } from './chokes';
-import { shieldedHeart } from '../heart';
+import { shieldedHeart } from '../modes/heart';
 import { supplyCap } from '../nests';
 import { queryRadius } from '../spatial';
 import { inArmy, UNIT_FEEDING, WILD_COLOSSUS, type Nest, type World } from '../world';

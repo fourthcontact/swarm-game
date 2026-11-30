@@ -1,4 +1,4 @@
-import { fortify, type FortressInfo } from './fortify';
+import { fortify, type FortressInfo } from './modes/fortify';
 import { KEYS, NEST_RADIUS, NestType, TERRAIN } from './constants';
 import { PI, TAU, datan2, dcos, dsin, fbm, ridged } from './mathx';
 import { Rng } from './rng';

@@ -5,7 +5,7 @@ import { DIFFICULTIES, RUN_DIFFICULTY, MAP_H, MAP_W, ahead, bloomGap, difficulty
 import { REWARD, modsFor, offerable, rewardText, rollOffer } from '../src/campaign/rewards';
 import { Kind, NestType } from '../src/sim/constants';
 import { DIFFICULTY } from '../src/sim/ai/bot';
-import { heartSlot } from '../src/sim/heart';
+import { heartSlot } from '../src/sim/modes/heart';
 import { createWorld } from '../src/sim/setup';
 import { stubStorage } from './storage';
 

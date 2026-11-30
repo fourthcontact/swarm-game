@@ -3,7 +3,7 @@ import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
 import { colossusSlain } from './events';
-import { heartSlain, heartWard, shieldedHeart } from './heart';
+import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
 
 /**
  * Most in-range enemies one scan weighs before taking the nearest so far.

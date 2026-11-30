@@ -7,7 +7,7 @@ import { nodeSetup } from '../../campaign/battle';
 import type { Playtest } from '../../campaign/playtest';
 import { newRun, type RunState } from '../../campaign/run';
 import { Kind, MAX_UNITS, NEUTRAL, TICK_HZ } from '../../sim/constants';
-import { FORTIFY } from '../../sim/fortify';
+import { FORTIFY } from '../../sim/modes/fortify';
 import type { MatchSetup } from '../../sim/setup';
 import { spawnUnit } from '../../sim/world';
 import { playtestMenu } from '../../ui/playtest';

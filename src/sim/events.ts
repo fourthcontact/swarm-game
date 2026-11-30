@@ -2,8 +2,8 @@ import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, 
 import { groupArrive } from './commands';
 import type { EventSpec } from './mapgen';
 import { TAU, dcos, dpow, dsin } from './mathx';
-import { updateHeart } from './heart';
-import { updateSiege } from './siege';
+import { updateHeart } from './modes/heart';
+import { updateSiege } from './modes/siege';
 import { Rng } from './rng';
 import { queryRadius } from './spatial';
 import { pushFx, removeUnit, spawnUnit, WILD_COLOSSUS, WILD_SWARM, type Colossus, type Drop, type Swarm, type World } from './world';

@@ -1,5 +1,5 @@
 import type { TraitId } from '../campaign/warlords';
-import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../sim/siege';
+import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../sim/modes/siege';
 import { FACTION_NAMES, FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
 import { Selection } from '../input/selection';
 import type { Camera } from '../render/camera';

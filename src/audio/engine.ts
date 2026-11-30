@@ -1020,6 +1020,30 @@ export class AudioEngine {
     [0, 7, 12].forEach((s, i) => this.tone(this.ui, this.note(s), 0.3, 'triangle', 0.05, { delay: i * 0.07 }));
   }
 
+  /** A run battle fades in (#299): a low swell under a drum hit. A warlord's ground plays its sting instead. */
+  battleEnter(): void {
+    if (!this.ctx) return;
+    this.tone(this.reverbIn, this.note(-24), 1.4, 'sine', 0.14, { attack: 0.35 });
+    this.noise(this.ui, 0.5, 0.05, 'lowpass', 400, 60, 0.3);
+    this.tone(this.ui, this.note(-12), 0.5, 'triangle', 0.07, { delay: 0.3, slide: 0.7 });
+  }
+
+  /** The run is won (#299): longer and higher than a battle's victory, which has just played. */
+  runWon(): void {
+    if (!this.ctx) return;
+    [0, 4, 7, 12, 16, 19, 24, 28].forEach((s, i) => this.tone(this.ui, this.note(s + 12), 1.1, 'triangle', 0.05, { delay: 0.2 + i * 0.11 }));
+    this.noise(this.ui, 1.2, 0.03, 'bandpass', 3000, 6000, 0.2);
+    this.tone(this.reverbIn, this.note(0), 4, 'sine', 0.16, { attack: 0.6 });
+  }
+
+  /** Debrief: a brood made veteran (#299). Two rising notes and a glint. */
+  broodVeteran(): void {
+    if (!this.ctx) return;
+    this.tone(this.ui, this.note(7), 0.25, 'square', 0.025, { delay: 0.05 });
+    this.tone(this.ui, this.note(14), 0.5, 'triangle', 0.05, { delay: 0.16 });
+    this.noise(this.ui, 0.15, 0.02, 'highpass', 6000, 9000, 0.16);
+  }
+
   /** Hub: a run deleted. */
   runDelete(): void {
     if (!this.ctx) return;

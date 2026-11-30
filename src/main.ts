@@ -650,7 +650,9 @@ class App {
       this.showRunMap(run, this.runIntro(from, res));
       return;
     }
-    this.fader.through(() => this.fightRunBattle(run, id, fielded), FADE.battle);
+    // An ordinary battle gets its sound as it fades in (#299); a warlord's ground has its sting.
+    const enter = () => !warlordOf(run, id) && this.sfx.battleEnter();
+    this.fader.through(() => this.fightRunBattle(run, id, fielded), FADE.battle, enter);
   }
 
   /**
@@ -713,6 +715,7 @@ class App {
       if (e.what === 'died') s.broodLost();
       else if (e.what === 'wounded') s.broodWounded();
       else if (e.what === 'rescued') s.broodRescued();
+      else if (e.what === 'veteran') s.broodVeteran();
     }
     if (res.warlords.some((w) => w.what === 'broken')) s.domainBroken();
     if (res.checkpoint === 'reached') s.checkpointReached();
@@ -746,7 +749,7 @@ class App {
 
   /** A lost run's defeat screen (#271), with the music darkened under it (after setModal, which clears it). */
   private showDefeat(run: RunState, res: TurnResult, left = false): void {
-    this.setModal(defeatScreen(run, res, { start: (seed, d) => this.startRun(seed, d), hub: () => this.leaveRun(run) }, left));
+    this.setModal(defeatScreen(run, res, { start: (seed, d) => this.startRun(seed, d), hub: () => this.leaveRun(run), burst: () => this.sfx.swallow(0) }, left));
     this.sfx.defeat();
     this.sfx.setBloom(1);
   }
@@ -765,7 +768,8 @@ class App {
       this.runSounds(res);
       return this.showDefeat(run, res, left);
     }
-    if (run.status === 'won') this.sfx.victory();
+    // The battle played its victory; the run's end gets its own (#299).
+    if (run.status === 'won') this.sfx.runWon();
     // A restore has no lines to carry its sound.
     if (res.checkpoint === 'restored') this.sfx.checkpointRestart();
     this.setModal(

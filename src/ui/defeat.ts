@@ -24,6 +24,8 @@ const BURY = 60;
 export interface DefeatHandlers {
   /** pick a swarm and start a run on `seed`, with `difficulty` chosen */
   start: (seed: string, difficulty: RunDifficulty) => void;
+  /** the Bloom closes over the camp: its sound (#299) */
+  burst?: () => void;
   hub: () => void;
 }
 
@@ -52,12 +54,12 @@ export function defeatScreen(run: RunState, res: TurnResult, h: DefeatHandlers, 
   for (const o of choices) {
     m.querySelector(`[data-a=${o.a}]`)!.addEventListener('click', () => (o.difficulty ? h.start(o.seed ?? randomSeed(), o.difficulty) : h.hub()));
   }
-  animate(m.querySelector('canvas')!, run);
+  animate(m.querySelector('canvas')!, run, h.burst);
   return m;
 }
 
 /** The Bloom closing over your camp, drawn until the screen leaves the page. */
-function animate(c: HTMLCanvasElement, run: RunState): void {
+function animate(c: HTMLCanvasElement, run: RunState, onBurst?: () => void): void {
   // A copy of the Bloom whose front we push forward: the run's own stays as it ended.
   const bloom = { ...run.bloom, seeds: run.bloom.seeds };
   const view: RunState = { ...run, bloom };
@@ -93,6 +95,7 @@ function animate(c: HTMLCanvasElement, run: RunState): void {
     if (!still && !burst && e > 0.85) {
       burst = true;
       fx.spores.burst(camp.x, camp.y, 48);
+      onBurst?.();
     }
     if (c.clientWidth <= 0 || c.clientHeight <= 0) return;
     if (!cam) {

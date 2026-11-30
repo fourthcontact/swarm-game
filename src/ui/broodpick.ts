@@ -6,7 +6,7 @@ import { broodCreature } from '../campaign/character';
 import { REWARD, STRAIN_SLOTS } from '../campaign/rewards';
 import { heal, maxFielded, type RunNode, type RunState } from '../campaign/run';
 import { onRival, rivalStrip, showRival } from './battlepeek';
-import { KIND_GLYPH } from './campaign';
+import { KIND_GLYPH } from './campaign/text';
 import { esc } from './common/dom';
 import { armyMeter, fieldRules, fightLabel, healHere, retryLine, tile, togglePick } from './fielding';
 

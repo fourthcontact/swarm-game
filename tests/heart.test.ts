@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nodeSetup } from '../src/campaign/battle';
 import { newRun } from '../src/campaign/run';
-import { Kind, NEUTRAL, NestType, TICK_HZ } from '../src/sim/constants';
+import { Kind, NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { resolveDamage, updateCombat } from '../src/sim/combat';
 import { initEvents } from '../src/sim/events';
 import { worldHash } from '../src/sim/hash';
@@ -10,7 +10,8 @@ import type { EventParams } from '../src/sim/mapgen';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Proxy, WARD_BLOB } from '../src/proxy/proxy';
-import { spawnUnit, World, type HeartRule } from '../src/sim/world';
+import { spawnUnit, type HeartRule, type World } from '../src/sim/world';
+import { arena as field, nest, runTicks } from './helpers';
 import type { TerrainSpec } from '../src/sim/terrain';
 import type { Command } from '../src/sim/commands';
 
@@ -19,18 +20,9 @@ const QUIET: EventParams = { swarm: null, drop: { first: 1e6, every: 1e6 }, colo
 
 /** Faction 0 (human) and 1 (bot) on a 1200 × 900 field, two neutral nests near the middle. */
 function arena(rule: HeartRule = 'heart', strength = 0, terrain?: TerrainSpec): World {
-  const w = new World(5, 1200, 900, terrain);
-  for (const f of [0, 1]) {
-    w.factions[f].active = true;
-    w.setTeam(f, f);
-  }
+  const w = field(5, 1200, 900, terrain);
   w.factions[0].human = true;
-  for (const [x, y, owner] of [[400, 450, NEUTRAL], [800, 450, NEUTRAL], [100, 100, 0], [1100, 800, 1]]) {
-    w.nests.push({
-      id: w.nests.length, x, y, r: 26, type: NestType.Hive, owner, level: 1, control: 1, controller: owner, spawnAcc: 0,
-      rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0,
-    });
-  }
+  for (const [x, y, owner] of [[400, 450, NEUTRAL], [800, 450, NEUTRAL], [100, 100, 0], [1100, 800, 1]]) nest(w, owner, x, y);
   initEvents(w, { params: QUIET, swarmSpawns: [[600, 880]], dropSpots: [], colossusPaths: [] });
   initHeart(w, strength, rule);
   return w;
@@ -171,7 +163,7 @@ describe("the Bloom's heart", () => {
     const firstGoal = (n: number) => {
       const w = arena();
       // A plain neutral nest (not a ward: the heart has already picked them) near the proxy.
-      w.nests.push({ ...w.nests[0], id: w.nests.length, x: 330, y: 160, rallyX: 330, rallyY: 160 });
+      nest(w, NEUTRAL, 330, 160);
       units(w, 0, Kind.Dot, n, 160, 160);
       const first = proxyOrders(w).find((c) => c.t === 'move') as Extract<Command, { t: 'move' }>;
       return first.nest;
@@ -186,11 +178,12 @@ describe("the Bloom's heart", () => {
     const inside = units(w, 0, Kind.Tank, 4, h.x + 90, h.y);
     const outside = units(w, 1, Kind.Tank, 4, h.x - 560, h.y + 300);
     const fx: string[] = [];
-    for (let t = 0; t < (HEART.pulseEvery[0] + 2) * TICK_HZ && !fx.includes('heartPulse'); t++) {
-      step(w, []);
-      for (const e of w.fx) fx.push(e.type);
-      w.fx = [];
-    }
+    runTicks(w, (HEART.pulseEvery[0] + 2) * TICK_HZ, {
+      each: (w) => {
+        for (const e of w.fx) fx.push(e.type);
+        return fx.includes('heartPulse');
+      },
+    });
     expect(fx.indexOf('heartWindup')).toBeGreaterThanOrEqual(0);
     expect(fx.indexOf('heartWindup')).toBeLessThan(fx.indexOf('heartPulse'));
     for (const i of inside) expect(w.hp[i]).toBeLessThan(34);
@@ -290,11 +283,7 @@ describe('the finale', () => {
     const play = () => {
       const w = createWorld(finale(3, 6).setup);
       const fx = new Set<string>();
-      for (let t = 0; t < 150 * TICK_HZ && !w.over; t++) {
-        step(w, []);
-        for (const e of w.fx) fx.add(e.type);
-        w.fx = [];
-      }
+      runTicks(w, 150 * TICK_HZ, { each: (w) => void w.fx.forEach((e) => fx.add(e.type)) });
       return { h: worldHash(w), fx: [...fx].sort() };
     };
     const a = play();
@@ -311,11 +300,7 @@ describe('the finale', () => {
       const { run, setup } = finale(seed, strength);
       const w = createWorld(setup);
       const proxy = new Proxy(run.color, { skill: 1 });
-      while (!w.over && w.tick < 15 * 60 * TICK_HZ) {
-        step(w, proxy.think(w));
-        w.fx = [];
-        w.deaths = [];
-      }
+      runTicks(w, 15 * 60 * TICK_HZ - w.tick, { think: (w) => proxy.think(w) });
       return w.winReason === 'heart' && w.winnerTeam === w.teamOf[run.color];
     });
     expect(win).toBeDefined();

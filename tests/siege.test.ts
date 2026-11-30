@@ -13,6 +13,7 @@ import { step } from '../src/sim/step';
 import { Terrain } from '../src/sim/terrain';
 import { Proxy } from '../src/proxy/proxy';
 import { spawnUnit, WILD_SWARM, type World } from '../src/sim/world';
+import { runTicks } from './helpers';
 import { bloomNestMask, growthTarget } from '../src/render/bloom';
 
 const SIEGE_SETUP: SiegeSetup = { seconds: 200, first: 20, every: 30, size: 20, grow: 1.12, depth: 1 };
@@ -31,14 +32,6 @@ function siege(seed = 4, s: SiegeSetup = SIEGE_SETUP): MatchSetup {
     ],
   };
 }
-
-const run = (w: ReturnType<typeof createWorld>, ticks: number) => {
-  for (let t = 0; t < ticks && !w.over; t++) {
-    step(w, []);
-    w.fx = [];
-    w.deaths = [];
-  }
-};
 
 describe('the wave schedule', () => {
   const spawns: [number, number][] = [[0, 0], [1000, 0], [500, 900]];
@@ -72,7 +65,7 @@ describe('holding the line', () => {
     const sg = w.siege!;
     expect(sg.defenders[0].capital).toBe(w.nests.find((n) => n.capital && n.owner === 0)!.id);
     const first = sg.waves[0];
-    run(w, first.at + 2);
+    runTicks(w, first.at + 2);
     const sw = w.events!.swarms.find((s) => s.hunt === 0)!;
     expect(sw).toBeDefined();
     expect([sw.tx, sw.ty]).toEqual([w.nests[sg.defenders[0].capital].x, w.nests[sg.defenders[0].capital].y]);
@@ -83,9 +76,9 @@ describe('holding the line', () => {
   it('holds when the clock runs out with the capital yours, and wiping out the rival does not end it early', () => {
     const w = createWorld(siege(4, { ...SIEGE_SETUP, seconds: 30, first: 100 }));
     w.factions[1].eliminated = true;
-    run(w, 10 * TICK_HZ);
+    runTicks(w, 10 * TICK_HZ);
     expect(w.over).toBe(false);
-    run(w, 25 * TICK_HZ);
+    runTicks(w, 25 * TICK_HZ);
     expect(w.over).toBe(true);
     expect(w.winReason).toBe('held');
     expect(w.winnerTeam).toBe(w.teamOf[0]);
@@ -100,18 +93,18 @@ describe('holding the line', () => {
     };
     const w = createWorld(siege(4, { ...SIEGE_SETUP, first: 1000 }));
     fall(w);
-    run(w, SIEGE.retake - TICK_HZ);
+    runTicks(w, SIEGE.retake - TICK_HZ);
     expect(w.over).toBe(false);
     const cap = w.nests[w.siege!.defenders[0].capital];
     cap.owner = cap.controller = 0;
     cap.control = 1;
-    run(w, 2 * TICK_HZ);
+    runTicks(w, 2 * TICK_HZ);
     expect(w.siege!.defenders[0].lostAt).toBe(-1);
     // This time nobody's left to take it back.
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0) w.dmg[i] = 1e9;
     resolveDamage(w);
     fall(w);
-    run(w, SIEGE.retake + TICK_HZ);
+    runTicks(w, SIEGE.retake + TICK_HZ);
     expect(w.over).toBe(true);
     expect(w.winReason).toBe('fallen');
   });
@@ -120,22 +113,15 @@ describe('holding the line', () => {
     const w = createWorld(siege(4, { ...SIEGE_SETUP, first: 2, every: 40 }));
     const sg = w.siege!;
     const fx: { x: number; y: number }[] = [];
-    for (let t = 0; t < sg.waves[0].at + 2; t++) {
-      step(w, []);
-      for (const e of w.fx) if (e.type === 'siegeWave') fx.push({ x: e.x, y: e.y });
-      w.fx = [];
-    }
+    const waves = (w: World) => void w.fx.forEach((e) => e.type === 'siegeWave' && fx.push({ x: e.x, y: e.y }));
+    runTicks(w, sg.waves[0].at + 2, { each: waves });
     expect(sg.bloomNests.some((id) => w.nests[id].x === fx[0].x && w.nests[id].y === fx[0].y)).toBe(true);
     for (const id of sg.bloomNests) w.nests[id].owner = 0;
     // Clear the first wave, so it can't take the capital before the next one comes.
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] !== 0) w.dmg[i] = 1e9;
     resolveDamage(w);
     fx.length = 0;
-    for (let t = 0; t < 41 * TICK_HZ && !fx.length; t++) {
-      step(w, []);
-      for (const e of w.fx) if (e.type === 'siegeWave') fx.push({ x: e.x, y: e.y });
-      w.fx = [];
-    }
+    runTicks(w, 41 * TICK_HZ, { each: (w) => (waves(w), fx.length > 0) });
     expect(sg.spawns.some(([x, y]) => x === fx[0].x && y === fx[0].y)).toBe(true);
   });
 
@@ -153,14 +139,14 @@ describe('holding the line', () => {
   it('offers a boon every other wave; the first is taken if you do not choose, or the one you pick', () => {
     const w = createWorld(siege(4, { ...SIEGE_SETUP, first: 5, every: 15, size: 6 }));
     const sg = w.siege!;
-    run(w, sg.waves[1].at - w.tick + SIEGE.boonDelay + 1);
+    runTicks(w, sg.waves[1].at - w.tick + SIEGE.boonDelay + 1);
     expect(sg.offer?.ids).toHaveLength(3);
     const first = sg.offer!.ids[0];
-    run(w, SIEGE.boonOpen + 1);
+    runTicks(w, SIEGE.boonOpen + 1);
     expect(sg.boons).toEqual([first]);
     expect(sg.offer).toBeNull();
     // The next offer: pick the third.
-    run(w, sg.waves[3].at - w.tick + SIEGE.boonDelay + 1);
+    runTicks(w, sg.waves[3].at - w.tick + SIEGE.boonDelay + 1);
     const third = sg.offer!.ids[2];
     const prod = w.factions[0].prodMult;
     step(w, [{ t: 'boon', p: 0, k: 2 }]);
@@ -171,7 +157,7 @@ describe('holding the line', () => {
   it('replays identically', () => {
     const play = () => {
       const w = createWorld(siege(9));
-      run(w, 120 * TICK_HZ);
+      runTicks(w, 120 * TICK_HZ);
       return worldHash(w);
     };
     expect(play()).toBe(play());
@@ -226,11 +212,7 @@ describe('Hold the line in runs', () => {
       const w = createWorld(nodeSetup(r, node.id, r.broods.map((b) => b.id)));
       // Odd seeds: nobody gives an order.
       const proxy = k % 2 ? null : new Proxy(r.color, { skill: 1 });
-      while (!w.over && w.tick < 6 * 60 * TICK_HZ) {
-        step(w, proxy ? proxy.think(w) : []);
-        w.fx = [];
-        w.deaths = [];
-      }
+      runTicks(w, 6 * 60 * TICK_HZ - w.tick, { think: (w) => (proxy ? proxy.think(w) : []) });
       outcomes.push(w.winReason);
     }
     expect(outcomes).toContain('held');
@@ -347,7 +329,7 @@ describe('co-op Hold the line (#228)', () => {
   it('a wave hunts the nearest defender', () => {
     const w = createWorld(coop(3));
     const sg = w.siege!;
-    run(w, sg.waves[0].at + 2);
+    runTicks(w, sg.waves[0].at + 2);
     const sw = w.events!.swarms.find((s) => s.hunt === 0)!;
     expect(sw).toBeDefined();
     let cx = 0, cy = 0;
@@ -363,7 +345,7 @@ describe('co-op Hold the line (#228)', () => {
 
   it('holds when every capital is held at the clock', () => {
     const w = createWorld(coop(2, 4, QUIET));
-    run(w, 41 * TICK_HZ);
+    runTicks(w, 41 * TICK_HZ);
     expect(w.over).toBe(true);
     expect(w.winReason).toBe('held');
     expect(w.winnerTeam).toBe(0);
@@ -371,13 +353,13 @@ describe('co-op Hold the line (#228)', () => {
 
   it('breaks when one capital is still fallen at the clock', () => {
     const w = createWorld(coop(2, 4, QUIET));
-    run(w, 30 * TICK_HZ);
+    runTicks(w, 30 * TICK_HZ);
     wipe(w, 1);
     fall(w, 1);
-    run(w, 5 * TICK_HZ);
+    runTicks(w, 5 * TICK_HZ);
     expect(w.over).toBe(false);
     expect(w.siege!.defenders[1].lostAt).toBeGreaterThan(0);
-    run(w, 10 * TICK_HZ);
+    runTicks(w, 10 * TICK_HZ);
     expect(w.over).toBe(true);
     expect(w.winReason).toBe('fallen');
     expect(w.winnerTeam).toBe(-1);
@@ -387,19 +369,19 @@ describe('co-op Hold the line (#228)', () => {
     const w = createWorld(coop(2, 4, { ...SIEGE_SETUP, seconds: 300, first: 1000 }));
     wipe(w, 1);
     fall(w, 1);
-    run(w, SIEGE.retake + TICK_HZ);
+    runTicks(w, SIEGE.retake + TICK_HZ);
     expect(w.over).toBe(false);
     // the ally takes it back
     const cap = w.nests[w.siege!.defenders[1].capital];
     cap.owner = cap.controller = 0;
     cap.control = 1;
-    run(w, TICK_HZ);
+    runTicks(w, TICK_HZ);
     expect(w.siege!.defenders[1].lostAt).toBe(-1);
     // both fall, and stay fallen: the line breaks
     wipe(w, 0);
     fall(w, 0);
     fall(w, 1);
-    run(w, SIEGE.retake + TICK_HZ);
+    runTicks(w, SIEGE.retake + TICK_HZ);
     expect(w.over).toBe(true);
     expect(w.winReason).toBe('fallen');
   });
@@ -408,7 +390,7 @@ describe('co-op Hold the line (#228)', () => {
     const w = createWorld(coop(2, 4, { ...SIEGE_SETUP, first: 5, every: 15, size: 6 }));
     const sg = w.siege!;
     expect(sg.defenders.every((d) => d.drop)).toBe(true);
-    run(w, sg.waves[1].at - w.tick + SIEGE.boonDelay + 1);
+    runTicks(w, sg.waves[1].at - w.tick + SIEGE.boonDelay + 1);
     expect(sg.offer).toBeNull();
     expect(sg.drops).toHaveLength(2);
     const d = sg.drops.find((x) => x.x === sg.defenders[1].drop![0])!;
@@ -417,7 +399,7 @@ describe('co-op Hold the line (#228)', () => {
     const energy = w.factions[1].energy;
     const prod = w.factions[1].prodMult;
     const levels = w.nests.filter((n) => n.owner === 1).reduce((a, n) => a + n.level, 0);
-    run(w, SIEGE.dropTelegraph + 8 * TICK_HZ);
+    runTicks(w, SIEGE.dropTelegraph + 8 * TICK_HZ);
     expect(sg.drops.includes(d)).toBe(false);
     expect(sg.boons).toContain(d.id);
     const changed = w.factions[1].energy !== energy || w.factions[1].prodMult !== prod || w.nests.filter((n) => n.owner === 1).reduce((a, n) => a + n.level, 0) !== levels || w.unitCount[1] > 15;
@@ -431,11 +413,7 @@ describe('co-op Hold the line (#228)', () => {
     const play = () => {
       const w = createWorld(coop(3, 11));
       const ps = [0, 1, 2].map((f) => new Proxy(f, { skill: 1 }));
-      while (w.tick < 150 * TICK_HZ && !w.over) {
-        step(w, ps.flatMap((p) => p.think(w)));
-        w.fx = [];
-        w.deaths = [];
-      }
+      runTicks(w, 150 * TICK_HZ - w.tick, { think: (w) => ps.flatMap((p) => p.think(w)) });
       return worldHash(w);
     };
     expect(play()).toBe(play());

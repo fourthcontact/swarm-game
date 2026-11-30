@@ -4,10 +4,11 @@ import { newRun, type RunState } from '../src/campaign/run';
 import { KEYS, Kind, NEUTRAL, SURGE, TICK_HZ } from '../src/sim/constants';
 import { generateMap } from '../src/sim/mapgen';
 import { createWorld, mapParamsOf } from '../src/sim/setup';
-import { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyTarget, soonestKeyWin, step } from '../src/sim/step';
+import { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyTarget, soonestKeyWin } from '../src/sim/step';
 import { applyMode } from '../src/game/matchSetup';
 import { PERSONALITIES } from '../src/sim/ai/bot';
 import { removeUnit, spawnUnit, type World } from '../src/sim/world';
+import { runTicks } from './helpers';
 
 // Conquest and Domination play differently (#87): key nests, and a late Bloom surge.
 
@@ -19,16 +20,13 @@ function nodeOf(kind: 'domination' | 'conquest'): [RunState, number] {
   }
 }
 
-/** Clear every unit, so only what the test does moves the nests. */
+/**
+ * Clear every unit, so only what the test does moves the nests. Not rig's
+ * `wipe()` (#322): this clears every faction's units, wild ones too, and leaves
+ * the nests' owners alone.
+ */
 function empty(w: World): void {
   for (let i = w.n - 1; i >= 0; i--) if (w.alive[i]) removeUnit(w, i);
-}
-
-function run(w: World, ticks: number): void {
-  for (let t = 0; t < ticks && !w.over; t++) {
-    step(w, []);
-    w.fx = [];
-  }
 }
 
 describe('key nests (#87)', () => {
@@ -62,7 +60,7 @@ describe('key nests (#87)', () => {
     const me = w.factions.findIndex((f) => f.human);
     for (let k = 0; k < 30; k++) spawnUnit(w, me, Kind.Dot, key.x + (k % 6) * 4 - 10, key.y + Math.floor(k / 6) * 4 - 10, key.x, key.y, 0);
     expect(w.keySealUntil).toBe(KEYS.seal);
-    run(w, KEYS.seal - 10);
+    runTicks(w, KEYS.seal - 10);
     expect(key.owner === me && key.control > 0).toBe(false);
   });
 
@@ -79,7 +77,7 @@ describe('key nests (#87)', () => {
     // A split map: the side holding more key nests scores on them; the other scores nothing (#255).
     const split = keys.length > 2;
     keys.forEach((n, i) => Object.assign(n, { owner: i === 0 ? rival : me, controller: i === 0 ? rival : me, control: 1 }));
-    run(w, 5 * TICK_HZ);
+    runTicks(w, 5 * TICK_HZ);
     const mine = w.keyScore[w.teamOf[me]], theirs = w.keyScore[w.teamOf[rival]];
     if (split) {
       expect(mine).toBeGreaterThan(0);
@@ -93,12 +91,12 @@ describe('key nests (#87)', () => {
     // Losing a key nest slows you, it doesn't reset you.
     const before = w.keyScore[w.teamOf[me]];
     Object.assign(keys[1], { owner: -1, control: 0 });
-    run(w, 30);
+    runTicks(w, 30);
     expect(w.keyScore[w.teamOf[me]]).toBeGreaterThanOrEqual(before);
     // Hold them all: past half you're the threat, and at the target you win.
     empty(w);
     for (const n of keys) Object.assign(n, { owner: me, controller: me, control: 1 });
-    run(w, target);
+    runTicks(w, target);
     expect(w.over).toBe(true);
     expect(w.winnerTeam).toBe(w.teamOf[me]);
     expect(w.winReason).toBe('domination');
@@ -112,11 +110,7 @@ describe('key nests (#87)', () => {
     w.keySealUntil = 0;
     for (const k of w.keys) Object.assign(w.nests[k], { owner: me, controller: me, control: 1 });
     let starts = 0;
-    for (let t = 0; t < keyTarget(w) / w.keys.length - 30 && !w.over; t++) {
-      step(w, []);
-      starts += w.fx.filter((e) => e.type === 'domStart').length;
-      w.fx = [];
-    }
+    runTicks(w, keyTarget(w) / w.keys.length - 30, { each: (w) => void (starts += w.fx.filter((e) => e.type === 'domStart').length) });
     expect(starts).toBe(1);
     expect(w.domTicks[w.teamOf[me]]).toBeGreaterThanOrEqual(KEYS.threat * keyTarget(w));
   });
@@ -149,14 +143,14 @@ describe('key nests (#87)', () => {
     expect(ds.paused).toBeFalsy();
     expect(ds.left).toBe(keyEta(w, w.teamOf[me]));
     // The sim marks the same side as the threat, so bots go after it, not the stalled top scorer.
-    run(w, 15);
+    runTicks(w, 15);
     expect(w.domTicks[w.teamOf[me]]).toBeGreaterThan(0);
     expect(w.domTicks[w.teamOf[rival]]).toBe(0);
     // The countdown lands on the tick the win does: scores only land on the victory checks.
     const left = dominationStatus(w)!.left;
-    run(w, left - 1);
+    runTicks(w, left - 1);
     expect(w.over).toBe(false);
-    run(w, 1);
+    runTicks(w, 1);
     expect(w.winnerTeam).toBe(w.teamOf[me]);
   });
 
@@ -191,7 +185,7 @@ describe('key nests (#87)', () => {
     };
     empty(w);
     expect(guards()).toBe(0);
-    run(w, KEYS.seal + 2);
+    runTicks(w, KEYS.seal + 2);
     expect(guards()).toBe(key.garrison);
   });
 
@@ -224,7 +218,7 @@ describe('key nests: only the side holding the most scores (#255)', () => {
     // The edge grab: alone on one key nest, it scores.
     hold(w, 0, 0);
     expect(rates(w)).toEqual([1, 0, 0, 0]);
-    run(w, 2 * TICK_HZ);
+    runTicks(w, 2 * TICK_HZ);
     const a = w.keyScore[0];
     expect(a).toBeGreaterThan(0);
     // One key nest each: nobody scores, and the HUD shows the leader paused.
@@ -232,14 +226,14 @@ describe('key nests: only the side holding the most scores (#255)', () => {
     expect(rates(w)).toEqual([0, 0, 0, 0]);
     expect(keyHeld(w, 0)).toBe(1);
     expect(keyEta(w, 0)).toBe(Infinity);
-    run(w, 2 * TICK_HZ);
+    runTicks(w, 2 * TICK_HZ);
     expect(w.keyScore[0]).toBe(a);
     expect(w.keyScore[1]).toBe(0);
     expect(dominationStatus(w)).toMatchObject({ team: 0, paused: true });
     // A second key nest: the rival scores on both, the edge holder on none.
     hold(w, 2, 1);
     expect(rates(w)).toEqual([0, 2, 0, 0]);
-    run(w, 2 * TICK_HZ);
+    runTicks(w, 2 * TICK_HZ);
     expect(w.keyScore[0]).toBe(a);
     expect(w.keyScore[1]).toBeCloseTo(2 * 2 * TICK_HZ, -2);
   });
@@ -271,12 +265,12 @@ describe('key nests: only the side holding the most scores (#255)', () => {
     const target = keyTarget(w);
     w.keyScore[0] = Math.round(target * 0.6);
     hold(w, 0, 0);
-    run(w, 15);
+    runTicks(w, 15);
     expect(w.domTicks[0]).toBeGreaterThan(0);
     // Tied: nobody scores. The top score stays the headline, but the sim drops it as the threat only once someone else is soonest.
     hold(w, 1, 1);
     hold(w, 2, 1);
-    run(w, 15);
+    runTicks(w, 15);
     expect(rates(w)).toEqual([0, 2, 0, 0]);
     expect(keyEta(w, 1)).toBeLessThan(Infinity);
     expect(w.domTicks[0]).toBe(0);
@@ -293,16 +287,15 @@ describe("Conquest's late Bloom surge (#87)", () => {
     expect(s.next).toBe(SURGE.after * TICK_HZ);
     let warned = 0;
     const waves: number[] = [];
-    const watch = (ticks: number) => {
-      for (let t = 0; t < ticks; t++) {
-        step(w, []);
-        for (const e of w.fx) {
-          if (e.type === 'surgeWarn') warned = w.tick;
-          if (e.type === 'bloomSurge') waves.push(e.r);
-        }
-        w.fx = [];
-      }
-    };
+    const watch = (ticks: number) =>
+      runTicks(w, ticks, {
+        each: (w) => {
+          for (const e of w.fx) {
+            if (e.type === 'surgeWarn') warned = w.tick;
+            if (e.type === 'bloomSurge') waves.push(e.r);
+          }
+        },
+      });
     // Keep the battle going: nobody wins in the meantime.
     w.endless = true;
     watch(s.next + 1 - w.tick);

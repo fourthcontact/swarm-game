@@ -7,6 +7,7 @@ import { Kind, NestType } from '../src/sim/constants';
 import { DIFFICULTY } from '../src/sim/ai/bot';
 import { heartSlot } from '../src/sim/heart';
 import { createWorld } from '../src/sim/setup';
+import { stubStorage } from './storage';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => `seed-${i}`);
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
@@ -683,9 +684,7 @@ describe('rewards', () => {
 
 describe('saves', () => {
   it('a run saved before rewards loads with empty perks and strains', async () => {
-    const mem = new Map<string, string>();
-    const ls = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k), key: (i: number) => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
-    (globalThis as { localStorage?: unknown }).localStorage = ls;
+    stubStorage();
     const { loadRun, saveRun } = await import('../src/campaign/store');
     const old = newRun('old', 0, 'swarm', 0) as Partial<RunState>;
     delete old.perks;
@@ -704,13 +703,10 @@ describe('saves', () => {
     expect(inBloom(back.bloom, 250, MAP_H / 2)).toBe(true);
     resolveTurn(back, moves(back)[0], WIN, back.fielded, 0);
     expect(back.bloom.seeds.length).toBe(1);
-    delete (globalThis as { localStorage?: unknown }).localStorage;
   });
 
   it("a run saved by an older build fights today's finale rivals (#252)", async () => {
-    const mem = new Map<string, string>();
-    const ls = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k), key: (i: number) => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
-    (globalThis as { localStorage?: unknown }).localStorage = ls;
+    stubStorage();
     const { loadRun, saveRun } = await import('../src/campaign/store');
     for (const d of DIFFICULTIES) {
       const old = newRun(`old-${d}`, 0, 'swarm', 0, d);
@@ -727,7 +723,6 @@ describe('saves', () => {
     Object.assign(now.nodes.find((n) => n.kind === 'finale')!, { rivals: 1 });
     saveRun(now);
     expect(loadRun(now.id)!.nodes.find((n) => n.kind === 'finale')!.rivals).toBe(1);
-    delete (globalThis as { localStorage?: unknown }).localStorage;
   });
 });
 

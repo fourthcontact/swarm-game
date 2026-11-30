@@ -1,29 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
-import { Kind, NestType, TICK_HZ } from '../src/sim/constants';
+import { Kind, TICK_HZ } from '../src/sim/constants';
 import { step } from '../src/sim/step';
-import { spawnUnit, World } from '../src/sim/world';
+import { spawnUnit, type World } from '../src/sim/world';
+import { arena as field, nest } from './helpers';
 
 const NX = 300, NY = 250, NR = 26;
 
 function arena(withNest: boolean): World {
-  const w = new World(9, 800, 500);
-  for (const f of [0, 1]) {
-    w.factions[f].active = true;
-    w.setTeam(f, f);
-  }
+  const w = field(9, 800, 500);
   // Faction 1 holds a far nest and a far unit, so nobody wins or dominates mid-test.
-  if (withNest) nest(w, 0, NX, NY);
-  nest(w, 1, 760, 40);
+  if (withNest) site(w, 0, NX, NY);
+  site(w, 1, 760, 40);
   spawnUnit(w, 1, Kind.Tank, 780, 480, 780, 480, 4);
   return w;
 }
 
-function nest(w: World, owner: number, x: number, y: number) {
-  w.nests.push({
-    id: w.nests.length, x, y, r: NR, type: NestType.Hive, owner, level: 1, control: 1, controller: owner, spawnAcc: -1e9,
-    rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0,
-  });
+/** A nest that never spawns. */
+function site(w: World, owner: number, x: number, y: number) {
+  nest(w, owner, x, y, { r: NR, spawnAcc: -1e9 });
 }
 
 /** Park 14 Swarmers at the nest point, then march Shields past just outside the ring. */

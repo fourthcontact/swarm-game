@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BattleReport } from '../src/campaign/broods';
 import { DIFFICULTIES, MAP_H, MAP_W, moves, newRun, resolveTurn, type RunState } from '../src/campaign/run';
 import { CAMP_HINT, GLOSSARY, TOUR, loadGuide, saveGuide, stepText, stepsFor, tourFor, tourWarlord, wantsCampHint, wantsTour } from '../src/campaign/tour';
+import { stubStorage } from './storage';
 
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
 
@@ -63,36 +64,23 @@ describe('map tour (#217)', () => {
 
 describe('tour seen (#217)', () => {
   it('opens on a first run until seen, never later in a run', () => {
-    const mem = new Map<string, string>();
-    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    try {
-      const run = newRun('seen', 0, 'swarm', 0);
-      expect(loadGuide().toured).toBe(false);
-      expect(wantsTour(run)).toBe(true);
-      saveGuide({ toured: true, campHinted: false });
-      expect(loadGuide().toured).toBe(true);
-      expect(wantsTour(run)).toBe(false);
-      saveGuide({ toured: false, campHinted: false });
-      resolveTurn(run, moves(run)[0], WIN, run.fielded, 0);
-      expect(wantsTour(run)).toBe(false);
-      mem.set('swarm.runGuide', '{not json');
-      expect(loadGuide().toured).toBe(false);
-    } finally {
-      delete (globalThis as { localStorage?: unknown }).localStorage;
-    }
+    const mem = stubStorage();
+    const run = newRun('seen', 0, 'swarm', 0);
+    expect(loadGuide().toured).toBe(false);
+    expect(wantsTour(run)).toBe(true);
+    saveGuide({ toured: true, campHinted: false });
+    expect(loadGuide().toured).toBe(true);
+    expect(wantsTour(run)).toBe(false);
+    saveGuide({ toured: false, campHinted: false });
+    resolveTurn(run, moves(run)[0], WIN, run.fielded, 0);
+    expect(wantsTour(run)).toBe(false);
+    mem.set('swarm.runGuide', '{not json');
+    expect(loadGuide().toured).toBe(false);
   });
 });
 
 describe('camp reminder (#251)', () => {
-  const withStorage = (f: (mem: Map<string, string>) => void) => {
-    const mem = new Map<string, string>();
-    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
-    try {
-      f(mem);
-    } finally {
-      delete (globalThis as { localStorage?: unknown }).localStorage;
-    }
-  };
+  const withStorage = (f: (mem: Map<string, string>) => void) => f(stubStorage());
 
   it('waits for the first return to the map with biomass, then shows once', () =>
     withStorage(() => {

@@ -5,8 +5,8 @@ import { worldHash } from '../src/sim/hash';
 import { queryRadius } from '../src/sim/spatial';
 import { applyCommand } from '../src/sim/commands';
 import { NEUTRAL, TICK_HZ, UPGRADE_COST } from '../src/sim/constants';
-import { spawnUnit, World } from '../src/sim/world';
-import { botMatch } from './helpers';
+import { spawnUnit } from '../src/sim/world';
+import { arena, botMatch, nest } from './helpers';
 
 function run(seed: number, ticks: number) {
   const w = createWorld(botMatch(seed));
@@ -46,16 +46,10 @@ describe('spatial grid', () => {
 
 describe('nests', () => {
   function emptyWorld() {
-    const w = new World(5, 600, 400);
     // Two live factions so the match does not end immediately.
-    w.factions[0].active = true;
-    w.factions[1].active = true;
-    w.setTeam(1, 1);
+    const w = arena(5, 600, 400);
     spawnUnit(w, 1, 0, 580, 380, 580, 380, 4);
-    w.nests.push({
-      id: 0, x: 300, y: 200, r: 26, type: 0, owner: NEUTRAL, level: 1, control: 1, controller: NEUTRAL,
-      spawnAcc: 0, rallyX: 300, rallyY: 200, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0,
-    });
+    nest(w, NEUTRAL, 300, 200);
     return w;
   }
 

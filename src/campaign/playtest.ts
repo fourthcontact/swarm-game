@@ -1,7 +1,7 @@
 /**
  * Playtest scenarios (`?playtest`): throwaway runs set up to show one feature
- * straight away, so a review doesn't need a whole campaign. Pure: main.ts
- * starts them. Their ids start with PLAYTEST, and the store never saves them.
+ * straight away, so a review doesn't need a whole campaign. Pure:
+ * `app/dev/scenes.ts` starts them. Their ids start with PLAYTEST, and the store never saves them.
  */
 
 import { Kind } from '../sim/constants';
@@ -15,7 +15,7 @@ export type Scene =
   | { kind: 'map'; run: RunState }
   | { kind: 'battle'; run: RunState; node: number; extra?: Extra };
 
-/** Playtest shortcuts once a battle starts (main.ts): at a stronghold's gates, its citadel falling, a siege's last seconds, your capital falling. */
+/** Playtest shortcuts once a battle starts (app/dev/scenes.ts): at a stronghold's gates, its citadel falling, a siege's last seconds, your capital falling. */
 export type Extra = 'gates' | 'fall' | 'ending' | 'capital';
 
 export interface Playtest {

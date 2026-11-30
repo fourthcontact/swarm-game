@@ -30,7 +30,7 @@ npm ci             # exact versions from package-lock.json
 | `npm run preview` | Serve the built `dist/` at http://localhost:4173 |
 
 Dev URL flags:
-- `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking.
+- `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking: `swarm.netLog()` gives the room traffic this page saw, `swarm.turnGaps()` the longest gaps between world steps since the last call.
 - `?bench=5000` runs a stress battle with about 5,000 units.
 - `?eventdemo` starts a small match where the wild swarm, a supply drop and the Colossus all arrive in the first seconds.
 - `?theme=<id>` forces one music theme everywhere, to audition it (ids in `src/audio/themes.ts`, e.g. `f-lydian`). Settings > Sound > Theme does the same without the URL, and with `?debug` you can call `swarm.sfx.setTheme(id)`.
@@ -280,6 +280,10 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   mathx.ts      table-based deterministic sin/cos
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
+src/main.ts   the app shell: screens, the frame loop, and the flows not yet moved to src/app/
+src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
+  room/         room links and what a tab keeps about its rooms (sessionStorage)
+  dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
 src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used

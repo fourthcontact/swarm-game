@@ -16,19 +16,14 @@ import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
 import { drawWorld } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot';
-import { Kind, MAX_UNITS, NEUTRAL, TICK_HZ } from './sim/constants';
+import { TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
-import { spawnUnit } from './sim/world';
 import { endRun, mapBloom, needsBattle, newRun, payRetry, resolveTurn, stranded, type RunDifficulty, type RunNode, type RunState, type TurnResult } from './campaign/run';
 import { defeatScreen } from './ui/defeat';
 import { battleType, briefingFor, briefsSeen, markBriefSeen, resetBriefs, type BriefLord } from './campaign/briefings';
 import type { BattleReport } from './campaign/broods';
 import { battleReport, nodeSetup, warlordOf } from './campaign/battle';
-import { PLAYTEST, type Playtest } from './campaign/playtest';
-import { playtestMenu } from './ui/playtest';
-import { fortressGrid } from './ui/fortressGrid';
-import { mapGrid } from './ui/mapGrid';
-import { FORTIFY } from './sim/fortify';
+import { PLAYTEST } from './campaign/playtest';
 import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from './campaign/store';
 import { abandoned, noteBattle, settleAbandoned, settledElsewhere, startBattle } from './campaign/inBattle';
 import { runDebrief } from './ui/debrief';
@@ -43,21 +38,21 @@ import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shou
 import { canResign, resign, resignCard, resignText, RESIGN_LABEL } from './ui/resign';
 import { endNetSpec, leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
 import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, missionBriefing, missionDebrief, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, tutorialMenu, type SuggestedMatch } from './ui/screens';
-import { creatureGrid } from './ui/creatures';
 import { BUILD } from './game/recording';
 import type { DesyncReport } from './net/desync';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from './net/lobby';
-import type { NetMatch } from './net/match';
 import type { Router, Transport } from './net/transport';
 import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
 import { formatTime } from './ui/common/format';
 import { esc } from './ui/common/dom';
 import type { LobbyView } from './ui/lobby';
-import { addTold, hostsAgain, loadHosted, loadTold, saveHosted, seatToken, setSeatToken } from './net/roomStorage';
+import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './app/room/storage';
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
 import { FADE, Fader } from './ui/common/fade';
+import type { AppState, StartOpts } from './app/context';
+import { devStart, exposeApp, lagLink, netLog, PerfOverlay, showPlaytests, StepTimer, type DevContext } from './app/dev';
 
 /** the multiplayer code, loaded on first use */
 type Mp = typeof import('./net/mp');
@@ -90,37 +85,49 @@ interface Room {
   linkPoll: ReturnType<typeof setInterval> | null;
 }
 
-const ROOM_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
-const roomCode = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ROOM_CHARS[b % ROOM_CHARS.length]).join('');
-/** `#room=<id>.<secret>` anywhere in a link or hash */
-function parseRoom(s: string): { id: string; secret: string } | null {
-  const m = /#room=([a-z0-9]{6,32})\.([a-z0-9]{8,64})/.exec(s.trim());
-  return m ? { id: m[1], secret: m[2] } : null;
-}
-/** `?lag=400[&jitter=80&loss=0.02]` (#162): skirmishes run over a NetSession behind a simulated link */
-function lagLink(): { latency: number; jitter: number; loss: number } | null {
-  const q = new URLSearchParams(location.search);
-  const lag = Number(q.get('lag'));
-  if (!(lag > 0)) return null;
-  return { latency: lag / 2, jitter: Number(q.get('jitter')) || 0, loss: Math.min(0.5, Number(q.get('loss')) || 0) };
-}
 
-class App {
+class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
   private ui = document.getElementById('ui') as HTMLDivElement;
-  private perf = document.getElementById('perf') as HTMLDivElement;
-  private renderer: Renderer;
-  private camera = new Camera();
+  readonly renderer: Renderer;
+  readonly camera = new Camera();
   private particles = new Particles();
   private rings = new Rings();
-  private sfx = new AudioEngine();
-  private input: InputController;
+  readonly sfx = new AudioEngine();
+  readonly input: InputController;
+  /** dev: the fps and audio overlay, and the gaps between world steps (app/dev) */
+  readonly overlay = new PerfOverlay(document.getElementById('perf') as HTMLDivElement, this.sfx);
+  private readonly steps = new StepTimer();
+
+  /** What the flows share (app/context.ts). The accessors below keep this class's own code reading `this.game` and so on. */
+  readonly state: AppState = {
+    game: null,
+    hud: null,
+    match: null,
+    run: null,
+    endShown: false,
+    endEl: null,
+    covered: false,
+    fader: new Fader(document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fade-veil' }))),
+  };
+  private get game() { return this.state.game; }
+  private set game(v) { this.state.game = v; }
+  private get hud() { return this.state.hud; }
+  private set hud(v) { this.state.hud = v; }
+  private get match() { return this.state.match; }
+  private set match(v) { this.state.match = v; }
+  private get run() { return this.state.run; }
+  private set run(v) { this.state.run = v; }
+  private get endShown() { return this.state.endShown; }
+  private set endShown(v) { this.state.endShown = v; }
+  private get endEl() { return this.state.endEl; }
+  private set endEl(v) { this.state.endEl = v; }
+  private get covered() { return this.state.covered; }
+  private set covered(v) { this.state.covered = v; }
+  private get fader() { return this.state.fader; }
   private services: Services;
 
-  private game: GameView | null = null;
-  private hud: Hud | null = null;
-  /** the networked match being played (#162), and the room it came from */
-  private match: NetMatch | null = null;
+  /** the room the networked match came from (#162) */
   private room: Room | null = null;
   /** the multiplayer module, once loaded (a room or a match implies it is) */
   private mp: Mp | null = null;
@@ -134,13 +141,6 @@ class App {
   private demo: LocalSession | null = null;
   private screen: HTMLElement | null = null;
   private modal: HTMLElement | null = null;
-  /** an opaque modal (the run map #130, the room, the run's screens #270; see ui/cover.ts) hides the menu and the demo: both pause under it */
-  private covered = false;
-  /** The campaign's fades between map, battle and debrief (#299): a veil over the whole page. */
-  private fader = new Fader(document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fade-veil' })));
-  private endShown = false;
-  /** a room's end screen while it's up, for its buttons to follow hosting (#233) */
-  private endEl: HTMLElement | null = null;
   /** an Easy bot had our seat (#164): its return is worth a word */
   private ownBot = false;
   /** the resume countdown's last second shown, for its tick (#198) */
@@ -160,30 +160,13 @@ class App {
   private recSaved = false;
   /** a phone's screen stays on through a room match (#193) */
   private readonly awake = new ScreenAwake();
-  /** dev, or `?debug` (#193): when the world last stepped, and the gaps between steps, ms: the stall a player sees */
-  private stepAt = { tick: -1, at: 0, gaps: [] as number[] };
-  private timeSteps = import.meta.env.DEV;
   /** difficulty of the current quick match, so "New map" rolls another one */
   private quick: number | null = null;
-  /** the campaign run and node the current battle belongs to */
-  private run: { state: RunState; node: number; fielded: number[]; noted?: boolean } | null = null;
   /** ghost cursor acting out the current tutorial step */
   private demoOverlay: DemoOverlay | null = null;
   private demoKey = '';
   private last = 0;
   private time = 0;
-  private frames = 0;
-  private fpsAcc = 0;
-  private fps = 0;
-  private showPerf = new URLSearchParams(location.search).has('debug');
-  /** `?audiodebug` (#118): audio health under the perf line; `?debug` shows it too. */
-  private showAudio = ['audiodebug', 'debug'].some((k) => new URLSearchParams(location.search).has(k));
-  private audioAcc = 0;
-  private audioText = '';
-  private worstFrame = 0;
-  private worstSim = 0;
-  /** the last audio glitch the overlay saw, so a crackle heard can be matched to it */
-  private glitch: { at: number; what: string } | null = null;
   private frame = 0;
 
   constructor() {
@@ -239,7 +222,7 @@ class App {
       if (rec) rec.source = 'key';
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'm' || e.key === 'M') this.toggleMute();
-      if (e.key === '`') this.showPerf = !this.showPerf;
+      if (e.key === '`') this.overlay.show = !this.overlay.show;
     });
   }
 
@@ -250,18 +233,11 @@ class App {
     const q = new URLSearchParams(location.search);
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
-      (window as unknown as { swarm: App }).swarm = this;
-      this.timeSteps = true;
+      exposeApp(this);
+      this.steps.on = true;
     }
-    const bench = Number(q.get('bench'));
-    if (bench > 0) this.startBench(bench);
-    else if (q.has('eventdemo')) this.startEventDemo();
-    else if (q.has('creatures')) this.setScreen(creatureGrid());
-    else if (q.has('fortress')) this.setScreen(fortressGrid());
-    else if (q.has('maps')) this.setScreen(mapGrid((setup) => this.startGame(setup, { scenario: 'maps (dev)' })));
-    else if (q.has('heart')) this.startHeartDemo(Number(q.get('heart')) || 0);
-    else if (q.has('playtest')) this.showPlaytests();
-    else {
+    // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
+    if (!devStart(this, q)) {
       this.showMenu();
       // a room link: straight into that room
       this.joinFromHash();
@@ -273,13 +249,13 @@ class App {
 
   // ---- screens -----------------------------------------------------------
 
-  private setScreen(s: HTMLElement | null): void {
+  setScreen(s: HTMLElement | null): void {
     this.screen?.remove();
     this.screen = s;
     if (s) this.ui.appendChild(s);
   }
 
-  private setModal(m: HTMLElement | null): void {
+  setModal(m: HTMLElement | null): void {
     // Only the run map darkens the score (showRunMap sets it again).
     this.sfx.setBloom(0);
     this.modal?.remove();
@@ -290,7 +266,7 @@ class App {
     this.ui.classList.toggle('covered', this.covered);
   }
 
-  private showMenu(): void {
+  showMenu(): void {
     this.endGame();
     this.closeRoom();
     this.startDemo();
@@ -438,7 +414,7 @@ class App {
     );
   }
 
-  private showRunMap(run: RunState, intro: MapIntro | null = null, tour: TourKind | null = null): void {
+  showRunMap(run: RunState, intro: MapIntro | null = null, tour: TourKind | null = null): void {
     if (this.game) this.showMenu();
     // The page closed on a battle (#266): it counts as a retreat (or as it ended, if decided), so a reload is no free retry.
     const from = run.bloom.time;
@@ -489,83 +465,13 @@ class App {
   /** Out of a run: back to the run list, or to the playtests a playtest run came from. */
   private leaveRun(run: RunState): void {
     this.fader.through(() => {
-      if (run.id.startsWith(PLAYTEST)) this.showPlaytests();
+      if (run.id.startsWith(PLAYTEST)) showPlaytests(this);
       else this.showRunHub();
     });
   }
 
-  /** Playtests (?playtest): throwaway runs that open on one feature. Nothing is saved. */
-  private showPlaytests(): void {
-    if (this.game) this.showMenu();
-    this.setModal(playtestMenu({ play: (p) => this.startPlaytest(p), back: () => this.showMenu() }));
-  }
-
-  // Dev playtests write straight into the world, outside the sim's command stream: never in a networked match (#159).
-  private startPlaytest(p: Playtest): void {
-    const scene = p.make(loadPrefs().color);
-    if (scene.kind === 'map') return this.showRunMap(scene.run);
-    const run = scene.run;
-    this.runMove(run, scene.node, run.broods.map((b) => b.id));
-    const w = this.game?.world;
-    if (!w || this.game?.session.net) return;
-    if (w.siege && scene.extra === 'ending') {
-      // The clock nearly out, and no waves left to come.
-      w.siege.until = w.tick + 15 * TICK_HZ;
-      w.siege.next = w.siege.waves.length;
-      return;
-    }
-    if (w.siege && scene.extra === 'capital') {
-      const sg = w.siege, game = this.game;
-      setTimeout(() => {
-        if (this.game !== game || w.over) return;
-        const cap = w.nests[sg.defenders[0].capital];
-        cap.owner = -1;
-        cap.controller = NEUTRAL;
-        cap.control = 0;
-      }, 4000);
-      return;
-    }
-    if (w.citadel < 0) return;
-    const c = w.nests[w.citadel];
-    const human = this.game!.human;
-    if (scene.extra === 'gates') {
-      // Your army, just outside the gate that faces the middle.
-      const dx = w.width / 2 - c.x, dy = w.height / 2 - c.y, d = Math.hypot(dx, dy) || 1;
-      const R = FORTIFY.ringR[run.nodes[scene.node].size] + 70;
-      const gx = c.x + (dx / d) * R, gy = c.y + (dy / d) * R;
-      let k = 0;
-      for (let i = 0; i < w.n; i++) {
-        if (!w.alive[i] || w.owner[i] !== human) continue;
-        const x = gx + ((k % 8) - 3.5) * 9, y = gy + (Math.floor(k / 8) - 2) * 9;
-        w.x[i] = w.px[i] = w.ox[i] = x;
-        w.y[i] = w.py[i] = w.oy[i] = y;
-        k++;
-      }
-      this.camera.open(gx, gy, this.renderer.dpr);
-    } else if (scene.extra === 'fall') {
-      // A few seconds in, its guards fall and the citadel is yours.
-      this.camera.open(c.x, c.y, this.renderer.dpr);
-      const game = this.game;
-      setTimeout(() => {
-        if (this.game !== game || w.over) return;
-        for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === c.owner && Math.hypot(w.x[i] - c.x, w.y[i] - c.y) < 260) w.dmg[i] = 1e9;
-        c.owner = c.controller = human;
-        c.control = 1;
-        this.sfx.citadelFall();
-      }, 4000);
-    }
-  }
-
-  /** Dev (?heart=N): a throwaway run's finale, the Bloom fed by N nodes. Nothing is saved. */
-  private startHeartDemo(strength: number): void {
-    const run = newRun(`heart-${strength}`, loadPrefs().color, 'swarm', Date.now());
-    run.swallowed = run.nodes.filter((n) => n.kind !== 'start' && n.kind !== 'finale').slice(0, strength).map((n) => n.id);
-    for (const b of run.broods) b.size = 20;
-    this.startGame(nodeSetup(run, run.heart, run.broods.map((b) => b.id)), { scenario: 'campaign: finale (dev)', goal: false });
-  }
-
   /** Move to a node: fight for it, or march through a node already taken. A sealed node (#253) is paid for first. */
-  private runMove(run: RunState, id: number, fielded: number[]): void {
+  runMove(run: RunState, id: number, fielded: number[]): void {
     if (run.sealed?.includes(id)) {
       if (!payRetry(run, id)) return this.showRunMap(run);
       this.saveRunState(run);
@@ -1742,7 +1648,7 @@ class App {
    * `opts.seat`: the local seat (#156), one of the setup's human factions; default: the first human.
    * `opts.match`: a networked match (#162), which brings its own session.
    */
-  private startGame(setup: MatchSetup, opts: { scenario?: string; record?: boolean; seat?: number; match?: NetMatch; goal?: boolean } = {}, prevEnd: EndReason = 'quit'): void {
+  startGame(setup: MatchSetup, opts: StartOpts = {}, prevEnd: EndReason = 'quit'): void {
     this.endGame(prevEnd);
     this.match = opts.match ?? null;
     // a phone running the match hands it on when its page hides (#193): it freezes there
@@ -1874,7 +1780,7 @@ class App {
     g.onGuideEnd = () => markBriefSeen(seen);
   }
 
-  private endGame(reason: EndReason = 'quit'): void {
+  endGame(reason: EndReason = 'quit'): void {
     this.saveRec(reason, true);
     this.match?.close();
     this.match = null;
@@ -1973,16 +1879,12 @@ class App {
    * the host stands now. In the console: `copy(swarm.netLog())`.
    */
   netLog(): string {
-    const l = this.room?.lobby;
-    const now = l && 'debug' in l ? `now: ${l.debug()}` : `now: ${this.room ? 'hosting' : 'not in a room'}`;
-    return `${this.mp?.netLog() ?? '(multiplayer never loaded)'}\n${now}`;
+    return netLog(this.room, this.mp);
   }
 
   /** Dev, or `?debug` (#193): the longest and 95th-percentile gaps between world steps since the last call, ms. */
   turnGaps(): { max: number; p95: number; steps: number } {
-    const g = this.stepAt.gaps.slice().sort((a, b) => a - b);
-    this.stepAt.gaps = [];
-    return { max: Math.round(g[g.length - 1] ?? 0), p95: Math.round(g[Math.floor(g.length * 0.95)] ?? 0), steps: g.length };
+    return this.steps.take();
   }
 
   private showEnd(): void {
@@ -2060,84 +1962,13 @@ class App {
     if (final) this.recSaved = true;
   }
 
-  // ---- benchmark ---------------------------------------------------------
-
-  private startBench(n: number): void {
-    this.showPerf = true;
-    const setup: MatchSetup = {
-      seed: 99,
-      size: 'large',
-      players: [
-        { faction: 0, team: 0, human: true },
-        { faction: 1, team: 1, human: false, bot: { difficulty: 0, personality: 'turtler' } },
-      ],
-    };
-    this.startGame(setup, { record: false });
-    const w = this.game!.world;
-    const half = Math.floor(Math.min(n, MAX_UNITS - w.count - 64) / 2);
-    for (let k = 0; k < half * 2; k++) {
-      const side = k % 2;
-      const x = side ? w.width * 0.75 + (k % 37) * 4 : w.width * 0.25 - (k % 37) * 4;
-      const y = w.height * 0.2 + ((k * 7) % Math.floor(w.height * 0.6));
-      spawnUnit(w, side, Kind.Dot, x, y, w.width / 2, w.height / 2, 60);
-    }
-    this.camera.fit();
-  }
-
-  /** `?eventdemo`: a match where every map event fires within seconds. */
-  private startEventDemo(): void {
-    this.startGame({
-      seed: 7,
-      size: 'small',
-      terrain: 'standard',
-      events: { swarm: { first: 3, every: 40, size: 30 }, drop: { first: 2, every: 30 }, colossus: [5], regrow: 5 },
-      players: [
-        { faction: 0, team: 0, human: true },
-        { faction: 1, team: 1, human: false, bot: { difficulty: 1, personality: 'expander' } },
-      ],
-    }, { record: false });
-  }
-
-  /** The `?audiodebug` lines: frame and sim worst, voices, music scheduler, context. */
-  private audioLine(secs: number): string {
-    const a = this.sfx.stats();
-    const ms = (s: number) => (s * 1000).toFixed(0);
-    const m = a.music;
-    const music = m
-      ? `music: lookahead ${ms(m.lookahead)} ms · timer gap ≤${m.worstGap.toFixed(0)} ms · headroom ≥${Number.isFinite(m.minHeadroom) ? ms(m.minHeadroom) : '-'} ms · skips ${m.skips}`
-      : 'music: off';
-    const u = a.underruns;
-    // Remember the latest glitch, so a crackle heard can be matched to its cause.
-    const now = performance.now();
-    if (u && u.events > 0) this.glitch = { at: now, what: `audio thread underrun ×${u.events} (${u.ms.toFixed(0)} ms)` };
-    if (m && (m.late > 0 || m.skips > 0))
-      this.glitch = { at: now, what: `music timer late (gap ${m.worstGap.toFixed(0)} ms): ${m.skips ? 'skipped ahead' : `${m.late} steps dropped`}` };
-    const ago = this.glitch ? `${((now - this.glitch.at) / 1000).toFixed(1)} s ago: ${this.glitch.what}` : 'none yet';
-    return [
-      `frame ≤${this.worstFrame.toFixed(0)} ms · sim ≤${this.worstSim.toFixed(1)} ms`,
-      `voices ${a.voices}/${a.softCap}/${a.hardCap} · dropped ${(a.dropped / Math.max(secs, 0.001)).toFixed(0)}/s`,
-      music,
-      `underruns ${u ? `${u.events} (${u.ms.toFixed(0)} ms)` : 'n/a in this browser'} · late steps ${m?.late ?? '-'}`,
-      `last glitch: ${ago}`,
-      `ctx ${a.state} · ${a.sampleRate} Hz · base ${ms(a.baseLatency)} ms · out ${ms(a.outputLatency)} ms`,
-      `quality ${a.quality} (${a.level}) · latency ${a.latencyHint}${a.off.length ? ` · off: ${a.off.join(',')}` : ''}`,
-    ].join('\n');
-  }
-
   // ---- frame loop --------------------------------------------------------
 
   private loop(t: number): void {
-    if (this.last) this.worstFrame = Math.max(this.worstFrame, t - this.last);
     const dt = Math.min(0.1, this.last ? (t - this.last) / 1000 : 0);
+    this.overlay.begin(t, this.last, dt);
     this.last = t;
     this.time += dt;
-    this.frames++;
-    this.fpsAcc += dt;
-    if (this.fpsAcc >= 0.5) {
-      this.fps = this.frames / this.fpsAcc;
-      this.frames = 0;
-      this.fpsAcc = 0;
-    }
 
     if (this.renderer.resize()) {
       this.camera.setView(this.renderer.width, this.renderer.height);
@@ -2154,12 +1985,7 @@ class App {
       this.input.update(dt);
       this.match?.update();
       g.update(dt, this.time);
-      if (this.timeSteps && g.world.tick !== this.stepAt.tick) {
-        const now = performance.now();
-        if (this.stepAt.tick >= 0 && this.stepAt.gaps.length < 100_000) this.stepAt.gaps.push(now - this.stepAt.at);
-        this.stepAt.tick = g.world.tick;
-        this.stepAt.at = now;
-      }
+      this.steps.record(g.world.tick);
       // the host resumed: guests' pause menus give way to the countdown over the map (#198)
       if (this.netMenu === 'pause' && (this.match?.session.status?.resumeIn ?? -1) >= 0) this.closeNetMenu();
       if (this.netMenu) this.updateNetNote();
@@ -2217,23 +2043,7 @@ class App {
     }
 
     const sess = this.game?.session ?? this.demo;
-    if (sess) this.worstSim = Math.max(this.worstSim, sess.lastStepMs);
-    if (this.showPerf || this.showAudio) {
-      const w = this.game?.world ?? this.demo?.world;
-      this.perf.style.display = 'block';
-      let text = `${this.fps.toFixed(0)} fps · sim ${sess?.lastStepMs.toFixed(2) ?? '-'} ms · units ${w?.count ?? 0} · beams ${w?.beamCount ?? 0}`;
-      if (this.showAudio) {
-        // A few times a second: cheap on phones, and the worst values per window.
-        this.audioAcc += dt;
-        if (this.audioAcc >= 0.25 || !this.audioText) {
-          this.audioText = this.audioLine(this.audioAcc);
-          this.audioAcc = 0;
-          this.worstFrame = this.worstSim = 0;
-        }
-        text += '\n' + this.audioText;
-      }
-      this.perf.textContent = text;
-    } else this.perf.style.display = 'none';
+    this.overlay.end(dt, sess, this.game?.world ?? this.demo?.world);
 
     requestAnimationFrame((tt) => this.loop(tt));
   }
@@ -2242,7 +2052,7 @@ class App {
 try {
   const app = new App();
   // Handy for poking at state from the console during development.
-  if (import.meta.env.DEV) (window as unknown as { swarm: App }).swarm = app;
+  if (import.meta.env.DEV) exposeApp(app);
   app.start();
 } catch (err) {
   const ui = document.getElementById('ui')!;

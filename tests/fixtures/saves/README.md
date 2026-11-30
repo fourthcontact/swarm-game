@@ -15,9 +15,9 @@ One file per kind of save, named `<kind>.<build>.json`:
 | `battle-briefs` | localStorage `swarm.battleBriefs` | `campaign/briefings.ts` `markBriefSeen` |
 | `tutorial-progress` | localStorage `swarm.tutorial` | `game/tutorial.ts` `saveProgress` |
 | `setup-prefs` | localStorage `swarm.setup` | `game/matchSetup.ts` `savePrefs` |
-| `seat-token` | sessionStorage `swarm-seat:<room>` | `net/roomStorage.ts` `seatToken` |
-| `told` | sessionStorage `swarm-told:<room>` | `net/roomStorage.ts` `addTold` |
-| `hosted-room` | sessionStorage `swarm-hosted:<room>` | `net/roomStorage.ts` `saveHosted` |
+| `seat-token` | sessionStorage `swarm-seat:<room>` | `app/room/storage.ts` `seatToken` |
+| `told` | sessionStorage `swarm-told:<room>` | `app/room/storage.ts` `addTold` |
+| `hosted-room` | sessionStorage `swarm-hosted:<room>` | `app/room/storage.ts` `saveHosted` |
 | `match-save` | IndexedDB `swarm` / `matches` | `game/recordStore.ts` `saveMatch` |
 
 Each file holds the storage, the key and the entry: `value` when it's a JSON object or array, `raw` when it's plain text. In `match-save`, the world snapshot (a `Uint8Array` in IndexedDB) is `{ "$bytes": "<base64>" }`.

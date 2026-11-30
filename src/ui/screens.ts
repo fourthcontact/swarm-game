@@ -1,11 +1,11 @@
 import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, validDifficulty, type Personality } from '../sim/ai/bot';
-import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../sim/mapgen';
+import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapSize, type TerrainLevel } from '../sim/mapgen';
 import type { MatchSetup } from '../sim/setup';
 import type { World } from '../sim/world';
 import { NEUTRAL, POWER, TICK_HZ } from '../sim/constants';
 import { formatTime } from './common/format';
-import { CAVE_LABEL, PERSONALITY_LABEL } from './common/labels';
+import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL } from './common/labels';
 import type { AudioEngine, VolumeKind } from '../audio/engine';
 import { THEMES } from '../audio/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../game/recordStore';
@@ -538,7 +538,6 @@ export function howToPlay(onBack: () => void): HTMLDivElement {
   return m;
 }
 
-const LAYOUT_LABEL: Record<MapLayout | 'random', string> = { random: 'Random', classic: 'Classic', open: 'Open center', core: 'Core', clusters: 'Clusters', lanes: 'Lanes' };
 
 /** Fixed scenarios for recording sessions (#29), replayed on the same seeds so games compare. */
 interface Scenario {

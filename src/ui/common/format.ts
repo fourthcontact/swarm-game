@@ -1,4 +1,7 @@
-/** Time as the UI shows it (#323): one copy instead of one per screen. */
+/**
+ * Time as the UI shows it (#323): one copy instead of one per screen.
+ * Headless campaign code uses this too (`campaign/text.ts`), so keep it free of the DOM.
+ */
 
 import { TICK_HZ } from '../../sim/constants';
 

@@ -1,7 +1,7 @@
 /** Names for map and bot settings (#323), shared by the menus, the lobby and the campaign cards. Types only from the sim, so this stays light. */
 
 import type { Personality } from '../../sim/ai/bot';
-import type { CaveLevel, MapSize, TerrainLevel } from '../../sim/mapgen';
+import type { CaveLevel, MapLayout, MapSize, TerrainLevel } from '../../sim/mapgen';
 
 export const SIZE_LABEL: Record<MapSize, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
 export const CAVE_LABEL: Record<CaveLevel, string> = { off: 'Open', belt: 'Cave belt', full: 'Caves' };
@@ -13,3 +13,4 @@ export const PERSONALITY_LABEL: Record<Personality | 'random', string> = {
   expander: 'Expander',
   opportunist: 'Opportunist',
 };
+export const LAYOUT_LABEL: Record<MapLayout | 'random', string> = { random: 'Random', classic: 'Classic', open: 'Open center', core: 'Core', clusters: 'Clusters', lanes: 'Lanes' };

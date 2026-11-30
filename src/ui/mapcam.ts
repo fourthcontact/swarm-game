@@ -31,12 +31,14 @@ export function fitScale(cw: number, ch: number): number {
 /**
  * The view for a camera, clamping it so the map can't be dragged away.
  * `pad`: canvas pixels at the bottom hidden under a sheet (#272); the map clamps to the part above it.
+ * `home`: where a broken camera goes back to (see homePoint); the map's middle if not given.
  */
-export function camView(cw: number, ch: number, cam: Cam, pad = 0): View {
-  // A camera that went non-finite (#304) would stay that way, since this writes it back: reset it.
-  if (!Number.isFinite(cam.zoom)) cam.zoom = 1;
-  if (!Number.isFinite(cam.cx)) cam.cx = MAP_W / 2;
-  if (!Number.isFinite(cam.cy)) cam.cy = MAP_H / 2;
+export function camView(cw: number, ch: number, cam: Cam, pad = 0, home = { x: MAP_W / 2, y: MAP_H / 2 }): View {
+  // A camera that went non-finite (#304) would stay that way, since this writes it back:
+  // reset it to the home view, so the player is back at the swarm rather than somewhere else.
+  if (!Number.isFinite(cam.zoom)) cam.zoom = spanZoom(VIEW_SPAN, cw, ch);
+  if (!Number.isFinite(cam.cx)) cam.cx = home.x;
+  if (!Number.isFinite(cam.cy)) cam.cy = home.y;
   cam.zoom = Math.max(1, Math.min(ZOOM_MAX, cam.zoom));
   const s = fitScale(cw, ch) * cam.zoom;
   // A canvas with no size (#304): nothing to clamp to, so leave the camera as it is.
@@ -58,8 +60,14 @@ export function spanZoom(span: number, cw: number, ch: number): number {
   return fit > 0 ? cw / span / fit : 1;
 }
 
+/** Where the home view looks: the swarm, a little ahead toward the heart. */
+export function homePoint(run: RunState): { x: number; y: number } {
+  const n = run.nodes[run.at];
+  return { x: n.x + 90, y: n.y };
+}
+
 /** Start zoomed in on the swarm, looking a little ahead toward the heart. */
 export function homeCam(run: RunState, cw: number, ch: number): Cam {
-  const n = run.nodes[run.at];
-  return { cx: n.x + 90, cy: n.y, zoom: spanZoom(VIEW_SPAN, cw, ch) };
+  const p = homePoint(run);
+  return { cx: p.x, cy: p.y, zoom: spanZoom(VIEW_SPAN, cw, ch) };
 }

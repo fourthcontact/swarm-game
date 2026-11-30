@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRun } from '../src/campaign/run';
-import { VIEW_SPAN, camView, fitScale, homeCam, spanZoom, type Cam } from '../src/ui/mapcam';
+import { VIEW_SPAN, camView, fitScale, homeCam, homePoint, spanZoom, type Cam } from '../src/ui/mapcam';
 
 const finite = (c: Cam) => [c.cx, c.cy, c.zoom].every(Number.isFinite);
 
@@ -34,5 +34,14 @@ describe('run map camera on a canvas with no size (#304)', () => {
     expect([v.s, v.ox, v.oy].every(Number.isFinite)).toBe(true);
     expect(finite(cam)).toBe(true);
     expect(v.s).toBeGreaterThan(0);
+  });
+
+  it('camView sends a broken camera back to the home view, not the map middle', () => {
+    const cam: Cam = { cx: NaN, cy: Infinity, zoom: NaN };
+    camView(992, 600, cam, 0, homePoint(run));
+    // The home camera after the same clamping: the swarm at the default zoom.
+    const home = homeCam(run, 992, 600);
+    camView(992, 600, home);
+    expect(cam).toEqual(home);
   });
 });

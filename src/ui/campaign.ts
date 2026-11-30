@@ -70,7 +70,7 @@ import { onRival, rivalStrip, showBigMap, showRival } from './battlepeek';
 import { el, esc } from './dom';
 import { countUp } from './countUp';
 import { mapSheet } from './mapsheet';
-import { VIEW_SPAN, camView, homeCam, spanZoom, type Cam, type View } from './mapcam';
+import { VIEW_SPAN, camView, homeCam, homePoint, spanZoom, type Cam, type View } from './mapcam';
 import { FACTION_HEX } from '../content/factions';
 import { DIFFICULTY_NAMES } from '../sim/ai/bot';
 import { isMobile } from './mobile';
@@ -215,7 +215,7 @@ export function drawMap(
     c.height = ch;
   }
   const g = c.getContext('2d')!;
-  const v = camView(cw, ch, opts.cam ?? { cx: MAP_W / 2, cy: MAP_H / 2, zoom: 1 }, opts.pad);
+  const v = camView(cw, ch, opts.cam ?? { cx: MAP_W / 2, cy: MAP_H / 2, zoom: 1 }, opts.pad, homePoint(run));
   const X = (x: number) => v.ox + x * v.s, Y = (y: number) => v.oy + y * v.s;
   const u = opts.thumb ? dpr * 0.35 : dpr; // pixel unit
   const known = revealed(run);
@@ -1032,7 +1032,7 @@ export function runMap(
     view: () => view,
     flying: () => fly?.to ?? null,
     glide: (to) => cam && (fly = { from: { ...cam }, to, t0: performance.now() }),
-    settle: (to) => camView(c.width, c.height, to),
+    settle: (to) => camView(c.width, c.height, to, 0, homePoint(run)),
     chosen: () => (selected === null ? null : run.nodes[selected]),
   });
 
@@ -1172,7 +1172,7 @@ export function runMap(
     // Keep the map point under (px, py) where it is.
     const mx = (px - view.ox) / view.s, my = (py - view.oy) / view.s;
     cam.zoom *= factor;
-    const v = camView(c.width, c.height, cam, sheet.pad());
+    const v = camView(c.width, c.height, cam, sheet.pad(), homePoint(run));
     if (v.s <= 0) return;
     cam.cx += mx - (px - v.ox) / v.s;
     cam.cy += my - (py - v.oy) / v.s;

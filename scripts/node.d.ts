@@ -1,6 +1,14 @@
 // The few Node APIs the scripts use (#320), declared by hand so scripts/ can be
 // typechecked without adding @types/node. Add to it when a script needs more.
-// Only tsconfig.scripts.json sees this file: src/ must not lean on Node.
+// Only scripts/tsconfig.json sees this file, so:
+// - Globals here also apply to the src/ files a script imports. Declare only
+//   what src/ never has, so src/ checks the same here as under the root config.
+//   Node's timers are imported from 'node:timers' for that reason.
+// - Scripts that tests import (goldens.ts, balance/battle.ts, …) are also
+//   checked by the root config, without this file: keep Node out of them.
+// - The DOM lib still applies (src/ needs it), so a script that touches
+//   window or localStorage typechecks and then fails at run time.
+// - skipLibCheck means mistakes in this file go unchecked: keep it small.
 
 declare var process: {
   argv: string[];
@@ -12,15 +20,6 @@ declare var process: {
 interface Buffer extends Uint8Array {
   toString(encoding?: 'utf8' | 'hex' | 'base64'): string;
 }
-
-declare namespace NodeJS {
-  interface Timeout {
-    unref(): this;
-  }
-}
-// Node's timers return a Timeout, not the DOM's number.
-declare function setTimeout(callback: () => void, ms?: number): NodeJS.Timeout;
-declare function clearTimeout(timeout: NodeJS.Timeout | undefined): void;
 
 declare module 'node:assert' {
   const assert: {
@@ -54,6 +53,14 @@ declare module 'node:fs' {
 declare module 'node:path' {
   export function join(...parts: string[]): string;
   export function dirname(path: string): string;
+}
+
+declare module 'node:timers' {
+  export interface Timeout {
+    unref(): this;
+  }
+  export function setTimeout(callback: () => void, ms?: number): Timeout;
+  export function clearTimeout(timeout: Timeout | undefined): void;
 }
 
 declare module 'node:url' {

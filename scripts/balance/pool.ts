@@ -9,6 +9,7 @@
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { clearTimeout, setTimeout, type Timeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { DEFAULT_RULE, EARLY_CLASSES, classOf, type BattleClass, type Job, type PoolJob, type Result, type Rule } from './battle';
@@ -72,7 +73,7 @@ export class Pool {
   private readonly queue: Pending[] = [];
   private readonly busy = new Map<Worker, Pending & { t: number }>();
   private readonly t0 = performance.now();
-  private readonly timer: NodeJS.Timeout;
+  private readonly timer: Timeout;
   private failed: Error | null = null;
 
   private constructor(

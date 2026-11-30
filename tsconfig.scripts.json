@@ -1,5 +1,0 @@
-{
-  // scripts/ (#320): the probes import from src, so a split that breaks one fails here.
-  "extends": "./tsconfig.json",
-  "include": ["scripts"]
-}

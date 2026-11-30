@@ -28,12 +28,18 @@ const { markBriefSeen } = await import('../../src/campaign/briefings');
 const { saveProgress } = await import('../../src/game/tutorial');
 const { loadPrefs, savePrefs } = await import('../../src/game/matchSetup');
 const { addTold, saveHosted, seatToken } = await import('../../src/net/roomStorage');
-const { play, ROOM_KEY } = await import('../../tests/rig');
+const { play, prefs, room: testRoom, ROOM_KEY } = await import('../../tests/rig');
 const { LONELY_MS } = await import('../../src/net/match');
 
 const here = join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/saves');
 const argTag = process.argv.indexOf('--tag');
 const tag = argTag > 0 ? process.argv[argTag + 1] : execSync('git rev-parse --short HEAD').toString().trim();
+if (!tag || tag.startsWith('--')) throw new Error('--tag needs a name');
+// The tag names the build that wrote the fixtures: with uncommitted changes, that isn't HEAD.
+// Fixtures waiting to be committed don't count.
+if (argTag < 0 && execSync("git status --porcelain -- . ':!tests/fixtures/saves'").toString().trim()) {
+  throw new Error('uncommitted changes: commit them first, or name the build with --tag');
+}
 const captured = { tag, date: new Date().toISOString().slice(0, 10) };
 /** a fixed clock for the campaign, so a rerun on the same build writes the same run */
 const T0 = Date.UTC(2026, 10, 30, 12);
@@ -113,11 +119,21 @@ addTold(ROOM, 'peer-hhhhhhhh');
 addTold(ROOM, 'peer-bbbbbbbb');
 take('told', 'sessionStorage', `swarm-told:${ROOM}`, 'Two peers told our seat token (roomStorage.ts addTold).');
 
-const p = play({ botSecs: 30 });
-saveHosted(ROOM, { ...p.gs[0].lobby.state!, phase: 'lobby' });
+// The host's room while players gather, as main.ts saves it on every change before the match (#184).
+{
+  const rm = testRoom();
+  const h = rm.host({ prefs: prefs({ size: 'small' }) });
+  h.lobby.setRow(5, { k: 'bot', team: 1, difficulty: 1, personality: 'expander' });
+  h.lobby.setBotSecs(60);
+  rm.guest('A');
+  rm.guest('B').lobby.ready();
+  if (h.lobby.state.phase !== 'lobby') throw new Error(`hosted-room: the room is ${h.lobby.state.phase}`);
+  saveHosted(ROOM, h.lobby.state);
+}
 take('hosted-room', 'sessionStorage', `swarm-hosted:${ROOM}`, 'A room this tab hosts, before its match started (roomStorage.ts saveHosted).');
 
 // A guest's match saved when everyone lost touch (#191), as main.ts saveRoomMatch builds it.
+const p = play({ botSecs: 30 });
 p.run(10_000);
 for (const [a, b] of [['H', 'A'], ['H', 'B'], ['A', 'B']]) p.drop(a, b);
 p.run(LONELY_MS + 1000);

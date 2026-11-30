@@ -31,13 +31,13 @@ When a change touches a save format, capture the formats as they are **before** 
 npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capture.ts
 ```
 
-- It writes one file per kind, tagged with the short commit (`--tag <name>` to choose). It never overwrites a file that exists.
+- It writes one file per kind, tagged with the short commit (`--tag <name>` to choose). It refuses to run with uncommitted changes outside this folder, since the tag would name the wrong build, and it never overwrites a file that exists.
 - Commit the new files. Keep the old ones: every build's saves should keep loading.
 - A new kind of save: add it to `scripts/capture-saves/capture.ts` and give it a check in `CHECKS` in `tests/saves.test.ts`. The suite fails on a fixture with no check, or a check with no fixture.
 
 ## When one fails
 A failing fixture means saves from that build no longer load as they did. Fix the loader so they do, with a migration where needed, as `loadRun` does for older runs. Don't edit or delete the fixture.
 
-Two failures can be deliberate:
-- **`RUN_VERSION` bumped:** `listRuns` drops runs saved under another version, so every active run is lost. The check says so. Ask before doing this (CLAUDE.md, Campaign and tutorial).
-- **The sim's world changed** (`sim/snapshot.ts`, the world's fields, or map generation, since `restoreWorld` builds the map again from the setup): `match-save` then fails its hash check. A saved match only resumes on the build that saved it, as peers on another build are refused, so this is expected. Replace that fixture with one captured on the new code, and say so in the PR.
+Two failures can be deliberate. Only for these, delete the failing fixtures and say which in the PR:
+- **`RUN_VERSION` bumped:** `listRuns` drops runs saved under another version, so every active run is lost. The check says so. Ask before doing this (CLAUDE.md, Campaign and tutorial). Delete the older `campaign-run` fixtures and capture one on the new code.
+- **The sim's world changed** (`sim/snapshot.ts`, the world's fields, or map generation, since `restoreWorld` builds the map again from the setup): `match-save` then fails its hash check. A saved match only resumes on the build that saved it, as peers on another build are refused, so this is expected. Delete the older `match-save` fixtures and capture one on the new code.

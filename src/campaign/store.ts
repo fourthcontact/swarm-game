@@ -65,7 +65,8 @@ export function deleteRun(id: string): void {
 }
 
 export function loadHistory(): PastRun[] {
-  return readJson(HISTORY, (h: PastRun[]) => h, []);
+  // Always an array (#324): finishRun spreads it outside any catch.
+  return readJson(HISTORY, (h): PastRun[] => (Array.isArray(h) ? h : []), []);
 }
 
 /** A run ended: drop its save and remember it (newest first, last 12). */

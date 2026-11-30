@@ -2,8 +2,8 @@
  * Mobile mode: one switch (`body.mobile`) for the touch-first layout and
  * wording. Auto-detected from the device, overridable in Settings.
  */
-import { readKey, writeKey } from '../../common/storage';
 
+import { readKey, writeKey } from '../../common/storage';
 
 export type UiMode = 'auto' | 'mobile' | 'desktop';
 export const UI_MODES: UiMode[] = ['auto', 'mobile', 'desktop'];

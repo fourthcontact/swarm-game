@@ -3,8 +3,8 @@
  * pixel. High-DPI screens on slow hardware can trade sharpness for frame rate
  * (#130). Chosen in Settings; applies live, since both read it every frame.
  */
-import { readKey, writeKey } from '../common/storage';
 
+import { readKey, writeKey } from '../common/storage';
 
 export type Resolution = 'sharp' | 'balanced' | 'fast';
 export const RESOLUTIONS: Resolution[] = ['sharp', 'balanced', 'fast'];

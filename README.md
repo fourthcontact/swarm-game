@@ -280,6 +280,10 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   mathx.ts      table-based deterministic sin/cos
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
+src/main.ts   the app shell: screens, the frame loop, and the flows not yet moved to src/app/
+src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
+  room/         room links and what a tab keeps about its rooms (sessionStorage)
+  dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
 src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used

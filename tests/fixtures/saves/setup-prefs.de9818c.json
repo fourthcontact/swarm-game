@@ -1,0 +1,42 @@
+{
+ "kind": "setup-prefs",
+ "about": "Skirmish setup: a large heavy-terrain lanes map with caves, Hold the line (matchSetup.ts savePrefs).",
+ "captured": {
+  "tag": "de9818c",
+  "date": "2026-11-30"
+ },
+ "storage": "localStorage",
+ "key": "swarm.setup",
+ "value": {
+  "color": 3,
+  "size": "large",
+  "terrain": "heavy",
+  "caves": "belt",
+  "layout": "lanes",
+  "events": "normal",
+  "teams": false,
+  "bots": [
+   {
+    "faction": 1,
+    "difficulty": 1,
+    "personality": "random",
+    "team": 1
+   },
+   {
+    "faction": 2,
+    "difficulty": 1,
+    "personality": "random",
+    "team": 2
+   },
+   {
+    "faction": 3,
+    "difficulty": 1,
+    "personality": "random",
+    "team": 3
+   }
+  ],
+  "mode": "hold",
+  "holder": 0,
+  "waves": 2
+ }
+}

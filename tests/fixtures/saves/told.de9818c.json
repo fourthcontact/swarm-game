@@ -1,0 +1,14 @@
+{
+ "kind": "told",
+ "about": "Two peers told our seat token (roomStorage.ts addTold).",
+ "captured": {
+  "tag": "de9818c",
+  "date": "2026-11-30"
+ },
+ "storage": "sessionStorage",
+ "key": "swarm-told:testroom",
+ "value": [
+  "peer-hhhhhhhh",
+  "peer-bbbbbbbb"
+ ]
+}

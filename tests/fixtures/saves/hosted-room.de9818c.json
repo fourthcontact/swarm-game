@@ -1,0 +1,68 @@
+{
+ "kind": "hosted-room",
+ "about": "A room this tab hosts, before its match started (roomStorage.ts saveHosted).",
+ "captured": {
+  "tag": "de9818c",
+  "date": "2026-11-30"
+ },
+ "storage": "sessionStorage",
+ "key": "swarm-hosted:testroom",
+ "value": {
+  "host": "H",
+  "phase": "lobby",
+  "locked": false,
+  "map": {
+   "size": "small",
+   "terrain": "standard",
+   "caves": "off",
+   "layout": "random",
+   "events": "normal"
+  },
+  "randomMap": false,
+  "teams": false,
+  "seed": "ember-tide-7",
+  "rows": [
+   {
+    "k": "human",
+    "team": 0,
+    "peer": "H",
+    "char": 1,
+    "mobile": false,
+    "seal": "b9dddb2dd9433877e8083cca7a04ca786cddc4d53f6317043849d4bb60c02243"
+   },
+   {
+    "k": "human",
+    "team": 1,
+    "peer": "A",
+    "char": 65000,
+    "mobile": false,
+    "seal": "add55f728bb7705a05ec44355f95f8b8d1567700ce28794a55023266fd88935a"
+   },
+   {
+    "k": "human",
+    "team": 2,
+    "peer": "B",
+    "char": 66000,
+    "mobile": false,
+    "seal": "2b6501c7f79a233d2e9ebae1fe6baeaf5bccd32eb23b18ca0a42d4f726225639"
+   },
+   {
+    "k": "open",
+    "team": 3
+   },
+   {
+    "k": "open",
+    "team": 4
+   },
+   {
+    "k": "bot",
+    "team": 1,
+    "difficulty": 1,
+    "personality": "expander"
+   }
+  ],
+  "botSecs": 30,
+  "mode": "conquest",
+  "waves": 1
+ }
+}

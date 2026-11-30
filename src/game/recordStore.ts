@@ -1,5 +1,6 @@
 import { keepNewest, MAX_SAVED_MATCHES, type MatchSave } from '../net/matchSave';
 import type { Recording } from './recording';
+import { readKey, writeKey } from '../common/storage';
 
 /** Recordings live in this browser's IndexedDB only; nothing is uploaded. */
 const DB = 'swarm';
@@ -9,19 +10,11 @@ const MATCHES = 'matches';
 const FLAG = 'swarm.record';
 
 export function recordingEnabled(): boolean {
-  try {
-    return localStorage.getItem(FLAG) === '1';
-  } catch {
-    return false;
-  }
+  return readKey(FLAG) === '1';
 }
 
 export function setRecordingEnabled(on: boolean): void {
-  try {
-    localStorage.setItem(FLAG, on ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
+  writeKey(FLAG, on ? '1' : '0');
 }
 
 let dbp: Promise<IDBDatabase> | null = null;

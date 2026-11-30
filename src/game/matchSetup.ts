@@ -10,6 +10,7 @@ import { hashString } from '../sim/rng';
 import { OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
 import { siegeAt, type SiegeSetup } from '../sim/siege';
+import { readJson, writeJson } from '../common/storage';
 
 export interface BotRow {
   faction: number;
@@ -54,21 +55,11 @@ const DEFAULT_PREFS: SetupPrefs = {
 };
 
 export function loadPrefs(): SetupPrefs {
-  try {
-    const raw = localStorage.getItem('swarm.setup');
-    if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
-  } catch {
-    /* ignore */
-  }
-  return structuredClone(DEFAULT_PREFS);
+  return readJson('swarm.setup', (saved): SetupPrefs => ({ ...DEFAULT_PREFS, ...saved }), structuredClone(DEFAULT_PREFS));
 }
 
 export function savePrefs(p: SetupPrefs): void {
-  try {
-    localStorage.setItem('swarm.setup', JSON.stringify(p));
-  } catch {
-    /* ignore */
-  }
+  writeJson('swarm.setup', p);
 }
 
 export function randomSeed(): string {

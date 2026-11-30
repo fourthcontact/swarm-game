@@ -23,6 +23,7 @@ const WAVE_ICON: Record<WaveKind, string> = {
   colossus: svg('<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="8" cy="8" r="2"/>'),
 };
 import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../sim/index';
+import { readKey, writeKey } from '../common/storage';
 
 const TIPS = [
   'Drag to select your dots, right-click to send them. Tap on touch.',
@@ -321,20 +322,10 @@ export class Hud {
         b.blur();
       });
     });
-    let hideTips = false;
-    try {
-      hideTips = localStorage.getItem('swarm.hideTips') === '1';
-    } catch {
-      /* storage unavailable */
-    }
-    if (hideTips) this.tip.style.display = 'none';
+    if (readKey('swarm.hideTips') === '1') this.tip.style.display = 'none';
     q<HTMLButtonElement>('.tip .x').addEventListener('click', () => {
       this.tip.style.display = 'none';
-      try {
-        localStorage.setItem('swarm.hideTips', '1');
-      } catch {
-        /* ignore */
-      }
+      writeKey('swarm.hideTips', '1');
     });
     this.showTip();
     this.chipsEl = q('.selchips');

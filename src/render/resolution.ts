@@ -3,6 +3,8 @@
  * pixel. High-DPI screens on slow hardware can trade sharpness for frame rate
  * (#130). Chosen in Settings; applies live, since both read it every frame.
  */
+import { readKey, writeKey } from '../common/storage';
+
 
 export type Resolution = 'sharp' | 'balanced' | 'fast';
 export const RESOLUTIONS: Resolution[] = ['sharp', 'balanced', 'fast'];
@@ -13,12 +15,8 @@ const CAP: Record<Resolution, number> = { sharp: 2, balanced: 1.5, fast: 1 };
 const KEY = 'swarm.resolution';
 
 function load(): Resolution {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === 'balanced' || v === 'fast' ? v : 'sharp';
-  } catch {
-    return 'sharp';
-  }
+  const v = readKey(KEY);
+  return v === 'balanced' || v === 'fast' ? v : 'sharp';
 }
 
 let current: Resolution = load();
@@ -29,11 +27,7 @@ export function resolution(): Resolution {
 
 export function setResolution(r: Resolution): void {
   current = r;
-  try {
-    localStorage.setItem(KEY, r);
-  } catch {
-    /* storage unavailable: this session only */
-  }
+  writeKey(KEY, r); // storage unavailable: this session only
 }
 
 /** Backing pixels per CSS pixel for full-screen canvases. */

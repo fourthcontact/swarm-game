@@ -4,6 +4,7 @@ import type { World } from '../sim/world';
 import { same, type Hint, type Mission, type Step, type StepCtx } from '../game/tutorial';
 import { KIND_TEXT } from './kinds';
 import type { RunNode } from './run';
+import { readJson, removeKey, writeJson } from '../common/storage';
 
 /**
  * Battle briefings (#218): the first time you meet each kind of campaign
@@ -201,31 +202,16 @@ const KEY = 'swarm.battleBriefs';
 
 /** Battle types already briefed. */
 export function briefsSeen(): string[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const p = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(p?.seen)) return p.seen.filter((s: unknown) => typeof s === 'string');
-  } catch {
-    /* ignore */
-  }
-  return [];
+  return readJson(KEY, (p): string[] => (Array.isArray(p?.seen) ? p.seen.filter((s: unknown) => typeof s === 'string') : []), []);
 }
 
 export function markBriefSeen(type: string): void {
   const seen = briefsSeen();
   if (seen.includes(type)) return;
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ seen: [...seen, type] }));
-  } catch {
-    /* ignore */
-  }
+  writeJson(KEY, { seen: [...seen, type] });
 }
 
 /** Show every briefing again (the run hub's button). */
 export function resetBriefs(): void {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
-  }
+  removeKey(KEY);
 }

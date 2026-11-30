@@ -4,6 +4,7 @@ import { Ambience } from './ambience';
 import { Music, type MusicMode, type SchedulerStats } from './music';
 import { admit, audioProfile, audioQuality, parseAudioOff, setAudioQuality, type AudioProfile, type AudioQuality, type Priority } from './quality';
 import { CLASSIC, leadNotes, mapSemi, themeById, themeForSeed, type Theme } from './themes';
+import { readJson, writeJson } from '../common/storage';
 
 /** What the audio needs to know about the camera. */
 export interface Listener {
@@ -130,17 +131,11 @@ export class AudioEngine {
   private seed: number | null = null;
 
   constructor() {
-    try {
-      const raw = localStorage.getItem('swarm.audio');
-      if (raw) {
-        const saved = JSON.parse(raw);
-        this.volumes = { ...DEFAULT_VOLUMES, ...saved.volumes };
-        this.muted = !!saved.muted;
-        if (typeof saved.theme === 'string' && (saved.theme === 'auto' || themeById(saved.theme))) this.themePin = saved.theme;
-      }
-    } catch {
-      /* storage unavailable */
-    }
+    readJson('swarm.audio', (saved) => {
+      this.volumes = { ...DEFAULT_VOLUMES, ...saved.volumes };
+      this.muted = !!saved.muted;
+      if (typeof saved.theme === 'string' && (saved.theme === 'auto' || themeById(saved.theme))) this.themePin = saved.theme;
+    }, undefined);
   }
 
   get ready(): boolean {
@@ -342,11 +337,7 @@ export class AudioEngine {
   }
 
   private save(): void {
-    try {
-      localStorage.setItem('swarm.audio', JSON.stringify({ volumes: this.volumes, muted: this.muted, theme: this.themePin }));
-    } catch {
-      /* ignore */
-    }
+    writeJson('swarm.audio', { volumes: this.volumes, muted: this.muted, theme: this.themePin });
   }
 
   // ---- spatial ---------------------------------------------------------------

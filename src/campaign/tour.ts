@@ -9,6 +9,7 @@ import { COST, MAX_FIELDED, MAX_ROSTER, UNLOCKS, VETERAN_WINS } from './broods';
 import { REROLL } from './rewards';
 import { MAP_H, MAP_W, frontShape, living, moves, revealed, unlockCost, unlocked, type RunState } from './run';
 import type { Warlord } from './warlords';
+import { readJson, writeJson } from '../common/storage';
 
 /** Where a step looks: a point in map space and about how much of the map's width to show (null: all of it). */
 export interface TourFocus {
@@ -268,21 +269,11 @@ export interface RunGuide {
 }
 
 export function loadGuide(): RunGuide {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const g = raw ? (JSON.parse(raw) as Partial<RunGuide>) : {};
-    return { toured: !!g.toured, campHinted: !!g.campHinted };
-  } catch {
-    return { toured: false, campHinted: false };
-  }
+  return readJson(KEY, (g: Partial<RunGuide>): RunGuide => ({ toured: !!g.toured, campHinted: !!g.campHinted }), { toured: false, campHinted: false });
 }
 
 export function saveGuide(g: RunGuide): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(g));
-  } catch {
-    /* storage full or unavailable */
-  }
+  writeJson(KEY, g);
 }
 
 /** Should this run open with the tour? Its first turn, and only until the tour's been seen once. */

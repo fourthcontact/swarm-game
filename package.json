@@ -9,8 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit && vitest run"
+    "typecheck": "tsc --noEmit && tsc -p scripts",
+    "check": "npm run typecheck && vitest run"
   },
   "devDependencies": {
     "esbuild": "^0.21.5",

@@ -11,6 +11,7 @@ import { KIND_GLYPH, drawMap, homeCam, lordText, type Cam } from './campaign';
 import { EVENT_TEXT } from '../campaign/text';
 import { MapFx, bloomGapView } from './runmapfx';
 import { el, esc } from './dom';
+import { stillMotion } from './motion';
 
 /** The animation's beats, in seconds: a held breath, the Bloom rolling in, the swarm going out. */
 const HOLD = 0.6;
@@ -64,7 +65,7 @@ function animate(c: HTMLCanvasElement, run: RunState): void {
   const from = run.bloom.front;
   const push = reach(bloom, camp, run.bloom.time);
   const fx = new MapFx(run);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = stillMotion();
   let cam: Cam | null = null;
   let size = '';
   let t0 = -1;

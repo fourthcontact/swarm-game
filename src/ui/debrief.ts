@@ -15,6 +15,7 @@ import { retryNote } from './costs';
 import { countUp } from './countUp';
 import { RUN_SCREEN } from './cover';
 import { el, esc } from './dom';
+import { stillMotion } from './motion';
 
 /** When the first line shows, and the gap between lines, in ms. */
 const FIRST = 350;
@@ -117,7 +118,7 @@ function reveal(m: HTMLElement, list: Step[], biomass: number, sfx: AudioEngine)
       }
     }
   };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (stillMotion()) {
     list.forEach((_, i) => show(i, true));
     finishers.forEach((f) => f());
     return;

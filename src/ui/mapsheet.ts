@@ -3,7 +3,7 @@
  * lower part; the map then pans within the strip above it and glides the chosen node into that strip.
  * When the sheet goes (closed, rotated to landscape, or the card went wide), the map glides back.
  */
-import type { Cam } from './campaign';
+import type { Cam } from './mapcam';
 
 export interface SheetHost {
   canvas: HTMLCanvasElement;

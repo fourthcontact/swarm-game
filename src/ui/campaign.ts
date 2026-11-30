@@ -70,6 +70,7 @@ import { onRival, rivalStrip, showBigMap, showRival } from './battlepeek';
 import { el, esc } from './dom';
 import { countUp } from './countUp';
 import { mapSheet } from './mapsheet';
+import { VIEW_SPAN, camView, homeCam, spanZoom, type Cam, type View } from './mapcam';
 import { FACTION_HEX } from '../content/factions';
 import { DIFFICULTY_NAMES } from '../sim/ai/bot';
 import { isMobile } from './mobile';
@@ -108,52 +109,6 @@ function ago(t: number): string {
 }
 
 // ---- drawing ----------------------------------------------------------------
-
-interface View {
-  s: number;
-  ox: number;
-  oy: number;
-}
-
-/** Where the map is looked at from: a point in map space and a zoom over "whole map fits". */
-export interface Cam {
-  cx: number;
-  cy: number;
-  zoom: number;
-}
-
-const ZOOM_MAX = 4;
-/** the default zoom shows about this much of the map's width */
-const VIEW_SPAN = 520;
-
-function fitScale(cw: number, ch: number): number {
-  const pad = 40;
-  return Math.min(cw / (MAP_W + pad * 2), ch / (MAP_H + pad * 2));
-}
-
-/**
- * The view for a camera, clamping it so the map can't be dragged away.
- * `pad`: canvas pixels at the bottom hidden under a sheet (#272); the map clamps to the part above it.
- */
-function camView(cw: number, ch: number, cam: Cam, pad = 0): View {
-  cam.zoom = Math.max(1, Math.min(ZOOM_MAX, cam.zoom));
-  const s = fitScale(cw, ch) * cam.zoom;
-  const clamp = (c: number, size: number, span: number) => {
-    const half = span / s / 2;
-    return half * 2 >= size + 80 ? size / 2 : Math.max(half - 40, Math.min(size + 40 - half, c));
-  };
-  cam.cx = clamp(cam.cx, MAP_W, cw);
-  // Clamp the point at the middle of the visible part, then shift back to the canvas's middle.
-  const shift = pad / s / 2;
-  cam.cy = clamp(cam.cy - shift, MAP_H, ch - pad) + shift;
-  return { s, ox: cw / 2 - cam.cx * s, oy: ch / 2 - cam.cy * s };
-}
-
-/** Start zoomed in on the swarm, looking a little ahead toward the heart. */
-export function homeCam(run: RunState, cw: number, ch: number): Cam {
-  const n = run.nodes[run.at];
-  return { cx: n.x + 90, cy: n.y, zoom: cw / VIEW_SPAN / fitScale(cw, ch) };
-}
 
 /** The fog's resolution, as a share of the map canvas's: it is all soft gradients, so a quarter is plenty (#130). */
 const FOG_RES = 0.25;
@@ -1300,7 +1255,7 @@ export function runMap(
   const wrap = m.querySelector('.map-wrap') as HTMLElement;
   const camFor = (f: TourFocus): Cam => {
     const cw = c.clientWidth * dpr(), ch = c.clientHeight * dpr();
-    return { cx: f.x, cy: f.y, zoom: f.span === null || cw <= 0 ? 1 : cw / f.span / fitScale(cw, ch) };
+    return { cx: f.x, cy: f.y, zoom: f.span === null ? 1 : spanZoom(f.span, cw, ch) };
   };
   let active: Tour | null = null;
   const startTour = (kind: TourKind = 'map') => {
@@ -1403,7 +1358,8 @@ export function runMap(
       swallowSounded = true;
       [...fresh].forEach((_, i) => sfx.swallow(i));
     }
-    if (!cam && c.clientWidth > 0) {
+    // Both sizes: a zero height gives no zoom to start from (#304).
+    if (!cam && c.clientWidth > 0 && c.clientHeight > 0) {
       cam = homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr());
     }
     // After a battle, the reminder waits for the Bloom's advance to finish playing.

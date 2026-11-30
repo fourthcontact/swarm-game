@@ -23,7 +23,7 @@ it('bot FFA plays out', () => {
   console.log(`ticks=${w.tick} over=${w.over} winner=${w.winnerTeam} avg=${(ms / w.tick).toFixed(3)}ms max=${maxTick.toFixed(2)}ms`);
   console.log(w.factions.slice(0, 4).map((f) => JSON.stringify(f.stats)).join('\n'));
   expect(w.factions.slice(0, 4).some((f) => f.stats.captured > 0)).toBe(true);
-}, 60000);
+});
 
 // #28: Hard bots open like the recorded human, taking a 2nd nest within ~30 s
 // on small 1v1 maps instead of splitting dots off to hold crystals.
@@ -49,4 +49,4 @@ it('Hard bots expand early in a 1v1', () => {
   console.log('2nd nest at', second.join(', '));
   expect(second.every((t) => t > 0)).toBe(true);
   expect(second.reduce((a, b) => a + b, 0) / second.length).toBeLessThan(32);
-}, 60000);
+});

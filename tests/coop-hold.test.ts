@@ -25,5 +25,5 @@ describe('co-op Hold the line in a room (#228)', () => {
     expect(new Set(a.map((w) => w.tick)).size).toBe(1);
     const b = match();
     expect(worldHash(b[0])).toBe(worldHash(a[0]));
-  }, 600_000);
+  }, 60_000);
 });

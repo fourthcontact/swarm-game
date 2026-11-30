@@ -200,7 +200,7 @@ describe('match types (#222)', () => {
       const a = play(s, 60), b = play(s, 60);
       expect(worldHash(a)).toBe(worldHash(b));
     }
-  }, 120_000);
+  });
 });
 
 describe('match types in a room (#222)', () => {

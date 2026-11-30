@@ -44,7 +44,7 @@ describe('Beginner bot (#117)', () => {
     const w = createWorld(match(1));
     while (w.tick < 12 * 60 * TICK_HZ && !w.over) step(w, []);
     expect(w.nests.filter((n) => n.owner === 0).length).toBeLessThan(2);
-  }, 60000);
+  });
 
   it('takes turns: at most one Beginner goes after players at a time', () => {
     const w = createWorld(match(3));

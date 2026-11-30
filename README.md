@@ -30,7 +30,7 @@ npm ci             # exact versions from package-lock.json
 | `npm run preview` | Serve the built `dist/` at http://localhost:4173 |
 
 Dev URL flags:
-- `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking.
+- `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking: `swarm.netLog()` gives the room traffic this page saw, `swarm.turnGaps()` the longest gaps between world steps since the last call.
 - `?bench=5000` runs a stress battle with about 5,000 units.
 - `?eventdemo` starts a small match where the wild swarm, a supply drop and the Colossus all arrive in the first seconds.
 - `?theme=<id>` forces one music theme everywhere, to audition it (ids in `src/audio/themes.ts`, e.g. `f-lydian`). Settings > Sound > Theme does the same without the URL, and with `?debug` you can call `swarm.sfx.setTheme(id)`.
@@ -281,6 +281,10 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
+src/main.ts   the app shell: screens, the frame loop, and the flows not yet moved to src/app/
+src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
+  room/         room links and what a tab keeps about its rooms (sessionStorage)
+  dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
 src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used
@@ -288,6 +292,7 @@ src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to 
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)
   common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
+  campaign/     campaign screens: index.ts (hub, run map, camp, starter pick), text.ts (unit glyphs, brood chips, warlord fates)
 src/audio/    procedural WebAudio sound effects
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)

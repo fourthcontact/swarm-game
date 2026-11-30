@@ -9,7 +9,7 @@ import { rivals } from '../campaign/battle';
 import { debriefLines, debriefTitle, revealSounds, type DebriefLine, type DebriefSound } from '../campaign/debrief';
 import type { RunNode, RunState, TurnResult } from '../campaign/run';
 import { rivalStrip } from './battlepeek';
-import { KIND_GLYPH, broods, lordItem } from './campaign';
+import { KIND_GLYPH, broods, lordItem } from './campaign/text';
 import { EVENT_TEXT } from '../campaign/text';
 import { retryNote } from './costs';
 import { countUp } from './common/countUp';

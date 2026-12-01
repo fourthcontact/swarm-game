@@ -637,8 +637,9 @@ export function newRun(seedText: string, color: number, pack: PackId = 'swarm', 
  * The fastest Bloom the shortest route survives when every hop takes
  * `turnsPerHop` turns: 1 / pace, so the easier the run, the more room for
  * lost battles at each node. Found by bisection on a simulated walk.
+ * With no forward route to the heart it returns 1, the slowest Bloom (#310).
  */
-function paceFor(nodes: RunNode[], start: number, heart: number, b: Bloom, turnsPerHop: number): number {
+export function paceFor(nodes: RunNode[], start: number, heart: number, b: Bloom, turnsPerHop: number): number {
   // The shortest route stepping only ahead (#128), as a player must.
   const from = nodes.map(() => -1);
   from[start] = start;
@@ -651,6 +652,9 @@ function paceFor(nodes: RunNode[], start: number, heart: number, b: Bloom, turns
       queue.push(b);
     }
   }
+  // No forward route to the heart (#310): the walk can't be measured, so give the slowest
+  // Bloom instead of looping forever. newRun's links rule this out today.
+  if (from[heart] < 0) return 1;
   const route = [heart];
   while (route[0] !== start) route.unshift(from[route[0]]);
   const survives = (step: number): boolean => {

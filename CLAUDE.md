@@ -58,7 +58,7 @@ If you skipped a step or couldn't do it, say so in the PR's Testing section.
 
 ## Git and GitHub
 - One branch per issue: `feat/`, `fix/`, `chore/` or `docs/`, then `<issue>-<slug>`, e.g. `fix/250-dom-leader`. Branch from `main`.
-- **Consolidation (#318–#356) is the exception.** Its remaining issues branch from `feat/consolidation` and open PRs with `--base feat/consolidation`, not `main`. That branch merges into `main` once the work is done; until then, bring `main` in with a merge, never a rebase. Delete this rule when it lands.
+- **Consolidation (#310–#356) is the exception.** This covers the refactor issues (#318–#356) and the bug and slow-path issues found alongside them (#310–#317). These issues branch from `feat/consolidation` and open PRs with `--base feat/consolidation`, not `main`. That branch merges into `main` once the work is done; until then, bring `main` in with a merge, never a rebase. Delete this rule when it lands.
 - Commit locally whenever it makes sense. **Ask before pushing or opening a PR.**
 - Commit and PR titles: `Area: what changed (#issue)`, e.g. `Domination: near-win banner and a readable key strip (#254)`. Commit bodies are short bullets.
 - Changes after review go in new commits titled `Area: review fixes (#n)`. Never rewrite pushed history. PRs land as merge commits.

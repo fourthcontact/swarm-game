@@ -76,6 +76,7 @@ import { stillMotion } from '../common/motion';
 import { startDifficulty } from '../../campaign/defeat';
 import { readKey, writeKey } from '../../common/storage';
 import { KIND_GLYPH, broods } from './text';
+import { marchGate } from './march';
 
 function ago(t: number): string {
   const s = (Date.now() - t) / 1000;
@@ -950,9 +951,13 @@ export function runMap(
   const showStats = () =>
     (stats.innerHTML = `<span class="camp-icon" aria-hidden="true">⛺</span><span class="biomass"><b>${run.biomass}</b> <span class="lbl">biomass</span></span>${woundBadge(run)}`);
   showStats();
-  m.querySelector('[data-a=leave]')!.addEventListener('click', h.leave);
+  const gate = marchGate();
+  // Leaving mid-march would fade to the hub and then start the battle anyway (#309).
+  const leave = m.querySelector('[data-a=leave]') as HTMLButtonElement;
+  const howto = m.querySelector('[data-a=howto]') as HTMLButtonElement;
+  leave.addEventListener('click', () => gate.idle(h.leave));
   // Not mid-march (the move's broods and price are already set) nor mid-tour (it drives the camp itself).
-  stats.addEventListener('click', () => run.status === 'active' && !moving && !active && camp());
+  stats.addEventListener('click', () => run.status === 'active' && !gate.moving && !active && camp());
   let campEl: CampEl | null = null;
   const closeCamp = () => {
     campEl?.remove();
@@ -975,25 +980,29 @@ export function runMap(
   let view: View = { s: 1, ox: 0, oy: 0 };
   const fresh = new Set(intro?.fresh ?? []);
   const fx = new MapFx(run);
-  let moving = false;
+  /** The header's ways out wait while the swarm marches (#309). */
+  const lockHeader = (on: boolean) => {
+    leave.disabled = on;
+    howto.disabled = on;
+  };
   /** Your dots stream along the link to the new node, then the move happens. */
   const march = (n: RunNode, fielded: number[]) => {
-    if (moving) return;
-    moving = true;
+    if (gate.moving) return;
     close();
     sfx.march();
     // Reduced motion (#299): no dots streaming along the link, the move comes at once.
     const wait = still ? 0 : fx.swarm.go(run.nodes[run.at], n, (performance.now() - t0) / 1000);
-    setTimeout(() => {
-      try {
-        h.go(n.id, fielded);
-      } catch (err) {
+    gate.start(
+      wait * 1000,
+      () => h.go(n.id, fielded),
+      (err) => {
         // Never strand the map mid-march: put the swarm back and let the player try again.
         console.error('run move failed', err);
         fx.swarm.stop();
-        moving = false;
-      }
-    }, wait * 1000);
+        lockHeader(false);
+      },
+    );
+    lockHeader(true);
   };
   const t0 = performance.now();
   const still = stillMotion();
@@ -1203,7 +1212,7 @@ export function runMap(
     c.style.cursor = '';
     pinch = 0;
     if (dragged) return;
-    if (moving) return;
+    if (gate.moving) return;
     const n = pick(e);
     if (n !== null && n === run.at && run.status === 'active') return camp();
     if (n === null || n === selected) return;
@@ -1239,7 +1248,7 @@ export function runMap(
   };
   let active: Tour | null = null;
   const startTour = (kind: TourKind = 'map') => {
-    if (active || moving || run.status !== 'active') return;
+    if (active || gate.moving || run.status !== 'active') return;
     close();
     closeCamp();
     hover = null;
@@ -1276,8 +1285,8 @@ export function runMap(
       },
     });
   };
-  m.querySelector('[data-a=howto]')!.addEventListener('click', () => {
-    if (active) return;
+  howto.addEventListener('click', () => {
+    if (active || gate.moving) return;
     close();
     closeCamp();
     const card = runHowTo({
@@ -1365,7 +1374,7 @@ export function runMap(
     }
     // Hidden or not laid out yet: nothing to draw (and a zero-size view would break the fog).
     if (c.clientWidth > 0 && c.clientHeight > 0) {
-      view = drawMap(c, run, { bloomT, selected, hover, time, fresh, freshT, cam: cam ?? undefined, fx, ghost: k >= 1 && !moving, fog, peek, pad: sheet.pad() });
+      view = drawMap(c, run, { bloomT, selected, hover, time, fresh, freshT, cam: cam ?? undefined, fx, ghost: k >= 1 && !gate.moving, fog, peek, pad: sheet.pad() });
       drawMarks(time);
     }
     requestAnimationFrame(frame);

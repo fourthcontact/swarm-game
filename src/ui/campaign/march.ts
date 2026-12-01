@@ -15,6 +15,7 @@ export interface MarchGate {
   readonly moving: boolean;
   /**
    * March for `ms`, then `arrive`. False if a march is already under way.
+   * A march that arrives stays under way: `arrive` replaces the map, so this one never takes input again.
    * If `arrive` throws, the map is free again and `failed` gets the error: never strand the map mid-march.
    */
   start(ms: number, arrive: () => void, failed: (err: unknown) => void): boolean;

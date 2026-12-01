@@ -945,7 +945,7 @@ export function runMap(
     veil.hidden = true;
     sheet.drop();
   };
-  const stats = m.querySelector('.run-stats') as HTMLElement;
+  const stats = m.querySelector('.run-stats') as HTMLButtonElement;
   // Biomass on the camp's own button (#272): what you have, and where to spend it. Your broods live in the camp.
   // ✚n on the camp's button (#296): wounded broods, lit when a heal is affordable. No nagging on leave.
   const showStats = () =>
@@ -984,6 +984,7 @@ export function runMap(
   const lockHeader = (on: boolean) => {
     leave.disabled = on;
     howto.disabled = on;
+    stats.disabled = on;
   };
   /** Your dots stream along the link to the new node, then the move happens. */
   const march = (n: RunNode, fielded: number[]) => {
@@ -992,6 +993,7 @@ export function runMap(
     sfx.march();
     // Reduced motion (#299): no dots streaming along the link, the move comes at once.
     const wait = still ? 0 : fx.swarm.go(run.nodes[run.at], n, (performance.now() - t0) / 1000);
+    lockHeader(true);
     gate.start(
       wait * 1000,
       () => h.go(n.id, fielded),
@@ -1002,7 +1004,6 @@ export function runMap(
         lockHeader(false);
       },
     );
-    lockHeader(true);
   };
   const t0 = performance.now();
   const still = stillMotion();

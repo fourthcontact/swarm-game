@@ -653,7 +653,8 @@ export function paceFor(nodes: RunNode[], start: number, heart: number, b: Bloom
     }
   }
   // No forward route to the heart (#310): the walk can't be measured, so give the slowest
-  // Bloom instead of looping forever. newRun's links rule this out today.
+  // Bloom instead of looping forever. newRun's links rule this out; campaign.test.ts
+  // checks every node has a link ahead (#128), so a map bug fails there first.
   if (from[heart] < 0) return 1;
   const route = [heart];
   while (route[0] !== start) route.unshift(from[route[0]]);

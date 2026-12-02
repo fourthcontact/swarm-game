@@ -108,7 +108,7 @@ export interface DesyncBundle {
   odd: number[];
   /** every hash each seat reported, [tick, hash], as far as this player saw them */
   reported: Record<number, [number, number][]>;
-  /** closed turns from `first` on: the whole match from the host, what a guest held from a guest */
+  /** closed turns from `first` on, rebuilt from the record (#316): the whole match, unless its player rejoined from a snapshot */
   turns: { first: number; list: Turn[] };
   /** each seat's world at `tick`, base64 */
   snaps: Record<number, string>;
@@ -150,6 +150,20 @@ export function buildBundle(o: {
   };
 }
 
+/**
+ * A session's record (`log`, `ctrlLog`, from `first`) as closed turns up to
+ * `upto`, for a bundle (#316): the turns themselves are only held for a few
+ * minutes. Entries carry no seq (0): the record doesn't keep them, and
+ * replaying needs only the commands.
+ */
+export function recordTurns(first: number, upto: number, log: readonly TimedCommand[], ctrl: readonly { tick: number; ctrl: Ctrl }[]): { first: number; turns: Turn[] } {
+  const turns: Turn[] = [];
+  for (let t = first; t <= upto; t++) turns.push({ entries: [] });
+  for (const l of log) if (l.tick >= first && l.tick <= upto) turns[l.tick - first].entries.push({ seat: l.cmd.p, seq: 0, cmd: l.cmd });
+  for (const c of ctrl) if (c.tick >= first && c.tick <= upto) (turns[c.tick - first].ctrl ??= []).push(c.ctrl);
+  return { first, turns };
+}
+
 /** What a bundle says, replayed: per seat, where it left the replay's course, and how its world differs there. */
 export interface BundleFinding {
   seat: number;
@@ -162,7 +176,7 @@ export interface BundleFinding {
 /**
  * Replay a bundle's turns from its setup (control entries included) and
  * compare each seat's reported hashes with the replay's at the same ticks.
- * Needs the whole match (`turns.first === 1`): the host's bundle.
+ * Needs the whole match (`turns.first === 1`): anyone's but a rejoined player's (#316).
  */
 export function analyzeBundle(b: DesyncBundle): { partial: boolean; findings: BundleFinding[] } {
   if (b.turns.first !== 1) return { partial: true, findings: [] };

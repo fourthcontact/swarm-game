@@ -23,6 +23,12 @@ export interface SnapMeta {
   seqBase: number;
   /** the agreed world after a desync (#165): re-run the turns since on it, don't start over */
   resync?: boolean;
+  /**
+   * The first turn sent after it, when the ones between are out of the
+   * sequencer's window (#316). Only after the end, where nothing steps: a
+   * finished world skips them. Unset: the turn after `tick`.
+   */
+  next?: number;
 }
 
 const GZIP = 1;

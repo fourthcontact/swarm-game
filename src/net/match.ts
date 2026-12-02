@@ -9,7 +9,7 @@ import { NetSession, type NetSessionOptions, type SessionSave } from './netSessi
 import { MAX_TURNS_PER_MSG, type Ctrl, type Msg, type MsgKind } from './protocol';
 import { oddOnes, rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerOptions, type SequencerState } from './sequencer';
 import { netNote, short } from './netlog';
-import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap } from './snapwire';
+import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
 import { HOST_SELF, hostSequencer, type Transport } from './transport';
 
 /**
@@ -530,7 +530,7 @@ export class NetMatch {
     setup: MatchSetup,
     seat: number,
     host: string,
-    o: { clock?: () => number; net?: Partial<NetSessionOptions>; resume?: boolean; peers?: MatchPeer[]; botMs?: number; heartbeat?: boolean; gzip?: boolean; owner?: number; ownerPeer?: string; runnerSeat?: number } = {},
+    o: { clock?: () => number; net?: Partial<NetSessionOptions>; seq?: Partial<SequencerOptions>; resume?: boolean; peers?: MatchPeer[]; botMs?: number; heartbeat?: boolean; gzip?: boolean; owner?: number; ownerPeer?: string; runnerSeat?: number } = {},
   ): NetMatch {
     return NetMatch.create(t, { setup, seat, peers: o.peers ?? [], leader: host, ...o });
   }
@@ -802,6 +802,7 @@ export class NetMatch {
   close(): void {
     this.beat?.terminate();
     this.beat = null;
+    this.session.dispose();
     this.cleanup();
   }
 
@@ -998,12 +999,14 @@ export class NetMatch {
     if (seat < 0) return void (this.remote && this.snapWait.add(peer));
     this.restate();
     const w = this.session.world;
-    const meta = { tick: w.tick, pausedBy: this.session.pausedSeat, seqBase: seq.seatSeq(seat) };
+    // after the end our world stays put while turns close (#233): the ones after it may be out of the window (#316)
+    const next = Math.max(w.tick + 1, seq.oldest);
+    const meta: SnapMeta = { tick: w.tick, pausedBy: this.session.pausedSeat, seqBase: seq.seatSeq(seat), ...(next > w.tick + 1 ? { next } : {}) };
     settle(
       packSnap(meta, serializeWorld(w), this.gzip),
       (packed) => {
         for (const c of chunkSnap(meta.tick, packed)) this.seqSend(peer, c);
-        seq.sendRange(peer, meta.tick + 1, seq.closed);
+        seq.sendRange(peer, next, seq.closed);
       },
       () => undefined,
     );
@@ -1420,7 +1423,7 @@ export class NetMatch {
           // the old host's own seat was HOST_SELF there; ours is HOST_SELF here
           seats: handed.seats.map((r) => ({ ...r, peer: r.peer === HOST_SELF ? old : r.seat === this.mySeat ? HOST_SELF : r.peer })),
         }
-      : rebuildState({ epoch, next, seats, history: hist, opts: this.seqOpts, lat: this.session.lat, pauseMsLeft: this.pauseMsLeft() });
+      : rebuildState({ epoch, next, seats, history: hist, ctrl: this.session.closedCtrl(), opts: this.seqOpts, lat: this.session.lat, pauseMsLeft: this.pauseMsLeft() });
     const seq = new Sequencer({
       limits: limitsOf(this.session.world),
       seats: [],

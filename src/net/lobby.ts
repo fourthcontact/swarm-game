@@ -9,6 +9,7 @@ import type { MatchPeer } from './match';
 import { netNote, short } from './netlog';
 import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from './protocol';
 import { isSeal, seal } from './seal';
+import { parseStartSetup } from './startSetup';
 import type { Transport } from './transport';
 
 /**
@@ -1059,12 +1060,10 @@ export class GuestLobby {
       }
       case 'start': {
         if (!this.host) return;
-        try {
-          const setup = JSON.parse(m.setup) as MatchSetup;
-          this.onStart?.({ setup, seat: m.seat, host: peer, tick: m.tick, ...(m.runner ? { runner: m.runner } : {}) });
-        } catch {
-          /* a host that sends a bad setup gets no game */
-        }
+        // checked, not trusted (#317): a host that sends a bad setup gets no game
+        const setup = parseStartSetup(m.setup, m.seat);
+        if (!setup) return netNote(`guest: a bad setup from ${short(peer)}, no game`);
+        this.onStart?.({ setup, seat: m.seat, host: peer, tick: m.tick, ...(m.runner ? { runner: m.runner } : {}) });
         return;
       }
       default:

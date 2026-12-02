@@ -2,6 +2,7 @@ import { FACTION_NAMES } from '../content/factions';
 import { hex, type GameView } from '../game/gameView';
 
 import { esc } from './common/dom';
+import { setHtml, setStyle, setText, setTitle } from './common/patch';
 import { formatSecs, formatTime } from './common/format';
 import { isMobile, LAYOUT_EVENT } from './common/mobile';
 import { MISSIONS } from '../game/tutorial';
@@ -24,6 +25,11 @@ const WAVE_ICON: Record<WaveKind, string> = {
 };
 import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../sim/index';
 import { readKey, writeKey } from '../common/storage';
+
+/** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
+const setDisabled = (b: HTMLButtonElement, v: boolean): void => {
+  if (b.disabled !== v) b.disabled = v;
+};
 
 const TIPS = [
   'Drag to select your dots, right-click to send them. Tap on touch.',
@@ -144,6 +150,27 @@ export class Hud {
   private top: HTMLDivElement;
   private coach: HTMLDivElement;
   private coachKey = '';
+  /** the coach's parts, found once (#312) */
+  private readonly coachNext: HTMLElement;
+  private readonly coachHold: HTMLElement;
+  private readonly coachHoldBar: HTMLElement;
+  private readonly coachStatus: HTMLElement;
+  private readonly coachTitle: HTMLElement;
+  private readonly coachText: HTMLElement;
+  private readonly coachSkip: HTMLElement;
+  private readonly coachPips: HTMLElement;
+  /** the counter wheel's nodes and arrows, and each type chip's count (#312) */
+  private readonly wheelNodes: SVGGElement[];
+  private readonly wheelArrows: SVGPathElement[];
+  private readonly kindCounts: HTMLElement[];
+  private readonly upgradeLabel: HTMLElement;
+  private readonly boonHead: HTMLElement;
+  /** the warlord chip's citadel bar, if it has one */
+  private citadelBar: HTMLElement | null = null;
+  /** the view's size and the top bar's bottom at the last measure: a change can move the heart bar (#312) */
+  private view = '';
+  /** the spotlit element's size and the window's at the last measure */
+  private spotNow = '';
   /** CSS px of the view covered by the top panel and the bottom bar, or the side rails (#113), for the camera */
   insetTop = 0;
   insetBottom = 0;
@@ -155,7 +182,7 @@ export class Hud {
   private actionsEl!: HTMLElement;
   /** a turned phone swaps the layout: measure at once, not on the next 0.1 s update */
   private readonly onLayout = (): void => {
-    this.el.style.setProperty('--hudb', `${this.bottom.offsetHeight}px`);
+    this.heartToastStale = true;
     this.measure();
   };
   private counters: HTMLDivElement;
@@ -272,7 +299,7 @@ export class Hud {
       const g = this.game;
       if (!g || !this.layout.team) return;
       this.teamPop.classList.toggle('on');
-      if (this.teamPop.classList.contains('on')) this.teamPop.innerHTML = teamsList(g.world, g.human);
+      if (this.teamPop.classList.contains('on')) setHtml(this.teamPop, teamsList(g.world, g.human));
     });
     this.teamPop.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -308,6 +335,19 @@ export class Hud {
     this.bottom = q('.hud-bottom');
     this.top = q('.hud-top');
     this.coach = q('.coach');
+    this.coachNext = q('.coach-next');
+    this.coachHold = q('.coach-hold');
+    this.coachHoldBar = q('.coach-hold b');
+    this.coachStatus = q('.coach-status');
+    this.coachTitle = q('.coach small');
+    this.coachText = q('.coach p');
+    this.coachSkip = q('.coach [data-a=skip]');
+    this.coachPips = q('.coach .pips');
+    this.wheelNodes = [...this.counters.querySelectorAll<SVGGElement>('.node')];
+    this.wheelArrows = [...this.counters.querySelectorAll<SVGPathElement>('.arrow')];
+    this.kindCounts = this.kindChips.map((b) => b.querySelector('b')!);
+    this.upgradeLabel = q('.ulabel');
+    this.boonHead = q('.boon-head span');
     this.measure();
     q<HTMLButtonElement>('.aimhint .cancel').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -333,6 +373,14 @@ export class Hud {
     this.actionsEl = q('.actions');
     window.addEventListener(LAYOUT_EVENT, this.onLayout);
     this.measure();
+  }
+
+  /** A button's cost label, found once (#312). */
+  private costs = new Map<HTMLElement, HTMLElement>();
+  private costOf(b: HTMLElement): HTMLElement {
+    let c = this.costs.get(b);
+    if (!c) this.costs.set(b, (c = b.querySelector<HTMLElement>('small')!));
+    return c;
   }
 
   private showTip(): void {
@@ -372,36 +420,65 @@ export class Hud {
     setTimeout(() => t.remove(), 3200);
   }
 
-  /** How much of the screen the top panel and bottom bar (or the side rails) cover. */
+  /**
+   * How much of the screen the top panel and bottom bar (or the side rails)
+   * cover, and where the panels that float under the top bar go. Every read
+   * comes first and every write after (#312), so this costs one layout, not
+   * one per read; the update calls it last, after its content writes.
+   */
   measure(): void {
-    this.heartToastStale = true;
+    // Reads.
     const h = this.el.clientHeight || window.innerHeight;
     const w = this.el.clientWidth || window.innerWidth;
     // Landscape phones (#113): chips, energy and the wheel down the left, actions down the right.
     const rails = !!this.chipsEl && document.body.classList.contains('mobile') && document.body.classList.contains('land');
+    let insetLeft = 0, insetRight = 0;
     if (rails) {
       const box = (e: Element) => e.getBoundingClientRect();
       const shown = (r: DOMRect) => r.width > 0 && r.height > 0;
       const left = [this.chipsEl, this.energyEl, this.counters].map(box).filter(shown);
       const right = box(this.actionsEl);
       // Rects at home: a spotlit element (#115) lifted to the middle doesn't count.
-      this.insetLeft = this.spot === this.counters || this.spot === this.bottom ? this.insetLeft : left.length ? Math.max(...left.map((r) => r.right)) : 0;
-      this.insetRight = this.spot === this.bottom ? this.insetRight : shown(right) ? Math.max(0, w - right.left) : 0;
-    } else {
-      this.insetLeft = 0;
-      this.insetRight = 0;
+      insetLeft = this.spot === this.counters || this.spot === this.bottom ? this.insetLeft : left.length ? Math.max(...left.map((r) => r.right)) : 0;
+      insetRight = this.spot === this.bottom ? this.insetRight : shown(right) ? Math.max(0, w - right.left) : 0;
     }
-    this.el.style.setProperty('--hudl', `${Math.round(this.insetLeft)}px`);
-    this.el.style.setProperty('--hudr', `${Math.round(this.insetRight)}px`);
+    const hudTop = this.el.getBoundingClientRect().top;
     const topBottom = Math.max(0, this.top.getBoundingClientRect().bottom);
-    this.coach.style.top = `${Math.round(topBottom + 8)}px`;
-    const coach = this.coach.getBoundingClientRect();
-    this.insetTop = coach.height > 0 ? Math.max(topBottom, coach.bottom) : topBottom;
-    // Toasts drop below the tutorial coach while it's up.
-    this.toasts.style.top = coach.height > 0 ? `${Math.round(coach.bottom + 8)}px` : '';
-    // Its laid-out place, not where a tutorial spotlight has lifted it to (#115).
+    // The coach and the near-win banner only move down (a translateX at most), so their height places their bottom.
+    const coachH = this.coach.offsetHeight;
+    const domH = this.dom.offsetHeight;
     const b = this.bottom;
-    this.insetBottom = !rails && b.offsetHeight > 0 ? Math.max(0, h - b.offsetTop) : 0;
+    const bottomH = b.offsetHeight, bottomTop = b.offsetTop;
+    // The heart bar's bottom, for the toasts under it (#267): only when it can have moved.
+    const view = `${w}x${h}:${hudTop}:${topBottom}`;
+    if (view !== this.view) this.heartToastStale = true;
+    const heart = this.heartToastStale && this.el.classList.contains('has-heart') ? this.heartBar.getBoundingClientRect().bottom : -1;
+    if (this.spot) this.spotNow = this.spotKey();
+
+    // Writes, each only when its value changed.
+    this.insetLeft = insetLeft;
+    this.insetRight = insetRight;
+    this.view = view;
+    // Floating panels sit above the bottom bar, whose height depends on what's in it.
+    setStyle(this.el, '--hudb', `${bottomH}px`);
+    setStyle(this.el, '--hudl', `${Math.round(insetLeft)}px`);
+    setStyle(this.el, '--hudr', `${Math.round(insetRight)}px`);
+    const coachTop = Math.round(topBottom + 8);
+    setStyle(this.coach, 'top', `${coachTop}px`);
+    const coachBottom = hudTop + coachTop + coachH;
+    this.insetTop = coachH > 0 ? Math.max(topBottom, coachBottom) : topBottom;
+    // Toasts drop below the tutorial coach while it's up.
+    setStyle(this.toasts, 'top', coachH > 0 ? `${Math.round(coachBottom + 8)}px` : '');
+    // Its laid-out place, not where a tutorial spotlight has lifted it to (#115).
+    this.insetBottom = !rails && bottomH > 0 ? Math.max(0, h - bottomTop) : 0;
+    // The near-win banner (#254) under the key strip, however many sides it shows, and toasts under the banner.
+    const domTop = Math.round(topBottom - hudTop + 8);
+    setStyle(this.el, '--domtop', `${domTop}px`);
+    if (domH > 0) setStyle(this.el, '--toasttop', `${domTop + domH + 8}px`);
+    if (heart >= 0) {
+      this.heartToastStale = false;
+      setStyle(this.el, '--hearttoast', `${Math.round(heart - hudTop + 8)}px`);
+    }
   }
 
   /** the element the coach has brought to the middle (#115), and the window and element size it was placed for */
@@ -416,6 +493,7 @@ export class Hud {
     this.spot.style.transform = '';
     this.spot = null;
     this.spotBase = '';
+    this.spotNow = '';
   }
 
   /** Move the spotlit element from its home spot to the middle of the screen, enlarged. */
@@ -441,7 +519,7 @@ export class Hud {
       void e.offsetWidth;
       e.style.transition = '';
     }
-    this.spotView = this.spotKey();
+    this.spotView = this.spotNow = this.spotKey();
   }
 
   private spotKey(): string {
@@ -457,18 +535,16 @@ export class Hud {
     // Your part done, the step waits on the world (#115): say so instead of asking again.
     const wait = m ? g.waitHint : null;
     const waiting = !!wait;
-    (this.coach.querySelector('.coach-next') as HTMLElement).style.display = m?.current?.next ? '' : 'none';
-    const hold = this.coach.querySelector('.coach-hold') as HTMLElement;
-    hold.style.display = g.readLeft > 0 ? '' : 'none';
-    (hold.querySelector('b') as HTMLElement).style.width = `${Math.round(g.readLeft * 100)}%`;
-    const st = this.coach.querySelector('.coach-status') as HTMLElement;
-    if (st.innerHTML !== status) st.innerHTML = status;
-    st.style.display = status ? '' : 'none';
+    setStyle(this.coachNext, 'display', m?.current?.next ? '' : 'none');
+    setStyle(this.coachHold, 'display', g.readLeft > 0 ? '' : 'none');
+    setStyle(this.coachHoldBar, 'width', `${Math.round(g.readLeft * 100)}%`);
+    setHtml(this.coachStatus, status);
+    setStyle(this.coachStatus, 'display', status ? '' : 'none');
     const shown = wait ? (mobile ? wait.mobile : wait.desktop) : '';
     const key = m ? `${m.index}:${m.step}:${mobile}:${shown}` : '';
     // A resize, a turned phone, or the element changing size (buttons shown or hidden) moves its
-    // home: centre it again.
-    if (this.spot && this.spotKey() !== this.spotView) this.placeSpot(true);
+    // home: centre it again. The size is the last measure's (#312), so this reads nothing.
+    if (this.spot && this.spotNow && this.spotNow !== this.spotView) this.placeSpot(true);
     if (key === this.coachKey) return;
     this.coachKey = key;
     this.coach.classList.toggle('on', !!m);
@@ -482,15 +558,15 @@ export class Hud {
     const step = m.current;
     const guide = m === g.briefing;
     // A battle briefing (#218) names the battle; its Skip just ends the briefing.
-    (this.coach.querySelector('small') as HTMLElement).textContent = guide ? `Battle briefing · ${m.mission.title}` : `Mission ${m.index + 1} of ${MISSIONS.length} · ${m.mission.title}`;
-    const skip = this.coach.querySelector('[data-a=skip]') as HTMLElement;
+    this.coachTitle.textContent = guide ? `Battle briefing · ${m.mission.title}` : `Mission ${m.index + 1} of ${MISSIONS.length} · ${m.mission.title}`;
+    const skip = this.coachSkip;
     skip.textContent = guide ? 'Skip briefing' : 'Skip mission';
     // The graduation match can't be skipped (#147).
     skip.style.display = m.mission.real ? 'none' : '';
     const text = wait ?? step?.text;
-    (this.coach.querySelector('p') as HTMLElement).innerHTML = text ? (mobile ? text.mobile : text.desktop) : 'Mission complete!';
+    this.coachText.innerHTML = text ? (mobile ? text.mobile : text.desktop) : 'Mission complete!';
     this.coach.classList.toggle('waiting', waiting);
-    (this.coach.querySelector('.pips') as HTMLElement).innerHTML = m.mission.steps.map((_, i) => `<i class="${i < m.step ? 'done' : i === m.step ? 'now' : ''}"></i>`).join('');
+    this.coachPips.innerHTML = m.mission.steps.map((_, i) => `<i class="${i < m.step ? 'done' : i === m.step ? 'now' : ''}"></i>`).join('');
     this.el.querySelectorAll('.coach-pulse').forEach((e) => e.classList.remove('coach-pulse'));
     if (step?.pulse) this.el.querySelector(step.pulse)?.classList.add('coach-pulse');
     // A spotlit element (#115) glides to the middle, enlarged; clearing it glides it home.
@@ -517,7 +593,7 @@ export class Hud {
   private updateSiege(g: GameView): void {
     const w = g.world;
     const sg = w.siege;
-    this.siege.style.display = sg ? 'block' : 'none';
+    setStyle(this.siege, 'display', sg ? 'block' : 'none');
     this.el.classList.toggle('has-siege', !!sg);
     if (!sg) return;
     if (!this.waveIcons.length) {
@@ -535,11 +611,18 @@ export class Hud {
       const el = this.waveIcons[k];
       const dt = wave.at - (w.tick + g.session.alpha);
       const show = dt >= -0.6 * TICK_HZ && dt <= span;
-      el.style.display = show ? '' : 'none';
+      setStyle(el, 'display', show ? '' : 'none');
       if (!show) return;
-      el.style.left = `${Math.max(0, (100 * dt) / span)}%`;
+      // To a tenth of a percent (#312): under half a pixel on the widest track, so it still glides,
+      // but a write every few frames instead of every frame.
+      setStyle(el, 'left', `${Math.max(0, (100 * dt) / span).toFixed(1)}%`);
       el.classList.toggle('arrived', dt <= 0);
-      el.title = `${WAVE_KINDS[wave.kind].name} · ${waveSize(w, wave)}${wave.from.length > 1 ? ' (two sides)' : ''} · in ${formatTime(Math.max(0, Math.round(dt)))}`;
+      // The tooltip counts whole seconds: rebuilt once a second, not every frame.
+      const secs = Math.floor(Math.max(0, Math.round(dt)) / TICK_HZ);
+      if (el.dataset.secs !== String(secs)) {
+        el.dataset.secs = String(secs);
+        el.title = `${WAVE_KINDS[wave.kind].name} · ${waveSize(w, wave)}${wave.from.length > 1 ? ' (two sides)' : ''} · in ${formatSecs(secs)}`;
+      }
     });
     const left = Math.max(0, sg.until - w.tick);
     const clock = this.siege.children[1] as HTMLElement;
@@ -549,11 +632,11 @@ export class Hud {
     // The fallen capital to retake first: yours, else the one closest to gone (co-op, #228).
     let fallen: (typeof sg.defenders)[number] | undefined;
     for (const d of sg.defenders) if (d.lostAt >= 0 && (!fallen || (d.f === g.human) > (fallen.f === g.human) || ((d.f === g.human) === (fallen.f === g.human) && d.lostAt < fallen.lostAt))) fallen = d;
-    lost.style.display = fallen ? 'block' : 'none';
+    setStyle(lost, 'display', fallen ? 'block' : 'none');
     if (fallen) {
       const left = SIEGE.retake - (w.tick - fallen.lostAt);
       const whose = fallen.f === g.human ? 'your capital' : "an ally's capital";
-      lost.textContent = left > 0 ? `Retake ${whose}: ${formatTime(left)}` : `Retake ${whose} before the clock runs out`;
+      setText(lost, left > 0 ? `Retake ${whose}: ${formatTime(left)}` : `Retake ${whose} before the clock runs out`);
     }
     // The Bloom's nests in the field: what taking them would save you.
     const held = sg.bloomNests.filter((id) => w.nests[id].owner === NEUTRAL).length;
@@ -563,7 +646,7 @@ export class Hud {
 
     // A boon on offer: three choices and the time left to pick.
     const offer = sg.offer;
-    this.boon.style.display = offer ? 'block' : 'none';
+    setStyle(this.boon, 'display', offer ? 'block' : 'none');
     if (!offer) {
       this.boonShown = -1;
       return;
@@ -574,9 +657,7 @@ export class Hud {
       list.innerHTML = offer.ids.map((id, k) => `<button data-k="${k}"><b>${BOONS[id].name}</b><small>${BOONS[id].text}</small></button>`).join('');
       list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => this.game?.pickBoon(Number(b.dataset.k))));
     }
-    const head = this.boon.querySelector('.boon-head span')!;
-    const t = `${Math.ceil((offer.until - w.tick) / TICK_HZ)}s, then the first is yours`;
-    if (head.textContent !== t) head.textContent = t;
+    setText(this.boonHead, `${Math.ceil((offer.until - w.tick) / TICK_HZ)}s, then the first is yours`);
   }
 
   /** Show a campaign warlord (#66): its name and trait, in its colour, for the whole battle. */
@@ -590,6 +671,7 @@ export class Hud {
     this.warlordChip.innerHTML = `<b>♛ ${w.name}</b><small>${w.trait}: ${w.text}</small>${
       w.citadel ? '<div class="citadel-goal">Take the citadel to win<span><i></i></span></div>' : ''
     }`;
+    this.citadelBar = this.warlordChip.querySelector<HTMLElement>('.citadel-goal i');
   }
 
   /**
@@ -623,8 +705,8 @@ export class Hud {
     t.classList.toggle('below', you.place === 'below');
     t.classList.toggle('edge', you.place === 'edge');
     const shift = you.place === 'above' ? '-50%, -100%' : you.place === 'below' ? '-50%, 0' : '-50%, -50%';
-    t.style.transform = `translate(${you.tx}px, ${you.ty}px) translate(${shift})`;
-    t.style.opacity = String(you.level);
+    setStyle(t, 'transform', `translate(${you.tx}px, ${you.ty}px) translate(${shift})`);
+    setStyle(t, 'opacity', String(you.level));
   }
 
   /**
@@ -645,7 +727,7 @@ export class Hud {
     const clock = (t: number) => formatSecs(Math.ceil(t / TICK_HZ));
     const target = keyTarget(w);
     const title = `Key nests, marked in gold on the map. Only the side holding the most of them uncontested scores; a tie at the top scores nothing. Holding all ${w.keys.length} wins in ${clock(target / w.keys.length)}, holding one alone in ${clock(target)}. The bars show each side's score; the first to fill its bar wins.`;
-    if (this.keyStrip.title !== title) this.keyStrip.title = title;
+    setTitle(this.keyStrip, title);
     const myTeam = g.human >= 0 ? w.teamOf[g.human] : -1;
     const sealed = w.keySealUntil > w.tick;
     let fought = 0, sig = sealed ? 's' : '';
@@ -688,7 +770,7 @@ export class Hud {
         )
         .join('');
     }
-    this.ksBars.style.setProperty('--nk', String(w.keys.length));
+    setStyle(this.ksBars, '--nk', String(w.keys.length));
     // More than four sides: thinner bars, so the top bar stays as slim as Conquest's on a phone.
     this.ksBars.classList.toggle('many', sides.length > 4);
     // The leader (#250): the side still in that wins soonest at its rate; while nobody scores, the top score.
@@ -705,10 +787,8 @@ export class Hud {
       const row = this.ksBars.children[k] as HTMLElement;
       const fill = (row.children[1] as HTMLElement).children[0] as HTMLElement;
       const pct = Math.min(100, (100 * s.score) / target);
-      fill.style.width = `${pct}%`;
-      const pctEl = row.children[2] as HTMLElement;
-      const pctText = `${Math.floor(pct)}%`;
-      if (pctEl.textContent !== pctText) pctEl.textContent = pctText;
+      setStyle(fill, 'width', `${pct}%`);
+      setText(row.children[2] as HTMLElement, `${Math.floor(pct)}%`);
       const rate = row.children[3] as HTMLElement;
       if (rate.childElementCount !== s.rate) rate.innerHTML = '<b></b>'.repeat(s.rate);
       row.classList.toggle('out', s.out);
@@ -716,13 +796,13 @@ export class Hud {
       row.classList.toggle('scoring', s.rate > 0);
       row.classList.toggle('alarm', near(s) || (this.flashUntil.get(s.t.team) ?? 0) > now);
       const who = teamName(w, g.human, s.face, this.layout);
-      row.title = `${who.name}: ${Math.floor((100 * s.score) / target)}% of the way to a key-nest win${s.rate > 0 ? `, on ${s.rate} key nest${s.rate > 1 ? 's' : ''} now: wins in ${clock(s.eta)}` : s.held > 0 ? `; holds ${s.held} key nest${s.held > 1 ? 's' : ''}, ${s.held === topHeld ? 'tied for the most' : 'not the most'}, so it isn't scoring` : ''}`;
+      setTitle(row, `${who.name}: ${Math.floor((100 * s.score) / target)}% of the way to a key-nest win${s.rate > 0 ? `, on ${s.rate} key nest${s.rate > 1 ? 's' : ''} now: wins in ${clock(s.eta)}` : s.held > 0 ? `; holds ${s.held} key nest${s.held > 1 ? 's' : ''}, ${s.held === topHeld ? 'tied for the most' : 'not the most'}, so it isn't scoring` : ''}`);
     });
     // The leader's time to win at its rate, in its color.
     const eta = lead && lead.rate > 0 ? clock(lead.eta) : '';
-    if (this.ksEta.textContent !== eta) this.ksEta.textContent = eta;
-    if (lead) this.ksEta.style.setProperty('--c', hex(lead.face));
-    this.ksEta.title = lead && eta ? `${teamName(w, g.human, lead.face, this.layout).name} would win in ${eta} at this rate` : '';
+    setText(this.ksEta, eta);
+    if (lead) setStyle(this.ksEta, '--c', hex(lead.face));
+    setTitle(this.ksEta, lead && eta ? `${teamName(w, g.human, lead.face, this.layout).name} would win in ${eta} at this rate` : '');
 
     const mineRate = myTeam >= 0 ? keyRate(w, myTeam) : 0;
     const mineHeld = myTeam >= 0 ? keyHeld(w, myTeam) : 0;
@@ -742,7 +822,7 @@ export class Hud {
                 : w.keys.some((k) => keyTeam(w, k) === myTeam)
                   ? 'Key nests: securing yours'
                   : 'Key nests: take one to score';
-    if (this.ksText.textContent !== text) this.ksText.textContent = text;
+    setText(this.ksText, text);
   }
 
   update(g: GameView, dt: number): void {
@@ -761,20 +841,17 @@ export class Hud {
     const w = g.world;
     const mobile = isMobile();
     // the match's time starts at GO (#235)
-    this.clock.textContent = formatTime(Math.max(0, w.tick - w.opening));
+    setText(this.clock, formatTime(Math.max(0, w.tick - w.opening)));
     // Out and watching (#183): nothing to command, so no bar of orders
     if (this.bottom.hidden !== g.spectating) {
       this.bottom.hidden = g.spectating;
       this.counters.hidden = g.spectating;
     }
-    // Floating panels sit above the bottom bar, whose height depends on what's in it.
-    this.el.style.setProperty('--hudb', `${this.bottom.offsetHeight}px`);
     this.updateCoach(g, mobile);
-    this.measure();
     this.aimHint.classList.toggle('on', !!g.aim);
     if (g.aim) {
       const name = `${g.aim[0].toUpperCase()}${g.aim.slice(1)}`;
-      (this.aimHint.firstElementChild as HTMLElement).textContent = mobile ? `Tap where to cast ${name}` : `Click where to cast ${name}${g.aim === 'blink' ? ' · G again: at the cursor' : ''}`;
+      setText(this.aimHint.firstElementChild as HTMLElement, mobile ? `Tap where to cast ${name}` : `Click where to cast ${name}${g.aim === 'blink' ? ' · G again: at the cursor' : ''}`);
     }
 
     // Teams (#74): a banner at the start of a team match, and the strip grouped by team.
@@ -793,7 +870,7 @@ export class Hud {
     // Refresh the open list twice a second (by ticks elapsed, so a frame that steps several can't skip it).
     if (this.teamPop.classList.contains('on') && w.tick - this.popTick >= 15) {
       this.popTick = w.tick;
-      this.teamPop.innerHTML = teamsList(w, g.human);
+      setHtml(this.teamPop, teamsList(w, g.human));
     }
 
     // Strength bar + chips.
@@ -815,24 +892,26 @@ export class Hud {
     order.forEach((id, k) => {
       const f = w.factions[id];
       const seg = this.bar.children[k] as HTMLElement;
-      seg.style.flexGrow = String(w.unitCount[f.id] / total + 0.0001);
+      setStyle(seg, 'flex-grow', String(w.unitCount[f.id] / total + 0.0001));
       const chip = this.chipEls[k];
       chip.classList.toggle('dead', f.eliminated);
       chip.classList.toggle('lit', f.id === g.human && !!g.youAt);
       if (f.id === g.human) {
         // Your own chip shows supply: army / cap, red while production is blocked.
         const sp = g.supply();
-        (chip.children[0] as HTMLElement).textContent = `${sp.units}/${sp.cap}`;
+        setText(chip.children[0] as HTMLElement, `${sp.units}/${sp.cap}`);
         chip.classList.toggle('blocked', sp.blocked);
-      } else (chip.children[0] as HTMLElement).textContent = String(w.unitCount[f.id]);
-      (chip.children[1] as HTMLElement).textContent = `⬡${nestsOf(f.id)}`;
+      } else setText(chip.children[0] as HTMLElement, String(w.unitCount[f.id]));
+      setText(chip.children[1] as HTMLElement, `⬡${nestsOf(f.id)}`);
       const side = layout.team ? this.groupOf.get(f.id) : undefined;
-      chip.title =
+      setTitle(
+        chip,
         f.id === g.human
           ? `${this.names(f.id)} (you). Army / supply cap: nests stop producing at the cap. Take or upgrade nests to raise it.`
           : side
             ? `${this.names(f.id)}: ${side.mine ? 'your ally' : 'enemy'} (team ${side.letter}). Tap the strip for every team.`
-            : this.names(f.id);
+            : this.names(f.id),
+      );
     });
 
     // Nest share: one segment per faction, unheld nests left empty.
@@ -841,37 +920,37 @@ export class Hud {
     }
     // Your team's line (#213: in a team match each team has its own).
     const domShare = w.domShareOf(g.human >= 0 ? w.teamOf[g.human] : -1);
-    this.domMark.style.left = `${domShare * 100}%`;
+    setStyle(this.domMark, 'left', `${domShare * 100}%`);
     // No domination win in this match (a share past 1, #146), or key nests win it instead (#232): no marker.
-    this.domMark.style.display = domShare > 1 || w.keys.length ? 'none' : '';
+    setStyle(this.domMark, 'display', domShare > 1 || w.keys.length ? 'none' : '');
     active.forEach((f, k) => {
-      (this.nestShare.children[k] as HTMLElement).style.width = `${(100 * nestsOf(f.id)) / Math.max(1, w.nests.length)}%`;
+      setStyle(this.nestShare.children[k] as HTMLElement, 'width', `${(100 * nestsOf(f.id)) / Math.max(1, w.nests.length)}%`);
     });
 
     this.updateKeys(g);
 
     // The Bloom's heart (campaign finale): its health, and what wards it.
     const hs = heartSlot(w);
-    this.heartBar.style.display = hs >= 0 ? 'block' : 'none';
+    setStyle(this.heartBar, 'display', hs >= 0 ? 'block' : 'none');
     if (hs >= 0 && !this.el.classList.contains('has-heart')) this.heartToastStale = true;
     this.el.classList.toggle('has-heart', hs >= 0);
     if (this.warlord >= 0) {
       this.warlordChip.classList.toggle('below', hs >= 0);
       this.warlordChip.classList.toggle('down', !!w.factions[this.warlord]?.eliminated);
       // Your hold on the citadel, while you're taking it.
-      const bar = this.warlordChip.querySelector<HTMLElement>('.citadel-goal i');
+      const bar = this.citadelBar;
       if (bar && w.citadel >= 0) {
         const c = w.nests[w.citadel];
         // Two halves: wearing its control down, then building yours.
         const k = c.owner === g.human ? 1 : c.owner < 0 ? (c.controller === g.human ? 0.5 + 0.5 * c.control : 0.5) : 0.5 * (1 - c.control);
-        bar.style.width = `${Math.round(100 * Math.max(0, Math.min(1, k)))}%`;
+        setStyle(bar, 'width', `${Math.round(100 * Math.max(0, Math.min(1, k)))}%`);
       }
     }
-    this.nestShare.parentElement!.style.visibility = hs >= 0 ? 'hidden' : '';
+    setStyle(this.nestShare.parentElement!, 'visibility', hs >= 0 ? 'hidden' : '');
     if (hs >= 0) {
       const h = w.heart!;
       const ward = standingNests(w);
-      (this.heartBar.children[1].children[0] as HTMLElement).style.width = `${(100 * w.hp[hs]) / h.maxHp}%`;
+      setStyle(this.heartBar.children[1].children[0] as HTMLElement, 'width', `${(100 * w.hp[hs]) / h.maxHp}%`);
       const text = ward > 0 ? `Shielded by ${ward} Bloom nest${ward > 1 ? 's' : ''}: take ${ward > 1 ? 'them all' : 'it'} to hurt it` : 'Unshielded: strike now';
       const el = this.heartBar.children[2] as HTMLElement;
       if (el.textContent !== text) {
@@ -879,51 +958,41 @@ export class Hud {
         this.heartToastStale = true;
       }
       this.heartBar.classList.toggle('open', ward === 0);
-      // Toasts go under the heart bar so they don't hide its ward line (#267). Measured only when the bar
-      // can have moved (shown, new text, a resize), not every frame: reading its box forces a layout.
-      if (this.heartToastStale) {
-        this.heartToastStale = false;
-        const top = this.el.getBoundingClientRect().top;
-        this.el.style.setProperty('--hearttoast', `${Math.round(this.heartBar.getBoundingClientRect().bottom - top + 8)}px`);
-      }
+      // Toasts go under the heart bar so they don't hide its ward line (#267): measure() places them,
+      // only when the bar can have moved (shown, new text, a resize).
     }
 
     // Domination: a big countdown nobody can miss, with what to do about it.
     // Key nests (#239) show their score bars in the top bar; the panel only in a side's last stretch (#254).
     const ds = dominationStatus(w);
     const banner = dominationBanner(ds);
-    this.dom.style.display = banner ? 'block' : 'none';
+    setStyle(this.dom, 'display', banner ? 'block' : 'none');
     this.el.classList.toggle('dom-on', banner);
-    if (banner && w.keys.length) {
-      // Under the key strip, however many sides it shows; toasts go under the banner.
-      const top = this.el.getBoundingClientRect().top;
-      this.el.style.setProperty('--domtop', `${Math.round(this.top.getBoundingClientRect().bottom - top + 8)}px`);
-      this.el.style.setProperty('--toasttop', `${Math.round(this.dom.getBoundingClientRect().bottom - top + 8)}px`);
-    }
+    // Under the key strip, and toasts under it: measure() places them.
     if (ds && banner) {
       const mine = ds.team === w.teamOf[g.human];
       const secs = Math.ceil(ds.left / TICK_HZ);
       const col = hex(ds.face);
-      this.dom.style.setProperty('--c', col);
+      setStyle(this.dom, '--c', col);
       this.dom.classList.toggle('urgent', secs <= 10);
       this.dom.classList.toggle('mine', mine);
-      (this.dom.children[0] as HTMLElement).textContent = formatSecs(secs);
+      setText(this.dom.children[0] as HTMLElement, formatSecs(secs));
       // In a team match, name the team (#74): "Your team", "Magenta + Lime".
       const who = teamName(w, g.human, ds.face, layout);
-      (this.dom.children[1] as HTMLElement).innerHTML = ds.keys
+      setHtml(this.dom.children[1] as HTMLElement, ds.keys
         ? // Phones get the short line (#254): the banner shouldn't cover the fight it's about.
           `<b>${who.name} ${verb(who, 'is', 'are')} about to win</b><span class="dom-more"> · ${mine ? 'hold your key nests' : 'take or contest their key nests'} (${ds.held} of ${ds.need})</span><span class="dom-less"> · ${mine ? 'hold them' : 'take their key nests'}</span>`
         : mine
           ? `<b>${who.name} ${verb(who, 'is', 'are')} dominating</b> · hold ${ds.need} of ${w.nests.length} nests`
-          : `<b>${who.name} ${verb(who, 'is', 'are')} dominating</b> · take back ${ds.toBreak} nest${ds.toBreak > 1 ? 's' : ''} to stop it`;
-      ((this.dom.children[2] as HTMLElement).children[0] as HTMLElement).style.width = `${100 * ds.frac}%`;
+          : `<b>${who.name} ${verb(who, 'is', 'are')} dominating</b> · take back ${ds.toBreak} nest${ds.toBreak > 1 ? 's' : ''} to stop it`);
+      setStyle((this.dom.children[2] as HTMLElement).children[0] as HTMLElement, 'width', `${100 * ds.frac}%`);
     }
 
     // Networked (#161): how long orders take, amber and red as in the pause menu's table (#198)
     if (g.session.net) {
       const ms = Math.round(g.session.expectedDelayMs());
       this.ping.hidden = false;
-      this.ping.textContent = `${ms} ms`;
+      setText(this.ping, `${ms} ms`);
       this.ping.classList.toggle('warn', ms >= DELAY_WARN_MS && ms < DELAY_BAD_MS);
       this.ping.classList.toggle('bad', ms >= DELAY_BAD_MS);
     }
@@ -931,24 +1000,24 @@ export class Hud {
     // Energy and buttons. Energy that orders on their way will spend (#161) already shows as spent.
     const me = w.factions[g.human];
     const e = me ? Math.max(0, me.energy - g.pending.cost()) : 0;
-    this.energyFill.style.width = `${e}%`;
+    setStyle(this.energyFill, 'width', `${e}%`);
     let crystals = 0;
     for (const c of w.crystals) if (c.holder === g.human) crystals++;
-    this.energyText.textContent = `Energy ${Math.floor(e)}${crystals ? `  ◆ crystal${crystals > 1 ? ` ×${crystals}` : ''}` : ''}`;
+    setText(this.energyText, `Energy ${Math.floor(e)}${crystals ? `  ◆ crystal${crystals > 1 ? ` ×${crystals}` : ''}` : ''}`);
     const nUnits = g.selection.units.size;
     const surge = me ? surgeCost(w, g.human) : POWER.surgeCost;
     // Feral (#60) has no powers; Blood price (#60) pays for them in units, not energy. Either way, no energy bar.
     const feral = !!me?.mods.noPowers, blood = !!me?.mods.bloodPrice;
-    (this.energyFill.parentElement as HTMLElement).style.display = feral || blood ? 'none' : '';
+    setStyle(this.energyEl, 'display', feral || blood ? 'none' : '');
     const army = w.unitCount[g.human] ?? 0;
     /** Can we pay `cost` from a group of `n` (0: any of the army), keeping `keep`? */
     const afford = (cost: number, n: number, keep = 1) => (blood ? (n || army) - bloodCost(cost) >= keep : e >= cost);
-    const price = (b: HTMLElement, cost: number) => (b.querySelector('small')!.textContent = blood ? `−${bloodCost(cost)}●` : `${Math.round(cost)}`);
-    this.btn.surge.disabled = !afford(surge, nUnits) || nUnits === 0;
+    const price = (b: HTMLElement, cost: number) => setText(this.costOf(b), blood ? `−${bloodCost(cost)}●` : `${Math.round(cost)}`);
+    setDisabled(this.btn.surge, !afford(surge, nUnits) || nUnits === 0);
     price(this.btn.surge, surge);
     price(this.btn.nova, POWER.novaCost);
-    this.btn.nearest.disabled = nUnits === 0;
-    this.btn.nova.disabled = !afford(POWER.novaCost, nUnits, 4) || nUnits < 4;
+    setDisabled(this.btn.nearest, nUnits === 0);
+    setDisabled(this.btn.nova, !afford(POWER.novaCost, nUnits, 4) || nUnits < 4);
     this.btn.surge.classList.toggle('ready', afford(surge, nUnits || army));
     // Nest powers only show while you hold the matching nest type.
     const nestPowers: [NestPower, number, boolean, boolean][] = [
@@ -960,9 +1029,9 @@ export class Hud {
     for (const [p, cost, ok, group] of nestPowers) {
       const b = this.btn[p];
       const owned = g.canUse(p) && !g.locked.has(p);
-      b.style.display = owned ? '' : 'none';
+      setStyle(b, 'display', owned ? '' : 'none');
       const can = afford(cost, group ? nUnits : 0);
-      b.disabled = !can || !ok;
+      setDisabled(b, !can || !ok);
       b.classList.toggle('ready', group ? afford(cost, nUnits || army) : can);
       b.classList.toggle('aiming', g.aim === p);
       price(b, cost);
@@ -970,30 +1039,31 @@ export class Hud {
     // Siphon (#60): Lockdown rests between locks, the seconds left on the button.
     const rest = siphonWait(w, g.human);
     if (rest > 0) {
-      this.btn.lockdown.disabled = true;
+      setDisabled(this.btn.lockdown, true);
       this.btn.lockdown.classList.remove('ready');
-      this.btn.lockdown.querySelector('small')!.textContent = `${Math.ceil(rest / TICK_HZ)}s`;
+      setText(this.costOf(this.btn.lockdown), `${Math.ceil(rest / TICK_HZ)}s`);
     }
     this.btn.nova.classList.toggle('ready', afford(POWER.novaCost, nUnits || army, 4));
     const up = g.upgradeInfo();
-    this.btn.upgrade.style.display = up && !g.locked.has('upgrade') ? '' : 'none';
-    this.btn.surge.style.display = g.locked.has('surge') || feral ? 'none' : '';
-    this.btn.nova.style.display = g.locked.has('nova') || feral ? 'none' : '';
+    setStyle(this.btn.upgrade, 'display', up && !g.locked.has('upgrade') ? '' : 'none');
+    setStyle(this.btn.surge, 'display', g.locked.has('surge') || feral ? 'none' : '');
+    setStyle(this.btn.nova, 'display', g.locked.has('nova') || feral ? 'none' : '');
     if (up) {
-      (this.btn.upgrade.querySelector('.ucost') as HTMLElement).textContent = `${Math.max(0, up.cost)} dots`;
-      (this.btn.upgrade.querySelector('.ulabel') as HTMLElement).textContent = up.repair ? 'Repair' : 'Upgrade';
+      setText(this.costOf(this.btn.upgrade), `${Math.max(0, up.cost)} dots`);
+      setText(this.upgradeLabel, up.repair ? 'Repair' : 'Upgrade');
     }
     // Mobile keeps ✕ in its grid slot (disabled) so the buttons don't shuffle.
-    this.btn.clear.style.visibility = mobile || !g.selection.empty ? 'visible' : 'hidden';
-    this.btn.clear.disabled = g.selection.empty;
+    setStyle(this.btn.clear, 'visibility', mobile || !g.selection.empty ? 'visible' : 'hidden');
+    setDisabled(this.btn.clear, g.selection.empty);
 
     const nNests = g.selection.nests.size;
     const parts: string[] = [];
     if (nUnits) parts.push(`<b>${nUnits}</b> dots`);
     if (nNests) parts.push(`<b>${nNests}</b> nest${nNests > 1 ? 's' : ''}`);
-    this.sel.innerHTML = parts.length
-      ? parts.join(' · ') + `<small>${nUnits ? 'right-click to send' : 'right-click to set rally'}</small>`
-      : '<small>Drag to select your dots</small>';
+    setHtml(
+      this.sel,
+      parts.length ? parts.join(' · ') + `<small>${nUnits ? 'right-click to send' : 'right-click to set rally'}</small>` : '<small>Drag to select your dots</small>',
+    );
 
     this.updateCounters(g);
 
@@ -1001,12 +1071,22 @@ export class Hud {
     const mix = g.selectionMix();
     const kinds = mix.filter((c) => c > 0).length;
     this.kindChips.forEach((b, k) => {
-      b.style.display = mix[k] > 0 ? '' : 'none';
+      setStyle(b, 'display', mix[k] > 0 ? '' : 'none');
       b.classList.toggle('solo', kinds === 1);
-      b.querySelector('b')!.textContent = String(mix[k]);
+      setText(this.kindCounts[k], String(mix[k]));
     });
 
-    // Hover card for nests. Touch has no hover, so mobile shows a compact card
+    this.updateNestCard(g, mobile, nUnits);
+    // Last, after every content write: one layout for all the reads (#312).
+    this.measure();
+  }
+
+  /** Hover card for nests. */
+  private updateNestCard(g: GameView, mobile: boolean, nUnits: number): void {
+    const w = g.world;
+    const layout = this.layout;
+
+    // Touch has no hover, so mobile shows a compact card
     // for the selected nest, only while no dots are selected with it.
     let hn = w.nests[g.hoverNest];
     if (!hn && mobile && nUnits === 0) for (const id of g.selection.nests) hn = hn ?? w.nests[id];
@@ -1014,16 +1094,16 @@ export class Hud {
     const ins = g.spectating ? g.inspect : null;
     if (!hn && ins && 'nest' in ins) hn = w.nests[ins.nest];
     if (!hn && ins && 'owner' in ins) {
-      this.nestCard.innerHTML = `<b style="color:${hex(ins.owner)}">${esc(this.names(ins.owner))}</b><br><small>${ins.count} dots here · ${w.unitCount[ins.owner]} in all · ⬡${w.nests.filter((n) => n.owner === ins.owner).length}</small>`;
-      this.nestCard.style.display = 'block';
+      setHtml(this.nestCard, `<b style="color:${hex(ins.owner)}">${esc(this.names(ins.owner))}</b><br><small>${ins.count} dots here · ${w.unitCount[ins.owner]} in all · ⬡${w.nests.filter((n) => n.owner === ins.owner).length}</small>`);
+      setStyle(this.nestCard, 'display', 'block');
       return;
     }
     if (hn && mobile) {
       const next = hn.owner === g.human && hn.level < MAX_LEVEL ? `<br><small>Upgrade: ${UPGRADE_COST[hn.level]} dots → ${LEVEL_PERKS[hn.level + 1]}</small>` : '';
       const s = layout.team ? sideOf(w, g.human, hn.owner) : null;
       const side = s === 'ally' ? ` · ${ALLY_MARK} Ally` : s === 'enemy' ? ' · Enemy' : '';
-      this.nestCard.innerHTML = `<b style="color:${hn.owner >= 0 ? hex(hn.owner) : '#8a90a6'}">${hn.capital ? 'Capital ' : ''}${NEST_NAMES[hn.type]}</b> Lv${hn.level}/${MAX_LEVEL}${side}${next}`;
-      this.nestCard.style.display = 'block';
+      setHtml(this.nestCard, `<b style="color:${hn.owner >= 0 ? hex(hn.owner) : '#8a90a6'}">${hn.capital ? 'Capital ' : ''}${NEST_NAMES[hn.type]}</b> Lv${hn.level}/${MAX_LEVEL}${side}${next}`);
+      setStyle(this.nestCard, 'display', 'block');
     } else if (hn) {
       const s = sideOf(w, g.human, hn.owner);
       const owner =
@@ -1040,10 +1120,10 @@ export class Hud {
                   : `Enemy: ${this.names(hn.owner)}`;
       const next = hn.level < MAX_LEVEL ? `<br>Next: <b>Lv${hn.level + 1}</b> for ${UPGRADE_COST[hn.level]} dots (U): ${LEVEL_PERKS[hn.level + 1]}` : '';
       const has = hn.level > 1 ? `<br>Lv${hn.level}: ${LEVEL_PERKS.slice(2, hn.level + 1).join('; ')}` : '';
-      this.nestCard.innerHTML = `<b style="color:${hn.owner >= 0 ? hex(hn.owner) : '#8a90a6'}">${hn.capital ? 'Capital ' : ''}${NEST_NAMES[hn.type]}</b> Lv${hn.level}/${MAX_LEVEL} — ${owner}<br><small>${NEST_BLURB[hn.type]}${hn.capital ? ' Has a built-in turret and armors its defenders.' : ''}${has}${hn.owner === g.human ? next : ''}</small>`;
-      this.nestCard.style.display = 'block';
+      setHtml(this.nestCard, `<b style="color:${hn.owner >= 0 ? hex(hn.owner) : '#8a90a6'}">${hn.capital ? 'Capital ' : ''}${NEST_NAMES[hn.type]}</b> Lv${hn.level}/${MAX_LEVEL} — ${owner}<br><small>${NEST_BLURB[hn.type]}${hn.capital ? ' Has a built-in turret and armors its defenders.' : ''}${has}${hn.owner === g.human ? next : ''}</small>`);
+      setStyle(this.nestCard, 'display', 'block');
     } else {
-      this.nestCard.style.display = 'none';
+      setStyle(this.nestCard, 'display', 'none');
     }
   }
 
@@ -1055,20 +1135,20 @@ export class Hud {
     if (mix && total > 0) mix.counts.forEach((c, k) => c / total >= 0.2 && on.add(k));
     this.counters.classList.toggle('active', on.size > 0);
     this.counters.classList.toggle('enemy', !!mix?.enemy);
-    this.counters.querySelectorAll<SVGGElement>('.node').forEach((n) => n.classList.toggle('on', on.has(Number(n.dataset.k))));
-    this.counters.querySelectorAll<SVGPathElement>('.arrow').forEach((a) => {
+    for (const n of this.wheelNodes) n.classList.toggle('on', on.has(Number(n.dataset.k)));
+    this.wheelArrows.forEach((a) => {
       const from = Number(a.dataset.from), to = Number(a.dataset.to);
       a.classList.toggle('good', on.has(from));
       a.classList.toggle('bad', on.has(to) && !on.has(from));
     });
     if (!mix || on.size === 0) {
-      this.counterCap.textContent = 'Spear › Shield › Swarm';
+      setText(this.counterCap, 'Spear › Shield › Swarm');
       return;
     }
     // Caption for the dominant kind.
     let k = 0;
     mix.counts.forEach((c, i) => c > mix.counts[k] && (k = i));
-    this.counterCap.textContent = (mix.enemy ? ENEMY_TIPS : OWN_TIPS)[k];
+    setText(this.counterCap, (mix.enemy ? ENEMY_TIPS : OWN_TIPS)[k]);
   }
 
   destroy(): void {

@@ -31,8 +31,10 @@ const SIZES: readonly MapSize[] = ['small', 'medium', 'large'];
  * One line per map: every form × layout × size × player count × keys ×
  * fortress. All of them take over a minute, so the vitest suite checks every
  * `every`th line (`every` > 1 leaves the others out); CI checks them all.
+ * `offset` picks which of every `every` lines to keep: CI splits the dump
+ * into parts this way and runs them at once.
  */
-export function mapDump(every = 1): string[] {
+export function mapDump(every = 1, offset = 0): string[] {
   const out: string[] = [];
   let seed = 0;
   for (const form of MAP_FORMS)
@@ -42,7 +44,7 @@ export function mapDump(every = 1): string[] {
           for (const keys of [undefined, 3])
             for (const fortress of [undefined, 0]) {
               const p: MapParams = { seed: ++seed, size, players, terrain: 'standard', events: 'normal', form, layout, keys, fortress };
-              if ((seed - 1) % every) continue;
+              if ((seed - 1) % every !== offset) continue;
               const name = `${form} ${layout} ${size} ${players}p${keys ? ` keys ${keys}` : ''}${fortress !== undefined ? ' fortress' : ''}`;
               try {
                 const m = generateMap(p);

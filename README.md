@@ -99,7 +99,7 @@ While offline, keep the usual one-branch-per-issue flow and commit locally. Thes
 If you need a new dependency on the plane, there's no way to get it: note it and add it when you land.
 
 ### Deploys and CI
-`.github/workflows/ci.yml` runs typecheck, tests and build on every push and PR. Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
+`.github/workflows/ci.yml` runs three jobs at once on every push and PR: typecheck and build; the tests, split in two halves; and the golden outputs under Node and Bun. Vitest splits the suite by file, so a long match goes in a file of its own (`tests/heart-finale*.test.ts`). Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
 
 ## Tools: headless bot matches and probes
 The sim runs in Node, so balance questions are answered by running many bot-vs-bot games. Each script's header comment documents its arguments.
@@ -197,7 +197,7 @@ TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:
 - `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, forced map forms and a campaign heart. CI checks it.
-- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress. `npm test` checks every 7th map. CI checks all of them, under Node and Bun.
+- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress. `npm test` checks every 7th map, except on CI, which checks all of them under Node and Bun. `mapdump.ts 2/4` prints part 2 of 4 (every 4th map from the 2nd); CI runs parts at once and joins them with `paste -d '\n'`.
 - `rundump.txt`: `scripts/rundump.ts`, a hash of `newRun` and of every node's battle setup, for 12 seeds × 4 difficulties. `npm test` checks it.
 
 A change meant to alter outcomes regenerates them, so the change shows in the PR diff:

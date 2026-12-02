@@ -175,6 +175,8 @@ export class GameView {
   private readonly stepBase: StepCtx = { w: null!, human: -1, log: [] };
   private readonly edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
   private readonly keyBuf: number[] = [];
+  /** Scratch point for per-frame camera transforms (#379); read it before the next call. */
+  private readonly pt = new Float64Array(2);
   private keyCx = 0;
   private keyCy = 0;
   /** the tick of the last Bloom surge wave toasted (-1: none yet) */
@@ -407,8 +409,8 @@ export class GameView {
       const step = 30 * d;
       return { x: n.x, y: n.y, tx: (e.x - (e.dx / len) * step) / d, ty: (e.y - (e.dy / len) * step) / d, place: 'edge', level };
     }
-    const [px, py] = camera.toScreen(n.x, n.y);
-    const sx = px / d, sy = py / d, sr = (n.r * camera.zoom) / d;
+    const p = camera.toScreenInto(n.x, n.y, this.pt);
+    const sx = p[0] / d, sy = p[1] / d, sr = (n.r * camera.zoom) / d;
     const above = sy - sr - 8;
     return above > 24 ? { x: n.x, y: n.y, tx: sx, ty: above, place: 'above', level } : { x: n.x, y: n.y, tx: sx, ty: sy + sr + 8, place: 'below', level };
   }
@@ -523,7 +525,8 @@ export class GameView {
       const k = Math.floor(Math.random() * w.beamCount);
       const a = w.beams[k * 2], t = w.beams[k * 2 + 1];
       if (a < 0) continue;
-      const [sx, sy] = camera.toScreen(w.x[t], w.y[t]);
+      const p = camera.toScreenInto(w.x[t], w.y[t], this.pt);
+      const sx = p[0], sy = p[1];
       if (sx < 0 || sy < 0 || sx > camera.viewW || sy > camera.viewH) continue;
       const eff = DAMAGE_VS[w.kind[a]][w.kind[t]];
       if (eff >= 1.3 && Math.random() < 0.5) {
@@ -629,7 +632,8 @@ export class GameView {
     const e = this.edgeOf(x, y);
     if (!e) return;
     const { camera, renderer } = this.s;
-    const [wx, wy] = camera.toWorld(e.x, e.y);
+    const p = camera.toWorldInto(e.x, e.y, this.pt);
+    const wx = p[0], wy = p[1];
     // Both shapes point "up" at rotation 0; turn them toward the target.
     renderer.shape(true, wx, wy, ((shape === 4 ? 14 : 11) * renderer.dpr) / camera.zoom, shape, 0, -e.rot, 0.6, c, Math.round(230 * pulse));
   }
@@ -646,7 +650,9 @@ export class GameView {
     if (!w.keys.length || w.keySealUntil > w.tick) return out;
     const myTeam = this.human >= 0 ? w.teamOf[this.human] : -1;
     const { camera } = this.s;
-    [this.keyCx, this.keyCy] = camera.toWorld(camera.viewW / 2, camera.viewH / 2);
+    const c = camera.toWorldInto(camera.viewW / 2, camera.viewH / 2, this.pt);
+    this.keyCx = c[0];
+    this.keyCy = c[1];
     for (const k of w.keys) {
       const t = keyTeam(w, k);
       if ((t < 0 || t !== myTeam) && this.edgeOf(w.nests[k].x, w.nests[k].y)) out.push(k);
@@ -670,7 +676,8 @@ export class GameView {
   private edgeOf(x: number, y: number): { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; readonly rot: number } | null {
     const camera = this.s.camera;
     const pad = 28;
-    const [sx, sy] = camera.toScreen(x, y);
+    const p = camera.toScreenInto(x, y, this.pt);
+    const sx = p[0], sy = p[1];
     if (sx >= 0 && sy >= 0 && sx <= camera.viewW && sy <= camera.viewH) return null;
     const cx = camera.viewW / 2, cy = camera.viewH / 2;
     const dx = sx - cx, dy = sy - cy;

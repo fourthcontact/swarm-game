@@ -530,7 +530,7 @@ export class NetMatch {
     setup: MatchSetup,
     seat: number,
     host: string,
-    o: { clock?: () => number; net?: Partial<NetSessionOptions>; resume?: boolean; peers?: MatchPeer[]; botMs?: number; heartbeat?: boolean; gzip?: boolean; owner?: number; ownerPeer?: string; runnerSeat?: number } = {},
+    o: { clock?: () => number; net?: Partial<NetSessionOptions>; seq?: Partial<SequencerOptions>; resume?: boolean; peers?: MatchPeer[]; botMs?: number; heartbeat?: boolean; gzip?: boolean; owner?: number; ownerPeer?: string; runnerSeat?: number } = {},
   ): NetMatch {
     return NetMatch.create(t, { setup, seat, peers: o.peers ?? [], leader: host, ...o });
   }
@@ -802,6 +802,7 @@ export class NetMatch {
   close(): void {
     this.beat?.terminate();
     this.beat = null;
+    this.session.dispose();
     this.cleanup();
   }
 
@@ -1420,7 +1421,7 @@ export class NetMatch {
           // the old host's own seat was HOST_SELF there; ours is HOST_SELF here
           seats: handed.seats.map((r) => ({ ...r, peer: r.peer === HOST_SELF ? old : r.seat === this.mySeat ? HOST_SELF : r.peer })),
         }
-      : rebuildState({ epoch, next, seats, history: hist, opts: this.seqOpts, lat: this.session.lat, pauseMsLeft: this.pauseMsLeft() });
+      : rebuildState({ epoch, next, seats, history: hist, ctrl: this.session.closedCtrl(), opts: this.seqOpts, lat: this.session.lat, pauseMsLeft: this.pauseMsLeft() });
     const seq = new Sequencer({
       limits: limitsOf(this.session.world),
       seats: [],

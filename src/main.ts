@@ -1391,7 +1391,8 @@ class App implements DevContext {
         : { tick, hashes: ownHash === undefined ? {} : { [g.human]: ownHash }, odd: [], snaps: new Map(own ? [[g.human, own]] : []), diffs: {} };
     // the whole match's record is with whoever runs it (#190), not the host
     const reported = m.runner ? m.reportedHashes() : { [g.human]: s.hashLog.slice() };
-    const turns = m.runner && m.seq ? m.seq.closedTurns() : s.closedTurns();
+    // the turns themselves are only held a few minutes (#316): the record has the whole match
+    const turns = mp.recordTurns(s.logFrom, s.world.tick, s.log, s.ctrlLog);
     downloadJson(`swarm-desync-${tick}.json`, mp.buildBundle({ setup: g.setup, seat: g.human, host: m.runner, report, reported, turns }));
   }
 

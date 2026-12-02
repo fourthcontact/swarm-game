@@ -153,8 +153,8 @@ export function hostSequencer(transport: Transport, cfg: Omit<SequencerConfig, '
  * One transport shared by several listeners, each seeing only the message
  * kinds it asked for (#162: the lobby and the match run over the same room).
  * Routing reads the kind from the first byte, so nothing is decoded twice.
- * Every view hears every connect and disconnect; closing a view does nothing,
- * closing the router closes the transport.
+ * Every view hears every connect and disconnect. Closing a view drops it
+ * from the router (#316); closing the router closes the transport.
  */
 export class Router {
   private views: { kinds: ReadonlySet<MsgKind>; t: Transport }[] = [];

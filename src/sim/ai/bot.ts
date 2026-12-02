@@ -96,24 +96,49 @@ export const DIFFICULTY: readonly DifficultyKnobs[] = [
   },
 ];
 
-/** A player: a human seat that no bot is driving (a dropped player's seat bot is fair game). */
-const isPlayer = (w: World, f: number): boolean => f >= 0 && f < NEUTRAL && w.factions[f].human && !w.bots.some((b) => b.faction === f);
+/**
+ * Players as a bitmask: human seats that no bot is driving (a dropped player's
+ * seat bot is fair game). Built once per think, not per nest (#315).
+ */
+function playerMask(w: World): number {
+  let driven = 0, mask = 0;
+  for (const b of w.bots) driven |= 1 << b.faction;
+  for (let f = 0; f < NEUTRAL; f++) if (w.factions[f].human && !(driven & (1 << f))) mask |= 1 << f;
+  return mask;
+}
+const isPlayer = (players: number, f: number): boolean => f >= 0 && f < NEUTRAL && (players & (1 << f)) !== 0;
 
 /** Distance from a player's nest within which a gentle bot's dots count as arrived, not marching (#117). */
 const RECALL_NEAR = 90;
+
+/** Where a `turnOwner` replay got to, per world: `at` after cycle `k`, for inputs `key`. */
+interface TurnReplay {
+  key: string;
+  k: number;
+  at: number;
+}
+const turnReplays = new WeakMap<World, TurnReplay>();
 
 /**
  * Whose turn cycle `k` is among the gentle bots that face a player (#117):
  * round-robin in faction order, each turn going to the next bot after the
  * last one that was still in the match when its cycle began. Replayed from
  * cycle 0, so an elimination doesn't skip a bot or repeat one.
+ *
+ * The replay depends only on `g`, the rotation and its bots' elimination
+ * ticks, so it resumes from the last call's cycle while those are unchanged,
+ * instead of costing more each cycle of a long match (#315). Exported for tests.
  */
-function turnOwner(w: World, g: Gentle, k: number): number {
-  const all = w.bots.filter((b) => b.gentleFacing(w)).map((b) => b.faction);
+export function turnOwner(w: World, g: Gentle, k: number, players: number): number {
+  const all = w.bots.filter((b) => b.gentleFacing(w, players)).map((b) => b.faction);
   if (!all.length) return -1;
+  let key = `${g.grace},${g.turn},${g.rest}`;
+  for (const f of all) key += `|${f}:${w.factions[f].eliminated ? w.factions[f].eliminatedTick : -1}`;
   const cycle = g.turn + g.rest;
-  let at = -1;
-  for (let c = 0; c <= k; c++) {
+  const memo = turnReplays.get(w);
+  let c = 0, at = -1;
+  if (memo && memo.key === key && memo.k <= k) (c = memo.k + 1), (at = memo.at);
+  for (; c <= k; c++) {
     const start = g.grace + c * cycle;
     let next = -1;
     for (let j = 1; j <= all.length; j++) {
@@ -127,6 +152,7 @@ function turnOwner(w: World, g: Gentle, k: number): number {
     if (next < 0) return -1;
     at = next;
   }
+  turnReplays.set(w, { key, k, at });
   return all[at];
 }
 
@@ -274,6 +300,52 @@ export const CROWD = {
   neighbor: 0.5,
 };
 
+const NO_PRESSURE = new Float64Array(NEUTRAL + 1);
+
+/**
+ * Per faction, how many dots of factions not on `myTeam` are ordered onto
+ * its nests (within `CROWD.near` of one), each dot counted for the first
+ * such nest in `w.nests` order. Nests sit in a coarse grid so each dot checks
+ * only those nearby, not all of them (#315).
+ */
+export function crowdPressure(w: World, myTeam: number): Float64Array {
+  const pressure = new Float64Array(NEUTRAL + 1);
+  const nests = w.nests;
+  if (!nests.length) return pressure;
+  // A cell is wider than any nest's reach, with a margin for rounding, so a dot's match is in its 3×3 block.
+  let cell = 1;
+  for (const n of nests) cell = Math.max(cell, n.r + CROWD.near + 1);
+  const cols = Math.max(1, Math.ceil(w.width / cell)), rows = Math.max(1, Math.ceil(w.height / cell));
+  const cx = (x: number) => Math.min(cols - 1, Math.max(0, Math.floor(x / cell)));
+  const cy = (y: number) => Math.min(rows - 1, Math.max(0, Math.floor(y / cell)));
+  const buckets: number[][] = Array.from({ length: cols * rows }, () => []);
+  for (let k = 0; k < nests.length; k++) {
+    const n = nests[k];
+    if (n.owner < 0 || n.owner === NEUTRAL) continue;
+    buckets[cy(n.y) * cols + cx(n.x)].push(k);
+  }
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i]) continue;
+    const o = w.owner[i];
+    if (o === NEUTRAL || w.teamOf[o] === myTeam) continue;
+    const ox = w.ox[i], oy = w.oy[i];
+    const x0 = cx(ox), y0 = cy(oy);
+    let first = -1;
+    for (let y = Math.max(0, y0 - 1); y <= Math.min(rows - 1, y0 + 1); y++) {
+      for (let x = Math.max(0, x0 - 1); x <= Math.min(cols - 1, x0 + 1); x++) {
+        for (const k of buckets[y * cols + x]) {
+          if (first >= 0 && k > first) continue;
+          const n = nests[k];
+          if (n.owner === o || w.teamOf[n.owner] === w.teamOf[o]) continue;
+          if ((ox - n.x) ** 2 + (oy - n.y) ** 2 <= (n.r + CROWD.near) ** 2) first = k;
+        }
+      }
+    }
+    if (first >= 0) pressure[nests[first].owner]++;
+  }
+  return pressure;
+}
+
 /** When bots start ganging up on the leader. */
 const RUNAWAY = {
   afterTicks: 100 * 30,
@@ -351,24 +423,24 @@ export class Bot {
    * at a time goes after players, for `turn` ticks in every `turn + rest`.
    * Derived from the tick and elimination ticks, so snapshots carry nothing new.
    */
-  private playersOpen(w: World): boolean {
+  private playersOpen(w: World, players = playerMask(w)): boolean {
     const g = this.d.gentle;
     if (!g) return true;
     const t = w.tick - g.grace;
     if (t < 0) return false;
     const cycle = g.turn + g.rest;
     if (t % cycle >= g.turn) return false;
-    return turnOwner(w, g, Math.floor(t / cycle)) === this.faction;
+    return turnOwner(w, g, Math.floor(t / cycle), players) === this.faction;
   }
 
   /** Is this a gentle bot with a player to fight (one that takes turns)? */
-  gentleFacing(w: World): boolean {
-    return !!this.d.gentle && this.facesPlayer(w);
+  gentleFacing(w: World, players = playerMask(w)): boolean {
+    return !!this.d.gentle && this.facesPlayer(w, players);
   }
 
   /** Has this bot a player (a human seat no bot is driving) as an enemy? */
-  private facesPlayer(w: World): boolean {
-    for (let f = 0; f < NEUTRAL; f++) if (w.factions[f].active && isPlayer(w, f) && w.hostile(f, this.faction)) return true;
+  private facesPlayer(w: World, players: number): boolean {
+    for (let f = 0; f < NEUTRAL; f++) if (w.factions[f].active && isPlayer(players, f) && w.hostile(f, this.faction)) return true;
     return false;
   }
 
@@ -377,23 +449,24 @@ export class Bot {
    * player's nest, so its attacks don't land on top of the next bot's (#117).
    * Dots already at the nest (fighting there) finish the fight.
    */
-  private recallFromPlayers(w: World, mine: Nest[]): void {
+  private recallFromPlayers(w: World, mine: Nest[], players: number): void {
     if (!mine.length) return;
     const me = this.faction;
-    const groups = new Map<number, number[]>();
-    for (const n of w.nests) {
-      if (!isPlayer(w, n.owner) || !w.hostile(n.owner, me)) continue;
-      const near = (n.r + RECALL_NEAR) ** 2;
-      for (let i = 0; i < w.n; i++) {
-        if (!w.alive[i] || w.owner[i] !== me || w.engaged[i]) continue;
+    const targets = w.nests.filter((n) => isPlayer(players, n.owner) && w.hostile(n.owner, me));
+    if (!targets.length) return;
+    // One pass over the units, not one per player nest (#315). Groups stay in nest order.
+    const groups: number[][] = targets.map(() => []);
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.owner[i] !== me || w.engaged[i]) continue;
+      for (let k = 0; k < targets.length; k++) {
+        const n = targets[k];
         if ((w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 > n.r * n.r) continue;
-        if ((w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= near) continue;
-        let g = groups.get(n.id);
-        if (!g) groups.set(n.id, (g = []));
-        g.push(i);
+        if ((w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= (n.r + RECALL_NEAR) ** 2) continue;
+        groups[k].push(i);
       }
     }
-    for (const g of groups.values()) {
+    for (const g of groups) {
+      if (!g.length) continue;
       let cx = 0, cy = 0;
       for (const i of g) (cx += w.x[i]), (cy += w.y[i]);
       cx /= g.length;
@@ -492,9 +565,9 @@ export class Bot {
     const mouths = this.choke > 0 && w.terrain.hasWalls ? nestMouths(w) : null;
     const used = new Set<number>();
     const take = (cx: number, cy: number, count: number, maxDist: number): number[] => {
-      const pool = idle.filter((s) => !used.has(s));
       const d2 = (s: number) => (w.x[s] - cx) ** 2 + (w.y[s] - cy) ** 2;
-      const near = pool.filter((s) => d2(s) <= maxDist * maxDist);
+      const near: number[] = [];
+      for (const s of idle) if (!used.has(s) && d2(s) <= maxDist * maxDist) near.push(s);
       near.sort((a, b) => d2(a) - d2(b) || a - b);
       const out = near.slice(0, Math.max(0, Math.ceil(count)));
       for (const s of out) used.add(s);
@@ -604,21 +677,7 @@ export class Bot {
     };
 
     // Who else is already attacking each rival: other factions' dots ordered onto its nests.
-    const pressure = new Float64Array(NEUTRAL + 1);
-    if (rivals > 2) {
-      for (let i = 0; i < w.n; i++) {
-        if (!w.alive[i]) continue;
-        const o = w.owner[i];
-        if (o === me || o === NEUTRAL || w.teamOf[o] === myTeam) continue;
-        for (const n of w.nests) {
-          if (n.owner < 0 || n.owner === NEUTRAL || n.owner === o || w.teamOf[n.owner] === w.teamOf[o]) continue;
-          if ((w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 <= (n.r + CROWD.near) ** 2) {
-            pressure[n.owner]++;
-            break;
-          }
-        }
-      }
-    }
+    const pressure = rivals > 2 ? crowdPressure(w, myTeam) : NO_PRESSURE;
 
     // How far each rival's capital is from ours (walking), and the nearest.
     const homeDist = new Float64Array(NEUTRAL + 1);
@@ -670,11 +729,12 @@ export class Bot {
     const rivalHomes = this.cfg.passive ? w.nests.filter((n) => n.capital && n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] !== myTeam) : [];
     // A gentle bot leaves players alone outside its turn (#117).
     const gentle = this.d.gentle;
-    const playersOpen = this.playersOpen(w);
-    if (gentle && !playersOpen) this.recallFromPlayers(w, mine);
+    const players = gentle ? playerMask(w) : 0;
+    const playersOpen = this.playersOpen(w, players);
+    if (gentle && !playersOpen) this.recallFromPlayers(w, mine, players);
     for (const n of w.nests) {
       if (n.owner >= 0 && w.teamOf[n.owner] === myTeam) continue;
-      const player = !!gentle && isPlayer(w, n.owner);
+      const player = !!gentle && isPlayer(players, n.owner);
       if (player && !playersOpen) continue;
       if (this.cfg.passive) {
         if (n.owner >= 0 && n.owner !== NEUTRAL) continue;
@@ -839,11 +899,16 @@ export class Bot {
     // 3) Feed nests when there is slack: repair a damaged nest once the
     // threat is gone, or level up a safe one while the match is young enough
     // for it to pay back. Pick the nest that has idle dots close by.
+    // Counted once per nest: the upgrade orders below move nobody and free no dots (#315).
+    const nearCount = new Map<number, number>();
     const nearIdle = (n: Nest) => {
-      let k = 0;
+      let k = nearCount.get(n.id);
+      if (k !== undefined) return k;
+      k = 0;
       for (const s of idle) {
         if (!used.has(s) && (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2 <= UPGRADE_PICK_RADIUS ** 2) k++;
       }
+      nearCount.set(n.id, k);
       return k;
     };
     for (const n of mine) {

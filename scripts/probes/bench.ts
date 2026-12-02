@@ -9,12 +9,18 @@
 // events, plus N extra Dots, at each size. Reports step time, snapshot size
 // and cost, restore, fullHash, and how fast a client can catch up:
 //   node $TMPDIR/bench.mjs --net [1000,3000,6000] [frame budget ms, default 8]
+//
+// Bot think cost over a long match (#315): total Bot.update time per match
+// minute, for four Hard bots in an FFA and for a human seat (idle) against
+// three Beginner bots. A cost that climbs with the minute is the bug:
+//   node $TMPDIR/bench.mjs --bots [minutes, default 10]
 import { gzipSync } from 'node:zlib';
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { Kind, MAX_UNITS, TICK_HZ } from '../../src/sim/constants';
 import { spawnUnit, type World } from '../../src/sim/world';
+import { Bot } from '../../src/sim/ai/bot';
 import { decodeSnap, encodeSnap, fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 
 /** Spawn `n` Dots split among `sides` factions, each blob marching to the centre. */
@@ -131,5 +137,47 @@ function net(): void {
   }
 }
 
+function bots(): void {
+  const minutes = Number(process.argv[3] ?? 10);
+  let spent = 0;
+  const update = Bot.prototype.update;
+  Bot.prototype.update = function (w: World) {
+    const t0 = performance.now();
+    update.call(this, w);
+    spent += performance.now() - t0;
+  };
+  const four = (difficulty: number, human: boolean): MatchSetup => ({
+    seed: 7,
+    size: 'large',
+    terrain: 'standard',
+    events: 'normal',
+    players: (['rusher', 'turtler', 'expander', 'opportunist'] as const).map((personality, f) =>
+      human && f === 0 ? { faction: 0, team: 0, human: true } : { faction: f, team: f, human: false, bot: { difficulty, personality } }),
+  });
+  const cases: [string, MatchSetup][] = [['4 Hard bots', four(2, false)], ['idle human + 3 Beginner bots', four(4, true)]];
+  console.log(`Bot.update ms per match minute (${minutes} min)\n`);
+  console.log(`| match | ${Array.from({ length: minutes }, (_, m) => m + 1).join(' | ')} | total |`);
+  console.log(`|---|${'---|'.repeat(minutes + 1)}`);
+  for (const [name, setup] of cases) {
+    const w = createWorld(setup);
+    const per: string[] = [];
+    let total = 0;
+    for (let m = 0; m < minutes && !w.over; m++) {
+      spent = 0;
+      for (let t = 0; t < 60 * TICK_HZ && !w.over; t++) {
+        step(w, []);
+        w.fx = [];
+        w.deaths = [];
+      }
+      per.push(spent.toFixed(0));
+      total += spent;
+    }
+    while (per.length < minutes) per.push('over');
+    console.log(`| ${name} | ${per.join(' | ')} | ${total.toFixed(0)} |`);
+  }
+  Bot.prototype.update = update;
+}
+
 if (process.argv[2] === '--net') net();
+else if (process.argv[2] === '--bots') bots();
 else classic();

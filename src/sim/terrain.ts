@@ -118,7 +118,8 @@ export interface RockGrid {
   d: Float32Array;
 }
 
-const rockCache = new WeakMap<CaveSpec, RockGrid>();
+/** Grids per cave, one for each size asked for (#311). */
+const rockCache = new WeakMap<CaveSpec, RockGrid[]>();
 /** A cave's rock-zone distances, kept by the zone itself: caves that only differ in their carves share it. */
 const zoneCache = new WeakMap<Capsule[], { cols: number; rows: number; d: Float32Array }>();
 
@@ -207,9 +208,11 @@ function plug(d: Float32Array, cols: number, rows: number, tiles: [number, numbe
 
 /** The rock distance grid for a cave, built once per spec and shared (sim, mapgen, renderer). */
 export function rockGrid(cave: CaveSpec, width: number, height: number): RockGrid {
-  const hit = rockCache.get(cave);
-  if (hit) return hit;
   const cols = Math.ceil(width / ROCK_RES) + 1, rows = Math.ceil(height / ROCK_RES) + 1;
+  // A hit must match the size too (#311): the same spec at another size needs its own grid.
+  const sized = rockCache.get(cave) ?? [];
+  const hit = sized.find((g) => g.cols === cols && g.rows === rows);
+  if (hit) return hit;
   const open = unionDist(cave.carves, cols, rows);
   let zone: Float32Array | null = null;
   if (cave.zone) {
@@ -223,7 +226,8 @@ export function rockGrid(cave: CaveSpec, width: number, height: number): RockGri
   for (let k = 0; k < d.length; k++) d[k] = Math.max(zone ? zone[k] : -ROCK_PAD, -open[k]);
   plug(d, cols, rows, cave.fill ?? []);
   const g = { cols, rows, d };
-  rockCache.set(cave, g);
+  sized.push(g);
+  rockCache.set(cave, sized);
   return g;
 }
 
@@ -506,9 +510,11 @@ export class Terrain {
     const tx = t % this.cols, ty = (t / this.cols) | 0;
     for (let r = 1; r < Math.max(this.cols, this.rows); r++) {
       let best = -1, bd = Infinity;
+      // Walk only the ring's perimeter (#311), in the same row-major order the
+      // full-square scan used, so ties still go to the same tile.
       for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const edge = dy === -r || dy === r;
+        for (let dx = -r; dx <= r; dx += edge ? 1 : 2 * r) {
           const x = tx + dx, y = ty + dy;
           if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) continue;
           const k = y * this.cols + x;

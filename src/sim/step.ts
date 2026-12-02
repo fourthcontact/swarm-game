@@ -6,7 +6,7 @@ import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateNests } from './nests';
 import { updateEvents } from './events';
-import { pushFx, removeUnit, type World } from './world';
+import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './world';
 import { queryRadius } from './spatial';
 
 export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus, type KeySide } from './modes/keys';
@@ -56,13 +56,31 @@ export function step(w: World, commands: readonly Command[]): void {
     fa.energy = Math.min(ENERGY.max, fa.energy + rate * fa.mods.energyRate * DT);
   }
 
-  if (w.tick % TICK_HZ === 0) {
-    for (let f = 0; f < NEUTRAL; f++) {
-      if (w.factions[f].active) w.history[f].push(w.unitCount[f]);
-    }
-  }
+  if (w.tick % TICK_HZ === 0) sampleHistory(w);
   if (w.tick === ESCALATION.start) pushFx(w, 'escalation', 0, 0, -1);
   if (w.tick % VICTORY_EVERY === 0) checkVictory(w);
+}
+
+/**
+ * Each army's size for the end chart, every `historyEvery` seconds. When the
+ * history fills, every other sample goes, keeping those on multiples of the
+ * doubled interval: the next one is then exactly one new interval later (#317).
+ */
+export function sampleHistory(w: World): void {
+  const sec = w.tick / TICK_HZ;
+  const every = historyEvery(sec);
+  if (sec % every !== 0) return;
+  const thin = sec === HISTORY_MAX * every;
+  for (let f = 0; f < NEUTRAL; f++) {
+    if (!w.factions[f].active) continue;
+    const h = w.history[f];
+    h.push(w.unitCount[f]);
+    if (!thin) continue;
+    // sample i was taken at second sec - (h.length - 1 - i) * every
+    let k = 0;
+    for (let i = 0; i < h.length; i++) if (((sec / every - (h.length - 1 - i)) & 1) === 0) h[k++] = h[i];
+    h.length = k;
+  }
 }
 
 const blast: number[] = [];

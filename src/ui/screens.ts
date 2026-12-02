@@ -1023,8 +1023,12 @@ function drawChart(c: HTMLCanvasElement, w: World): void {
   if (!g) return;
   g.scale(dpr, dpr);
   const series = w.factions.filter((f) => f.active && f.id !== NEUTRAL).map((f) => ({ f: f.id, h: w.history[f.id] }));
-  const len = Math.max(2, ...series.map((s) => s.h.length));
-  const max = Math.max(10, ...series.flatMap((s) => s.h));
+  // Loops, not Math.max(...spread): a long history would overflow the call's arguments (#317).
+  let len = 2, max = 10;
+  for (const s of series) {
+    len = Math.max(len, s.h.length);
+    for (const v of s.h) max = Math.max(max, v);
+  }
   g.strokeStyle = 'rgba(120,140,200,0.15)';
   g.lineWidth = 1;
   for (let k = 1; k < 4; k++) {

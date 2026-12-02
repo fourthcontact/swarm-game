@@ -65,6 +65,12 @@ describe('turn histories after a long match (#316)', () => {
     const common = [...ha.keys()].filter((t) => hb.has(t));
     expect(common.length).toBeGreaterThan(3);
     for (const t of common) expect(ha.get(t)).toBe(hb.get(t));
+    // through the takeover (and any fork it caused), each record still replays to its world
+    for (const id of ['A', 'B']) {
+      const s = matches.get(id)!.session;
+      expect(s.logFrom).toBe(1);
+      expect(fullHash(replayLog(s.setup, s.log, s.ctrlLog, s.world.tick))).toBe(fullHash(s.world));
+    }
   });
 
   it('a rejoin long after the start gets a snapshot and plays on in step; its record starts after the snapshot', () => {
@@ -87,6 +93,30 @@ describe('turn histories after a long match (#316)', () => {
     for (const t of common) expect(ha.get(t)).toBe(hb.get(t));
     // its desync report can't be replayed from the start; the others' can
     expect(recordTurns(a2.logFrom, a2.world.tick, a2.log, a2.ctrlLog).first).toBe(a2.logFrom);
+  });
+
+  it('a rejoin on the end screen, after the turns since the end left the window, reads on from the window', () => {
+    const { matches, run, quit, rejoin } = play({ botSecs: 30, keepTurns: KEEP });
+    run(5000);
+    // the match ends on every page at the same tick: nothing steps after it
+    const end = matches.get('H')!.session.world.tick + 30;
+    for (const m of matches.values()) m.session.beforeStep = (t, w) => void (t >= end && (w.over = true));
+    run(30_000);
+    const seq = matches.get('H')!.seq!;
+    expect(seq.oldest).toBeGreaterThan(end + 1);
+    quit('A');
+    run(2000);
+    rejoin('A', 'A2');
+    run(5000);
+    const a2 = matches.get('A2')!.session;
+    expect(a2.syncing).toBe(false);
+    expect(a2.world.over).toBe(true);
+    expect(a2.world.tick).toBe(matches.get('B')!.session.world.tick);
+    // it holds the latest turns, with nothing missing behind them
+    expect(a2.heldTick).toBeGreaterThan(seq.closed - 10);
+    expect(a2.buffered).toBeLessThan(5);
+    const h = a2.closedTurns();
+    expect(h.first + h.turns.length - 1).toBe(a2.heldTick);
   });
 
   it('a desync report built from the record replays the whole match, past the window', () => {

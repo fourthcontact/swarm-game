@@ -9,7 +9,7 @@ import { NetSession, type NetSessionOptions, type SessionSave } from './netSessi
 import { MAX_TURNS_PER_MSG, type Ctrl, type Msg, type MsgKind } from './protocol';
 import { oddOnes, rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerOptions, type SequencerState } from './sequencer';
 import { netNote, short } from './netlog';
-import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap } from './snapwire';
+import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
 import { HOST_SELF, hostSequencer, type Transport } from './transport';
 
 /**
@@ -999,12 +999,14 @@ export class NetMatch {
     if (seat < 0) return void (this.remote && this.snapWait.add(peer));
     this.restate();
     const w = this.session.world;
-    const meta = { tick: w.tick, pausedBy: this.session.pausedSeat, seqBase: seq.seatSeq(seat) };
+    // after the end our world stays put while turns close (#233): the ones after it may be out of the window (#316)
+    const next = Math.max(w.tick + 1, seq.oldest);
+    const meta: SnapMeta = { tick: w.tick, pausedBy: this.session.pausedSeat, seqBase: seq.seatSeq(seat), ...(next > w.tick + 1 ? { next } : {}) };
     settle(
       packSnap(meta, serializeWorld(w), this.gzip),
       (packed) => {
         for (const c of chunkSnap(meta.tick, packed)) this.seqSend(peer, c);
-        seq.sendRange(peer, meta.tick + 1, seq.closed);
+        seq.sendRange(peer, next, seq.closed);
       },
       () => undefined,
     );

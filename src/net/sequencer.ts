@@ -280,6 +280,11 @@ export class Sequencer {
     return this.history[tick - this.base];
   }
 
+  /** The oldest closed turn still held (#316). */
+  get oldest(): number {
+    return this.base;
+  }
+
   /** The last closed tick. */
   get closed(): number {
     return this.next - 1;

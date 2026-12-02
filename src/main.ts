@@ -1377,7 +1377,7 @@ class App implements DevContext {
     this.input.enabled = true;
   }
 
-  /** Everything needed to see this desync again, as a file (#165). The host's has the whole match. */
+  /** Everything needed to see this desync again, as a file (#165). Anyone's has the whole match, unless they rejoined from a snapshot (#316). */
   private downloadDesync(tick: number): void {
     const mp = this.mp, m = this.match, g = this.game;
     if (!mp || !m || !g) return;

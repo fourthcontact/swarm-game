@@ -19,9 +19,11 @@ The turn arrays are trimmed in batches. A turn's close or step copies nothing; o
 
 ## Who needs what
 
-**A client missing a turn** (`ack.want`) asks within a second or two of the gap. The sequencer resends from its window. A client further behind than the window would rejoin from a snapshot anyway.
+**A client missing a turn** (`ack.want`) asks within a second or two of the gap. The sequencer resends from its window. Nothing recovers a client that falls behind the window mid-match: that would take five minutes of lost turns while later ones keep arriving. A hidden tab still takes turns into its buffer, and a dead link makes the seat rejoin from a snapshot.
 
 **A late joiner** (#164) gets a snapshot of the host's world and the turns after it. It needs no history. Its record starts after the snapshot (`logFrom = tick + 1`).
+
+After the end, turns still close (#233) but the host's world stays at the end tick, so the turns after it leave the window. The snapshot then says which turn comes next (`SnapMeta.next`). A finished world skips the turns between, which nothing would step. It misses their control entries (host and ranking changes after the end); the lobby tells a rejoiner who hosts.
 
 **A successor with the old host's state** (`handoff`, #166) gets `SequencerState` and builds its sequencer from its own window of turns. The state carries everything else: seat states, dedupe windows, pause allowances.
 
@@ -42,6 +44,6 @@ The record must hold only agreed turns, or replays and rebuilt states go wrong:
 
 ## Compatibility
 
-- **Wire:** unchanged. Turns, handoff state and claims carry what they did. `PROTOCOL_VERSION` stays.
+- **Wire:** a snapshot's meta may carry `next`, so `PROTOCOL_VERSION` is 16. Turns, handoff state and claims carry what they did.
 - **Saves:** saves from before #316 hold every turn and no `logFrom`. They load: their record starts at `history.first`, and the turns are trimmed to the window on restore. A new save loaded by an older build would rebuild seat states from its window only; old builds can't open saves made by newer ones in general, so this isn't handled.
 - **Desync bundles:** the format is unchanged.

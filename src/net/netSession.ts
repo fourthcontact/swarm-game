@@ -631,8 +631,10 @@ export class NetSession implements Session {
     }
     this.world_ = w;
     this.endRead = -1;
-    for (const t of [...this.turns.keys()]) if (t <= tick) this.turns.delete(t);
-    this.held_ = tick;
+    // a finished world (#316): the turns up to `next` are gone from the window, and nothing would step them
+    const skip = !o.restep && w.over && meta.next !== undefined && meta.next > tick + 1 ? meta.next - 1 : tick;
+    for (const t of [...this.turns.keys()]) if (t <= skip) this.turns.delete(t);
+    this.held_ = skip;
     while (this.turns.has(this.held_ + 1)) this.held_++;
     this.maxSeen = Math.max(this.maxSeen, this.held_);
     this.pausedBy = meta.pausedBy;
@@ -640,7 +642,9 @@ export class NetSession implements Session {
     this.own = this.localSeat >= 0 && seatHasBot(w, this.localSeat) ? 'bot' : 'human';
     if (!o.restep) {
       this.history = [];
-      this.historyFrom = tick + 1;
+      this.historyFrom = skip + 1;
+      // read up to `next` without stepping: the turns after it are read as after any end (#233)
+      if (skip > tick) this.endRead = skip;
     }
     this.syncing = false;
     this.started = false;
@@ -788,7 +792,11 @@ export class NetSession implements Session {
       this.turns.delete(t);
       this.keep(turn);
       this.endRead = t;
-      for (const c of turn.ctrl ?? []) if (c.k !== 'desync') this.applyCtrl(t, c);
+      // a halt isn't applied, but it is logged: ctrlLog is the record a rebuilt sequencer reads (#316)
+      for (const c of turn.ctrl ?? []) {
+        if (c.k !== 'desync') this.applyCtrl(t, c);
+        else this.ctrlLog.push({ tick: t, ctrl: c });
+      }
     }
   }
 

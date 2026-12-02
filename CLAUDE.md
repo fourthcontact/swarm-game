@@ -7,7 +7,7 @@ SWARM is a browser dot-swarm RTS: TypeScript, Vite, WebGL2, with a deterministic
 - **Architecture:** module map
 
 ## Commands
-- `npm run check`: typecheck, then all tests. CI runs this, and it must pass before a change counts as done.
+- `npm run check`: typecheck, then all tests: the same checks CI runs as parallel jobs. It must pass before a change counts as done.
 - `npx vitest run tests/<file>.test.ts`: run one suite while iterating.
 - `npx vite-node scripts/probes/<probe>.ts …`: headless bot matches for balance questions. Each script's header comment lists its arguments. Other tools sit in `scripts/balance/` (campaign), `maps/`, `replay/` and `net/` (README > Tools).
 - The dev server is the `swarm-dev` entry in `.claude/launch.json`, at port 5173.

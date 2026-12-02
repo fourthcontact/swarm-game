@@ -89,7 +89,8 @@ jobs:
       # Golden outputs (#318): a refactor must leave outcomes unchanged, so
       # Node's hashes must match the committed ones, not only Bun's. A change
       # meant to alter outcomes regenerates them (README > Tools). npm test
-      # checks the run maps and a sample of the maps; this checks every map.
+      # checks the run maps (and locally a sample of the maps, skipped on CI);
+      # this checks every map.
       # Each run is single-threaded, so all of them go at once, with the map
       # dump in two parts per runtime (scripts/mapdump.ts).
       - name: Same hashes and maps under Node, Bun and the goldens

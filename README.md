@@ -25,7 +25,7 @@ npm ci             # exact versions from package-lock.json
 | `npx vitest` | Tests in watch mode |
 | `npx vitest run tests/chokes.test.ts` | One test file |
 | `npm run typecheck` | `tsc --noEmit` for `src` and `tests`, then `tsc -p scripts` for `scripts/`. Scripts get no `@types/node`: the Node APIs they use are declared in `scripts/node.d.ts` |
-| `npm run check` | Typecheck, then tests: what CI runs before building |
+| `npm run check` | Typecheck, then tests: the same checks CI runs, in one go |
 | `npm run build` | Typecheck and build the static site into `dist/` (host anywhere) |
 | `npm run preview` | Serve the built `dist/` at http://localhost:4173 |
 

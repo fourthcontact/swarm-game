@@ -170,7 +170,8 @@ export class GameView {
   /** factions on your team, in a team match (#74); null in free-for-all */
   private allies: Uint8Array | null | undefined;
   // Per-frame scratch, reused so a frame allocates nothing for these (#313).
-  private readonly scene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1 };
+  private readonly scene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
+  private readonly pendingOpts: Parameters<typeof drawPending>[3] = { alpha: 0, color: WHITE, time: 0, now: 0, zoom: 1 };
   private readonly stepBase: StepCtx = { w: null!, human: -1, log: [] };
   private readonly edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
   private readonly keyBuf: number[] = [];
@@ -283,7 +284,6 @@ export class GameView {
       entered = 0;
       enter();
     }
-    const ctx = m.ctx(base);
     if (m.complete && m === this.briefing) return this.endGuide();
     if (m.complete) {
       this.session.held = false;
@@ -305,6 +305,8 @@ export class GameView {
     this.session.held = time < this.readUntil || !!m.current?.next;
     this.readLeft = this.session.held ? (this.readUntil - time) / READ_PAUSE : 0;
     this.waitHint = m.waitText(base);
+    // After waitText: ctx() refills one shared object, so take it last (#313).
+    const ctx = m.ctx(base);
     if (this.focusStep !== m.step) {
       this.focusStep = m.step;
       const f = m.current?.focus?.(ctx);
@@ -495,7 +497,13 @@ export class GameView {
     drawWorld(this.s.renderer, this.world, o);
     if (this.pending.size) {
       const { renderer, camera } = this.s;
-      drawPending(renderer, this.world, this.pending.values(), { alpha: this.session.alpha, color: FACTION_RGB[this.human], time, now: this.now, zoom: camera.zoom / renderer.dpr });
+      const po = this.pendingOpts;
+      po.alpha = this.session.alpha;
+      po.color = FACTION_RGB[this.human];
+      po.time = time;
+      po.now = this.now;
+      po.zoom = camera.zoom / renderer.dpr;
+      drawPending(renderer, this.world, this.pending.values(), po);
     }
     this.drawAim(time);
     this.drawBlinkFlash(time);

@@ -5,7 +5,7 @@ import { esc } from './common/dom';
 import { setHtml, setStyle, setText, setTitle } from './common/patch';
 import { formatSecs, formatTime } from './common/format';
 import { isMobile, LAYOUT_EVENT } from './common/mobile';
-import { MISSIONS } from '../game/tutorial';
+import { MISSIONS, type StepCtx } from '../game/tutorial';
 import { ALLY_MARK, sideOf, teamLayout, teamName, teamsLine, teamsList, verb, type TeamGroup, type TeamLayout } from './teams';
 import { heartSlot, standingNests } from '../sim/modes/heart';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../sim/modes/siege';
@@ -90,6 +90,8 @@ export class Hud {
   /** chips in the order shown (by team in a team match, #74), and what that order was built from */
   private chipEls: HTMLElement[] = [];
   private chipKey = '';
+  /** the coach's step context, refilled each update rather than built anew (#313) */
+  private readonly coachCtx: StepCtx = { w: null!, human: -1, log: [] };
   /** the start banner and the strip's popover (#74), and the match they were made for */
   private teamBanner: HTMLDivElement;
   /** "you are here" on your home nest at the start (#235) */
@@ -530,7 +532,10 @@ export class Hud {
   private updateCoach(g: GameView, mobile: boolean): void {
     const m = g.coached;
     // The live status line changes on its own; everything else only when the step does.
-    const ctx = { w: g.world, human: g.human, log: g.session.log };
+    const ctx = this.coachCtx;
+    ctx.w = g.world;
+    ctx.human = g.human;
+    ctx.log = g.session.log;
     const status = m?.current?.status?.(m.ctx(ctx)) ?? '';
     // Your part done, the step waits on the world (#115): say so instead of asking again.
     const wait = m ? g.waitHint : null;

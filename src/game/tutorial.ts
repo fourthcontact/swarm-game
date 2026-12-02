@@ -821,6 +821,8 @@ export const MISSIONS: Mission[] = ([
   },
 ] satisfies Mission[]).map(withPace);
 
+const NO_COMMANDS: readonly Command[] = [];
+
 /** Advances through one mission's steps as the match plays. */
 export class MissionRun {
   step = 0;
@@ -839,11 +841,13 @@ export class MissionRun {
   ) {}
 
   /** Commands the current step wants issued when it begins (once). */
-  take(c: StepCtx): Command[] {
+  take(c: StepCtx): readonly Command[] {
     if (this.entered !== this.step && !this.complete) {
       this.entered = this.step;
       this.queue.push(...(this.mission.steps[this.step].enter?.(c) ?? []));
     }
+    // Most frames have nothing queued: hand back one shared empty list (#313).
+    if (!this.queue.length) return NO_COMMANDS;
     const out = this.queue;
     this.queue = [];
     return out;

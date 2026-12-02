@@ -169,7 +169,7 @@ class App implements DevContext {
   private time = 0;
   private frame = 0;
   /** the menu demo's draw options, reused each frame (#313) */
-  private readonly demoScene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1 };
+  private readonly demoScene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
 
   constructor() {
     this.renderer = new Renderer(this.canvas);

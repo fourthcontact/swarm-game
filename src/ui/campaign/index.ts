@@ -1330,7 +1330,11 @@ export function runMap(
   let advanceSounded = !intro || intro.from === run.bloom.time;
   const frame = () => {
     if (!m.isConnected) {
-      if (performance.now() - t0 > 3000) return sheet.dispose(); // never attached, or gone
+      if (performance.now() - t0 > 3000) {
+        // never attached, or gone: a tour still running lets go of its keys now, not on the next keypress (#317)
+        active?.drop();
+        return sheet.dispose();
+      }
       requestAnimationFrame(frame);
       return;
     }

@@ -1019,6 +1019,7 @@ class App implements DevContext {
     const old = r.lobby;
     old.close();
     r.host = false;
+    r.view.destroy();
     r.view = this.roomView(mp, r);
     const lobby = this.wireGuestLobby(new mp.GuestLobby(r.router.view(mp.LOBBY_KINDS), { build: BUILD, char: this.ownChar(old.state), mobile: isMobile(), cell: onCellData(), token: r.token, told: loadTold(r.id), clock: () => performance.now() }));
     lobby.follow(leader);
@@ -1160,6 +1161,7 @@ class App implements DevContext {
    */
   private takeOverRoom(r: Room, mp: Mp, o: { char: number; seed: string; takeOver: NonNullable<HostLobbyOptions['takeOver']> }): HostLobby {
     r.host = true;
+    r.view.destroy();
     r.view = this.roomView(mp, r);
     const lobby = new mp.HostLobby(r.router!.view(mp.LOBBY_KINDS), {
       build: BUILD,
@@ -1299,6 +1301,10 @@ class App implements DevContext {
     this.mp?.netNote(`== left room ${r.id}${r.lobby && 'debug' in r.lobby ? `: ${r.lobby.debug()}` : ''}`);
     this.room = null;
     if (r.linkPoll) clearInterval(r.linkPoll);
+    // the room's timers end with it, whatever the caller does next (#317)
+    if (this.resumeKeep) clearInterval(this.resumeKeep);
+    this.resumeKeep = null;
+    r.view.destroy();
     this.match?.close();
     this.match = null;
     this.syncAwake();
@@ -2055,6 +2061,7 @@ try {
   app.start();
 } catch (err) {
   const ui = document.getElementById('ui')!;
-  ui.innerHTML = `<div class="screen modal"><div class="card"><h2>Can't start SWARM</h2><p>${(err as Error).message}</p><p>This game needs a browser with WebGL2.</p></div></div>`;
+  // escaped (#317): an error's message can carry markup
+  ui.innerHTML = `<div class="screen modal"><div class="card"><h2>Can't start SWARM</h2><p>${esc(String((err as Error)?.message ?? err))}</p><p>This game needs a browser with WebGL2.</p></div></div>`;
   console.error(err);
 }

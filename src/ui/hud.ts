@@ -25,6 +25,7 @@ const WAVE_ICON: Record<WaveKind, string> = {
 };
 import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../sim/index';
 import { readKey, writeKey } from '../common/storage';
+import { timers } from './common/timers';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
 const setDisabled = (b: HTMLButtonElement, v: boolean): void => {
@@ -418,9 +419,11 @@ export class Hud {
     t.textContent = msg;
     this.toasts.prepend(t);
     while (this.toasts.children.length > 4) this.toasts.lastElementChild!.remove();
-    setTimeout(() => t.classList.add('out'), 2600);
-    setTimeout(() => t.remove(), 3200);
+    this.toastTimers.later(() => t.classList.add('out'), 2600);
+    this.toastTimers.later(() => t.remove(), 3200);
   }
+  /** cancelled by destroy (#317) */
+  private toastTimers = timers();
 
   /**
    * How much of the screen the top panel and bottom bar (or the side rails)
@@ -1157,6 +1160,7 @@ export class Hud {
   }
 
   destroy(): void {
+    this.toastTimers.clear();
     window.removeEventListener(LAYOUT_EVENT, this.onLayout);
     this.el.remove();
   }

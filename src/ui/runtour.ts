@@ -26,6 +26,8 @@ export interface TourControl {
 
 export interface Tour {
   stop: () => void;
+  /** the map is gone mid-tour: unhook quietly, without `end` marking the tour seen (#317) */
+  drop: () => void;
 }
 
 
@@ -81,6 +83,12 @@ export function mountTour(host: HTMLElement, steps: TourStep[], run: RunState, c
     ctl.pulse(null);
     ctl.end();
   };
+  const drop = () => {
+    if (done) return;
+    done = true;
+    document.removeEventListener('keydown', key);
+    card.remove();
+  };
   const go = (d: number) => {
     const k = i + d;
     if (k < 0) return;
@@ -91,7 +99,7 @@ export function mountTour(host: HTMLElement, steps: TourStep[], run: RunState, c
   };
   const key = (e: KeyboardEvent) => {
     // Left the map mid-tour (back to the runs, say): drop out quietly, without marking the tour seen.
-    if (!card.isConnected) return document.removeEventListener('keydown', key);
+    if (!card.isConnected) return drop();
     // A focused control keeps its own keys: Enter on Skip skips, and typing in a field is typing.
     const t = e.target as Element | null;
     if (t?.closest?.('input, select, textarea, [contenteditable]')) return;
@@ -109,7 +117,7 @@ export function mountTour(host: HTMLElement, steps: TourStep[], run: RunState, c
   host.append(card);
   if (steps.length) show();
   else stop();
-  return { stop };
+  return { stop, drop };
 }
 
 /**

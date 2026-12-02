@@ -16,6 +16,7 @@ import { difficultyOptions, mapFields, relayField, type MapChoice } from './scre
 
 import { el, esc } from './common/dom';
 import { PERSONALITY_LABEL } from './common/labels';
+import { timers } from './common/timers';
 
 const TEAM = 'ABCDEF';
 
@@ -177,6 +178,8 @@ export interface LobbyView {
   notice: (text: string, color?: string) => void;
   /** how our links to the others are doing, by peer (#184) */
   links: (info: ReadonlyMap<string, LinkInfo>) => void;
+  /** the screen is dropped: stop its countdown and toast timers (#317) */
+  destroy: () => void;
 }
 
 type Tab = 'room' | 'players' | 'match';
@@ -474,6 +477,9 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     });
   };
 
+  /** toast timers, cleared by destroy (#317) */
+  const toastTimers = timers();
+
   // ---- the countdown: 3, 2, 1 from when this screen saw Start, by our own clock
   let counting: ReturnType<typeof setInterval> | null = null;
   const stopCount = () => {
@@ -645,8 +651,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       t.textContent = text;
       toasts.prepend(t);
       while (toasts.children.length > 4) toasts.lastElementChild!.remove();
-      setTimeout(() => t.classList.add('out'), 2600);
-      setTimeout(() => t.remove(), 3200);
+      toastTimers.later(() => t.classList.add('out'), 2600);
+      toastTimers.later(() => t.remove(), 3200);
       // a phone on another tab: the roster tab's count says so
       if (m.dataset.tab !== 'players') m.querySelector('.lobby-tabs .count')?.classList.add('bump');
     },
@@ -655,6 +661,10 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       seats.querySelectorAll<HTMLElement>('[data-net]').forEach((n) => {
         if (n.dataset.net !== me) n.innerHTML = netHtml(n.dataset.net!);
       });
+    },
+    destroy: () => {
+      stopCount();
+      toastTimers.clear();
     },
   };
 }

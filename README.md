@@ -192,6 +192,7 @@ For sim timing without vite-node overhead:
 npx esbuild scripts/probes/bench.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/bench.mjs
 TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ```
+`node $TMPDIR/bench.mjs --bots [minutes]` times bot thinking per match minute, for four Hard bots and for an idle player against three Beginners (#315).
 
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:

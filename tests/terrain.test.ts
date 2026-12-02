@@ -204,6 +204,7 @@ describe('terrain lookups (#311)', () => {
     expect([b.cols, b.rows]).not.toEqual([a.cols, a.rows]);
     expect(b.d.length).toBe(b.cols * b.rows);
     expect(rockGrid(cave, 800, 600)).toBe(b); // a hit at the same size still shares
+    expect(rockGrid(cave, 400, 300)).toBe(a); // and the first size isn't evicted
   });
 
   it('nearestFree matches a full-square scan, ties included', () => {

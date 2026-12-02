@@ -152,9 +152,11 @@ const owned = (c: StepCtx) => c.w.nests.filter((n) => n.owner === c.human).lengt
 const unowned = (ids: number[]) => (c: StepCtx) => ids.filter((id) => c.w.nests[id]?.owner !== c.human);
 const won = (c: StepCtx) => c.w.over && c.w.winnerTeam === c.w.teamOf[c.human];
 
-/** Orders given since the current step began. */
-const sinceStep = (c: StepCtx) => c.log.slice(c.since ?? 0);
-const orderedSince = (c: StepCtx, t: TimedCommand['cmd']['t']) => sinceStep(c).some((l) => l.cmd.t === t);
+/** Has an order of this type been given since the current step began? Scans in place: no copy of the log per frame (#313). */
+const orderedSince = (c: StepCtx, t: TimedCommand['cmd']['t']) => {
+  for (let k = c.since ?? 0; k < c.log.length; k++) if (c.log[k].cmd.t === t) return true;
+  return false;
+};
 /** A spot dots can be headed for, and how close their order point must be to count. */
 type Spot = { x: number; y: number; r: number };
 const nestSpot = (c: StepCtx, id: number): Spot => ({ x: c.w.nests[id].x, y: c.w.nests[id].y, r: c.w.nests[id].r * 1.6 });
@@ -169,12 +171,14 @@ function headingTo(c: StepCtx, spots: Spot[]): boolean[] {
   const { w } = c;
   for (let i = 0; i < w.n && left; i++) {
     if (w.owner[i] !== c.human || !inArmy(w, i)) continue;
-    spots.forEach((p, k) => {
+    // A plain loop: no closure per unit (#313).
+    for (let k = 0; k < spots.length; k++) {
+      const p = spots[k];
       if (!hit[k] && (w.ox[i] - p.x) ** 2 + (w.oy[i] - p.y) ** 2 <= p.r * p.r) {
         hit[k] = true;
         left--;
       }
-    });
+    }
   }
   return hit;
 }
@@ -827,6 +831,8 @@ export class MissionRun {
   /** step-entry commands waiting to be issued */
   private queue: Command[] = [];
   private entered = -1;
+  /** the step context, refilled on each ctx() call rather than spread anew (#313) */
+  private readonly cx: StepCtx = { w: null!, human: -1, log: [], since: 0 };
   constructor(
     readonly mission: Mission,
     readonly index: number,
@@ -851,9 +857,17 @@ export class MissionRun {
     return this.mission.steps[this.step] ?? null;
   }
 
-  /** The context for the current step: orders since it began. */
+  /**
+   * The context for the current step: orders since it began. One shared
+   * object, refilled each call: read it, don't keep it.
+   */
   ctx(c: StepCtx): StepCtx {
-    return { ...c, since: this.since };
+    const x = this.cx;
+    x.w = c.w;
+    x.human = c.human;
+    x.log = c.log;
+    x.since = this.since;
+    return x;
   }
 
   /** Next, on a tour step. */

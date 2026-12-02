@@ -14,7 +14,7 @@ import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
-import { drawWorld } from './render/scene';
+import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot';
 import { TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
@@ -168,6 +168,8 @@ class App implements DevContext {
   private last = 0;
   private time = 0;
   private frame = 0;
+  /** the menu demo's draw options, reused each frame (#313) */
+  private readonly demoScene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
 
   constructor() {
     this.renderer = new Renderer(this.canvas);
@@ -2012,23 +2014,20 @@ class App implements DevContext {
         this.particles.burst(w.deaths[k], w.deaths[k + 1], FACTION_RGB[w.deaths[k + 2]], 3, 45, 2, 0.45);
         this.sfx.death(w.deaths[k], w.deaths[k + 1], w.deaths[k + 2]);
       }
-      w.deaths = [];
+      w.deaths.length = 0;
       this.sfx.update(dt, w, -1, 'menu');
-      w.fx = [];
+      w.fx.length = 0;
       if (w.over || w.tick > 30 * 60 * 6) this.startDemo();
       // slow cinematic drift
       this.camera.zoom = this.camera.fitZoom * 1.12;
       this.camera.cx = w.width / 2 + Math.sin(this.time * 0.05) * w.width * 0.05;
       this.camera.cy = w.height / 2 + Math.cos(this.time * 0.04) * w.height * 0.04;
-      drawWorld(r, w, {
-        alpha: d.alpha,
-        time: this.time,
-        frame: this.frame,
-        selected: null,
-        selectedNests: new Set(),
-        hoverNest: -1,
-        human: -1,
-      });
+      // One opts object for every demo frame (#313).
+      const o = this.demoScene;
+      o.alpha = d.alpha;
+      o.time = this.time;
+      o.frame = this.frame;
+      drawWorld(r, w, o);
     }
 
     // Under a covering modal the canvas keeps its last frame: nothing new to show.

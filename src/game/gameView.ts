@@ -5,7 +5,7 @@ import { Selection } from '../input/selection';
 import type { Camera } from '../render/camera';
 import type { Particles, Rings } from '../render/particles';
 import type { Renderer } from '../render/renderer';
-import { BOON_RGB, DROP_RGB as DROP_MARK, FERAL, KEY_RGB, drawWorld } from '../render/scene';
+import { BOON_RGB, DROP_RGB as DROP_MARK, FERAL, KEY_RGB, drawWorld, type SceneOpts } from '../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB, bloomNestMask, growthTarget, type BloomView } from '../render/bloom';
 import { isAlly, possessive, teamName, verb } from '../ui/teams';
 import type { AudioEngine } from '../audio/engine';
@@ -19,7 +19,7 @@ import { LocalSession, type OrderFail, type Session } from './session';
 import { drawPending, PendingOrders } from './pending';
 import { Beacon } from './beacon';
 import type { Command } from '../sim/commands';
-import type { Hint, Lock, MissionRun } from './tutorial';
+import type { Hint, Lock, MissionRun, StepCtx } from './tutorial';
 
 export interface Services {
   renderer: Renderer;
@@ -169,6 +169,14 @@ export class GameView {
   private shedAt = 0;
   /** factions on your team, in a team match (#74); null in free-for-all */
   private allies: Uint8Array | null | undefined;
+  // Per-frame scratch, reused so a frame allocates nothing for these (#313).
+  private readonly scene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
+  private readonly pendingOpts: Parameters<typeof drawPending>[3] = { alpha: 0, color: WHITE, time: 0, now: 0, zoom: 1 };
+  private readonly stepBase: StepCtx = { w: null!, human: -1, log: [] };
+  private readonly edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
+  private readonly keyBuf: number[] = [];
+  private keyCx = 0;
+  private keyCy = 0;
   /** the tick of the last Bloom surge wave toasted (-1: none yet) */
   private surgeWave = -1;
   /** a campaign warlord in this battle (#66, #100): its units' look, its citadel's marker */
@@ -257,7 +265,10 @@ export class GameView {
   /** Advance the tutorial steps, pulse the nests the current step is about, end on success. */
   private updateMission(time: number): void {
     const m = this.coached!;
-    const base = { w: this.world, human: this.human, log: this.session.log };
+    const base = this.stepBase;
+    base.w = this.world;
+    base.human = this.human;
+    base.log = this.session.log;
     let entered = 0;
     const enter = () => {
       for (const c of m.take(m.ctx(base))) {
@@ -273,7 +284,6 @@ export class GameView {
       entered = 0;
       enter();
     }
-    const ctx = m.ctx(base);
     if (m.complete && m === this.briefing) return this.endGuide();
     if (m.complete) {
       this.session.held = false;
@@ -295,6 +305,8 @@ export class GameView {
     this.session.held = time < this.readUntil || !!m.current?.next;
     this.readLeft = this.session.held ? (this.readUntil - time) / READ_PAUSE : 0;
     this.waitHint = m.waitText(base);
+    // After waitText: ctx() refills one shared object, so take it last (#313).
+    const ctx = m.ctx(base);
     if (this.focusStep !== m.step) {
       this.focusStep = m.step;
       const f = m.current?.focus?.(ctx);
@@ -471,21 +483,27 @@ export class GameView {
     this.frame++;
     this.now = time;
     this.hitSparks();
-    drawWorld(this.s.renderer, this.world, {
-      alpha: this.session.alpha,
-      time,
-      frame: this.frame,
-      selected: this.selection.units.size ? this.selection.mask(this.world, this.mask) : null,
-      selectedNests: this.selection.nests,
-      hoverNest: this.hoverNest,
-      human: this.human,
-      warlord: this.warlord,
-      bloom: this.bloom,
-      allies: this.allyMask(),
-    });
+    const o = this.scene;
+    o.alpha = this.session.alpha;
+    o.time = time;
+    o.frame = this.frame;
+    o.selected = this.selection.units.size ? this.selection.mask(this.world, this.mask) : null;
+    o.selectedNests = this.selection.nests;
+    o.hoverNest = this.hoverNest;
+    o.human = this.human;
+    o.warlord = this.warlord;
+    o.bloom = this.bloom;
+    o.allies = this.allyMask();
+    drawWorld(this.s.renderer, this.world, o);
     if (this.pending.size) {
       const { renderer, camera } = this.s;
-      drawPending(renderer, this.world, this.pending.values(), { alpha: this.session.alpha, color: FACTION_RGB[this.human], time, now: this.now, zoom: camera.zoom / renderer.dpr });
+      const po = this.pendingOpts;
+      po.alpha = this.session.alpha;
+      po.color = FACTION_RGB[this.human];
+      po.time = time;
+      po.now = this.now;
+      po.zoom = camera.zoom / renderer.dpr;
+      drawPending(renderer, this.world, this.pending.values(), po);
     }
     this.drawAim(time);
     this.drawBlinkFlash(time);
@@ -575,24 +593,25 @@ export class GameView {
   private drawEdgeMarkers(time: number): void {
     const ev = this.world.events;
     const w = this.world;
-    // [x, y, color, shape]: a triangle (3), or a key nest's diamond (4) so it can't pass for a drop
-    const marks: [number, number, readonly number[], number?][] = [];
+    const pulse = 0.6 + 0.4 * Math.sin(time * 5);
     // A stronghold's citadel (#100), while it's still the goal.
     if (w.citadel >= 0 && w.nests[w.citadel].owner !== this.human) {
       const c = w.nests[w.citadel];
-      marks.push([c.x, c.y, FACTION_RGB[this.warlord?.faction ?? c.owner] ?? WHITE]);
+      this.edgeMark(c.x, c.y, FACTION_RGB[this.warlord?.faction ?? c.owner] ?? WHITE, 3, pulse);
     }
     // A key nest a rival scores on points in its color (#254): an off-screen hold is never invisible.
-    for (const k of this.keyArrows()) marks.push([w.nests[k].x, w.nests[k].y, keyScoring(w, k) ? (FACTION_RGB[w.nests[k].owner] ?? KEY_RGB) : KEY_RGB, 4]);
+    // Its diamond (4), not a triangle, so it can't pass for a drop.
+    for (const k of this.keyArrows()) this.edgeMark(w.nests[k].x, w.nests[k].y, keyScoring(w, k) ? (FACTION_RGB[w.nests[k].owner] ?? KEY_RGB) : KEY_RGB, 4, pulse);
     // Your home, at the start (#235).
     const you = this.youAt;
-    if (you) marks.push([you.x, you.y, FACTION_RGB[this.human] ?? WHITE]);
-    for (const d of ev?.drops ?? []) marks.push([d.x, d.y, DROP_MARK]);
-    for (const c of ev?.colossi ?? []) {
+    if (you) this.edgeMark(you.x, you.y, FACTION_RGB[this.human] ?? WHITE, 3, pulse);
+    if (!ev) return;
+    for (const d of ev.drops) this.edgeMark(d.x, d.y, DROP_MARK, 3, pulse);
+    for (const c of ev.colossi) {
       const s = w.uidToSlot.get(c.uid);
-      if (s !== undefined) marks.push([w.x[s], w.y[s], FERAL]);
+      if (s !== undefined) this.edgeMark(w.x[s], w.y[s], FERAL, 3, pulse);
     }
-    for (const sw of ev?.swarms ?? []) {
+    for (const sw of ev.swarms) {
       let x = 0, y = 0, n = 0;
       for (const u of sw.uids) {
         const s = w.uidToSlot.get(u);
@@ -601,42 +620,54 @@ export class GameView {
         y += w.y[s];
         n++;
       }
-      if (n >= 6) marks.push([x / n, y / n, FERAL]);
+      if (n >= 6) this.edgeMark(x / n, y / n, FERAL, 3, pulse);
     }
+  }
+
+  /** One edge arrow, drawn straight away rather than collected (#313): a triangle (3) or a diamond (4). */
+  private edgeMark(x: number, y: number, c: readonly number[], shape: number, pulse: number): void {
+    const e = this.edgeOf(x, y);
+    if (!e) return;
     const { camera, renderer } = this.s;
-    const pulse = 0.6 + 0.4 * Math.sin(time * 5);
-    for (const [x, y, c, shape = 3] of marks) {
-      const e = this.edgeOf(x, y);
-      if (!e) continue;
-      const [wx, wy] = camera.toWorld(e.x, e.y);
-      // Both shapes point "up" at rotation 0; turn them toward the target.
-      renderer.shape(true, wx, wy, ((shape === 4 ? 14 : 11) * renderer.dpr) / camera.zoom, shape, 0, -e.rot, 0.6, c, Math.round(230 * pulse));
-    }
+    const [wx, wy] = camera.toWorld(e.x, e.y);
+    // Both shapes point "up" at rotation 0; turn them toward the target.
+    renderer.shape(true, wx, wy, ((shape === 4 ? 14 : 11) * renderer.dpr) / camera.zoom, shape, 0, -e.rot, 0.6, c, Math.round(230 * pulse));
   }
 
   /**
    * Key nests to point at off screen (#232): once the seal opens, the
    * KEY_ARROWS off-screen ones your side doesn't hold: those a rival scores on
-   * first (#254), then the nearest the view's center.
+   * first (#254), then the nearest the view's center. A reused buffer (#313).
    */
-  private keyArrows(): number[] {
+  private keyArrows(): readonly number[] {
     const w = this.world;
-    if (!w.keys.length || w.keySealUntil > w.tick) return [];
+    const out = this.keyBuf;
+    out.length = 0;
+    if (!w.keys.length || w.keySealUntil > w.tick) return out;
     const myTeam = this.human >= 0 ? w.teamOf[this.human] : -1;
     const { camera } = this.s;
-    const [cx, cy] = camera.toWorld(camera.viewW / 2, camera.viewH / 2);
-    const d2 = (k: number) => (w.nests[k].x - cx) ** 2 + (w.nests[k].y - cy) ** 2;
-    return w.keys
-      .filter((k) => (keyTeam(w, k) < 0 || keyTeam(w, k) !== myTeam) && this.edgeOf(w.nests[k].x, w.nests[k].y))
-      .sort((a, b) => Number(keyScoring(w, b)) - Number(keyScoring(w, a)) || d2(a) - d2(b) || a - b)
-      .slice(0, KEY_ARROWS);
+    [this.keyCx, this.keyCy] = camera.toWorld(camera.viewW / 2, camera.viewH / 2);
+    for (const k of w.keys) {
+      const t = keyTeam(w, k);
+      if ((t < 0 || t !== myTeam) && this.edgeOf(w.nests[k].x, w.nests[k].y)) out.push(k);
+    }
+    out.sort(this.keyOrder);
+    if (out.length > KEY_ARROWS) out.length = KEY_ARROWS;
+    return out;
   }
+
+  private readonly keyOrder = (a: number, b: number): number => {
+    const w = this.world, na = w.nests[a], nb = w.nests[b], cx = this.keyCx, cy = this.keyCy;
+    const d2 = (na.x - cx) ** 2 + (na.y - cy) ** 2 - ((nb.x - cx) ** 2 + (nb.y - cy) ** 2);
+    return Number(keyScoring(w, b)) - Number(keyScoring(w, a)) || d2 || a - b;
+  };
 
   /**
    * Where an edge arrow for a world point sits (device px), and the direction
    * it points from the view's center; null while the point is on screen.
+   * The result is one shared object, overwritten by the next call (#313).
    */
-  private edgeOf(x: number, y: number): { x: number; y: number; dx: number; dy: number; rot: number } | null {
+  private edgeOf(x: number, y: number): { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; readonly rot: number } | null {
     const camera = this.s.camera;
     const pad = 28;
     const [sx, sy] = camera.toScreen(x, y);
@@ -644,7 +675,13 @@ export class GameView {
     const cx = camera.viewW / 2, cy = camera.viewH / 2;
     const dx = sx - cx, dy = sy - cy;
     const k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6));
-    return { x: cx + dx * k, y: cy + dy * k, dx, dy, rot: Math.atan2(dx, -dy) };
+    const e = this.edge;
+    e.x = cx + dx * k;
+    e.y = cy + dy * k;
+    e.dx = dx;
+    e.dy = dy;
+    e.rot = Math.atan2(dx, -dy);
+    return e;
   }
 
   /** How far Blink carries your dots: the same reach the sim clamps to (commands.ts). */
@@ -751,7 +788,7 @@ export class GameView {
       else particles.burst(d[k], d[k + 1], FACTION_RGB[d[k + 2]], 4, 55, 2, 0.5);
       sfx.death(d[k], d[k + 1], d[k + 2]);
     }
-    w.deaths = [];
+    w.deaths.length = 0;
     // A stronghold's walls breached: the first time you contest the citadel.
     if (!this.breached && w.citadel >= 0 && w.nests[w.citadel].contested && w.nests[w.citadel].owner !== this.human) {
       this.breached = true;
@@ -1014,7 +1051,7 @@ export class GameView {
           break;
       }
     }
-    w.fx = [];
+    w.fx.length = 0;
   }
 
   // ---- player actions (from input and HUD) -------------------------------

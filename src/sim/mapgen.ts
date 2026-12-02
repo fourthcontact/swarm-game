@@ -3,7 +3,7 @@ import { KEYS, NEST_RADIUS, NestType, TERRAIN } from './constants';
 import { PI, TAU, datan2, dcos, dsin, fbm, ridged } from './mathx';
 import { Rng } from './rng';
 import { UnionFind, floodMask, pushSectorCopies, weightedIndex } from './util';
-import { T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
+import { BlockMask, T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
 
 export type MapSize = 'small' | 'medium' | 'large';
 
@@ -1046,13 +1046,15 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   const inOpen = (x: number, y: number, gap: number) => !caveT || caveT.rockDist(x, y) > gap;
   // ---- walls ----------------------------------------------------------
   // Each candidate feature is added to all sectors at once, then kept only if
-  // every nest is still reachable from every other.
+  // every nest is still reachable from every other. The walls kept so far
+  // are rastered once, not per candidate (#314).
+  const blocked = new BlockMask(new Terrain({ walls: spec.walls, fields: [], crystals: [], cave: spec.cave }, w, h));
   const tryWalls = (parts: PolarCapsule[], gap: number, pad = 30): boolean => {
     const caps = parts.flatMap(rotate);
     if (!caps.every((c) => inMap(c, pad) && clearOfNests(c, gap) && clearOfCrystals(c, 16))) return false;
-    const next = [...spec.walls, ...caps];
-    if (!new Terrain({ walls: next, fields: [], crystals: [], cave: spec.cave }, w, h).connected(points)) return false;
-    spec.walls = next;
+    if (!blocked.connected(points, caps)) return false;
+    spec.walls = [...spec.walls, ...caps];
+    blocked.add(caps);
     return true;
   };
   const arc = (r: number, a0: number, a1: number, rad: number, segs: number): PolarCapsule[] => {
@@ -1079,8 +1081,10 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
     // One disc at the center (shared, so it's placed once), plus lobes so it isn't perfectly round.
     const c: Capsule = { x1: w / 2, y1: h / 2, x2: w / 2, y2: h / 2, r: rad };
     if (kind === 'wall') {
-      const next = [...spec.walls, c];
-      if (clearOfNests(c, 30) && new Terrain({ walls: next, fields: [], crystals: [], cave: spec.cave }, w, h).connected(points)) spec.walls = next;
+      if (clearOfNests(c, 30) && blocked.connected(points, [c])) {
+        spec.walls = [...spec.walls, c];
+        blocked.add([c]);
+      }
     } else if (clearOfNests(c, 30)) spec.fields.push({ ...c, kind });
     formPiece([{ r1: V * 0.6, a1: rng.range(-0.3, 0.3) * sector, r2: V * 0.6, a2: rng.range(-0.3, 0.3) * sector, rad: rad * 0.55 }], kind, 30);
   } else if (river) {
@@ -1185,6 +1189,9 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   const apart = (x: number, y: number, gap: number) => spec.fields.every((o, i) => capsuleDist(o, x, y) > o.r + (i < fixed ? 24 : gap));
 
   // ---- fields ---------------------------------------------------------
+  /** The walls plus every rift so far as rock, for the rift check below; rifts are added as they're kept (#314). */
+  let dryMask: BlockMask | null = null;
+  let dryRifts = 0;
   const addField = (parts: PolarCapsule[], kind: FieldSpec['kind'], check: (c: Capsule) => boolean): boolean => {
     const caps = parts.flatMap(rotate);
     if (!caps.length || !caps.every((c) => inMap(c, 0) && check(c))) return false;
@@ -1193,8 +1200,11 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
       // Rifts never stand in the way alone: the nests and crystals still connect with every rift treated as rock.
     if (kind === 'rift') {
       const rifts = spec.fields.filter((o) => o.kind === 'rift');
+      dryMask ??= new BlockMask(ground);
+      dryMask.add(rifts.slice(dryRifts));
+      dryRifts = rifts.length;
       const dry = [...points, ...spec.crystals.map((o): [number, number] => [o.x, o.y])];
-      if (!new Terrain({ walls: [...spec.walls, ...rifts, ...caps], fields: [], crystals: [], cave: spec.cave }, w, h).connected(dry)) return false;
+      if (!dryMask.connected(dry, caps)) return false;
     }
     for (const c of caps) spec.fields.push({ ...c, kind });
     return true;
@@ -1451,7 +1461,7 @@ function fairestCave(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlace[
   const center = { x: w / 2, y: h / 2 };
   // Noise and warrens rock is grown once (by the caller); the attempts only re-cut the tunnels.
   const field = grid && cp.mode === 'noise' ? fieldCaps(grid, f, (k) => grid.rock[k] === 1) : null;
-  let best: CaveSpec | null = null, bestSpread = Infinity;
+  let best: CaveSpec | null = null, bestT: Terrain | null = null, bestSpread = Infinity;
   for (let attempt = 0; attempt < 16 && bestSpread > 1.05; attempt++) {
     const cave = generateCaves(new Rng(rng.int(0x7fffffff)), cp, f, crystals, crystalR, scale, field, cp.mode === 'ca' ? grid : null);
     const t = new Terrain({ walls: [], fields: [], crystals: [], cave }, w, h);
@@ -1467,12 +1477,13 @@ function fairestCave(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlace[
     if (!best || spread < bestSpread) {
       bestSpread = spread;
       best = cave;
+      bestT = t;
     }
   }
   if (grid) {
     // The grid only roughly knows where rock pieces leave room to walk: fill
     // whatever open ground the first start can't actually reach.
-    const lost = new Terrain({ walls: [], fields: [], crystals: [], cave: best! }, w, h).cutOff(nests[0].x, nests[0].y, true);
+    const lost = bestT!.cutOff(nests[0].x, nests[0].y, true);
     if (lost.length) best = { ...best!, fill: lost };
   }
   return best!;

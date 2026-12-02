@@ -6,7 +6,7 @@ import { generateMap, TERRAIN_LEVELS, type MapSize } from '../src/sim/mapgen';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Rng } from '../src/sim/rng';
-import { capsuleDist, riftDps, rockGrid, T_BLOCK, Terrain, type CaveSpec, type TerrainSpec } from '../src/sim/terrain';
+import { BlockMask, capsuleDist, riftDps, rockGrid, T_BLOCK, Terrain, type CaveSpec, type TerrainSpec } from '../src/sim/terrain';
 import { spawnUnit, World } from '../src/sim/world';
 import { arena, botMatch } from './helpers';
 
@@ -237,5 +237,39 @@ describe('terrain lookups (#311)', () => {
     }
     flags.fill(T_BLOCK); // nothing free: falls back to the start tile
     expect(nearest(5)).toBe(5);
+  });
+});
+
+describe('mapgen connectivity mask (#314)', () => {
+  it('BlockMask.connected matches a full Terrain with the same walls and rock', () => {
+    const rng = new Rng(314);
+    const W = 960, H = 720;
+    const cap = (r0: number, r1: number) => {
+      const x = rng.range(0, W), y = rng.range(0, H);
+      return { x1: x, y1: y, x2: x + rng.range(-200, 200), y2: y + rng.range(-200, 200), r: rng.range(r0, r1) };
+    };
+    let agree = 0, cut = 0;
+    for (let trial = 0; trial < 40; trial++) {
+      const cave: CaveSpec | null = trial % 2 ? { carves: Array.from({ length: 6 }, () => cap(40, 90)), zone: null } : null;
+      const walls = Array.from({ length: 4 }, () => cap(10, 40));
+      const mask = new BlockMask(new Terrain({ walls, fields: [], crystals: [], cave }, W, H));
+      const kept = [...walls];
+      for (let k = 0; k < 8; k++) {
+        const extra = [cap(10, 50), cap(10, 50)];
+        const points = Array.from({ length: 4 }, (): [number, number] => [rng.range(0, W), rng.range(0, H)]);
+        const full = new Terrain({ walls: [...kept, ...extra], fields: [], crystals: [], cave }, W, H).connected(points);
+        expect(mask.connected(points, extra)).toBe(full);
+        if (!full) cut++;
+        agree++;
+        // Keep some, as mapgen does, so add() is covered too.
+        if (k % 3 === 0) {
+          mask.add(extra);
+          kept.push(...extra);
+        }
+      }
+    }
+    // Both answers came up, so the comparison means something.
+    expect(cut).toBeGreaterThan(0);
+    expect(cut).toBeLessThan(agree);
   });
 });

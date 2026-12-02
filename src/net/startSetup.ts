@@ -5,7 +5,7 @@
  * no game, rather than a throw deep in createWorld or a match that can't run.
  */
 
-import { DOMINATION_SHARE, MAX_KEYS, STRONGHOLD_PER_SIDE, STRONGHOLD_PROD, STRONGHOLD_SHARE, skirmishKeys, skirmishSiege } from '../game/matchSetup';
+import { DOMINATION_SHARE, MAX_KEYS, STRONGHOLD_PER_SIDE, STRONGHOLD_PROD, STRONGHOLD_SHARE, WAVE_NAMES, skirmishKeys, skirmishSiege } from '../game/matchSetup';
 import { DIFFICULTY, PERSONALITIES, validDifficulty, type BotConfig } from '../sim/ai/bot';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type MapLayout, type MapSize } from '../sim/mapgen';
 import { validateSetup, type MatchSetup, type PlayerSetup } from '../sim/setup';
@@ -13,8 +13,8 @@ import { MAX_SEATS } from './protocol';
 
 const SIZES = Object.keys(MAP_SIZES) as MapSize[];
 const LAYOUTS: readonly (MapLayout | 'random')[] = ['random', ...MAP_LAYOUTS];
-/** what a siege can be: one per wave strength */
-const SIEGES = [0, 1, 2].map((w) => JSON.stringify(skirmishSiege(w)));
+/** what a siege can be: one per wave level a room can pick (parseLobby's range) */
+const SIEGES = WAVE_NAMES.map((_, w) => JSON.stringify(skirmishSiege(w)));
 
 /**
  * The keys a room's setup and its players can have. Anything else is

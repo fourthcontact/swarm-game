@@ -1333,6 +1333,7 @@ export function runMap(
       if (performance.now() - t0 > 3000) {
         // never attached, or gone: a tour still running lets go of its keys now, not on the next keypress (#317)
         active?.drop();
+        active = null;
         return sheet.dispose();
       }
       requestAnimationFrame(frame);

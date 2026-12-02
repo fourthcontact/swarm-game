@@ -300,7 +300,7 @@ export const CROWD = {
   neighbor: 0.5,
 };
 
-const NO_PRESSURE = new Float64Array(NEUTRAL + 1);
+let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
 /**
  * Per faction, how many dots of factions not on `myTeam` are ordered onto
@@ -318,11 +318,17 @@ export function crowdPressure(w: World, myTeam: number): Float64Array {
   const cols = Math.max(1, Math.ceil(w.width / cell)), rows = Math.max(1, Math.ceil(w.height / cell));
   const cx = (x: number) => Math.min(cols - 1, Math.max(0, Math.floor(x / cell)));
   const cy = (y: number) => Math.min(rows - 1, Math.max(0, Math.floor(y / cell)));
-  const buckets: number[][] = Array.from({ length: cols * rows }, () => []);
+  // Buckets as linked lists in reused typed arrays: no allocation per think. Rebuilt in full each call.
+  if (bucketHead.length < cols * rows) bucketHead = new Int32Array(cols * rows);
+  if (bucketNext.length < nests.length) bucketNext = new Int32Array(nests.length);
+  const head = bucketHead, next = bucketNext;
+  head.fill(-1, 0, cols * rows);
   for (let k = 0; k < nests.length; k++) {
     const n = nests[k];
     if (n.owner < 0 || n.owner === NEUTRAL) continue;
-    buckets[cy(n.y) * cols + cx(n.x)].push(k);
+    const c = cy(n.y) * cols + cx(n.x);
+    next[k] = head[c];
+    head[c] = k;
   }
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i]) continue;
@@ -333,7 +339,7 @@ export function crowdPressure(w: World, myTeam: number): Float64Array {
     let first = -1;
     for (let y = Math.max(0, y0 - 1); y <= Math.min(rows - 1, y0 + 1); y++) {
       for (let x = Math.max(0, x0 - 1); x <= Math.min(cols - 1, x0 + 1); x++) {
-        for (const k of buckets[y * cols + x]) {
+        for (let k = head[y * cols + x]; k >= 0; k = next[k]) {
           if (first >= 0 && k > first) continue;
           const n = nests[k];
           if (n.owner === o || w.teamOf[n.owner] === w.teamOf[o]) continue;
@@ -677,7 +683,7 @@ export class Bot {
     };
 
     // Who else is already attacking each rival: other factions' dots ordered onto its nests.
-    const pressure = rivals > 2 ? crowdPressure(w, myTeam) : NO_PRESSURE;
+    const pressure = rivals > 2 ? crowdPressure(w, myTeam) : new Float64Array(NEUTRAL + 1);
 
     // How far each rival's capital is from ours (walking), and the nearest.
     const homeDist = new Float64Array(NEUTRAL + 1);

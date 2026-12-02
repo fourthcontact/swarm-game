@@ -20,7 +20,7 @@ import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { Kind, MAX_UNITS, TICK_HZ } from '../../src/sim/constants';
 import { spawnUnit, type World } from '../../src/sim/world';
-import { Bot } from '../../src/sim/ai/bot';
+import { BEGINNER, Bot, DIFFICULTY_NAMES } from '../../src/sim/ai/bot';
 import { decodeSnap, encodeSnap, fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 
 /** Spawn `n` Dots split among `sides` factions, each blob marching to the centre. */
@@ -154,7 +154,7 @@ function bots(): void {
     players: (['rusher', 'turtler', 'expander', 'opportunist'] as const).map((personality, f) =>
       human && f === 0 ? { faction: 0, team: 0, human: true } : { faction: f, team: f, human: false, bot: { difficulty, personality } }),
   });
-  const cases: [string, MatchSetup][] = [['4 Hard bots', four(2, false)], ['idle human + 3 Beginner bots', four(4, true)]];
+  const cases: [string, MatchSetup][] = [['4 Hard bots', four(DIFFICULTY_NAMES.indexOf('Hard'), false)], ['idle human + 3 Beginner bots', four(BEGINNER, true)]];
   console.log(`Bot.update ms per match minute (${minutes} min)\n`);
   console.log(`| match | ${Array.from({ length: minutes }, (_, m) => m + 1).join(' | ')} | total |`);
   console.log(`|---|${'---|'.repeat(minutes + 1)}`);

@@ -13,6 +13,7 @@ import { generateMap, type MapSpec } from '../sim/mapgen';
 import { createWorld, mapParamsOf } from '../sim/setup';
 import { ROCK_RES, rockGrid } from '../sim/terrain';
 import { Lru } from '../common/lru';
+import { DotBuckets } from './dotbuckets';
 
 export const BLOOM = '#c04a9a';
 const DIFF_COLOR = ['#b4ff39', '#ffb627', '#ff6b4a', '#ff3cac'] as const;
@@ -574,6 +575,7 @@ export class Spores {
   private size = new Float32Array(POOL);
   private next = 0;
   private carry = 0;
+  private readonly dots = new DotBuckets(40);
 
   spawn(x: number, y: number, vx: number, vy: number, life: number, size: number): void {
     const i = this.next;
@@ -625,22 +627,16 @@ export class Spores {
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = 'rgb(235, 120, 205)';
-    // One path per step of alpha, not one per spore.
-    const paths: (Path2D | null)[] = [];
+    // One path per step of alpha, not one per spore, in buffers kept between frames (#386).
+    const dots = this.dots;
+    dots.clear();
     for (let i = 0; i < POOL; i++) {
       const t = this.age[i] / this.life[i];
       if (t >= 1) continue;
       const a = 0.55 * Math.min(1, t * 6) * (1 - t);
-      const p = (paths[Math.round(a * 40)] ??= new Path2D());
-      const x = X(this.x[i]), y = Y(this.y[i]), r = this.size[i] * u;
-      p.moveTo(x + r, y);
-      p.arc(x, y, r, 0, Math.PI * 2);
+      dots.add(a * 40, X(this.x[i]), Y(this.y[i]), this.size[i] * u);
     }
-    paths.forEach((p, k) => {
-      if (!p) return;
-      g.globalAlpha = k / 40;
-      g.fill(p);
-    });
+    dots.fill(g);
     g.restore();
   }
 }

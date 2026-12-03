@@ -44,7 +44,7 @@ import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, Start
 import type { Router, Transport } from './net/transport';
 import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
 import { formatTime } from './ui/common/format';
-import { esc } from './ui/common/dom';
+import { disposeNode, esc } from './ui/common/dom';
 import type { LobbyView } from './ui/lobby';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './app/room/storage';
 import { FACTION_NAMES } from './content/factions';
@@ -252,6 +252,8 @@ class App implements DevContext {
   // ---- screens -----------------------------------------------------------
 
   setScreen(s: HTMLElement | null): void {
+    // Let the old screen go first (#386): its observers and key listeners.
+    if (this.screen) disposeNode(this.screen);
     this.screen?.remove();
     this.screen = s;
     if (s) this.ui.appendChild(s);
@@ -260,6 +262,7 @@ class App implements DevContext {
   setModal(m: HTMLElement | null): void {
     // Only the run map darkens the score (showRunMap sets it again).
     this.sfx.setBloom(0);
+    if (this.modal) disposeNode(this.modal);
     this.modal?.remove();
     this.modal = m;
     if (m) this.ui.appendChild(m);

@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { nodeSetup } from '../src/campaign/battle';
-import { newRun } from '../src/campaign/run';
 import { Kind, NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { resolveDamage, updateCombat } from '../src/sim/combat';
 import { initEvents } from '../src/sim/events';
-import { worldHash } from '../src/sim/hash';
 import { HEART, heartSlot, heartWard, initHeart, shieldedHeart, standingNests } from '../src/sim/modes/heart';
 import type { EventParams } from '../src/sim/mapgen';
-import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Proxy, WARD_BLOB } from '../src/proxy/proxy';
 import { spawnUnit, type HeartRule, type World } from '../src/sim/world';
@@ -271,38 +267,4 @@ describe("the Bloom's heart", () => {
   });
 });
 
-describe('the finale', () => {
-  const finale = (seed: number, strength: number) => {
-    const run = newRun(`finale-${seed}`, 0, 'swarm', 0);
-    run.swallowed = run.nodes.filter((n) => n.kind !== 'start' && n.kind !== 'finale').slice(0, strength).map((n) => n.id);
-    for (const b of run.broods) b.size = 16;
-    return { run, setup: nodeSetup(run, run.heart, run.broods.map((b) => b.id)) };
-  };
-
-  it('replays identically with the heart awake', () => {
-    const play = () => {
-      const w = createWorld(finale(3, 6).setup);
-      const fx = new Set<string>();
-      runTicks(w, 150 * TICK_HZ, { each: (w) => void w.fx.forEach((e) => fx.add(e.type)) });
-      return { h: worldHash(w), fx: [...fx].sort() };
-    };
-    const a = play();
-    expect(a.fx).toEqual(expect.arrayContaining(['heartWindup', 'heartPulse', 'bloomSwarm']));
-    expect(play()).toEqual(a);
-  });
-
-  // A sanity check, not tuning (#68): the human proxy, in the real finale
-  // (rivals and warlords and all), can kill the heart at low and high strength
-  // on some seed. Stops at the first win. Strong hearts are rarely beaten
-  // (about 3 seeds in 20 at strength 10), hence the long seed list.
-  it.each([0, 10])('the heart can be beaten at strength %i', (strength) => {
-    const win = Array.from({ length: 16 }, (_, k) => k).find((seed) => {
-      const { run, setup } = finale(seed, strength);
-      const w = createWorld(setup);
-      const proxy = new Proxy(run.color, { skill: 1 });
-      runTicks(w, 15 * 60 * TICK_HZ - w.tick, { think: (w) => proxy.think(w) });
-      return w.winReason === 'heart' && w.winnerTeam === w.teamOf[run.color];
-    });
-    expect(win).toBeDefined();
-  }, 90_000);
-});
+// The finale matches are in heart-finale.test.ts and heart-finale-strong.test.ts.

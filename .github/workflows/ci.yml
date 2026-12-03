@@ -14,8 +14,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Typecheck, test, build
+  # Three jobs run at once (CI speed): the old single job ran every step in
+  # turn and took about 8 minutes, while each step leaves cores idle.
+  build:
+    name: Typecheck and build
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
@@ -28,35 +30,9 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
 
-      # Clients must agree bit for bit: the sim has to hash the same under
-      # JavaScriptCore (iOS Safari, via Bun) as under V8 (Node) (#160).
-      # fullHash, as clients compare it: worldHash rounds and skips state.
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-      - name: Same world hashes under Bun and Node
-        run: |
-          npx vite-node scripts/hashtrace.ts 60 --full > hash-node.txt
-          bun scripts/hashtrace.ts 60 --full > hash-bun.txt
-          diff hash-node.txt hash-bun.txt
-
-      # Golden outputs (#318): a refactor must leave outcomes unchanged, so
-      # Node's hashes must match the committed ones, not only Bun's. A change
-      # meant to alter outcomes regenerates them (README > Tools). npm test
-      # checks the run maps and a sample of the maps; this checks every map.
-      - name: Same hashes and maps as the goldens
-        run: |
-          diff tests/fixtures/golden/hashtrace.txt hash-node.txt
-          npx vite-node scripts/mapdump.ts > map-node.txt & node_pid=$!
-          bun scripts/mapdump.ts > map-bun.txt & bun_pid=$!
-          wait $node_pid
-          wait $bun_pid
-          diff tests/fixtures/golden/mapdump.txt map-node.txt
-          diff map-node.txt map-bun.txt
-
-      - run: npm run build
+      # vite build, not npm run build: that repeats the typecheck above.
+      - run: npx vite build
         env:
           # The TURN credentials Worker (#163); unset: players connect directly only.
           VITE_TURN_URL: ${{ vars.VITE_TURN_URL }}
@@ -68,11 +44,77 @@ jobs:
           path: dist
           retention-days: 3
 
+  # Vitest splits the suite by file, so the slowest file sets a floor on each
+  # half: keep long matches in files of their own (tests/heart-finale*.test.ts).
+  test:
+    name: Tests (${{ matrix.shard }}/2)
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx vitest run --shard=${{ matrix.shard }}/2
+
+  goldens:
+    name: Hashes and maps, Node and Bun
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # Clients must agree bit for bit: the sim has to hash the same under
+      # JavaScriptCore (iOS Safari, via Bun) as under V8 (Node) (#160).
+      # fullHash, as clients compare it: worldHash rounds and skips state.
+      # Golden outputs (#318): a refactor must leave outcomes unchanged, so
+      # Node's hashes must match the committed ones, not only Bun's. A change
+      # meant to alter outcomes regenerates them (README > Tools). npm test
+      # checks the run maps (and locally a sample of the maps, skipped on CI);
+      # this checks every map.
+      # Each run is single-threaded, so all of them go at once, with the map
+      # dump in two parts per runtime (scripts/mapdump.ts).
+      - name: Same hashes and maps under Node, Bun and the goldens
+        run: |
+          pids=()
+          npx vite-node scripts/hashtrace.ts 60 --full > hash-node.txt & pids+=($!)
+          bun scripts/hashtrace.ts 60 --full > hash-bun.txt & pids+=($!)
+          for part in 1 2; do
+            npx vite-node scripts/mapdump.ts $part/2 > map-node-$part.txt & pids+=($!)
+            bun scripts/mapdump.ts $part/2 > map-bun-$part.txt & pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait $pid; done
+          paste -d '\n' map-node-1.txt map-node-2.txt > map-node.txt
+          paste -d '\n' map-bun-1.txt map-bun-2.txt > map-bun.txt
+          diff hash-node.txt hash-bun.txt
+          diff tests/fixtures/golden/hashtrace.txt hash-node.txt
+          diff tests/fixtures/golden/mapdump.txt map-node.txt
+          diff map-node.txt map-bun.txt
+
   # The site lives on the gh-pages branch: main at the root, each open PR
   # under pr-preview/pr-<n>/. Only one job writes the branch at a time.
   deploy:
     name: Publish main to GitHub Pages
-    needs: test
+    needs: [build, test, goldens]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -95,7 +137,7 @@ jobs:
 
   preview:
     name: PR preview
-    needs: test
+    needs: [build, test, goldens]
     # Fork PRs get a read-only token, so they can't publish a preview.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

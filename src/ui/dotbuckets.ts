@@ -6,7 +6,7 @@ export class DotBuckets {
   private x = new Float64Array(256);
   private y = new Float64Array(256);
   private r = new Float64Array(256);
-  private k = new Uint8Array(256);
+  private k = new Int32Array(256);
   private order = new Int32Array(256);
   private readonly count: Int32Array;
   private n = 0;
@@ -62,14 +62,14 @@ export class DotBuckets {
 
   private grow(): void {
     const m = this.x.length * 2;
-    const more = <T extends Float64Array | Uint8Array | Int32Array>(a: T, b: T): T => {
+    const more = <T extends Float64Array | Int32Array>(a: T, b: T): T => {
       b.set(a);
       return b;
     };
     this.x = more(this.x, new Float64Array(m));
     this.y = more(this.y, new Float64Array(m));
     this.r = more(this.r, new Float64Array(m));
-    this.k = more(this.k, new Uint8Array(m));
+    this.k = more(this.k, new Int32Array(m));
     this.order = new Int32Array(m);
   }
 }

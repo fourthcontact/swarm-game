@@ -253,7 +253,7 @@ class App implements DevContext {
 
   setScreen(s: HTMLElement | null): void {
     // Let the old screen go first (#386): its observers and key listeners.
-    if (this.screen) disposeNode(this.screen);
+    if (this.screen && this.screen !== s) disposeNode(this.screen);
     this.screen?.remove();
     this.screen = s;
     if (s) this.ui.appendChild(s);
@@ -262,7 +262,8 @@ class App implements DevContext {
   setModal(m: HTMLElement | null): void {
     // Only the run map darkens the score (showRunMap sets it again).
     this.sfx.setBloom(0);
-    if (this.modal) disposeNode(this.modal);
+    // Setting the same one again (the end screen does) keeps it alive.
+    if (this.modal && this.modal !== m) disposeNode(this.modal);
     this.modal?.remove();
     this.modal = m;
     if (m) this.ui.appendChild(m);

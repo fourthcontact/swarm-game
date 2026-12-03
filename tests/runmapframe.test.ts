@@ -105,6 +105,17 @@ describe('run map frame pacing (#386)', () => {
     expect(drawn(90, false)).toBe(60);
   });
 
+  it('letting go after a busy stretch on a 120 Hz screen goes straight back to 60 Hz', () => {
+    const pace = new FramePace();
+    const at = (f: number) => 1000 + (f * 1000) / 120;
+    // Three seconds of dragging, then one idle second.
+    for (let f = 0; f < 360; f++) expect(pace.due(at(f), true)).toBe(true);
+    let n = 0;
+    for (let f = 360; f < 480; f++) if (pace.due(at(f), false)) n++;
+    expect(n).toBeGreaterThanOrEqual(59);
+    expect(pace.due(at(480), false) || pace.due(at(481), false)).toBe(true);
+  });
+
   it('a slow frame never makes the next one wait', () => {
     const pace = new FramePace();
     expect(pace.due(0, false)).toBe(true);
@@ -123,6 +134,11 @@ describe('dot buckets (#386)', () => {
     b.add(20, 4, 4, 1);
     b.fill(g as unknown as CanvasRenderingContext2D);
     expect(g.alphas).toEqual([5 / 40, 20 / 40]);
+    const wide = new DotBuckets(400);
+    const g2 = fakeContext();
+    wide.add(300, 0, 0, 1);
+    wide.fill(g2 as unknown as CanvasRenderingContext2D);
+    expect(g2.alphas).toEqual([300 / 400]);
     expect(count(g.calls, 'arc')).toBe(3);
     expect(g.globalAlpha).toBe(1);
   });

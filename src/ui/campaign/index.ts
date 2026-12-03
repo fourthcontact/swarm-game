@@ -263,12 +263,12 @@ export function drawMap(
       // The heart pulses through the fog: the goal is always in sight.
       // One gradient per canvas, placed by a transform and dimmed by alpha (#386).
       const R = r * 3.2;
-      g.globalAlpha = 0.35 + 0.2 * pulse;
+      g.save();
+      g.globalAlpha *= 0.35 + 0.2 * pulse;
       g.fillStyle = heartGlow(g);
-      g.setTransform(R, 0, 0, R, x, y);
+      g.transform(R, 0, 0, R, x, y);
       g.fillRect(-1, -1, 2, 2);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1;
+      g.restore();
     }
     drawNodeBase(g, look, x, y, r, u, n.kind === 'finale', pulse);
 

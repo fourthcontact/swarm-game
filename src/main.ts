@@ -16,7 +16,7 @@ import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
 import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot';
-import { TICK_HZ } from './sim/constants';
+import { NEUTRAL, TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
 import { endRun, mapBloom, needsBattle, newRun, payRetry, resolveTurn, stranded, type RunDifficulty, type RunNode, type RunState, type TurnResult } from './campaign/run';
 import { defeatScreen } from './ui/defeat';
@@ -1633,7 +1633,7 @@ class App implements DevContext {
       terrain: 'standard',
       events: 'normal',
       players: Array.from({ length: n }, (_, i) => ({
-        faction: [0, 1, 2, 3, 4, 5][(i + seed) % 6],
+        faction: (i + seed) % NEUTRAL,
         team: i,
         human: false,
         bot: { difficulty: 2, personality: PERSONALITIES[(i + seed) % 4] },
@@ -1642,7 +1642,7 @@ class App implements DevContext {
     // Unique colors
     const used = new Set<number>();
     for (const p of setup.players) {
-      while (used.has(p.faction)) p.faction = (p.faction + 1) % 6;
+      while (used.has(p.faction)) p.faction = (p.faction + 1) % NEUTRAL;
       used.add(p.faction);
     }
     this.demo = new LocalSession(setup);

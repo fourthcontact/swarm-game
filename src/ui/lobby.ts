@@ -8,17 +8,15 @@ import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
 import { characterCreature, playerCharacter, type Character } from '../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, holderSeat, ROOM_MODES, roomProblem, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, holderSeat, ROOM_MODES, roomProblem, seatCount, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../net/lobby';
 import type { LinkInfo } from '../net/transport';
 import { DIFFICULTY_NAMES, PERSONALITIES, type Personality } from '../sim/ai/bot';
 import { relayOnly } from '../net/ice';
 import { difficultyOptions, mapFields, relayField, type MapChoice } from './screens';
 
 import { el, esc } from './common/dom';
-import { PERSONALITY_LABEL } from './common/labels';
+import { PERSONALITY_LABEL, teamLetter } from './common/labels';
 import { timers } from './common/timers';
-
-const TEAM = 'ABCDEF';
 
 /** A dialog with a title, a line of text and some buttons (a lost host, a refused join…). */
 export function messageCard(title: string, text: string, buttons: { label: string; primary?: boolean; on: () => void }[]): HTMLDivElement {
@@ -92,7 +90,7 @@ export function multiplayerMenu(h: { host: () => void; join: (link: string) => v
     <div class="screen modal">
       <div class="card">
         <h2>Multiplayer</h2>
-        <p class="hint">Play with friends over the internet, up to six of you. Host a room and send them the link: no accounts, no server.</p>
+        <p class="hint">Play with friends over the internet, up to twelve of you on a Giant map. Host a room and send them the link: no accounts, no server.</p>
         <div class="menu-buttons">
           <button class="primary" data-a="host">Host a game</button>
         </div>
@@ -417,7 +415,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
 
   const teamSelect = (r: SeatRow, editable: boolean) =>
     state!.teams
-      ? `<select data-a="team"${editable ? '' : ' disabled'}>${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${TEAM[t]}</option>`).join('')}</select>`
+      ? `<select data-a="team"${editable ? '' : ' disabled'}>${Array.from({ length: seatCount(state!) }, (_, t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${teamLetter(t)}</option>`).join('')}</select>`
       : '';
 
   const netHtml = (peer: string) => {
@@ -578,13 +576,18 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       $('h2').textContent = host?.k === 'human' ? `${playerCharacter(host.char).name}’s room` : 'The room';
       $('.pill.in').hidden = myRow() < 0;
     }
-    const sides = s.rows.filter((r) => r.k === 'human' || r.k === 'bot').length;
-    m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${s.rows.filter((r) => r.k !== 'closed').length}`));
+    // seats 7 to 12 are offered on a Giant map only (#389); one taken past them still shows, so the host can move it
+    const offered = seatCount(s);
+    const taken = (r: SeatRow) => r.k === 'human' || r.k === 'bot';
+    const sides = s.rows.filter(taken).length;
+    const emptyRow = (r: SeatRow, i: number) => !taken(r) && i < offered;
+    const seatsHere = s.rows.filter((r, i) => taken(r) || (r.k === 'open' && i < offered)).length;
+    m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${seatsHere}`));
     // the players (and bots) first; empty and closed colours fold away under them, closed by default on phones
     const filled = s.rows.map((r, i) => (r.k === 'human' || r.k === 'bot' ? seatHtml(r, i) : '')).join('');
-    const empty = s.rows.map((r, i) => (r.k === 'open' || r.k === 'closed' ? seatHtml(r, i) : '')).join('');
-    const nEmpty = s.rows.filter((r) => r.k === 'open' || r.k === 'closed').length;
-    const nOpen = s.rows.filter((r) => r.k === 'open').length;
+    const empty = s.rows.map((r, i) => (emptyRow(r, i) ? seatHtml(r, i) : '')).join('');
+    const nEmpty = s.rows.filter(emptyRow).length;
+    const nOpen = s.rows.filter((r, i) => r.k === 'open' && i < offered).length;
     seats.innerHTML = `<div class="filled">${filled}</div>${
       nEmpty ? `<details class="empties"${emptiesOpen ? ' open' : ''}><summary>${nOpen ? `${nOpen} open colour${nOpen > 1 ? 's' : ''}` : 'No open colours'}${nEmpty > nOpen ? ` · ${nEmpty - nOpen} closed` : ''}</summary><div class="empty-list">${empty}</div></details>` : ''
     }`;

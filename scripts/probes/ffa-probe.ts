@@ -1,6 +1,7 @@
 // Why do FFAs collapse to two players? Logs who bots attack (by victim size
 // rank), who actually takes nests from whom, and when each player drops out.
 // Usage: npx vite-node scripts/probes/ffa-probe.ts [players] [size] [games]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -10,7 +11,7 @@ import type { Command } from '../../src/sim/commands';
 import type { World } from '../../src/sim/world';
 
 const players = Number(process.argv[2] ?? 4);
-const size = (process.argv[3] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 
 /** rank of f among alive players by unit count: 1 = biggest */

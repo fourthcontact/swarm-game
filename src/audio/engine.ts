@@ -8,7 +8,7 @@ import { readJson, writeJson } from '../common/storage';
 
 /** What the audio needs to know about the camera. */
 export interface Listener {
-  toScreen(wx: number, wy: number): [number, number];
+  toScreenInto(wx: number, wy: number, out: Float64Array): Float64Array;
   viewW: number;
   viewH: number;
   zoom: number;
@@ -38,6 +38,14 @@ const VOICE: { octave: number; type: OscillatorType }[] = [
   { octave: 1, type: 'triangle' },
   { octave: 3, type: 'triangle' },
   { octave: 1, type: 'sine' },
+  // Giant maps' colors 6..11 (#389): the first six registers, in square and sawtooth
+  { octave: 2, type: 'square' },
+  { octave: 2, type: 'sawtooth' },
+  { octave: 3, type: 'square' },
+  { octave: 1, type: 'sawtooth' },
+  { octave: 3, type: 'sawtooth' },
+  { octave: 1, type: 'square' },
+  // neutral
   { octave: 0, type: 'sine' },
 ];
 const A = 220;
@@ -105,6 +113,8 @@ export class AudioEngine {
   private ambience: Ambience | null = null;
   private music: Music | null = null;
   private listener: Listener | null = null;
+  /** Scratch for place(), which runs per positioned sound (#379). */
+  private readonly pt = new Float64Array(2);
   private last = new Map<string, number>();
   private bloom = 0;
   private profile: AudioProfile = audioProfile();
@@ -364,7 +374,8 @@ export class AudioEngine {
   place(x: number, y: number): Placement {
     const l = this.listener;
     if (!l) return { pan: 0, gain: 1, cutoff: 18000, wet: 0.15, outside: 0 };
-    const [sx, sy] = l.toScreen(x, y);
+    const p = l.toScreenInto(x, y, this.pt);
+    const sx = p[0], sy = p[1];
     const nx = (sx / l.viewW) * 2 - 1;
     const ny = (sy / l.viewH) * 2 - 1;
     const outside = Math.max(0, Math.max(Math.abs(nx), Math.abs(ny)) - 1);

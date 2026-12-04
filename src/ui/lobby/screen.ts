@@ -1,133 +1,21 @@
 /**
- * Multiplayer screens (#162): the entry card and the room lobby. Rendering
- * only: `src/net/lobby.ts` owns the state, `main.ts` wires the two.
+ * The room lobby (#162). Rendering only: `src/net/lobby.ts` owns the state,
+ * `app/room/lifecycle.ts` wires the two.
  */
 
-import { creatureCanvas } from '../art/creature';
-import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
-import { characterCreature, playerCharacter, type Character } from '../game/character';
-import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../game/matchSetup';
+import { creatureCanvas } from '../../art/creature';
+import { characterCreature, playerCharacter, type Character } from '../../game/character';
+import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, holderSeat, ROOM_MODES, roomProblem, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../net/lobby';
-import type { LinkInfo } from '../net/transport';
-import { DIFFICULTY_NAMES, PERSONALITIES, type Personality } from '../sim/ai/bot';
-import { relayOnly } from '../net/ice';
-import { difficultyOptions, mapFields, relayField, type MapChoice } from './screens';
+import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, seatCount, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import type { LinkInfo } from '../../net/transport';
+import type { Personality } from '../../sim/ai/bot';
+import { relayOnly } from '../../net/ice';
+import { mapFields, type MapChoice } from '../screens';
+import { netHtml, paintPortraits, seatHtml, type SeatCtx } from './roster';
 
-import { el, esc } from './common/dom';
-import { PERSONALITY_LABEL } from './common/labels';
-
-const TEAM = 'ABCDEF';
-
-/** A dialog with a title, a line of text and some buttons (a lost host, a refused join…). */
-export function messageCard(title: string, text: string, buttons: { label: string; primary?: boolean; on: () => void }[]): HTMLDivElement {
-  const m = el(`<div class="screen modal dim"><div class="card"><h2></h2><p></p><div class="row end"></div></div></div>`);
-  m.querySelector('h2')!.textContent = title;
-  m.querySelector('p')!.textContent = text;
-  const row = m.querySelector('.row')!;
-  for (const b of buttons) {
-    const btn = document.createElement('button');
-    btn.textContent = b.label;
-    if (b.primary) btn.className = 'primary';
-    btn.addEventListener('click', b.on);
-    row.appendChild(btn);
-  }
-  return m;
-}
-
-/**
- * Players' games stopped matching (#165): the match is halted. Everyone can
- * download a report; the host can send everyone the agreed world (resync)
- * or play on as is.
- */
-export function desyncCard(o: {
-  when: string;
-  host: boolean;
-  download: () => void;
-  resync?: () => void;
-  resume?: () => void;
-  leave: () => void;
-}): { el: HTMLDivElement; detail: (text: string) => void; canResync: (on: boolean) => void } {
-  const m = el(`
-    <div class="screen modal dim">
-      <div class="card">
-        <h2>The games stopped matching</h2>
-        <p></p>
-        <p class="hint detail">${o.host ? 'Comparing everyone’s game…' : 'Waiting for the host to compare everyone’s game…'}</p>
-        <p class="hint">A report helps us find the cause: download it and send it to the developers.</p>
-        <div class="menu-buttons">
-          ${o.host ? '<button class="primary" data-a="resync" disabled>Resync and continue</button><button data-a="resume">Play on as is</button>' : ''}
-          <button data-a="download">Download report</button>
-          <button data-a="leave">Leave room</button>
-        </div>
-      </div>
-    </div>`);
-  m.querySelector('p')!.textContent = `At ${o.when}, players’ games disagreed about the match, so it has stopped for everyone.${o.host ? '' : ' The host can resync everyone, or play on.'}`;
-  const detail = m.querySelector('.detail') as HTMLElement;
-  const resync = m.querySelector('[data-a=resync]') as HTMLButtonElement | null;
-  resync?.addEventListener('click', () => o.resync?.());
-  m.querySelector('[data-a=resume]')?.addEventListener('click', () => o.resume?.());
-  m.querySelector('[data-a=download]')!.addEventListener('click', o.download);
-  m.querySelector('[data-a=leave]')!.addEventListener('click', o.leave);
-  return {
-    el: m,
-    detail: (text) => (detail.textContent = text),
-    canResync: (on) => {
-      if (resync) resync.disabled = !on;
-    },
-  };
-}
-
-/** The Multiplayer entry: host a room, or paste a link to join one. */
-/** A match saved when everyone lost touch (#191), as the Multiplayer menu lists it. */
-export interface SavedMatchItem {
-  label: string;
-  open: () => void;
-  del: () => void;
-}
-
-export function multiplayerMenu(h: { host: () => void; join: (link: string) => void; back: () => void; saved?: SavedMatchItem[] }): HTMLDivElement {
-  const m = el(`
-    <div class="screen modal">
-      <div class="card">
-        <h2>Multiplayer</h2>
-        <p class="hint">Play with friends over the internet, up to six of you. Host a room and send them the link: no accounts, no server.</p>
-        <div class="menu-buttons">
-          <button class="primary" data-a="host">Host a game</button>
-        </div>
-        <div class="field">
-          <label>Join a game <small>paste the link your host sent</small></label>
-          <div class="row"><input class="join" spellcheck="false" placeholder="https://…#room=…"><button class="small" data-a="join">Join</button></div>
-        </div>
-        <div class="field saved-matches" hidden>
-          <label>Saved matches <small>picked up where everyone lost touch</small></label>
-          <div class="saved-list"></div>
-        </div>
-        <div class="relay-field"></div>
-        <div class="row end"><button data-a="back">Back</button></div>
-      </div>
-    </div>`);
-  m.querySelector('.relay-field')!.replaceWith(relayField());
-  // matches saved when everyone lost touch (#191): open the room again, or forget it
-  const saved = h.saved ?? [];
-  const list = m.querySelector('.saved-list')!;
-  (m.querySelector('.saved-matches') as HTMLElement).hidden = saved.length === 0;
-  for (const s of saved) {
-    const row = el(`<div class="row saved-match"><span class="grow"></span><button class="small primary" data-a="open">Open</button><button class="small" data-a="del">Delete</button></div>`);
-    row.querySelector('span')!.textContent = s.label;
-    row.querySelector('[data-a=open]')!.addEventListener('click', s.open);
-    row.querySelector('[data-a=del]')!.addEventListener('click', s.del);
-    list.appendChild(row);
-  }
-  const input = m.querySelector('.join') as HTMLInputElement;
-  m.querySelector('[data-a=host]')!.addEventListener('click', h.host);
-  m.querySelector('[data-a=join]')!.addEventListener('click', () => h.join(input.value));
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') h.join(input.value);
-  });
-  m.querySelector('[data-a=back]')!.addEventListener('click', h.back);
-  return m;
-}
+import { el, esc } from '../common/dom';
+import { timers } from '../common/timers';
 
 export interface LobbyHandlers {
   leave: () => void;
@@ -177,6 +65,8 @@ export interface LobbyView {
   notice: (text: string, color?: string) => void;
   /** how our links to the others are doing, by peer (#184) */
   links: (info: ReadonlyMap<string, LinkInfo>) => void;
+  /** the screen is dropped: stop its countdown and toast timers (#317) */
+  destroy: () => void;
 }
 
 type Tab = 'room' | 'players' | 'match';
@@ -412,54 +302,6 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   fail.querySelector('[data-a=back]')!.addEventListener('click', h.leave);
   fail.querySelector('[data-a=retry]')!.addEventListener('click', () => h.retry?.());
 
-  const teamSelect = (r: SeatRow, editable: boolean) =>
-    state!.teams
-      ? `<select data-a="team"${editable ? '' : ' disabled'}>${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${TEAM[t]}</option>`).join('')}</select>`
-      : '';
-
-  const netHtml = (peer: string) => {
-    const l = links.get(peer);
-    if (!l || (l.rtt === undefined && l.relay === undefined)) return '';
-    const ms = l.rtt === undefined ? '' : `${l.rtt} ms`;
-    const cls = l.rtt === undefined ? '' : l.rtt < 120 ? 'good' : l.rtt < 250 ? 'ok' : 'bad';
-    return `<span class="${cls}" title="Round trip from you${l.relay ? ', through the relay' : ''}">${ms}</span>${l.relay ? ' <i class="relay" title="Through the relay">relay</i>' : ''}`;
-  };
-
-  const seatHtml = (r: SeatRow, i: number): string => {
-    const mine = r.k === 'human' && r.peer === me;
-    const open = state!.phase === 'lobby';
-    const sw = `<i class="sw on" style="--c:${FACTION_HEX[i]}" title="${FACTION_NAMES[i]}"></i>`;
-    let who = '';
-    let actions = '';
-    let side = '';
-    if (r.k === 'human') {
-      const c = playerCharacter(r.char);
-      const tags = [mine ? 'you' : '', r.peer === state!.host ? 'host' : ''].filter(Boolean).join(', ');
-      who = `<span class="portrait" data-p="${i}"></span><b>${esc(c.name)}</b>${tags ? ` <small>(${tags})</small>` : ''}`;
-      side = `${r.peer !== state!.host ? `<span class="rdy${r.ready ? ' on' : ''}" title="${r.ready ? 'Ready' : 'Not ready yet'}">${r.ready ? '✓ Ready' : ''}</span>` : ''}<span class="net" data-net="${esc(r.peer)}">${mine ? '' : netHtml(r.peer)}</span>`;
-      if (isHost && !mine && open) actions = '<button class="small" data-a="kick" title="Remove from the room">Remove</button>';
-    } else if (r.k === 'bot') {
-      who = isHost
-        ? `<span class="bot-tag">Bot</span><select data-a="diff">${difficultyOptions(r.difficulty)}</select>
-           <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === r.personality ? ' selected' : ''}>${PERSONALITY_LABEL[p]}</option>`).join('')}</select>`
-        : `<span class="bot-tag">Bot</span> ${DIFFICULTY_NAMES[r.difficulty]} · ${PERSONALITY_LABEL[r.personality]}`;
-      // Stronghold (#222): a crown on the bot holding the citadel; the host can hand it to another bot
-      if (state!.mode === 'stronghold') {
-        const holds = holderSeat(state!) === i;
-        side = isHost && open ? `<button class="small icon crown${holds ? ' on' : ''}" data-a="holder" title="${holds ? 'Holds the stronghold' : 'Hold the stronghold'}">♛</button>` : holds ? '<span class="crown on" title="Holds the stronghold">♛</span>' : '';
-      }
-      if (isHost && open) actions = '<button class="small" data-a="open" title="Remove the bot">✕</button>';
-    } else if (r.k === 'open') {
-      who = `<span class="hint" title="${state!.locked ? 'Empty: the room is closed' : 'A player who joins sits here'}">${state!.locked ? 'Empty' : 'Open'}</span>`;
-      if (open) actions = `${myRow() >= 0 ? '<button class="small" data-a="sit" title="Switch to this colour">Play this colour</button>' : ''}${isHost ? `${state!.mode === 'hold' ? '' : '<button class="small" data-a="bot">+ Bot</button>'}<button class="small" data-a="close">Close</button>` : ''}`;
-    } else {
-      who = '<span class="hint">Closed</span>';
-      if (isHost && open) actions = '<button class="small" data-a="open">Open</button>';
-    }
-    const teamEditable = open && (mine || (isHost && r.k !== 'human'));
-    return `<div class="seat${mine ? ' me' : ''} ${r.k}" data-seat="${i}">${sw}<span class="who">${who}</span>${side}${teamSelect(r, teamEditable)}<span class="acts">${actions}</span></div>`;
-  };
-
   const renderChars = () => {
     const mine = myChar();
     const color = Math.max(0, myRow());
@@ -473,6 +315,9 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       b.querySelector('.portrait')!.replaceChildren(creatureCanvas(characterCreature(c, color), 44));
     });
   };
+
+  /** toast timers, cleared by destroy (#317) */
+  const toastTimers = timers();
 
   // ---- the countdown: 3, 2, 1 from when this screen saw Start, by our own clock
   let counting: ReturnType<typeof setInterval> | null = null;
@@ -572,20 +417,23 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       $('h2').textContent = host?.k === 'human' ? `${playerCharacter(host.char).name}’s room` : 'The room';
       $('.pill.in').hidden = myRow() < 0;
     }
-    const sides = s.rows.filter((r) => r.k === 'human' || r.k === 'bot').length;
-    m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${s.rows.filter((r) => r.k !== 'closed').length}`));
+    // seats 7 to 12 are offered on a Giant map only (#389); one taken past them still shows, so the host can move it
+    const offered = seatCount(s);
+    const taken = (r: SeatRow) => r.k === 'human' || r.k === 'bot';
+    const sides = s.rows.filter(taken).length;
+    const emptyRow = (r: SeatRow, i: number) => !taken(r) && i < offered;
+    const seatsHere = s.rows.filter((r, i) => taken(r) || (r.k === 'open' && i < offered)).length;
+    m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${seatsHere}`));
     // the players (and bots) first; empty and closed colours fold away under them, closed by default on phones
-    const filled = s.rows.map((r, i) => (r.k === 'human' || r.k === 'bot' ? seatHtml(r, i) : '')).join('');
-    const empty = s.rows.map((r, i) => (r.k === 'open' || r.k === 'closed' ? seatHtml(r, i) : '')).join('');
-    const nEmpty = s.rows.filter((r) => r.k === 'open' || r.k === 'closed').length;
-    const nOpen = s.rows.filter((r) => r.k === 'open').length;
+    const ctx: SeatCtx = { state: s, me, isHost, links, seated: myRow() >= 0 };
+    const filled = s.rows.map((r, i) => (r.k === 'human' || r.k === 'bot' ? seatHtml(ctx, r, i) : '')).join('');
+    const empty = s.rows.map((r, i) => (emptyRow(r, i) ? seatHtml(ctx, r, i) : '')).join('');
+    const nEmpty = s.rows.filter(emptyRow).length;
+    const nOpen = s.rows.filter((r, i) => r.k === 'open' && i < offered).length;
     seats.innerHTML = `<div class="filled">${filled}</div>${
       nEmpty ? `<details class="empties"${emptiesOpen ? ' open' : ''}><summary>${nOpen ? `${nOpen} open colour${nOpen > 1 ? 's' : ''}` : 'No open colours'}${nEmpty > nOpen ? ` · ${nEmpty - nOpen} closed` : ''}</summary><div class="empty-list">${empty}</div></details>` : ''
     }`;
-    seats.querySelectorAll<HTMLElement>('[data-p]').forEach((slot) => {
-      const r = s.rows[Number(slot.dataset.p)];
-      if (r.k === 'human') slot.replaceChildren(creatureCanvas(characterCreature(playerCharacter(r.char), Number(slot.dataset.p)), 28));
-    });
+    paintPortraits(seats, s.rows);
     renderChars();
     // Quick match rolls the map at Start: the fields show it, but there's nothing to choose
     // a stronghold or a defender's walls are a fortress: no cave rock, which could seal its gates (#222);
@@ -645,16 +493,20 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       t.textContent = text;
       toasts.prepend(t);
       while (toasts.children.length > 4) toasts.lastElementChild!.remove();
-      setTimeout(() => t.classList.add('out'), 2600);
-      setTimeout(() => t.remove(), 3200);
+      toastTimers.later(() => t.classList.add('out'), 2600);
+      toastTimers.later(() => t.remove(), 3200);
       // a phone on another tab: the roster tab's count says so
       if (m.dataset.tab !== 'players') m.querySelector('.lobby-tabs .count')?.classList.add('bump');
     },
     links: (info) => {
       links = info;
       seats.querySelectorAll<HTMLElement>('[data-net]').forEach((n) => {
-        if (n.dataset.net !== me) n.innerHTML = netHtml(n.dataset.net!);
+        if (n.dataset.net !== me) n.innerHTML = netHtml(links, n.dataset.net!);
       });
+    },
+    destroy: () => {
+      stopCount();
+      toastTimers.clear();
     },
   };
 }

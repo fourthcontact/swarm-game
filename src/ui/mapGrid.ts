@@ -1,5 +1,5 @@
 import { FACTION_HEX } from '../content/factions';
-import { CAVE_LEVELS, generateMap, MAP_FORMS, type CaveLevel, type MapForm, type MapSize } from '../sim/mapgen';
+import { CAVE_LEVELS, generateMap, MAP_FORMS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize } from '../sim/mapgen';
 import type { MatchSetup } from '../sim/setup';
 import { drawBattleMap } from './runmapfx';
 
@@ -23,8 +23,8 @@ export function mapGrid(play: (setup: MatchSetup) => void): HTMLDivElement {
       <header>
         <h2>MAPS</h2>
         <button data-a="reroll">Next 24</button>
-        ${opts('size', ['small', 'medium', 'large'] as MapSize[], size)}
-        ${opts('players', [2, 3, 4, 6], players)}
+        ${opts('size', Object.keys(MAP_SIZES) as MapSize[], size)}
+        ${opts('players', [2, 3, 4, 6, 8, 12], players)}
         ${opts('caves', CAVE_LEVELS, caves)}
         ${opts('form', ['random', ...MAP_FORMS] as (MapForm | 'random')[], form)}
         <span class="hint">seeds ${base}–${base + 23}</span>

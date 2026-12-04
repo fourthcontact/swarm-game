@@ -3,16 +3,41 @@ import { KEYS, NEST_RADIUS, NestType, TERRAIN } from './constants';
 import { PI, TAU, datan2, dcos, dsin, fbm, ridged } from './mathx';
 import { Rng } from './rng';
 import { UnionFind, floodMask, pushSectorCopies, weightedIndex } from './util';
-import { T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
+import { BlockMask, T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
 
-export type MapSize = 'small' | 'medium' | 'large';
+export type MapSize = 'small' | 'medium' | 'large' | 'giant';
 
 /** Each size's reference map (its area, at 1.6:1) and nests per sector; the seed picks the actual shape (#98). */
 export const MAP_SIZES: Record<MapSize, { w: number; h: number; perSector: number }> = {
   small: { w: 1300, h: 820, perSector: 3 },
   medium: { w: 1650, h: 1040, perSector: 4 },
   large: { w: 2100, h: 1320, perSector: 5 },
+  // Twice Large's area (#389): 12 players get a 6-player Large map's ground each.
+  giant: { w: 2970, h: 1870, perSector: 5 },
 };
+
+/**
+ * A size's nests per sector, before the per-map roll. A Giant map keeps its
+ * full house's density with fewer players (#389): its sectors grow as the
+ * players drop, and so does what's in them.
+ */
+function basePerSector(size: MapSize, players: number): number {
+  const dims = MAP_SIZES[size];
+  return size === 'giant' ? Math.round((dims.perSector * GIANT_FULL) / players) : dims.perSector;
+}
+/**
+ * Fewest nests a sector may end with (#389): three quarters of what a Giant
+ * one wants, so a seed whose layout can't fill a big sector isn't left empty.
+ * Other sizes keep what their layout places.
+ */
+function minPerSector(size: MapSize, perSector: number): number {
+  return size === 'giant' ? Math.round(perSector * 0.75) : 0;
+}
+/** the player count a Giant map's perSector is set for */
+const GIANT_FULL = 12;
+
+/** Large and Giant share their terrain and spacing scales (#389): a Giant sector is about a Large one. */
+const bigMap = (size: MapSize) => size === 'large' || size === 'giant';
 
 /**
  * How much of each terrain feature to place. 0 = none, 1 = standard; values
@@ -400,10 +425,11 @@ export function generateMap(p: MapParams): MapSpec {
   // more nests, packed; sparse: fewer, far apart), starts a little in or out
   // and turned, and a slightly squashed or stretched ellipse.
   const roll = Math.max(-1, Math.min(2, Math.round(-1 + 3 * density + rng.range(-0.5, 0.5))));
-  let perSector = p.nestsPerSector ?? Math.max(2, dims.perSector + (L.extra ?? 0) + roll);
+  const base0 = basePerSector(p.size, P);
+  let perSector = p.nestsPerSector ?? Math.max(2, base0 + (L.extra ?? 0) + roll);
   // A 1v1 has only two sectors to fill: never sparser than the size's
   // default (one more each when there's no center nest), and only varies upward.
-  if (!p.nestsPerSector && P === 2) perSector = Math.max(perSector, dims.perSector + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
+  if (!p.nestsPerSector && P === 2) perSector = Math.max(perSector, base0 + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
   const spacing = L.spacing * (1.35 - 0.6 * density) * rng.range(0.92, 1.08);
   const capR = rng.range(0.76, 0.9);
   // Spiral: each sector's nests follow one arm, curling `twist` (radians) from the middle out.
@@ -442,7 +468,7 @@ export function generateMap(p: MapParams): MapSpec {
   if (rng.next() < 0.35 && !islands && !caverns) {
     const n = 1 + rng.int(2);
     for (let tries = 0; tries < 20 && gulfs.length < n; tries++) {
-      const r = rng.range(0.35, 0.85), da = rng.range(-0.45, 0.45) * sector, R = rng.range(90, 160) * (p.size === 'large' ? 1.15 : 1);
+      const r = rng.range(0.35, 0.85), da = rng.range(-0.45, 0.45) * sector, R = rng.range(90, 160) * (bigMap(p.size) ? 1.15 : 1);
       const [gx, gy] = pos(r, base + da), [kx, ky] = pos(capR, base);
       // Never over the start, the middle, or its natural expansion.
       if ((gx - kx) ** 2 + (gy - ky) ** 2 < (R + 140) ** 2 || (gx - cx) ** 2 + (gy - cy) ** 2 < (R + 60) ** 2) continue;
@@ -473,7 +499,7 @@ export function generateMap(p: MapParams): MapSpec {
     if (isl) {
       if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
       const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
-      const gap = (70 * (p.size === 'large' ? 1.15 : 1)) / ctx.unit;
+      const gap = (70 * (bigMap(p.size) ? 1.15 : 1)) / ctx.unit;
       for (let tries = 0; tries < 80 && isl.length < want; tries++) {
         const R = rng.range(0.19, 0.26), r = rng.range(0.32, 1.0), a = rng.range(-0.42, 0.42) * sector;
         // Clear of the others (and of its own copies next door), with sea between.
@@ -571,10 +597,7 @@ export function generateMap(p: MapParams): MapSpec {
           return [0.24 + 0.76 * t + rng.range(-0.04, 0.04), arm.dir * arm.twist * (0.5 - t) + rng.range(-0.06, 0.06) * sector] as [number, number];
         }
       : L.sampler(rng, ctx);
-    for (let tries = 0; tries < 400 && placed < perSector; tries++) {
-      const [r, da] = sample();
-      // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.
-      if (!fits(r, da, tries < 300 ? 1 : 0.8) || (tries < 300 && inGulf(...pos(r, base + da)))) continue;
+    const put = (r: number, da: number) => {
       let type = pickType(rng, weights);
       for (let k = 0; k < 6 && !allowed(type); k++) type = pickType(rng, weights);
       if (!allowed(type)) type = [NestType.Forge, NestType.Spire, NestType.Swift, NestType.Hive].find(allowed) ?? NestType.Hive;
@@ -585,6 +608,19 @@ export function generateMap(p: MapParams): MapSpec {
       if (type === NestType.Forge) g += 2;
       place(r, da, type, level, g);
       placed++;
+    };
+    for (let tries = 0; tries < 400 && placed < perSector; tries++) {
+      const [r, da] = sample();
+      // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.
+      if (!fits(r, da, tries < 300 ? 1 : 0.8) || (tries < 300 && inGulf(...pos(r, base + da)))) continue;
+      put(r, da);
+    }
+    // A Giant sector the layout's sampler left short (#389: its narrow bands
+    // and arms can't fill a big sector) takes the rest from anywhere in it.
+    const floor = isl || caverns ? 0 : minPerSector(p.size, perSector);
+    for (let tries = 0; tries < 600 && placed < floor; tries++) {
+      const r = rng.range(0.22, 1.0), da = rng.range(-0.46, 0.46) * sector;
+      if (fits(r, da, 0.8)) put(r, da);
     }
     return { nests, polar, isl };
   };
@@ -837,7 +873,7 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   const spec = emptyTerrain();
   if (tp.walls <= 0 && tp.nebula <= 0 && tp.rifts <= 0 && tp.crystals <= 0 && !cp) return spec;
   const { w, h, P, sector, base, pos, polarOf, nests } = f;
-  const scale = f.size === 'small' ? 0.9 : f.size === 'large' ? 1.15 : 1;
+  const scale = f.size === 'small' ? 0.9 : bigMap(f.size) ? 1.15 : 1;
 
   /** Copy a sector-local feature into every sector. */
   const rotate = (pc: PolarCapsule): Capsule[] => {
@@ -1046,13 +1082,15 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   const inOpen = (x: number, y: number, gap: number) => !caveT || caveT.rockDist(x, y) > gap;
   // ---- walls ----------------------------------------------------------
   // Each candidate feature is added to all sectors at once, then kept only if
-  // every nest is still reachable from every other.
+  // every nest is still reachable from every other. The walls kept so far
+  // are rastered once, not per candidate (#314).
+  const blocked = new BlockMask(new Terrain({ walls: spec.walls, fields: [], crystals: [], cave: spec.cave }, w, h));
   const tryWalls = (parts: PolarCapsule[], gap: number, pad = 30): boolean => {
     const caps = parts.flatMap(rotate);
     if (!caps.every((c) => inMap(c, pad) && clearOfNests(c, gap) && clearOfCrystals(c, 16))) return false;
-    const next = [...spec.walls, ...caps];
-    if (!new Terrain({ walls: next, fields: [], crystals: [], cave: spec.cave }, w, h).connected(points)) return false;
-    spec.walls = next;
+    if (!blocked.connected(points, caps)) return false;
+    spec.walls = [...spec.walls, ...caps];
+    blocked.add(caps);
     return true;
   };
   const arc = (r: number, a0: number, a1: number, rad: number, segs: number): PolarCapsule[] => {
@@ -1079,8 +1117,10 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
     // One disc at the center (shared, so it's placed once), plus lobes so it isn't perfectly round.
     const c: Capsule = { x1: w / 2, y1: h / 2, x2: w / 2, y2: h / 2, r: rad };
     if (kind === 'wall') {
-      const next = [...spec.walls, c];
-      if (clearOfNests(c, 30) && new Terrain({ walls: next, fields: [], crystals: [], cave: spec.cave }, w, h).connected(points)) spec.walls = next;
+      if (clearOfNests(c, 30) && blocked.connected(points, [c])) {
+        spec.walls = [...spec.walls, c];
+        blocked.add([c]);
+      }
     } else if (clearOfNests(c, 30)) spec.fields.push({ ...c, kind });
     formPiece([{ r1: V * 0.6, a1: rng.range(-0.3, 0.3) * sector, r2: V * 0.6, a2: rng.range(-0.3, 0.3) * sector, rad: rad * 0.55 }], kind, 30);
   } else if (river) {
@@ -1185,6 +1225,9 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   const apart = (x: number, y: number, gap: number) => spec.fields.every((o, i) => capsuleDist(o, x, y) > o.r + (i < fixed ? 24 : gap));
 
   // ---- fields ---------------------------------------------------------
+  /** The walls plus every rift so far as rock, for the rift check below; rifts are added as they're kept (#314). */
+  let dryMask: BlockMask | null = null;
+  let dryRifts = 0;
   const addField = (parts: PolarCapsule[], kind: FieldSpec['kind'], check: (c: Capsule) => boolean): boolean => {
     const caps = parts.flatMap(rotate);
     if (!caps.length || !caps.every((c) => inMap(c, 0) && check(c))) return false;
@@ -1193,8 +1236,11 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
       // Rifts never stand in the way alone: the nests and crystals still connect with every rift treated as rock.
     if (kind === 'rift') {
       const rifts = spec.fields.filter((o) => o.kind === 'rift');
+      dryMask ??= new BlockMask(ground);
+      dryMask.add(rifts.slice(dryRifts));
+      dryRifts = rifts.length;
       const dry = [...points, ...spec.crystals.map((o): [number, number] => [o.x, o.y])];
-      if (!new Terrain({ walls: [...spec.walls, ...rifts, ...caps], fields: [], crystals: [], cave: spec.cave }, w, h).connected(dry)) return false;
+      if (!dryMask.connected(dry, caps)) return false;
     }
     for (const c of caps) spec.fields.push({ ...c, kind });
     return true;
@@ -1451,7 +1497,7 @@ function fairestCave(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlace[
   const center = { x: w / 2, y: h / 2 };
   // Noise and warrens rock is grown once (by the caller); the attempts only re-cut the tunnels.
   const field = grid && cp.mode === 'noise' ? fieldCaps(grid, f, (k) => grid.rock[k] === 1) : null;
-  let best: CaveSpec | null = null, bestSpread = Infinity;
+  let best: CaveSpec | null = null, bestT: Terrain | null = null, bestSpread = Infinity;
   for (let attempt = 0; attempt < 16 && bestSpread > 1.05; attempt++) {
     const cave = generateCaves(new Rng(rng.int(0x7fffffff)), cp, f, crystals, crystalR, scale, field, cp.mode === 'ca' ? grid : null);
     const t = new Terrain({ walls: [], fields: [], crystals: [], cave }, w, h);
@@ -1467,12 +1513,13 @@ function fairestCave(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlace[
     if (!best || spread < bestSpread) {
       bestSpread = spread;
       best = cave;
+      bestT = t;
     }
   }
   if (grid) {
     // The grid only roughly knows where rock pieces leave room to walk: fill
     // whatever open ground the first start can't actually reach.
-    const lost = new Terrain({ walls: [], fields: [], crystals: [], cave: best! }, w, h).cutOff(nests[0].x, nests[0].y, true);
+    const lost = bestT!.cutOff(nests[0].x, nests[0].y, true);
     if (lost.length) best = { ...best!, fill: lost };
   }
   return best!;

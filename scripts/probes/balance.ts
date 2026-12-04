@@ -1,14 +1,15 @@
 // Headless balance probe: run bot FFAs and report match length, how they
 // ended, and how often the lead changed hands.
 // Usage: npx vite-node scripts/probes/balance.ts [players] [size] [games] [difficulty]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
-import { TICK_HZ } from '../../src/sim/constants';
+import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 
 const players = Number(process.argv[2] ?? 3);
-const size = (process.argv[3] ?? 'small') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'small') as MapSize;
 const games = Number(process.argv[4] ?? 12);
 const difficulty = Number(process.argv[5] ?? 1);
 let totalMin = 0, totalChanges = 0, comebacks = 0, firstOut = 0, straggle = 0;
@@ -42,7 +43,7 @@ for (let g = 0; g < games; g++) {
     }
   }
   const min = w.tick / TICK_HZ / 60;
-  const how = w.factions.filter((f) => f.active && f.id < 6 && !f.eliminated).length > 1 ? 'domination' : 'elimination';
+  const how = w.factions.filter((f) => f.active && f.id < NEUTRAL && !f.eliminated).length > 1 ? 'domination' : 'elimination';
   totalMin += min; totalChanges += changes; firstOut += out / TICK_HZ / 60;
   if (earlyLeader >= 0 && w.winnerTeam !== earlyLeader) comebacks++;
   console.log(`seed ${1000 + g}: ${min.toFixed(1)} min ${how}, first out ${(out / TICK_HZ / 60).toFixed(1)} min, lead changes ${changes}`);

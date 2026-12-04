@@ -9,9 +9,12 @@ export const DT = 1 / TICK_HZ;
  */
 export const OPENING_TICKS = 3 * TICK_HZ;
 export const MAX_UNITS = 8192;
-/** 6 playable colors + 1 neutral faction. Faction id == color index. */
-export const NUM_FACTIONS = 7;
-export const NEUTRAL = 6;
+/**
+ * 12 playable colors + 1 neutral faction. Faction id == color index. Colors
+ * 6..11 seat the 7th to 12th player, on Giant maps only (#389).
+ */
+export const NUM_FACTIONS = 13;
+export const NEUTRAL = 12;
 export const NEUTRAL_TEAM = 100;
 export const FACTION_UNIT_CAP = 1000;
 export const CELL = 32;
@@ -282,7 +285,7 @@ export type NestPower = keyof typeof POWER_NEST;
 
 export const DOMINATION = {
   /** share of all nests a team must hold, by map size; large maps need less so endgames don't drag */
-  share: { small: 0.7, medium: 0.7, large: 0.6 } as Record<string, number>,
+  share: { small: 0.7, medium: 0.7, large: 0.6, giant: 0.6 } as Record<string, number>,
   /**
    * Team matches (#213): a team starts with its players' slice of the map, so it
    * must hold that slice plus this share of the rest. 2v2 needs 80%; in a 3v2,
@@ -360,7 +363,13 @@ export const TERRAIN = {
   riftWide: 20,
   riftDeep: 8,
   riftDeepCost: 6,
-  maxFields: 96,
+  /**
+   * Flow fields kept before the least used are dropped. 96 thrashed on a
+   * 12-player Giant map (#389): its bots walk to ~150 targets at once, and
+   * rebuilding them took a tick from 1 ms to 10. Which fields stay never
+   * changes the sim, only its speed; the cost is memory (~150 KB a field on Giant).
+   */
+  maxFields: 192,
   /** Nebula: movement speed multiplier */
   nebulaSlow: 0.55,
   /**

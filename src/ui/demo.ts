@@ -35,6 +35,8 @@ export class DemoOverlay {
   private label: HTMLDivElement;
   private source: (() => DemoAction[]) | null = null;
   private phases: Phase[] = [];
+  /** Scratch for screen(), which runs per frame (#379). */
+  private readonly pt = new Float64Array(2);
   private t = 0;
   private total = 0;
   private pressed = -1;
@@ -70,9 +72,9 @@ export class DemoOverlay {
   }
 
   private screen(p: [number, number]): [number, number] {
-    const [x, y] = this.camera.toScreen(p[0], p[1]);
+    const q = this.camera.toScreenInto(p[0], p[1], this.pt);
     const d = this.dpr();
-    return [x / d, y / d];
+    return [q[0] / d, q[1] / d];
   }
 
   private buttonAt(a: string): [number, number] | null {

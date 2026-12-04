@@ -9,7 +9,7 @@ import { NetSession, type NetSessionOptions, type SessionSave } from './netSessi
 import { MAX_TURNS_PER_MSG, type Ctrl, type Msg, type MsgKind } from './protocol';
 import { oddOnes, rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerOptions, type SequencerState } from './sequencer';
 import { netNote, short } from './netlog';
-import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap } from './snapwire';
+import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
 import { HOST_SELF, hostSequencer, type Transport } from './transport';
 
 /**
@@ -270,14 +270,20 @@ export function worthMoving(from: number, to: number, margin = RANK_MARGIN_MS, g
   return from - to >= Math.max(margin, from * gain);
 }
 
+/** Epochs per takeover round: one per seat (#190), 16 since seats reach 12 (#389). */
+export const EPOCH_SEATS = 16;
+
 /**
  * Epoch for a takeover: the round, then the claimant's seat (#190), so two
  * claimants never share one, even when they ranked each other differently;
  * the highest epoch always wins.
  */
 export function epochFor(round: number, seat: number): number {
-  return round * 8 + (7 - Math.min(7, seat));
+  return round * EPOCH_SEATS + (EPOCH_SEATS - 1 - Math.min(EPOCH_SEATS - 1, seat));
 }
+
+/** The takeover round an epoch belongs to. */
+export const roundOf = (epoch: number) => Math.floor(epoch / EPOCH_SEATS);
 
 export class NetMatch {
   readonly session: NetSession;
@@ -517,7 +523,7 @@ export class NetMatch {
     for (const p of peers) if (p.peer !== remote.self) m.gone.add(p.peer);
     if (old) m.gone.add(old);
     m.epoch = save.epoch;
-    m.promote(epochFor(Math.floor(save.epoch / 8) + 1, save.seat));
+    m.promote(epochFor(roundOf(save.epoch) + 1, save.seat));
     for (const p of peers) if (p.peer !== remote.self) m.seq_?.peerLost(p.peer);
     // who hosts, in the log: a rejoiner's snapshot carries it
     m.seq_?.addCtrl({ k: 'owner', seat: save.seat });
@@ -530,7 +536,7 @@ export class NetMatch {
     setup: MatchSetup,
     seat: number,
     host: string,
-    o: { clock?: () => number; net?: Partial<NetSessionOptions>; resume?: boolean; peers?: MatchPeer[]; botMs?: number; heartbeat?: boolean; gzip?: boolean; owner?: number; ownerPeer?: string; runnerSeat?: number } = {},
+    o: { clock?: () => number; net?: Partial<NetSessionOptions>; seq?: Partial<SequencerOptions>; resume?: boolean; peers?: MatchPeer[]; botMs?: number; heartbeat?: boolean; gzip?: boolean; owner?: number; ownerPeer?: string; runnerSeat?: number } = {},
   ): NetMatch {
     return NetMatch.create(t, { setup, seat, peers: o.peers ?? [], leader: host, ...o });
   }
@@ -745,7 +751,7 @@ export class NetMatch {
     const seat = succ ? this.seatOf(succ) : -1;
     if (!succ || seat < 0 || succ === this.self || this.gone.has(succ) || !this.canHost(succ, now)) return false;
     seq.sendRange(succ, seq.ackOf(succ) + 1, seq.closed);
-    const epoch = epochFor(Math.floor(this.epoch / 8) + 1, seat);
+    const epoch = epochFor(roundOf(this.epoch) + 1, seat);
     const state = JSON.stringify(seq.exportState());
     // no longer ours before it goes out: whatever answers it finds us a follower
     this.stepDown();
@@ -802,6 +808,7 @@ export class NetMatch {
   close(): void {
     this.beat?.terminate();
     this.beat = null;
+    this.session.dispose();
     this.cleanup();
   }
 
@@ -998,12 +1005,14 @@ export class NetMatch {
     if (seat < 0) return void (this.remote && this.snapWait.add(peer));
     this.restate();
     const w = this.session.world;
-    const meta = { tick: w.tick, pausedBy: this.session.pausedSeat, seqBase: seq.seatSeq(seat) };
+    // after the end our world stays put while turns close (#233): the ones after it may be out of the window (#316)
+    const next = Math.max(w.tick + 1, seq.oldest);
+    const meta: SnapMeta = { tick: w.tick, pausedBy: this.session.pausedSeat, seqBase: seq.seatSeq(seat), ...(next > w.tick + 1 ? { next } : {}) };
     settle(
       packSnap(meta, serializeWorld(w), this.gzip),
       (packed) => {
         for (const c of chunkSnap(meta.tick, packed)) this.seqSend(peer, c);
-        seq.sendRange(peer, meta.tick + 1, seq.closed);
+        seq.sendRange(peer, next, seq.closed);
       },
       () => undefined,
     );
@@ -1304,7 +1313,7 @@ export class NetMatch {
     const rank = rankOf(this.peers, this.rank);
     const first = rank.find((p) => voters.includes(p) && (p === this.self ? !this.session.syncing : !this.beats.get(p)?.syncing));
     if (first !== this.self) return;
-    const epoch = epochFor(Math.floor(this.epoch / 8) + 1, this.mySeat);
+    const epoch = epochFor(roundOf(this.epoch) + 1, this.mySeat);
     this.candidate = { epoch, until: now + COLLECT_MS };
     this.broadcast({ k: 'claim', epoch, held: this.session.heldTick });
   }
@@ -1420,7 +1429,7 @@ export class NetMatch {
           // the old host's own seat was HOST_SELF there; ours is HOST_SELF here
           seats: handed.seats.map((r) => ({ ...r, peer: r.peer === HOST_SELF ? old : r.seat === this.mySeat ? HOST_SELF : r.peer })),
         }
-      : rebuildState({ epoch, next, seats, history: hist, opts: this.seqOpts, lat: this.session.lat, pauseMsLeft: this.pauseMsLeft() });
+      : rebuildState({ epoch, next, seats, history: hist, ctrl: this.session.closedCtrl(), opts: this.seqOpts, lat: this.session.lat, pauseMsLeft: this.pauseMsLeft() });
     const seq = new Sequencer({
       limits: limitsOf(this.session.world),
       seats: [],

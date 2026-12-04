@@ -15,7 +15,7 @@ import { Terrain, capsuleDist, segDist2, type Capsule } from '../terrain';
  */
 export const FORTIFY = {
   /** wall radius by map size, before the per-map roll (±15%) */
-  ringR: { small: 165, medium: 195, large: 225 } as Record<MapSize, number>,
+  ringR: { small: 165, medium: 195, large: 225, giant: 225 } as Record<MapSize, number>,
   wallR: 12,
   /** ring segments (before gates are cut) */
   segments: 32,

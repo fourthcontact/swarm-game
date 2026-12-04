@@ -8,6 +8,7 @@ import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../sim/snap
 import { step } from '../sim/step';
 import type { World } from '../sim/world';
 import { decodeMsg, encodeMsg } from './codec';
+import { KEEP_TURNS } from './sequencer';
 import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from './protocol';
 import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
 import type { Transport } from './transport';
@@ -66,6 +67,8 @@ export interface NetSessionOptions {
   keepSnaps: number;
   /** gzip snapshots this client sends (off in the headless rig, which can't wait on streams) */
   gzipSnaps: boolean;
+  /** closed turns held for a successor, at least (#316); up to twice this between trims */
+  keepTurns: number;
 }
 
 export const NET_SESSION_DEFAULTS: NetSessionOptions = {
@@ -83,6 +86,7 @@ export const NET_SESSION_DEFAULTS: NetSessionOptions = {
   maxResends: 8,
   keepSnaps: 6,
   gzipSnaps: true,
+  keepTurns: KEEP_TURNS,
 };
 
 export interface NetSessionConfig {
@@ -108,8 +112,10 @@ export interface SessionSave {
   /** the world then (`serializeWorld`), and its fullHash */
   snap: Uint8Array;
   hash: number;
-  /** the closed turns up to `tick` */
+  /** the closed turns up to `tick`: the recent ones (#316) */
   history: { first: number; turns: Turn[] };
+  /** the first tick `log` and `ctrlLog` cover (#316); saves from before it kept every turn, from `history.first` */
+  logFrom?: number;
   log: TimedCommand[];
   ctrlLog: { tick: number; ctrl: Ctrl }[];
   /** our last order's number: orders after a resume number on above it */
@@ -131,9 +137,12 @@ export class NetSession implements Session {
   readonly setup: MatchSetup;
   readonly localSeat: number;
   readonly net = true;
+  /** every order run, from `logFrom` on: with `ctrlLog`, the match's record (#316) */
   readonly log: TimedCommand[] = [];
   /** control entries, by the tick they applied before */
   readonly ctrlLog: { tick: number; ctrl: Ctrl }[] = [];
+  /** the first tick `log` and `ctrlLog` cover: 1, or the one after the snapshot we started from (#164) */
+  logFrom = 1;
   readonly opts: NetSessionOptions;
   /** networked play runs at the sequencer's pace, and only it pauses */
   speed = 1;
@@ -193,9 +202,13 @@ export class NetSession implements Session {
    */
   private forkFloor = -1;
   private readonly snaps: SnapAssembler;
-  /** closed turns stepped, from `historyFrom` on: the match's log as this client holds it (#164) */
+  /**
+   * closed turns stepped, from `historyFrom` on: the recent ones, for a
+   * successor's sequencer (#164). Trimmed to `keepTurns` (#316).
+   */
   private history: Turn[] = [];
   private historyFrom = 1;
+  private readonly onMessage: (peer: string, bytes: Uint8Array) => void;
 
   /** paused by a control entry (someone pressed pause), and the sequencer's latest word on it */
   private pausedBy = -1;
@@ -264,12 +277,18 @@ export class NetSession implements Session {
     this.held_ = this.world_.tick;
     this.bufferHist = new Array(this.opts.maxBuffer * 4 + 1).fill(0);
     if (this.opts.stepCostMs !== undefined) this.stepCost = this.opts.stepCostMs;
-    this.transport.onMessage = (peer, bytes) => {
+    this.onMessage = (peer, bytes) => {
       if (peer !== this.host) return;
       const m = decodeMsg(bytes);
       if (m) this.receive(m);
       else this.badMessages++;
     };
+    this.transport.onMessage = this.onMessage;
+  }
+
+  /** Stop listening to the transport (#316), unless someone else took it over since. */
+  dispose(): void {
+    if (this.transport.onMessage === this.onMessage) this.transport.onMessage = null;
   }
 
   get world(): World {
@@ -308,8 +327,8 @@ export class NetSession implements Session {
   }
 
   /**
-   * Every closed turn this client holds, stepped or buffered, from
-   * `historyFrom` (the first after the snapshot it started from, or 1).
+   * The recent closed turns this client holds, stepped or buffered, from
+   * `historyFrom` (#316: at most `keepTurns` back, plus as many again).
    * After a fork (#166), the turns we stepped past the new host's first
    * were never confirmed by anyone: they're left out.
    */
@@ -318,6 +337,36 @@ export class NetSession implements Session {
     const turns = this.history.slice(0, Math.max(0, upto + 1 - this.historyFrom));
     for (let t = upto + 1; t <= this.held_; t++) turns.push(this.turns.get(t)!);
     return { first: this.historyFrom, turns };
+  }
+
+  /**
+   * Every control entry from `logFrom` up to the last turn `closedTurns`
+   * gives, buffered ones included: with them, a sequencer rebuilt from
+   * recent turns knows every seat's state and pauses (#316).
+   */
+  closedCtrl(): { tick: number; ctrl: Ctrl }[] {
+    const upto = this.forkFloor >= 0 ? Math.min(this.forkFloor, this.taken) : this.taken;
+    const out = this.ctrlLog.filter((c) => c.tick <= upto);
+    for (let t = upto + 1; t <= this.held_; t++) for (const c of this.turns.get(t)!.ctrl ?? []) out.push({ tick: t, ctrl: c });
+    return out;
+  }
+
+  /** A turn taken: into `history`, trimmed in batches so a step copies nothing (#316). */
+  private keep(turn: Turn): void {
+    this.history.push(turn);
+    const n = this.history.length - this.opts.keepTurns;
+    if (n >= this.opts.keepTurns) {
+      this.history = this.history.slice(n);
+      this.historyFrom += n;
+    }
+  }
+
+  /** Drop the turns after `tick` from `history`. If it held none up to `tick`, it starts after it. */
+  private cutHistory(tick: number): void {
+    if (tick < this.historyFrom) {
+      this.history = [];
+      this.historyFrom = tick + 1;
+    } else this.history.length = Math.min(this.history.length, tick + 1 - this.historyFrom);
   }
 
   setPaused(on: boolean): void {
@@ -384,7 +433,7 @@ export class NetSession implements Session {
     this.ackAt = -Infinity;
     if (this.endRead >= next && this.world_.tick < next) {
       // after the end (#233): turns we read past `next` were never confirmed. Take them back; their replacements are read again
-      this.history = this.history.slice(0, Math.max(0, next - this.historyFrom));
+      this.cutHistory(next - 1);
       keepUntil(this.ctrlLog, next - 1);
       this.endRead = next - 1;
     }
@@ -521,6 +570,7 @@ export class NetSession implements Session {
       snap,
       hash: hashBytes(snap),
       history: { first: h.first, turns: h.turns.slice(0, Math.max(0, tick + 1 - h.first)) },
+      logFrom: this.logFrom,
       log: this.log.filter((c) => c.tick <= tick),
       ctrlLog: this.ctrlLog.filter((c) => c.tick <= tick),
       seq: this.seq,
@@ -540,8 +590,9 @@ export class NetSession implements Session {
     this.turns.clear();
     this.held_ = tick;
     this.maxSeen = tick;
-    this.history = save.history.turns.slice();
-    this.historyFrom = save.history.first;
+    this.history = save.history.turns.slice(-this.opts.keepTurns);
+    this.historyFrom = save.history.first + save.history.turns.length - this.history.length;
+    this.logFrom = save.logFrom ?? save.history.first;
     this.log.length = 0;
     this.log.push(...save.log);
     this.ctrlLog.length = 0;
@@ -564,6 +615,7 @@ export class NetSession implements Session {
    */
   adopt(w: World, meta: SnapMeta, o: { restep?: boolean } = {}): void {
     const tick = w.tick;
+    if (!o.restep) this.recordUpTo(tick);
     this.forkFloor = -1;
     if (o.restep) {
       // a resync (#165): the turns we stepped past `tick` run again on the agreed world
@@ -572,15 +624,17 @@ export class NetSession implements Session {
         const turn = this.history[t - from];
         if (turn && !this.turns.has(t)) this.turns.set(t, turn);
       }
-      this.history = this.history.slice(0, Math.max(0, tick + 1 - from));
+      this.cutHistory(tick);
       keepUntil(this.log, tick);
       keepUntil(this.ctrlLog, tick);
       for (const k of [...this.kept.keys()]) if (k > tick) this.kept.delete(k);
     }
     this.world_ = w;
     this.endRead = -1;
-    for (const t of [...this.turns.keys()]) if (t <= tick) this.turns.delete(t);
-    this.held_ = tick;
+    // a finished world (#316): the turns up to `next` are gone from the window, and nothing would step them
+    const skip = !o.restep && w.over && meta.next !== undefined && meta.next > tick + 1 ? meta.next - 1 : tick;
+    for (const t of [...this.turns.keys()]) if (t <= skip) this.turns.delete(t);
+    this.held_ = skip;
     while (this.turns.has(this.held_ + 1)) this.held_++;
     this.maxSeen = Math.max(this.maxSeen, this.held_);
     this.pausedBy = meta.pausedBy;
@@ -588,7 +642,9 @@ export class NetSession implements Session {
     this.own = this.localSeat >= 0 && seatHasBot(w, this.localSeat) ? 'bot' : 'human';
     if (!o.restep) {
       this.history = [];
-      this.historyFrom = tick + 1;
+      this.historyFrom = skip + 1;
+      // read up to `next` without stepping: the turns after it are read as after any end (#233)
+      if (skip > tick) this.endRead = skip;
     }
     this.syncing = false;
     this.started = false;
@@ -599,6 +655,29 @@ export class NetSession implements Session {
     // the turns that came while syncing came in a burst: their timing says nothing about the link
     this.offsets.length = 0;
     this.onAdopt?.(tick);
+  }
+
+  /**
+   * A snapshot at `tick` replaces our world (#316): keep the record whole up
+   * to it if we can. Ours holds up to the last turn agreed (a fork's floor,
+   * #166, or what we ran); the turns from there to `tick` come from the new
+   * host's, buffered. With any missing (a rejoin, #164), the record starts
+   * after the snapshot.
+   */
+  private recordUpTo(tick: number): void {
+    const agreed = Math.min(tick, this.forkFloor >= 0 ? Math.min(this.forkFloor, this.taken) : this.taken);
+    keepUntil(this.log, agreed);
+    keepUntil(this.ctrlLog, agreed);
+    let t = agreed + 1;
+    for (; t <= tick && this.turns.has(t); t++) {
+      const turn = this.turns.get(t)!;
+      for (const c of turn.ctrl ?? []) this.ctrlLog.push({ tick: t, ctrl: c });
+      for (const e of turn.entries) this.log.push({ tick: t, cmd: e.cmd });
+    }
+    if (t > tick) return;
+    this.log.length = 0;
+    this.ctrlLog.length = 0;
+    this.logFrom = tick + 1;
   }
 
   private turnIn(tick: number, turn: Turn, now: number): void {
@@ -711,9 +790,13 @@ export class NetSession implements Session {
       const t = this.endRead + 1;
       const turn = this.turns.get(t)!;
       this.turns.delete(t);
-      this.history.push(turn);
+      this.keep(turn);
       this.endRead = t;
-      for (const c of turn.ctrl ?? []) if (c.k !== 'desync') this.applyCtrl(t, c);
+      // a halt isn't applied, but it is logged: ctrlLog is the record a rebuilt sequencer reads (#316)
+      for (const c of turn.ctrl ?? []) {
+        if (c.k !== 'desync') this.applyCtrl(t, c);
+        else this.ctrlLog.push({ tick: t, ctrl: c });
+      }
     }
   }
 
@@ -721,7 +804,7 @@ export class NetSession implements Session {
     const t = this.world_.tick + 1;
     const turn = this.turns.get(t)!;
     this.turns.delete(t);
-    this.history.push(turn);
+    this.keep(turn);
     // turns flow again after a halt: resumed, or resynced (#165)
     if (this.halted >= 0 && t > this.haltTurn) this.halted = -1;
     const w = this.world_;

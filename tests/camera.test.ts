@@ -122,3 +122,29 @@ describe('camera side insets (#113)', () => {
     expect(rx).toBeLessThan(VW - R);
   });
 });
+
+describe('allocation-free transforms (#379)', () => {
+  it('toScreenInto and toWorldInto match toScreen and toWorld on a turned, zoomed camera', () => {
+    const c = cam(1800, 1000, 900, 1600, [200, 500]);
+    const out = new Float64Array(2);
+    for (const t of [0, 1, 2, 3]) {
+      c.turn = t;
+      c.focus(700, 400, c.fitZoom * 2.5);
+      for (const [x, y] of [[0, 0], [900, 1600], [123, 456], [-50, 2000]]) {
+        const ret = c.toScreenInto(x, y, out);
+        expect(ret).toBe(out);
+        expect(Array.from(out)).toEqual(c.toScreen(x, y));
+        expect(Array.from(c.toWorldInto(x, y, out))).toEqual(c.toWorld(x, y));
+      }
+    }
+  });
+
+  it('writes into a plain array too', () => {
+    const c = cam(1800, 1000, 1600, 900, null);
+    c.focus(300, 700, c.fitZoom * 3);
+    const out: [number, number] = [0, 0];
+    expect(c.toScreenInto(300, 700, out)).toBe(out);
+    expect(out[0]).toBeCloseTo(800, 6);
+    expect(out[1]).toBeCloseTo(450, 6);
+  });
+});

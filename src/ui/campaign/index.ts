@@ -64,7 +64,7 @@ import type { PastRun } from '../../campaign/store';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../../campaign/tour';
 import { mountTour, runHowTo, type Tour } from '../runtour';
 import { onRival, rivalStrip, showBigMap, showRival } from '../battlepeek';
-import { el, esc } from '../common/dom';
+import { el, esc, onDispose } from '../common/dom';
 import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from '../common/labels';
 import { countUp } from '../common/countUp';
 import { mapSheet } from '../mapsheet';
@@ -76,6 +76,10 @@ import { stillMotion } from '../common/motion';
 import { startDifficulty } from '../../campaign/defeat';
 import { readKey, writeKey } from '../../common/storage';
 import { KIND_GLYPH, broods } from './text';
+import { marchGate } from './march';
+import { FogLayer } from './fog';
+import { FramePace } from './pace';
+import { DotBuckets } from '../dotbuckets';
 
 function ago(t: number): string {
   const s = (Date.now() - t) / 1000;
@@ -86,86 +90,6 @@ function ago(t: number): string {
 }
 
 // ---- drawing ----------------------------------------------------------------
-
-/** The fog's resolution, as a share of the map canvas's: it is all soft gradients, so a quarter is plenty (#130). */
-const FOG_RES = 0.25;
-
-/**
- * Nebula over the parts of the map you haven't reached, cut away around what you know.
- * It goes on `f`, a small canvas under the map's that CSS stretches over it, so
- * the browser scales it up when compositing instead of the map redrawing it full size (#130).
- */
-function drawFog(f: HTMLCanvasElement, g: CanvasRenderingContext2D, run: RunState, known: Set<number>, v: View, cw: number, ch: number, time: number, u: number): void {
-  const fw = Math.ceil(cw * FOG_RES), fh = Math.ceil(ch * FOG_RES);
-  if (f.width !== fw || f.height !== fh) {
-    f.width = fw;
-    f.height = fh;
-  }
-  const fg = f.getContext('2d')!;
-  // Drawn in the map canvas's pixels, scaled down onto the small one.
-  fg.setTransform(fw / cw, 0, 0, fh / ch, 0, 0);
-  fg.globalCompositeOperation = 'source-over';
-  fg.clearRect(0, 0, cw, ch);
-  fg.fillStyle = 'rgba(9, 10, 24, 0.94)';
-  fg.fillRect(0, 0, cw, ch);
-  // Clouds of colour in three layers: the far ones drift slower and follow the camera less.
-  for (let k = 0; k < 18; k++) {
-    const layer = k % 3;
-    const par = 0.55 + 0.2 * layer;
-    const x = (((k * 7907 + run.seed) % 1100) + time * (2 + 2.5 * layer)) % 1200 - 100 + Math.sin(time * 0.05 + k) * 30;
-    const y = ((k * 3571 + run.seed * 7) % 720) - 50 + Math.cos(time * 0.04 + k * 2) * 20;
-    const r = (140 + (k % 5) * 40) * v.s;
-    const px = cw / 2 + (v.ox - cw / 2) * par + x * v.s, py = ch / 2 + (v.oy - ch / 2) * par + y * v.s;
-    const grad = fg.createRadialGradient(px, py, 0, px, py, r);
-    const hue = k % 3 === 0 ? '90, 60, 170' : k % 3 === 1 ? '40, 90, 150' : '120, 40, 120';
-    grad.addColorStop(0, `rgba(${hue}, 0.22)`);
-    grad.addColorStop(1, `rgba(${hue}, 0)`);
-    fg.fillStyle = grad;
-    fg.fillRect(px - r, py - r, r * 2, r * 2);
-  }
-  // A soft wave of brightness sweeping across.
-  const wx = ((time * 0.04) % 1.6 - 0.3) * cw;
-  const wave = fg.createLinearGradient(wx - cw * 0.3, 0, wx + cw * 0.3, ch * 0.4);
-  wave.addColorStop(0, 'rgba(120, 110, 220, 0)');
-  wave.addColorStop(0.5, 'rgba(120, 110, 220, 0.06)');
-  wave.addColorStop(1, 'rgba(120, 110, 220, 0)');
-  fg.fillStyle = wave;
-  fg.fillRect(0, 0, cw, ch);
-  // Clear windows around every known node, breathing softly as the fog moves.
-  fg.globalCompositeOperation = 'destination-out';
-  const windows: number[] = [];
-  for (const id of known) {
-    const n = run.nodes[id];
-    const px = v.ox + n.x * v.s, py = v.oy + n.y * v.s;
-    const r = Math.max(110 * v.s, 40 * u) * (1 + 0.06 * Math.sin(time * 0.45 + id * 1.3));
-    const grad = fg.createRadialGradient(px, py, r * 0.35, px, py, r);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    fg.fillStyle = grad;
-    fg.fillRect(px - r, py - r, r * 2, r * 2);
-    windows.push(px, py, r);
-  }
-  // Faint stars, twinkling: fixed in the sky around the map, just behind it (the far cloud layer's depth).
-  // Drawn sharp on the map's canvas, faded through the same windows as the fog.
-  g.fillStyle = '#dfe4ff';
-  const par = 0.85;
-  for (let k = 0; k < 90; k++) {
-    const h = (m: number) => Math.abs(Math.sin((k + 1) * m + run.seed) * 43758.5453) % 1;
-    const sx = cw / 2 + (v.ox - cw / 2) * par + (h(12.9) * 1600 - 300) * v.s;
-    const sy = ch / 2 + (v.oy - ch / 2) * par + (h(78.2) * 1100 - 240) * v.s;
-    if (sx < 0 || sy < 0 || sx > cw || sy > ch) continue;
-    let keep = 1;
-    for (let w = 0; w < windows.length; w += 3) {
-      const r = windows[w + 2], d = Math.hypot(sx - windows[w], sy - windows[w + 1]);
-      if (d < r) keep *= Math.max(0, Math.min(1, (d - r * 0.35) / (r * 0.65)));
-    }
-    if (keep <= 0) continue;
-    const tw = Math.max(0, Math.sin(time * (0.4 + h(3.7)) + h(9.1) * 20));
-    g.globalAlpha = (0.12 + 0.5 * tw * tw * tw) * keep;
-    g.fillRect(sx, sy, (0.8 + h(5.3)) * u, (0.8 + h(5.3)) * u);
-  }
-  g.globalAlpha = 1;
-}
 
 /** The Bloom edge's glow: [line width, alpha] from the outside in, a close match for `shadowBlur = 14`. */
 const EDGE_GLOW: readonly (readonly [number, number])[] = [
@@ -182,7 +106,7 @@ const EDGE_GLOW: readonly (readonly [number, number])[] = [
 export function drawMap(
   c: HTMLCanvasElement,
   run: RunState,
-  opts: { bloomT: number; selected: number | null; hover: number | null; time: number; fresh: Set<number>; freshT: number; thumb?: boolean; cam?: Cam; fx?: MapFx; ghost?: boolean; fog?: HTMLCanvasElement; peek?: readonly number[]; fade?: number; pad?: number },
+  opts: { bloomT: number; selected: number | null; hover: number | null; time: number; fresh: Set<number>; freshT: number; thumb?: boolean; cam?: Cam; fx?: MapFx; ghost?: boolean; fog?: FogLayer; peek?: readonly number[]; known?: ReadonlySet<number>; fade?: number; pad?: number },
 ): View {
   // Thumbnails stay sharp; the live map follows the Resolution setting.
   const dpr = opts.thumb ? window.devicePixelRatio || 1 : renderScale();
@@ -195,12 +119,11 @@ export function drawMap(
   const v = camView(cw, ch, opts.cam ?? { cx: MAP_W / 2, cy: MAP_H / 2, zoom: 1 }, opts.pad, homePoint(run));
   const X = (x: number) => v.ox + x * v.s, Y = (y: number) => v.oy + y * v.s;
   const u = opts.thumb ? dpr * 0.35 : dpr; // pixel unit
-  const known = revealed(run);
+  // The live map passes its own set (#386); the tour (#217) lifts the fog off what it's talking about.
+  const known = opts.known ?? withPeek(revealed(run), opts.peek);
   const live = 1 - Math.max(0, Math.min(1, opts.fade ?? 0));
-  // The tour (#217) lifts the fog off what it's talking about.
-  for (const id of opts.peek ?? []) known.add(id);
   g.clearRect(0, 0, cw, ch);
-  if (opts.fog) drawFog(opts.fog, g, run, known, v, cw, ch, opts.time, u);
+  if (opts.fog) opts.fog.draw(g, run, known, v, cw, ch, opts.time, u);
 
   // The Bloom (#88): its band off the left edge and the circles growing from
   // where you've been, sampled over whatever is in view so it looks endless.
@@ -214,7 +137,8 @@ export function drawMap(
   if (!opts.thumb && fx) {
     field.trace();
     // Spores drifting inside the Bloom, tiled over the view: one path per step of alpha, not one per spore.
-    const spores: (Path2D | null)[] = [];
+    const spores = BLOOM_SPORES;
+    spores.clear();
     for (let tx = Math.floor(mx0 / 1000); tx <= Math.floor(mx1 / 1000); tx++)
       for (let ty = Math.floor(my0 / 620); ty <= Math.floor(my1 / 620); ty++)
         for (let k = 0; k < 140; k++) {
@@ -223,18 +147,10 @@ export function drawMap(
           if (bloomGapView(b, sx, sy, opts.bloomT) > -8) continue;
           const sw = Math.sin(opts.time * 0.6 + k) * 4;
           const a = 0.15 + 0.15 * Math.sin(opts.time * 1.3 + k * 1.7);
-          const p = (spores[Math.round(a * 40)] ??= new Path2D());
-          const px = X(sx + sw), py = Y(sy), r = (1.5 + (k % 3)) * u;
-          p.moveTo(px + r, py);
-          p.arc(px, py, r, 0, Math.PI * 2);
+          spores.add(a * 40, X(sx + sw), Y(sy), (1.5 + (k % 3)) * u);
         }
     g.fillStyle = 'rgb(230, 120, 200)';
-    spores.forEach((p, i) => {
-      if (!p) return;
-      g.globalAlpha = i / 40;
-      g.fill(p);
-    });
-    g.globalAlpha = 1;
+    spores.fill(g);
     // The edge is alive: tendrils feel out, spores shed off and drift.
     tendrils(g, (x, y) => bloomGapView(b, x, y, opts.bloomT) + wob(x, y), field, { x0: mx0, y0: my0, x1: mx1, y1: my1 }, opts.time, X, Y, u);
     fx.spores.shed(fx.dt, Math.min(60, field.nseg * 0.25), field);
@@ -345,11 +261,14 @@ export function drawMap(
     }
     if (n.kind === 'finale' && !opts.thumb) {
       // The heart pulses through the fog: the goal is always in sight.
-      const glow = g.createRadialGradient(x, y, 0, x, y, r * 3.2);
-      glow.addColorStop(0, `rgba(192, 74, 154, ${0.35 + 0.2 * pulse})`);
-      glow.addColorStop(1, 'rgba(192, 74, 154, 0)');
-      g.fillStyle = glow;
-      g.fillRect(x - r * 3.2, y - r * 3.2, r * 6.4, r * 6.4);
+      // One gradient per canvas, placed by a transform and dimmed by alpha (#386).
+      const R = r * 3.2;
+      g.save();
+      g.globalAlpha *= 0.35 + 0.2 * pulse;
+      g.fillStyle = heartGlow(g);
+      g.transform(R, 0, 0, R, x, y);
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
     }
     drawNodeBase(g, look, x, y, r, u, n.kind === 'finale', pulse);
 
@@ -438,6 +357,28 @@ export function drawMap(
   // Unlike the node icons, the swarm lives in the map: it shrinks as you zoom out (1 at the default zoom).
   if (fx && (run.status === 'active' || opts.fade !== undefined) && live > 0) fx.swarm.draw(g, run.nodes[run.at], opts.time, X, Y, u, me, (v.s * VIEW_SPAN) / cw, live);
   return v;
+}
+
+/** The revealed nodes with the tour's peeks added. */
+function withPeek(known: Set<number>, peek: readonly number[] | undefined): Set<number> {
+  for (const id of peek ?? []) known.add(id);
+  return known;
+}
+
+/** The Bloom-interior spores' buffers, reused every frame (#386). */
+const BLOOM_SPORES = new DotBuckets(40);
+
+const HEART_GLOW = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+/** The heart's glow at full strength, for unit radius. */
+function heartGlow(g: CanvasRenderingContext2D): CanvasGradient {
+  let grad = HEART_GLOW.get(g);
+  if (!grad) {
+    grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, 'rgba(192, 74, 154, 1)');
+    grad.addColorStop(1, 'rgba(192, 74, 154, 0)');
+    HEART_GLOW.set(g, grad);
+  }
+  return grad;
 }
 
 /** A stronghold's wall: a crenellated ring in the warlord's colour. */
@@ -932,7 +873,7 @@ export function runMap(
       </div>
     </div>`);
   const c = m.querySelector('.map-canvas') as HTMLCanvasElement;
-  const fog = m.querySelector('.map-fog') as HTMLCanvasElement;
+  const fog = new FogLayer(m.querySelector('.map-fog') as HTMLCanvasElement);
   const veil = m.querySelector('.node-veil') as HTMLElement;
   const panel = m.querySelector('.node-card') as HTMLElement;
   // Tapping off the card closes it.
@@ -944,15 +885,19 @@ export function runMap(
     veil.hidden = true;
     sheet.drop();
   };
-  const stats = m.querySelector('.run-stats') as HTMLElement;
+  const stats = m.querySelector('.run-stats') as HTMLButtonElement;
   // Biomass on the camp's own button (#272): what you have, and where to spend it. Your broods live in the camp.
   // ✚n on the camp's button (#296): wounded broods, lit when a heal is affordable. No nagging on leave.
   const showStats = () =>
     (stats.innerHTML = `<span class="camp-icon" aria-hidden="true">⛺</span><span class="biomass"><b>${run.biomass}</b> <span class="lbl">biomass</span></span>${woundBadge(run)}`);
   showStats();
-  m.querySelector('[data-a=leave]')!.addEventListener('click', h.leave);
+  const gate = marchGate();
+  // Leaving mid-march would fade to the hub and then start the battle anyway (#309).
+  const leave = m.querySelector('[data-a=leave]') as HTMLButtonElement;
+  const howto = m.querySelector('[data-a=howto]') as HTMLButtonElement;
+  leave.addEventListener('click', () => gate.idle(h.leave));
   // Not mid-march (the move's broods and price are already set) nor mid-tour (it drives the camp itself).
-  stats.addEventListener('click', () => run.status === 'active' && !moving && !active && camp());
+  stats.addEventListener('click', () => run.status === 'active' && !gate.moving && !active && camp());
   let campEl: CampEl | null = null;
   const closeCamp = () => {
     campEl?.remove();
@@ -975,25 +920,30 @@ export function runMap(
   let view: View = { s: 1, ox: 0, oy: 0 };
   const fresh = new Set(intro?.fresh ?? []);
   const fx = new MapFx(run);
-  let moving = false;
+  /** The header's ways out wait while the swarm marches (#309). */
+  const lockHeader = (on: boolean) => {
+    leave.disabled = on;
+    howto.disabled = on;
+    stats.disabled = on;
+  };
   /** Your dots stream along the link to the new node, then the move happens. */
   const march = (n: RunNode, fielded: number[]) => {
-    if (moving) return;
-    moving = true;
+    if (gate.moving) return;
     close();
     sfx.march();
     // Reduced motion (#299): no dots streaming along the link, the move comes at once.
     const wait = still ? 0 : fx.swarm.go(run.nodes[run.at], n, (performance.now() - t0) / 1000);
-    setTimeout(() => {
-      try {
-        h.go(n.id, fielded);
-      } catch (err) {
+    lockHeader(true);
+    gate.start(
+      wait * 1000,
+      () => h.go(n.id, fielded),
+      (err) => {
         // Never strand the map mid-march: put the swarm back and let the player try again.
         console.error('run move failed', err);
         fx.swarm.stop();
-        moving = false;
-      }
-    }, wait * 1000);
+        lockHeader(false);
+      },
+    );
   };
   const t0 = performance.now();
   const still = stillMotion();
@@ -1155,6 +1105,8 @@ export function runMap(
     cam.cy += my - (py - v.oy) / v.s;
   };
   const pointers = new Map<number, { x: number; y: number }>();
+  /** Input since the last drawn frame (a wheel zoom, a new hover): draw the next frame, idle or not (#386). */
+  let poked = false;
   let dragged = false;
   let downAt = { x: 0, y: 0 };
   let pinch = 0;
@@ -1176,6 +1128,7 @@ export function runMap(
     if (!prev) {
       if (e.pointerType !== 'mouse') return;
       const n = pick(e);
+      if (n !== hover) poked = true;
       if (n !== hover && n !== null) sfx.mapHover();
       hover = n;
       c.style.cursor = n !== null ? 'pointer' : 'grab';
@@ -1203,7 +1156,7 @@ export function runMap(
     c.style.cursor = '';
     pinch = 0;
     if (dragged) return;
-    if (moving) return;
+    if (gate.moving) return;
     const n = pick(e);
     if (n !== null && n === run.at && run.status === 'active') return camp();
     if (n === null || n === selected) return;
@@ -1220,6 +1173,7 @@ export function runMap(
     'wheel',
     (e) => {
       e.preventDefault();
+      poked = true;
       const p = local(e);
       zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
     },
@@ -1228,7 +1182,8 @@ export function runMap(
 
   // ---- the tour (#217) and How to play ----
   let marks: TourMark[] = [];
-  let peek: number[] = [];
+  /** What the map shows: what you know, plus the tour's peeks; a new set only when they change (#386). */
+  let shown: ReadonlySet<number> = known;
   /** a camera flight: from, to, start time (ms) */
   let fly: { from: Cam; to: Cam; t0: number } | null = null;
   const FLY = 700;
@@ -1239,7 +1194,7 @@ export function runMap(
   };
   let active: Tour | null = null;
   const startTour = (kind: TourKind = 'map') => {
-    if (active || moving || run.status !== 'active') return;
+    if (active || gate.moving || run.status !== 'active') return;
     close();
     closeCamp();
     hover = null;
@@ -1251,7 +1206,7 @@ export function runMap(
         fly = { from: { ...cam }, to: camFor(f), t0: performance.now() };
       },
       mark: (ms) => (marks = ms),
-      peek: (ids) => (peek = ids),
+      peek: (ids) => (shown = ids.length ? new Set([...known, ...ids]) : known),
       select: (id) => {
         if (id === null) return close();
         selected = id;
@@ -1266,7 +1221,7 @@ export function runMap(
       end: () => {
         active = null;
         marks = [];
-        peek = [];
+        shown = known;
         m.classList.remove('touring');
         close();
         closeCamp();
@@ -1276,8 +1231,8 @@ export function runMap(
       },
     });
   };
-  m.querySelector('[data-a=howto]')!.addEventListener('click', () => {
-    if (active) return;
+  howto.addEventListener('click', () => {
+    if (active || gate.moving) return;
     close();
     closeCamp();
     const card = runHowTo({
@@ -1318,15 +1273,36 @@ export function runMap(
   // The Bloom's advance plays when the map opens after a turn.
   const ANIM = 1.4;
   let advanceSounded = !intro || intro.from === run.bloom.time;
+  const pace = new FramePace();
+  let disposed = false;
+  // Replaced by another screen (#386): a tour still running lets go of its keys now, not on the
+  // next keypress (#317), and the sheet stops observing. This doesn't wait on a frame, which a hidden tab never runs.
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    active?.drop();
+    active = null;
+    sheet.dispose();
+  };
+  onDispose(m, dispose);
   const frame = () => {
+    if (disposed) return;
+    const now = performance.now();
     if (!m.isConnected) {
-      if (performance.now() - t0 > 3000) return sheet.dispose(); // never attached, or gone
+      // Never attached: nothing replaces it, so let go here.
+      if (now - t0 > 3000) return dispose();
       requestAnimationFrame(frame);
       return;
     }
-    const time = (performance.now() - t0) / 1000;
+    const time = (now - t0) / 1000;
     // The turn's animation starts once the screen has faded in (#299); with reduced motion it shows its end.
     const it = still ? Infinity : time - (intro?.delay ?? 0);
+    const busy = poked || pointers.size > 0 || !!fly || gate.moving || !!active || !!tour || (!!intro && it < ANIM * 1.5);
+    if (!pace.due(now, busy)) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    poked = false;
     const k = intro ? Math.max(0, Math.min(1, it / ANIM)) : 1;
     const ease = k * k * (3 - 2 * k);
     const bloomT = intro ? intro.from + (run.bloom.time - intro.from) * ease : run.bloom.time;
@@ -1365,7 +1341,7 @@ export function runMap(
     }
     // Hidden or not laid out yet: nothing to draw (and a zero-size view would break the fog).
     if (c.clientWidth > 0 && c.clientHeight > 0) {
-      view = drawMap(c, run, { bloomT, selected, hover, time, fresh, freshT, cam: cam ?? undefined, fx, ghost: k >= 1 && !moving, fog, peek, pad: sheet.pad() });
+      view = drawMap(c, run, { bloomT, selected, hover, time, fresh, freshT, cam: cam ?? undefined, fx, ghost: k >= 1 && !gate.moving, fog, known: shown, pad: sheet.pad() });
       drawMarks(time);
     }
     requestAnimationFrame(frame);

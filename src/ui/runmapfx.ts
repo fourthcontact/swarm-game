@@ -12,6 +12,8 @@ import { FACTION_HEX } from '../content/factions';
 import { generateMap, type MapSpec } from '../sim/mapgen';
 import { createWorld, mapParamsOf } from '../sim/setup';
 import { ROCK_RES, rockGrid } from '../sim/terrain';
+import { Lru } from '../common/lru';
+import { DotBuckets } from './dotbuckets';
 
 export const BLOOM = '#c04a9a';
 const DIFF_COLOR = ['#b4ff39', '#ffb627', '#ff6b4a', '#ff3cac'] as const;
@@ -55,38 +57,42 @@ export function nodeRadius(n: RunNode, style: IconStyle): number {
   return style === 'constellation' || style === 'minimap' ? 15 : style === 'sigil' ? 13 : 12;
 }
 
+/**
+ * How many runs' worth of nodes the caches below keep (#317). A run has about
+ * 30 nodes; without a bound they'd keep every run opened this session.
+ */
+const KEEP = 96;
+
 interface NodeArt {
   rivals: number[];
-  map: MapSpec | null;
 }
-/** Per battle seed: rival colours now, the generated map once there's time for it (about 30 ms each). */
-const ART = new Map<number, NodeArt>();
+/** Per battle seed: rival colours. */
+const ART = new Lru<number, NodeArt>(KEEP);
 
 function artFor(run: RunState, n: RunNode): NodeArt {
   let a = ART.get(n.seed);
   if (!a) {
     const s = nodeSetup(run, n.id);
-    a = { rivals: s.players.slice(1).map((p) => p.faction), map: null };
+    a = { rivals: s.players.slice(1).map((p) => p.faction) };
     ART.set(n.seed, a);
   }
   return a;
 }
 
 let mapBudget = 0;
-/** Generate at most one battle map per frame, so opening the map never stalls. */
+/** Generate at most one battle map per frame (about 30 ms each), so opening the map never stalls. */
 function resetMapBudget(): void {
   mapBudget = 1;
 }
 function mapFor(run: RunState, n: RunNode): MapSpec | null {
-  const a = artFor(run, n);
-  if (!a.map && mapBudget > 0) {
-    mapBudget--;
-    a.map = cardMap(run, n);
-  }
-  return a.map;
+  const m = CARD_MAPS.get(`${n.seed}`);
+  if (m || mapBudget <= 0) return m ?? null;
+  mapBudget--;
+  return cardMap(run, n);
 }
 
-const sprites = new Map<string, HTMLCanvasElement>();
+/** Two styles at a size or two each, for a run's nodes. */
+const sprites = new Lru<string, HTMLCanvasElement>(KEEP * 4);
 
 /** The map art for a node (constellation or minimap), cached as a sprite `d` pixels across. */
 function mapSprite(run: RunState, n: RunNode, style: 'constellation' | 'minimap', d: number, me: string): HTMLCanvasElement | null {
@@ -320,7 +326,8 @@ export function drawBattleMap(
   }
 }
 
-const HEARTS = new Map<string, BattleMarks>();
+/** One finale per run, at a few Bloom strengths. */
+const HEARTS = new Lru<string, BattleMarks>(16);
 
 /**
  * The finale's heart and ward nests (#249). They're placed when the world is
@@ -341,7 +348,8 @@ export function battleMarks(run: RunState, n: RunNode): BattleMarks {
   return mk;
 }
 
-const CARD_MAPS = new Map<string, MapSpec>();
+/** The largest of these caches: a full MapSpec per node. */
+const CARD_MAPS = new Lru<string, MapSpec>(KEEP);
 
 /** A node's battle map as the card shows it (cached): the seed alone decides its shape (#98). */
 export function cardMap(run: RunState, n: RunNode): MapSpec {
@@ -567,6 +575,7 @@ export class Spores {
   private size = new Float32Array(POOL);
   private next = 0;
   private carry = 0;
+  private readonly dots = new DotBuckets(40);
 
   spawn(x: number, y: number, vx: number, vy: number, life: number, size: number): void {
     const i = this.next;
@@ -618,22 +627,16 @@ export class Spores {
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = 'rgb(235, 120, 205)';
-    // One path per step of alpha, not one per spore.
-    const paths: (Path2D | null)[] = [];
+    // One path per step of alpha, not one per spore, in buffers kept between frames (#386).
+    const dots = this.dots;
+    dots.clear();
     for (let i = 0; i < POOL; i++) {
       const t = this.age[i] / this.life[i];
       if (t >= 1) continue;
       const a = 0.55 * Math.min(1, t * 6) * (1 - t);
-      const p = (paths[Math.round(a * 40)] ??= new Path2D());
-      const x = X(this.x[i]), y = Y(this.y[i]), r = this.size[i] * u;
-      p.moveTo(x + r, y);
-      p.arc(x, y, r, 0, Math.PI * 2);
+      dots.add(a * 40, X(this.x[i]), Y(this.y[i]), this.size[i] * u);
     }
-    paths.forEach((p, k) => {
-      if (!p) return;
-      g.globalAlpha = k / 40;
-      g.fill(p);
-    });
+    dots.fill(g);
     g.restore();
   }
 }

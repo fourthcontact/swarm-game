@@ -1,6 +1,6 @@
 import { FACTION_HEX } from '../content/factions';
 import { FORTRESS_LABEL } from '../sim/modes/fortify';
-import { generateMap, type MapSize } from '../sim/mapgen';
+import { generateMap, MAP_SIZES, type MapSize } from '../sim/mapgen';
 import { drawBattleMap } from './runmapfx';
 
 /**
@@ -17,7 +17,7 @@ export function fortressGrid(): HTMLDivElement {
       <header>
         <h2>FORTRESSES</h2>
         <button data-a="reroll">Next 24</button>
-        ${(['small', 'medium', 'large'] as MapSize[]).map((s) => `<button class="small${s === size ? ' on' : ''}" data-size="${s}">${s}</button>`).join('')}
+        ${(Object.keys(MAP_SIZES) as MapSize[]).map((s) => `<button class="small${s === size ? ' on' : ''}" data-size="${s}">${s}</button>`).join('')}
         <span class="hint">seeds ${base}–${base + 23}</span>
       </header>
       <div class="grid"></div>`;

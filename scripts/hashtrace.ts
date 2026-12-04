@@ -86,6 +86,8 @@ CASES.push(['hold the line co-op', { ...seats(408, 'medium', ['human', 'human'],
 // Key nests (#87) are sealed for the first 60 s.
 CASES.push(['keys', seats(409, 'medium', [[1, 'rusher'], [2, 'expander'], [1, 'opportunist']], { keys: 3 }), 75]);
 CASES.push(['small 1v1', seats(410, 'small', [[2, 'rusher'], [2, 'turtler']], { terrain: 'heavy' }), 30]);
+// A giant map's twelve players (#389): colors 6..11 and neutral at 12.
+CASES.push(['giant 12p', seats(411, 'giant', Array.from({ length: 12 }, (_, f): Seat => [f % 3, (['rusher', 'turtler', 'expander', 'opportunist'] as const)[f % 4]]), { events: 'normal' }), 45]);
 // Forced forms (#98), and the noise fill on an open form.
 const FORMS = [['ring', 'noise'], ['river', 'sprinkle'], ['spiral', 'noise'], ['islands'], ['warrens'], ['classic', 'noise']] as const;
 FORMS.forEach(([form, fill], i) => {

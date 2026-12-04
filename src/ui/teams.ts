@@ -9,6 +9,7 @@
 import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
 import { NEUTRAL } from '../sim/index';
 import type { World } from '../sim/world';
+import { teamLetter } from './common/labels';
 
 /** the mark an ally wears in text: a shape, so it doesn't rely on colour */
 export const ALLY_MARK = '◆';
@@ -41,7 +42,7 @@ export function teamLayout(w: World, human: number): TeamLayout {
     const members = byTeam.get(t)!;
     // You lead your own group.
     if (t === mineT) members.sort((a, b) => (a === human ? -1 : b === human ? 1 : a - b));
-    return { team: t, letter: 'ABCDEF'[k] ?? '?', mine: t === mineT, members };
+    return { team: t, letter: teamLetter(k), mine: t === mineT, members };
   });
   return { team: groups.some((g) => g.members.length > 1), groups };
 }

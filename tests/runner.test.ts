@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_SEATS } from '../src/net/protocol';
 import { epochFor, OWNER_QUIET_AFTER_END_MS, rankByLinks, rankOf, runnerScore, worthMoving, type MatchPeer, type NetMatch, type RttOf } from '../src/net/match';
 import { nudgeWorld } from '../src/net/desync';
 import { play, wipe } from './rig';
@@ -103,8 +104,9 @@ describe('ranking by links (#190)', () => {
   });
 
   it('gives each seat its own takeover epoch, so two claimants never tie', () => {
-    const e = new Set([0, 1, 2, 3, 4, 5].map((s) => epochFor(3, s)));
-    expect(e.size).toBe(6);
+    // all twelve seats (#389)
+    const e = new Set(Array.from({ length: MAX_SEATS }, (_, s) => epochFor(3, s)));
+    expect(e.size).toBe(MAX_SEATS);
     expect(Math.min(...e)).toBeGreaterThan(epochFor(2, 0));
   });
 });

@@ -163,7 +163,7 @@ label small { text-transform: none; letter-spacing: 0; opacity: 0.7; }
 .field > label.check { display: flex; margin-bottom: 4px; text-transform: none; letter-spacing: 0; font-size: 14px; }
 .check input:disabled + * , .check:has(input:disabled) { cursor: default; opacity: 0.6; }
 
-.swatches { display: flex; gap: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw {
   width: 34px;
   height: 34px;

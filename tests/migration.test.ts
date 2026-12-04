@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HostLobby, type StartInfo } from '../src/net/lobby';
-import { epochFor, rankOf, type NetMatch } from '../src/net/match';
+import { epochFor, rankOf, roundOf, type NetMatch } from '../src/net/match';
 import { rebuildState } from '../src/net/sequencer';
 import { encodeMsg, msgKind } from '../src/net/codec';
 import { nudgeWorld, type DesyncReport } from '../src/net/desync';
@@ -164,7 +164,7 @@ describe('hosting moves (#166)', () => {
     run(8000);
     const b = matches.get('B')!;
     expect(b.runner).toBe(true);
-    expect(Math.floor(b.session.currentEpoch / 8)).toBe(2);
+    expect(roundOf(b.session.currentEpoch)).toBe(2);
     const t = b.session.world.tick;
     run(3000);
     expect(b.session.world.tick).toBeGreaterThan(t + 2 / DT);

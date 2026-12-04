@@ -9,7 +9,7 @@ import { TAU, dcos, dsin } from './mathx';
 import { spawnUnit, World, type HeartRule } from './world';
 
 export interface PlayerSetup {
-  /** faction id == color index 0..5 */
+  /** faction id == color index 0..11 (6..11 on Giant maps only, #389) */
   faction: number;
   team: number;
   human: boolean;

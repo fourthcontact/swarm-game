@@ -7,7 +7,7 @@
 import { MARKS, creature, creatureCanvas, type CreatureTraits } from '../art/creature';
 import { FACTION_NAMES } from '../content/factions';
 import { PERSONALITIES, type Personality } from '../sim/ai/bot';
-import { Kind } from '../sim/constants';
+import { Kind, NEUTRAL } from '../sim/constants';
 
 const FOCI: { label: string; focus?: number }[] = [
   { label: 'any' },
@@ -43,7 +43,7 @@ export function creatureGrid(): HTMLDivElement {
       <div class="grid"></div>`;
     const big = root.querySelector('.big')!;
     for (let i = 0; i < 4; i++) {
-      const c = creature(base * 7919 + i, i % 6, { temper: PERSONALITIES[i], ...extra() });
+      const c = creature(base * 7919 + i, i % NEUTRAL, { temper: PERSONALITIES[i], ...extra() });
       const f = document.createElement('figure');
       f.append(creatureCanvas(c, 160, true), `${c.name} · ${PERSONALITIES[i]}`);
       big.append(f);
@@ -57,7 +57,7 @@ export function creatureGrid(): HTMLDivElement {
         const cell = document.createElement('div');
         cell.className = 'cell';
         for (let j = 0; j < 3; j++) {
-          const color = (row + col + j) % 6;
+          const color = (row + col + j) % NEUTRAL;
           const c = creature(base * 104729 + row * 97 + col * 13 + j, color, { temper, focus: f.focus, ...extra() });
           const cv = creatureCanvas(c, 64);
           cv.title = `${c.name} · ${FACTION_NAMES[color]} · ${c.body.shape} · ${c.pattern}`;

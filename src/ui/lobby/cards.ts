@@ -76,7 +76,7 @@ export function multiplayerMenu(h: { host: () => void; join: (link: string) => v
     <div class="screen modal">
       <div class="card">
         <h2>Multiplayer</h2>
-        <p class="hint">Play with friends over the internet, up to six of you. Host a room and send them the link: no accounts, no server.</p>
+        <p class="hint">Play with friends over the internet, up to twelve of you on a Giant map. Host a room and send them the link: no accounts, no server.</p>
         <div class="menu-buttons">
           <button class="primary" data-a="host">Host a game</button>
         </div>

@@ -61,7 +61,7 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
   if (typeof c !== 'object' || c === null) return null;
   const r = c as Record<string, unknown>;
   const p = r.p;
-  // Factions 0..5 only: NEUTRAL (the wild swarms) is always active, and no player commands it.
+  // Player factions only (0..11): NEUTRAL (the wild swarms) is always active, and no player commands it.
   if (!isInt(p) || p < 0 || p >= NEUTRAL) return null;
   const units = () => idList(r.units, FACTION_UNIT_CAP);
 

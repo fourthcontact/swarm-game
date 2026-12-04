@@ -6,15 +6,13 @@
 import { creatureCanvas } from '../../art/creature';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { characterCreature, playerCharacter } from '../../game/character';
-import { holderSeat, type LobbyState, type SeatRow } from '../../net/lobby';
+import { holderSeat, seatCount, type LobbyState, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport';
 import { DIFFICULTY_NAMES, PERSONALITIES } from '../../sim/ai/bot';
 import { difficultyOptions } from '../screens';
 
 import { esc } from '../common/dom';
-import { PERSONALITY_LABEL } from '../common/labels';
-
-const TEAM = 'ABCDEF';
+import { PERSONALITY_LABEL, teamLetter } from '../common/labels';
 
 /** What a seat row depends on besides the row itself. */
 export interface SeatCtx {
@@ -39,7 +37,7 @@ export function netHtml(links: ReadonlyMap<string, LinkInfo>, peer: string): str
 /** The team picker, when the room plays in teams. */
 export function teamSelect(state: LobbyState, r: SeatRow, editable: boolean): string {
   return state.teams
-    ? `<select data-a="team"${editable ? '' : ' disabled'}>${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${TEAM[t]}</option>`).join('')}</select>`
+    ? `<select data-a="team"${editable ? '' : ' disabled'}>${Array.from({ length: Math.max(seatCount(state), r.team + 1) }, (_, t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${teamLetter(t)}</option>`).join('')}</select>`
     : '';
 }
 

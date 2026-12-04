@@ -15,11 +15,13 @@ import { loadPrefs } from '../../game/matchSetup';
 import type { AppContext } from '../context';
 import type { PerfOverlay } from './overlay';
 
-/** The shell, plus the campaign moves a playtest jumps into (they leave main.ts with the campaign flow, #330). */
+/** The shell, plus the campaign moves a playtest jumps into (app/campaign.ts, #330). */
 export interface DevContext extends AppContext {
   readonly overlay: PerfOverlay;
-  showRunMap(run: RunState): void;
-  runMove(run: RunState, id: number, fielded: number[]): void;
+  readonly campaign: {
+    showRunMap(run: RunState): void;
+    runMove(run: RunState, id: number, fielded: number[]): void;
+  };
 }
 
 /** `?bench=N`: a large map with N extra dots fighting in the middle. */
@@ -68,9 +70,9 @@ export function showPlaytests(app: DevContext): void {
 // Dev playtests write straight into the world, outside the sim's command stream: never in a networked match (#159).
 function startPlaytest(app: DevContext, p: Playtest): void {
   const scene = p.make(loadPrefs().color);
-  if (scene.kind === 'map') return app.showRunMap(scene.run);
+  if (scene.kind === 'map') return app.campaign.showRunMap(scene.run);
   const run = scene.run;
-  app.runMove(run, scene.node, run.broods.map((b) => b.id));
+  app.campaign.runMove(run, scene.node, run.broods.map((b) => b.id));
   const game = app.state.game;
   const w = game?.world;
   if (!w || game?.session.net) return;

@@ -11,6 +11,7 @@ import { LocalSession } from './game/session';
 import { ordinal } from './game/standing';
 import { loadProgress, MISSIONS, MissionRun, nextMission, saveProgress } from './game/tutorial';
 import { TutorialFlow } from './app/tutorial';
+import { CampaignFlow } from './app/campaign';
 import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
@@ -19,19 +20,8 @@ import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
-import { endRun, mapBloom, needsBattle, newRun, payRetry, resolveTurn, stranded, type RunDifficulty, type RunNode, type RunState, type TurnResult } from './campaign/run';
-import { defeatScreen } from './ui/defeat';
-import { battleType, briefingFor, briefsSeen, markBriefSeen, resetBriefs, type BriefLord } from './campaign/briefings';
-import type { BattleReport } from './campaign/broods';
-import { battleReport, nodeSetup, warlordOf } from './campaign/battle';
-import { PLAYTEST } from './campaign/playtest';
-import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from './campaign/store';
-import { abandoned, noteBattle, settleAbandoned, settledElsewhere, startBattle } from './campaign/inBattle';
-import { runDebrief } from './ui/debrief';
-import { runHub, runMap, starterPick, type MapIntro } from './ui/campaign';
-import { recruitPick, rewardPick } from './ui/rewardpick';
-import { runHowTo } from './ui/runtour';
-import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from './campaign/tour';
+import { battleType, briefingFor, briefsSeen, markBriefSeen } from './campaign/briefings';
+import { listRuns } from './campaign/store';
 import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
@@ -50,7 +40,7 @@ import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHos
 import { FACTION_NAMES } from './content/factions';
 import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
-import { FADE, Fader } from './ui/common/fade';
+import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
 import { devStart, exposeApp, lagLink, netLog, PerfOverlay, showPlaytests, StepTimer, type DevContext } from './app/dev';
 
@@ -124,9 +114,10 @@ class App implements DevContext {
   private set endEl(v) { this.state.endEl = v; }
   private get covered() { return this.state.covered; }
   private set covered(v) { this.state.covered = v; }
-  private get fader() { return this.state.fader; }
   private services: Services;
   /** the tutorial's menu, missions and ghost cursor (app/tutorial.ts) */
+  /** the procedural campaign: run hub, map, battles and debrief (app/campaign.ts) */
+  readonly campaign = new CampaignFlow(this, { showCampaign: () => this.showCampaign(), playtests: () => showPlaytests(this) });
   private readonly tutorial = new TutorialFlow(this, { showCampaign: () => this.showCampaign(), playSuggested: (kind) => this.playSuggested(kind) });
 
   /** the room the networked match came from (#162) */
@@ -197,7 +188,7 @@ class App implements DevContext {
       const hidden = document.visibilityState === 'hidden';
       if (hidden) this.saveRec('unload', false);
       // A phone may never come back (#266): a run battle left now counts as a retreat, with the heart damage dealt.
-      if (hidden && !this.game?.result) this.noteRunBattle(false);
+      if (hidden) this.campaign.pageHidden();
       // Hidden, the music can't keep time: sleep, and wake (or recover from an interruption) on return.
       this.sfx.setHidden(hidden);
       // In a room match, a hidden page's seat is away at once (#164); back, it's ours again. A phone that runs
@@ -361,276 +352,10 @@ class App implements DevContext {
     this.setModal(
       campaignMenu(loadProgress(), listRuns().length, {
         tutorial: () => this.tutorial.showTutorial(),
-        run: () => this.showRunHub(),
+        run: () => this.campaign.showRunHub(),
         back: () => this.setModal(null),
       }),
     );
-  }
-
-  // ---- procedural campaign (#18) --------------------------------------------
-
-  private showRunHub(): void {
-    if (this.game) this.showMenu();
-    this.setModal(
-      runHub(listRuns(), loadHistory(), randomSeed(), this.sfx, {
-        resume: (run) => this.fader.through(() => this.showRunMap(run)),
-        start: (seed) => this.startRun(seed),
-        remove: (run) => {
-          deleteRun(run.id);
-          this.showRunHub();
-        },
-        replayBriefs: resetBriefs,
-        back: () => this.showCampaign(),
-        howto: () => this.showRunHowTo(),
-      }),
-    );
-  }
-
-  /** Pick a swarm and start a run on `seed`. `difficulty`: preselected, as from the defeat screen (#271). */
-  private startRun(seed: string, difficulty?: RunDifficulty): void {
-    this.setModal(
-      starterPick(
-        seed,
-        {
-          pick: (pack, d) => {
-            const run = newRun(seed, loadPrefs().color, pack, Date.now(), d);
-            saveRun(run);
-            this.sfx.runStart();
-            this.fader.through(() => this.showRunMap(run));
-          },
-          back: () => this.showRunHub(),
-        },
-        difficulty,
-      ),
-    );
-  }
-
-  /** The procedural campaign's How to play (#217): its terms, and the map tour on your latest run. */
-  private showRunHowTo(): void {
-    const latest = listRuns()[0];
-    this.setModal(
-      runHowTo({
-        color: latest ? FACTION_HEX[latest.color] : undefined,
-        back: () => this.showRunHub(),
-        replay: latest ? () => this.showRunMap(latest, null, 'map') : undefined,
-        replayLabel: latest ? `Tour the map (${latest.seedText})` : undefined,
-        note: latest ? undefined : 'Your first run opens with a tour of the map. Tap ? on a run\'s map to see it again.',
-      }),
-    );
-  }
-
-  showRunMap(run: RunState, intro: MapIntro | null = null, tour: TourKind | null = null): void {
-    if (this.game) this.showMenu();
-    // The page closed on a battle (#266): it counts as a retreat (or as it ended, if decided), so a reload is no free retry.
-    const from = run.bloom.time;
-    const fight = abandoned(run);
-    const left = settleAbandoned(run);
-    if (fight && left) {
-      this.saveRunState(run);
-      const won = !!fight.report?.won;
-      return this.showTurnDebrief(run, fight.node, won, from, left, !won);
-    }
-    // Out of ways on (#253): the camp can spend the last retry's price, so check here as well as after a turn.
-    if (stranded(run)) {
-      const restored = endRun(run, 'bloom');
-      this.saveRunState(run);
-      if (!restored) return this.showRunLost(run);
-      this.sfx.checkpointRestart();
-      // The rewind moved the Bloom back: the caller's turn animation no longer fits.
-      intro = null;
-    }
-    // A rescued brood waiting for a place, then a reward waiting to be picked, come first (also when resuming a run).
-    if (run.recruit && run.status === 'active') {
-      this.setModal(recruitPick(run, this.sfx, { save: () => saveRun(run), done: () => this.fader.through(() => this.showRunMap(run, this.arriving(intro), tour)) }));
-      return;
-    }
-    if (run.offer && run.status === 'active') {
-      this.setModal(rewardPick(run, this.sfx, { save: () => saveRun(run), done: () => this.fader.through(() => this.showRunMap(run, this.arriving(intro), tour)) }));
-      return;
-    }
-    this.setModal(
-      runMap(
-        run,
-        this.sfx,
-        {
-          go: (id, fielded) => this.runMove(run, id, fielded),
-          leave: () => this.leaveRun(run),
-          save: () => saveRun(run),
-          toured: (kind) => saveGuide({ ...loadGuide(), ...(kind === 'map' ? { toured: true } : { campHinted: true }) }),
-          checked: () => this.showRunMap(run),
-        },
-        intro,
-        // A run's first turn opens with the map tour, once (#217); the first return with biomass, with the camp reminder (#251). Playtests never.
-        tour ?? (run.id.startsWith(PLAYTEST) ? null : wantsTour(run) ? 'map' : wantsCampHint(run) ? 'camp' : null),
-      ),
-    );
-    this.sfx.setBloom(mapBloom(run));
-  }
-
-  /** Out of a run: back to the run list, or to the playtests a playtest run came from. */
-  private leaveRun(run: RunState): void {
-    this.fader.through(() => {
-      if (run.id.startsWith(PLAYTEST)) showPlaytests(this);
-      else this.showRunHub();
-    });
-  }
-
-  /** Move to a node: fight for it, or march through a node already taken. A sealed node (#253) is paid for first. */
-  runMove(run: RunState, id: number, fielded: number[]): void {
-    if (run.sealed?.includes(id)) {
-      if (!payRetry(run, id)) return this.showRunMap(run);
-      this.saveRunState(run);
-      this.sfx.biomassSpent();
-    }
-    if (!needsBattle(run, id)) {
-      const from = run.bloom.time;
-      const res = resolveTurn(run, id, null);
-      this.saveRunState(run);
-      this.runSounds(res);
-      this.showRunMap(run, this.runIntro(from, res));
-      return;
-    }
-    // An ordinary battle gets its sound as it fades in (#299); a warlord's ground has its sting.
-    const enter = () => !warlordOf(run, id) && this.sfx.battleEnter();
-    this.fader.through(() => {
-      try {
-        this.fightRunBattle(run, id, fielded);
-      } catch (err) {
-        // The map's own catch can't see a swap that runs after the fade (#299): never strand the run mid-march.
-        console.error('run move failed', err);
-        this.showRunMap(run);
-      }
-    }, FADE.battle, enter);
-  }
-
-  /**
-   * Start a run battle: the setup comes from the node seed and the run, so a retry (#253) is the same battle.
-   * On top of the match: campaign locks, the warlord, the first-time briefing.
-   */
-  private fightRunBattle(run: RunState, id: number, fielded: number[]): void {
-    const node = run.nodes[id];
-    // Saved before the battle starts (#266): leaving the page now settles it as a retreat on resume.
-    startBattle(run, id, fielded);
-    this.saveRunState(run);
-    this.startGame(nodeSetup(run, id, fielded), { scenario: `campaign: ${node.kind}`, goal: false });
-    this.run = { state: run, node: id, fielded };
-    if (!run.unlocks.nova) this.game!.lock('nova', 'Unlock Nova at the camp');
-    // A warlord's ground (#66): its sting, and its trait announced and kept on screen.
-    const lord = warlordOf(run, id);
-    if (lord) {
-      this.game!.warlord = { faction: lord.faction, trait: lord.traitId };
-      this.hud?.setWarlord(lord);
-      this.hud?.toast(lord.citadel ? `♛ ${lord.name}'s stronghold: take the citadel to win` : `♛ ${lord.name}: ${lord.text}`, FACTION_HEX[lord.faction]);
-      this.sfx.warlordSting(lord.faction);
-    }
-    this.briefBattle(run, node.kind, lord);
-  }
-
-  /**
-   * The first battle of each kind (#218): hold at the start and show what's
-   * different about it. Once per kind, finished or skipped; never in playtests.
-   */
-  private briefBattle(run: RunState, kind: RunNode['kind'], lord: BriefLord | null): void {
-    const g = this.game;
-    if (!g || run.id.startsWith(PLAYTEST)) return;
-    const type = battleType(g.world);
-    if (!type || briefsSeen().includes(type)) return;
-    const m = briefingFor(g.world, kind, lord ?? undefined);
-    if (!m) return;
-    g.briefing = new MissionRun(m, 0);
-    g.onGuideEnd = () => markBriefSeen(type);
-  }
-
-  /** How the battle ended for the run: survivors by kind, nests held, time. */
-  private battleReport(won: boolean): BattleReport {
-    const g = this.game;
-    return g ? battleReport(g.world, g.human, won) : { won, survivors: [0, 0, 0, 0], nests: 0, seconds: 0 };
-  }
-
-  /** The map's Bloom animation for a turn; none after a checkpoint restore, which rewinds the Bloom. */
-  private runIntro(from: number, res: TurnResult): MapIntro | null {
-    return res.checkpoint === 'restored' ? null : { from, fresh: res.fresh };
-  }
-
-  /** A turn's map animation, held back until the fade in has finished (#299), so the Bloom's advance is seen. */
-  private arriving(intro: MapIntro | null): MapIntro | null {
-    return intro && { ...intro, delay: this.fader.arrival() / 1000 };
-  }
-
-  private runSounds(res: TurnResult): void {
-    const s = this.sfx;
-    for (const e of res.events) {
-      if (e.what === 'died') s.broodLost();
-      else if (e.what === 'wounded') s.broodWounded();
-      else if (e.what === 'rescued') s.broodRescued();
-      else if (e.what === 'veteran') s.broodVeteran();
-    }
-    if (res.warlords.some((w) => w.what === 'broken')) s.domainBroken();
-    if (res.checkpoint === 'reached') s.checkpointReached();
-    if (res.checkpoint === 'restored') s.checkpointRestart();
-  }
-
-  /** The battle is over (or abandoned): update the run and show the debrief. */
-  private finishRunBattle(report: BattleReport): void {
-    const r = this.run;
-    if (!r) return;
-    this.run = null;
-    // Another tab settled this battle meanwhile (#266): keep its result, not this one.
-    const saved = r.state.id.startsWith(PLAYTEST) ? null : loadRun(r.state.id);
-    if (settledElsewhere(saved, r.state)) return this.showRunMap(saved!);
-    this.resolveRunBattle(r, report);
-  }
-
-  /** Keep how a run battle stands on the saved run (#266), for a page closed before its debrief. */
-  private noteRunBattle(won: boolean): void {
-    const r = this.run;
-    if (!r || r.noted) return;
-    noteBattle(r.state, this.battleReport(won));
-    this.saveRunState(r.state);
-    r.noted = won || !!this.game?.result;
-  }
-
-  /** The run ended on the map (#253): no way on, so the Bloom takes it. */
-  private showRunLost(run: RunState): void {
-    this.showDefeat(run, { fresh: [], events: [], biomass: 0, warlords: [] });
-  }
-
-  /** A lost run's defeat screen (#271), with the music darkened under it (after setModal, which clears it). */
-  private showDefeat(run: RunState, res: TurnResult, left = false): void {
-    this.setModal(defeatScreen(run, res, { start: (seed, d) => this.startRun(seed, d), hub: () => this.leaveRun(run), burst: () => this.sfx.swallow(0) }, left));
-    this.sfx.defeat();
-    this.sfx.setBloom(1);
-  }
-
-  /** Settle a run battle: resolve the turn, save, and show the debrief. */
-  private resolveRunBattle(r: { state: RunState; node: number; fielded: number[] }, report: BattleReport): void {
-    const from = r.state.bloom.time;
-    const res = resolveTurn(r.state, r.node, report, r.fielded);
-    this.saveRunState(r.state);
-    this.showTurnDebrief(r.state, r.node, report.won, from, res);
-  }
-
-  /** A battle's turn is settled: the debrief, which plays each line's sound as it shows (#272). `left`: the page closed mid-battle (#266). */
-  private showTurnDebrief(run: RunState, node: number, won: boolean, from: number, res: TurnResult, left = false): void {
-    if (run.status === 'lost') {
-      this.runSounds(res);
-      return this.showDefeat(run, res, left);
-    }
-    // The battle played its victory; the run's end gets its own (#299).
-    if (run.status === 'won') this.sfx.runWon();
-    // A restore has no lines to carry its sound.
-    if (res.checkpoint === 'restored') this.sfx.checkpointRestart();
-    this.setModal(
-      runDebrief(run, run.nodes[node], won, res, {
-        next: () => this.fader.through(() => this.showRunMap(run, this.arriving(this.runIntro(from, res)))),
-        hub: () => this.leaveRun(run),
-      }, this.sfx, left),
-    );
-  }
-
-  private saveRunState(run: RunState): void {
-    if (run.status === 'active') saveRun(run);
-    else finishRun(run);
   }
 
   private showSkirmish(): void {
@@ -1778,15 +1503,7 @@ class App implements DevContext {
           },
           // Leaving a campaign battle is a retreat: it counts as a loss.
           quit: () => {
-            if (!this.run) return this.showMenu();
-            const report = this.battleReport(false);
-            const r = this.run;
-            this.fader.through(() => {
-              // A second retreat (Esc, then Retreat again mid-fade) must not close the debrief the first one opened (#299).
-              if (this.run !== r) return;
-              this.showMenu();
-              this.finishRunBattle(report);
-            }, FADE.debrief);
+            if (!this.campaign.retreat()) this.showMenu();
           },
           quitLabel: this.run ? 'Retreat (counts as a loss)' : undefined,
           // Resignation (#291): skirmish only; a campaign battle retreats, a tutorial mission restarts.
@@ -1837,16 +1554,7 @@ class App implements DevContext {
     this.input.enabled = false;
     this.input.reset();
     const won = g.result === 'victory';
-    if (this.run) {
-      const report = this.battleReport(won);
-      const r = this.run;
-      this.fader.through(() => {
-        if (this.run !== r) return; // settled already, e.g. by a retreat mid-fade (#299)
-        this.showMenu();
-        this.finishRunBattle(report);
-      }, FADE.debrief);
-      return;
-    }
+    if (this.campaign.showEnd(won)) return;
     if (this.tutorial.showEnd(g, won)) return;
     if (this.match && this.room) {
       const room = this.room;
@@ -1917,7 +1625,7 @@ class App implements DevContext {
       if (this.netMenu) this.updateNetNote();
       if (g.result) this.saveRec(g.result, true);
       // Decided (#266): saved now, as the debrief waits out the victory pause.
-      if (g.result && this.run && !this.run.noted) this.noteRunBattle(g.result === 'victory');
+      this.campaign.frame(g);
       this.hud?.update(g, dt);
       this.hud?.syncPending(g);
       this.updateBanner(g);

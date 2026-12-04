@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoom, roomCode } from '../src/app/room/storage';
 import { netLog, StepTimer } from '../src/app/dev/netdebug';
+import { MISSIONS } from '../src/game/tutorial/missions';
+import { nextMission } from '../src/game/tutorial/progress';
 
 // Helpers that left main.ts for src/app/ (#328).
 describe('room links', () => {
@@ -43,5 +45,16 @@ describe('netLog', () => {
     expect(netLog(null, null)).toBe('(multiplayer never loaded)\nnow: not in a room');
     expect(netLog({ lobby: null }, { netLog: () => 'log' })).toBe('log\nnow: hosting');
     expect(netLog({ lobby: { debug: () => 'seeking' } }, { netLog: () => 'log' })).toBe('log\nnow: seeking');
+  });
+});
+
+// Tutorial progress, split from the mission scripts (#329).
+describe('tutorial progress', () => {
+  const p = (done: string[], graduated = false) => ({ done, graduated, offered: true });
+  it('nextMission is the first mission not done, or 0 once all are', () => {
+    expect(nextMission(p([]))).toBe(0);
+    expect(nextMission(p([MISSIONS[0].id, MISSIONS[1].id]))).toBe(2);
+    expect(nextMission(p([MISSIONS[0].id, MISSIONS[2].id]))).toBe(1);
+    expect(nextMission(p(MISSIONS.map((m) => m.id)))).toBe(0);
   });
 });

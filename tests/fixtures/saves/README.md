@@ -13,7 +13,7 @@ One file per kind of save, named `<kind>.<build>.json`:
 | `campaign-history` | localStorage `swarm.runHistory` | `campaign/store.ts` `finishRun` |
 | `run-guide` | localStorage `swarm.runGuide` | `campaign/tour.ts` `saveGuide` |
 | `battle-briefs` | localStorage `swarm.battleBriefs` | `campaign/briefings.ts` `markBriefSeen` |
-| `tutorial-progress` | localStorage `swarm.tutorial` | `game/tutorial.ts` `saveProgress` |
+| `tutorial-progress` | localStorage `swarm.tutorial` | `game/tutorial/progress.ts` `saveProgress` |
 | `setup-prefs` | localStorage `swarm.setup` | `game/matchSetup.ts` `savePrefs` |
 | `seat-token` | sessionStorage `swarm-seat:<room>` | `app/room/storage.ts` `seatToken` |
 | `told` | sessionStorage `swarm-told:<room>` | `app/room/storage.ts` `addTold` |

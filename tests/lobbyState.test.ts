@@ -13,7 +13,7 @@ describe('lobby state helpers (#347)', () => {
     ];
     for (const r of ok) expect(validRow(r)).toBe(true);
     const bad = [
-      { k: 'open', team: 6 },
+      { k: 'open', team: 12 },
       { k: 'open', team: 1.5 },
       { k: 'bot', team: 0, difficulty: 2, personality: 'nobody' },
       { k: 'human', team: 0, peer: 'x'.repeat(65), char: 1, mobile: false },

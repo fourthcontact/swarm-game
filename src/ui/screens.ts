@@ -5,11 +5,11 @@ import type { MatchSetup } from '../sim/setup';
 import type { World } from '../sim/world';
 import { NEUTRAL, POWER, TICK_HZ } from '../sim/constants';
 import { formatTime } from './common/format';
-import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL } from './common/labels';
+import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL, SIZE_LABEL, teamLetter } from './common/labels';
 import type { AudioEngine, VolumeKind } from '../audio/engine';
 import { THEMES } from '../audio/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../game/recordStore';
-import { buildSetup, loadPrefs, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomMap, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
+import { buildSetup, loadPrefs, MAX_PLAYERS, PLAYER_COLORS, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomMap, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
 import { relayOnly, setRelayOnly, TURN_URL } from '../net/ice';
 import { MISSIONS, missionUnlocked, type Mission, type NextStep, type TutorialProgress } from '../game/tutorial';
 import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from './common/mobile';
@@ -130,7 +130,7 @@ function weighted<T>(opts: [T, number][]): T {
 export function randomSetup(difficulty: number): MatchSetup {
   const p = loadPrefs();
   const bots = weighted<number>([[1, 3], [2, 2], [3, 4], [4, 2], [5, 2]]);
-  const others = [0, 1, 2, 3, 4, 5].filter((c) => c !== p.color);
+  const others = PLAYER_COLORS.filter((c) => c !== p.color);
   return buildSetup(
     {
       ...p,
@@ -549,6 +549,7 @@ const SCENARIOS: Scenario[] = [
   { name: '1v1 on Caves', seed: 'rec-caves', size: 'small', caves: 'full', bots: ['random'] },
   { name: '1v1 on Cave belt', seed: 'rec-belt', size: 'small', caves: 'belt', bots: ['random'] },
   { name: '6 players, large', seed: 'rec-ffa-6', size: 'large', caves: 'off', bots: ['random', 'random', 'random', 'random', 'random'] },
+  { name: '12 players, giant', seed: 'rec-ffa-12', size: 'giant', caves: 'off', bots: Array.from({ length: 11 }, () => 'random' as const) },
   { name: '3-player FFA, domination', seed: 'rec-dom-3', size: 'medium', caves: 'off', bots: ['random', 'random'], domShare: 0.5 },
 ];
 
@@ -595,7 +596,7 @@ export function mapFields(onChange: (patch: Partial<MapChoice>) => void): { el: 
         <div>
           <label>Map size</label>
           <div class="seg" data-a="size">
-            <button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button>
+            ${(Object.keys(SIZE_LABEL) as MapSize[]).map((s) => `<button data-v="${s}">${SIZE_LABEL[s]}</button>`).join('')}
           </div>
         </div>
         <div>
@@ -709,14 +710,14 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
   teamsBox.checked = prefs.teams;
 
   const used = () => new Set([prefs.color, ...prefs.bots.map((b) => b.faction)]);
-  const freeColor = () => [0, 1, 2, 3, 4, 5].find((c) => !used().has(c)) ?? -1;
+  const freeColor = () => PLAYER_COLORS.find((c) => !used().has(c)) ?? -1;
 
   const scenarioSel = m.querySelector('[data-a=scenario]') as HTMLSelectElement | null;
   scenarioSel?.addEventListener('change', () => {
     scenario = SCENARIOS[Number(scenarioSel.value)] ?? null;
     if (!scenario) return render();
     const difficulty = prefs.bots[0]?.difficulty ?? 1;
-    const free = [0, 1, 2, 3, 4, 5].filter((c) => c !== prefs.color);
+    const free = PLAYER_COLORS.filter((c) => c !== prefs.color);
     prefs.size = scenario.size;
     prefs.terrain = 'standard';
     prefs.caves = scenario.caves;
@@ -750,7 +751,7 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
 
   const render = () => {
     if (scenarioSel && !scenario) scenarioSel.value = '';
-    swatches.innerHTML = FACTION_HEX.slice(0, 6)
+    swatches.innerHTML = FACTION_HEX.slice(0, NEUTRAL)
       .map((c, i) => `<button class="sw${i === prefs.color ? ' on' : ''}" data-c="${i}" style="--c:${c}" title="${FACTION_NAMES[i]}"></button>`)
       .join('');
     bots.innerHTML = prefs.bots
@@ -760,13 +761,13 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
           <button class="sw small on" data-a="color" style="--c:${FACTION_HEX[b.faction]}" title="Change color"></button>
           <select data-a="diff" title="${DIFFICULTY_BLURBS[b.difficulty] ?? ''}">${difficultyOptions(b.difficulty)}</select>
           <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === b.personality ? ' selected' : ''}>${PERSONALITY_LABEL[p]}</option>`).join('')}</select>
-          <select data-a="team" ${prefs.teams ? '' : 'hidden'}>${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t === b.team ? ' selected' : ''}>Team ${'ABCDEF'[t]}${t === 0 ? ' (ally)' : ''}</option>`).join('')}</select>
+          <select data-a="team" ${prefs.teams ? '' : 'hidden'}>${PLAYER_COLORS.map((t) => `<option value="${t}"${t === b.team ? ' selected' : ''}>Team ${teamLetter(t)}${t === 0 ? ' (ally)' : ''}</option>`).join('')}</select>
           ${prefs.mode === 'stronghold' ? `<button class="small icon crown${i === prefs.holder ? ' on' : ''}" data-a="holder" title="${i === prefs.holder ? 'Holds the stronghold' : 'Hold the stronghold'}">♛</button>` : ''}
           <button class="small icon" data-a="del" title="Remove" ${prefs.bots.length <= 1 ? 'disabled' : ''}>✕</button>
         </div>`,
       )
       .join('');
-    (m.querySelector('[data-a=add]') as HTMLButtonElement).disabled = prefs.bots.length >= 5;
+    (m.querySelector('[data-a=add]') as HTMLButtonElement).disabled = prefs.bots.length >= MAX_PLAYERS - 1;
     // The match type (#222): Hold the line has no bots; fortresses have no cave rock (it could seal the gates).
     if (prefs.holder >= prefs.bots.length) prefs.holder = 0;
     m.querySelectorAll<HTMLButtonElement>('[data-a=matchmode] button').forEach((b) => b.classList.toggle('on', b.dataset.v === prefs.mode));
@@ -826,8 +827,8 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
       render();
     } else if (t.dataset.a === 'color') {
       const u = used();
-      for (let k = 1; k <= 6; k++) {
-        const c = (b.faction + k) % 6;
+      for (let k = 1; k <= PLAYER_COLORS.length; k++) {
+        const c = (b.faction + k) % PLAYER_COLORS.length;
         if (!u.has(c)) {
           b.faction = c;
           break;
@@ -851,7 +852,7 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
 
   m.querySelector('[data-a=add]')!.addEventListener('click', () => {
     const c = freeColor();
-    if (c < 0 || prefs.bots.length >= 5) return;
+    if (c < 0 || prefs.bots.length >= MAX_PLAYERS - 1) return;
     const last = prefs.bots[prefs.bots.length - 1];
     prefs.bots.push({ faction: c, difficulty: last?.difficulty ?? 1, personality: 'random', team: prefs.bots.length + 1 });
     render();

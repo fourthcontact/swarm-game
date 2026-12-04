@@ -2398,3 +2398,123 @@ warrens lanes large 6p: 5f58c47a 2081x1601 nests 43 fill -
 warrens lanes large 6p fortress: 8f922f5a 1764x1764 nests 42 fill -
 warrens lanes large 6p keys 3: 3688e46d 1829x1829 nests 43 fill -
 warrens lanes large 6p keys 3 fortress: 7c629518 1777x1367 nests 45 fill -
+classic classic giant 6p: 834a0b85 2699x2076 nests 73 fill noise
+classic classic giant 9p keys 3: 2cd250aa 2901x2231 nests 73 fill noise
+classic classic giant 12p fortress: 032de1fb 2560x1969 nests 80 fill sprinkle
+classic open giant 6p: fc8c574c 2599x1999 nests 78 fill sprinkle
+classic open giant 9p keys 3: d8066179 2663x2049 nests 81 fill noise
+classic open giant 12p fortress: d4966a88 3052x2348 nests 59 fill noise
+classic core giant 6p: 68770512 2632x2025 nests 73 fill sprinkle
+classic core giant 9p keys 3: 6c14857f 2897x2228 nests 73 fill sprinkle
+classic core giant 12p fortress: 03f6fbf6 2683x2064 nests 95 fill sprinkle
+classic clusters giant 6p: a76e9989 2721x2721 nests 54 fill noise
+classic clusters giant 9p keys 3: ff0b7607 3066x2358 nests 81 fill noise
+classic clusters giant 12p fortress: 327227f1 2638x2029 nests 87 fill noise
+classic lanes giant 6p: 6d107dfd 2739x2107 nests 61 fill sprinkle
+classic lanes giant 9p keys 3: fbc4eb33 2756x2120 nests 91 fill noise
+classic lanes giant 12p fortress: 54be89be 2446x2446 nests 95 fill sprinkle
+ring classic giant 6p: 307009c3 2626x2626 nests 66 fill sprinkle
+ring classic giant 9p keys 3: b2f47f7e 2731x2101 nests 81 fill sprinkle
+ring classic giant 12p fortress: 04664fda 3042x2340 nests 59 fill sprinkle
+ring open giant 6p: ccdb4ff2 2597x2597 nests 66 fill sprinkle
+ring open giant 9p keys 3: 0cfe2b01 2559x1969 nests 90 fill noise
+ring open giant 12p fortress: b8b71834 2721x2093 nests 70 fill noise
+ring core giant 6p: 37cf1f53 2612x2612 nests 60 fill sprinkle
+ring core giant 9p keys 3: cf2f7da9 2896x2227 nests 72 fill sprinkle
+ring core giant 12p fortress: 2d1b90bb 2883x2217 nests 71 fill sprinkle
+ring clusters giant 6p: 10cf1ba1 2967x2282 nests 54 fill noise
+ring clusters giant 9p keys 3: 5ee0949a 2466x2466 nests 81 fill noise
+ring clusters giant 12p fortress: a112b169 3010x2315 nests 81 fill sprinkle
+ring lanes giant 6p: eba9679a 2210x2210 nests 66 fill sprinkle
+ring lanes giant 9p keys 3: b07da7b2 2602x2001 nests 72 fill sprinkle
+ring lanes giant 12p fortress: 2be50106 2719x2091 nests 72 fill sprinkle
+river classic giant 6p: f7b5c2cc 2828x2175 nests 67 fill sprinkle
+river classic giant 9p keys 3: 0fb25c09 2914x2241 nests 73 fill noise
+river classic giant 12p fortress: a0a27ae0 2349x2349 nests 93 fill sprinkle
+river open giant 6p: e3fb3d72 2992x2302 nests 66 fill sprinkle
+river open giant 9p keys 3: 16f40a8c 2415x2415 nests 81 fill sprinkle
+river open giant 12p fortress: 14d16e72 2217x2217 nests 91 fill sprinkle
+river core giant 6p: 0a649ec8 2780x2139 nests 67 fill sprinkle
+river core giant 9p keys 3: ec4466f2 2533x2533 nests 73 fill noise
+river core giant 12p fortress: 57b9430a 2544x1957 nests 92 fill sprinkle
+river clusters giant 6p: e7741679 2136x2136 nests 66 fill noise
+river clusters giant 9p keys 3: 88885f55 2329x2329 nests 72 fill sprinkle
+river clusters giant 12p fortress: 4682e4f8 2324x2324 nests 82 fill noise
+river lanes giant 6p: bb83b0fa 2932x2255 nests 55 fill sprinkle
+river lanes giant 9p keys 3: eea783f2 2691x2070 nests 73 fill sprinkle
+river lanes giant 12p fortress: c016c2c0 3115x2396 nests 72 fill sprinkle
+spiral classic giant 6p: 86022565 2641x2641 nests 49 fill sprinkle
+spiral classic giant 9p keys 3: 8fdcf596 2796x2151 nests 73 fill noise
+spiral classic giant 12p fortress: 86c12df6 3062x2355 nests 62 fill sprinkle
+spiral open giant 6p: 4ed0928b 2770x2131 nests 66 fill sprinkle
+spiral open giant 9p keys 3: 6199df4a 2469x2469 nests 81 fill sprinkle
+spiral open giant 12p fortress: 609c7700 2594x1995 nests 82 fill sprinkle
+spiral core giant 6p: 8b18574f 2989x2299 nests 61 fill sprinkle
+spiral core giant 9p keys 3: df74fdfd 2132x2132 nests 91 fill sprinkle
+spiral core giant 12p fortress: dcfd684b 2631x2631 nests 61 fill sprinkle
+spiral clusters giant 6p: c30fc2a0 2856x2197 nests 72 fill sprinkle
+spiral clusters giant 9p keys 3: 18d2ebc3 2658x2658 nests 72 fill noise
+spiral clusters giant 12p fortress: fa09f940 2740x2108 nests 91 fill sprinkle
+spiral lanes giant 6p: d24ecc9f 2231x2231 nests 85 fill sprinkle
+spiral lanes giant 9p keys 3: 3b81250b 3015x2319 nests 73 fill sprinkle
+spiral lanes giant 12p fortress: 6164feca 2625x2625 nests 83 fill noise
+caves classic giant 6p: 650db5db 3090x2377 nests 67 fill -
+caves classic giant 9p keys 3: efd493c8 2240x2240 nests 91 fill -
+caves classic giant 12p fortress: e0cbbe7d 2472x2472 nests 71 fill -
+caves open giant 6p: abc22500 3092x2378 nests 60 fill -
+caves open giant 9p keys 3: 3e4541ef 2520x2520 nests 81 fill -
+caves open giant 12p fortress: e10546be 3150x2423 nests 58 fill -
+caves core giant 6p: e773d70d 3003x2310 nests 67 fill -
+caves core giant 9p keys 3: 99547a45 3090x2377 nests 64 fill -
+caves core giant 12p fortress: 91381358 2530x1946 nests 82 fill -
+caves clusters giant 6p: 710c7498 2442x2442 nests 60 fill -
+caves clusters giant 9p keys 3: cf1dcd21 2363x2363 nests 90 fill -
+caves clusters giant 12p fortress: 852a5c01 2657x2657 nests 84 fill -
+caves lanes giant 6p: bf59f474 2182x2182 nests 73 fill -
+caves lanes giant 9p keys 3: f15bba3f 2745x2111 nests 73 fill -
+caves lanes giant 12p fortress: ed1073b1 2266x2266 nests 104 fill -
+regions classic giant 6p: f16f9199 2446x1881 nests 79 fill -
+regions classic giant 9p keys 3: 10f18353 3051x2347 nests 73 fill -
+regions classic giant 12p fortress: b8f73f52 2565x2565 nests 72 fill -
+regions open giant 6p: 51a6c2bf 3000x2308 nests 60 fill -
+regions open giant 9p keys 3: 6ded33e9 2502x2502 nests 72 fill -
+regions open giant 12p fortress: 1bac8c20 2663x2663 nests 60 fill -
+regions core giant 6p: 5b06f769 2540x1954 nests 79 fill -
+regions core giant 9p keys 3: 86f95731 2701x2701 nests 64 fill -
+regions core giant 12p fortress: d698d011 2703x2080 nests 83 fill -
+regions clusters giant 6p: 0576a14d 2435x2435 nests 60 fill -
+regions clusters giant 9p keys 3: 6dfaa0b3 3020x2323 nests 81 fill -
+regions clusters giant 12p fortress: 34dd65b3 2855x2196 nests 78 fill -
+regions lanes giant 6p: cded10f9 2685x2066 nests 61 fill -
+regions lanes giant 9p keys 3: cc514979 2791x2147 nests 91 fill -
+regions lanes giant 12p fortress: c90e213e 2678x2060 nests 83 fill -
+islands classic giant 6p: ce2d5d8b 3154x2426 nests 61 fill -
+islands classic giant 9p keys 3: ec8c9082 2660x2660 nests 73 fill -
+islands classic giant 12p fortress: cf017a57 2465x2465 nests 70 fill -
+islands open giant 6p: 527da1db 2519x1937 nests 78 fill -
+islands open giant 9p keys 3: 626a61a2 2633x2633 nests 63 fill -
+islands open giant 12p fortress: 93939889 2925x2250 nests 77 fill -
+islands core giant 6p: d599a118 2319x2319 nests 79 fill -
+islands core giant 9p keys 3: 897041a1 2433x2433 nests 82 fill -
+islands core giant 12p fortress: 0bd8ae2f 3019x2322 nests 59 fill -
+islands clusters giant 6p: 1b96a5cb 2673x2673 nests 72 fill -
+islands clusters giant 9p keys 3: 31582709 2392x2392 nests 90 fill -
+islands clusters giant 12p fortress: c006537c 2769x2130 nests 77 fill -
+islands lanes giant 6p: 488b72d1 2467x2467 nests 73 fill -
+islands lanes giant 9p keys 3: 939728da 3016x2320 nests 82 fill -
+islands lanes giant 12p fortress: 0838a4ec 2585x2585 nests 80 fill -
+warrens classic giant 6p: 7bfcd8d3 2710x2710 nests 61 fill -
+warrens classic giant 9p keys 3: c4602c15 2349x2349 nests 82 fill -
+warrens classic giant 12p fortress: 8c0c2fa5 2579x1984 nests 95 fill -
+warrens open giant 6p: dd589dcb 2796x2151 nests 72 fill -
+warrens open giant 9p keys 3: 4b28e46a 2552x1963 nests 90 fill -
+warrens open giant 12p fortress: 7852d07c 2401x2401 nests 71 fill -
+warrens core giant 6p: 35acbfc8 2657x2657 nests 67 fill -
+warrens core giant 9p keys 3: 4abec282 2814x2165 nests 73 fill -
+warrens core giant 12p fortress: e96f4ec5 2696x2074 nests 81 fill -
+warrens clusters giant 6p: d9a36d86 2458x2458 nests 72 fill -
+warrens clusters giant 9p keys 3: 105da579 2387x2387 nests 90 fill -
+warrens clusters giant 12p fortress: 2655c982 2949x2269 nests 82 fill -
+warrens lanes giant 6p: 1ce5c29f 2487x1913 nests 85 fill -
+warrens lanes giant 9p keys 3: 5f891cbd 2730x2730 nests 82 fill -
+warrens lanes giant 12p fortress: 53f2a4f1 2200x2200 nests 107 fill -

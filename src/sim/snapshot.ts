@@ -143,7 +143,11 @@ export function restoreWorld(setup: MatchSetup, snap: WorldSnap): World {
 
 // ---- bytes ----------------------------------------------------------------
 
-const MAGIC = 0x31535753; // "SWS1"
+/**
+ * "SWS2". Bumped when faction ids move, so a snapshot from before reads as
+ * another layout: SWS1 had neutral at faction 6, SWS2 has it at 12 (#389).
+ */
+const MAGIC = 0x32535753;
 const TYPES: (new (b: ArrayBuffer) => SnapArray)[] = [
   Float64Array, Float32Array, Int32Array, Uint32Array, Int16Array, Uint16Array, Int8Array, Uint8Array,
 ];
@@ -212,6 +216,14 @@ export function decodeSnap(bytes: Uint8Array): WorldSnap {
     o = end;
   }
   return { json, arrays };
+}
+
+/**
+ * Whether these bytes are a snapshot in this build's layout. A saved match
+ * from before #389 isn't (neutral was faction 6): it can't be resumed.
+ */
+export function isCurrentSnap(bytes: Uint8Array): boolean {
+  return bytes.length >= 12 && new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true) === MAGIC;
 }
 
 function align(o: number, n: number): number {

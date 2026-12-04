@@ -1,6 +1,7 @@
 // Draw the chokepoint map bots read (#25): rock tiles, nests, and each nest's
 // mouths (red), guard posts (green) and staging points (yellow), as one SVG.
 //   CAVES=full npx vite-node scripts/maps/choke-sheet.ts [out.svg] [size] [players] [maps]
+import { NEUTRAL } from '../../src/sim/constants';
 import { writeFileSync } from 'node:fs';
 import { CAVES, LAYOUT, TERRAIN } from '../env';
 import { nestMouths } from '../../src/sim/ai/chokes';
@@ -31,7 +32,7 @@ for (let c = 0; c < maps; c++) {
   const mouths = nestMouths(w);
   for (const n of w.nests) {
     const [cx, cy] = p(n.x, n.y).split(',');
-    body += `<circle cx="${cx}" cy="${cy}" r="${n.r * S}" fill="${n.owner >= 0 && n.owner < 6 ? '#2de2e6' : 'none'}" stroke="#7ee0a0" stroke-width="1"/>`;
+    body += `<circle cx="${cx}" cy="${cy}" r="${n.r * S}" fill="${n.owner >= 0 && n.owner < NEUTRAL ? '#2de2e6' : 'none'}" stroke="#7ee0a0" stroke-width="1"/>`;
     nests++;
     if (!mouths[n.id].length) bare++;
     for (const m of mouths[n.id]) {

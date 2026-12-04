@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeMsg, encodeMsg, msgKind } from '../src/net/codec';
 import { MAX_TURNS_PER_MSG, PROTOCOL_VERSION, SNAP_CHUNK, type Msg, type Turn } from '../src/net/protocol';
 import type { Command } from '../src/sim/commands';
-import { TICK_HZ } from '../src/sim/constants';
+import { NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { Rng } from '../src/sim/rng';
 import { normalizeCommand } from '../src/sim/sanitize';
 import { createWorld } from '../src/sim/setup';
@@ -141,7 +141,9 @@ describe('wire codec (#157)', () => {
     expect(() => encodeMsg({ k: 'cmd', seq: 1, cmd: { t: 'nova', p: 0, units: [3, 1] } })).toThrow(/ascending/);
     expect(() => encodeMsg({ k: 'cmd', seq: -1, cmd: { t: 'nova', p: 0, units: [] } })).toThrow();
     expect(() => encodeMsg(turnsMsg(0, [{ entries: [{ seat: 1, seq: 1, cmd: { t: 'boon', p: 2, k: 0 } }] }]))).toThrow(/seat/);
-    expect(() => encodeMsg(turnsMsg(0, [{ entries: [{ seat: 6, seq: 1, cmd: { t: 'boon', p: 6, k: 0 } }] }]))).toThrow(/seat/);
+    expect(() => encodeMsg(turnsMsg(0, [{ entries: [{ seat: NEUTRAL, seq: 1, cmd: { t: 'boon', p: NEUTRAL, k: 0 } }] }]))).toThrow(/seat/);
+    // the twelfth seat (#389) is a seat
+    expect(decodeMsg(encodeMsg(turnsMsg(0, [{ entries: [{ seat: NEUTRAL - 1, seq: 1, cmd: { t: 'boon', p: NEUTRAL - 1, k: 0 } }] }])))).toMatchObject({ k: 'turns' });
     expect(() => encodeMsg(turnsMsg(0, []))).toThrow();
     // watching (#183) changes nothing in the sim: never a control entry
     expect(() => encodeMsg(turnsMsg(0, [{ entries: [], ctrl: [{ k: 'seat', seat: 1, state: 'spectating' as 'human' }] }]))).toThrow(/seat state/);

@@ -7,7 +7,7 @@ import { creatureCanvas } from '../../art/creature';
 import { characterCreature, playerCharacter, type Character } from '../../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, seatCount, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport';
 import type { Personality } from '../../sim/ai/bot';
 import { relayOnly } from '../../net/ice';
@@ -417,14 +417,19 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       $('h2').textContent = host?.k === 'human' ? `${playerCharacter(host.char).name}’s room` : 'The room';
       $('.pill.in').hidden = myRow() < 0;
     }
-    const sides = s.rows.filter((r) => r.k === 'human' || r.k === 'bot').length;
-    m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${s.rows.filter((r) => r.k !== 'closed').length}`));
+    // seats 7 to 12 are offered on a Giant map only (#389); one taken past them still shows, so the host can move it
+    const offered = seatCount(s);
+    const taken = (r: SeatRow) => r.k === 'human' || r.k === 'bot';
+    const sides = s.rows.filter(taken).length;
+    const emptyRow = (r: SeatRow, i: number) => !taken(r) && i < offered;
+    const seatsHere = s.rows.filter((r, i) => taken(r) || (r.k === 'open' && i < offered)).length;
+    m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${seatsHere}`));
     // the players (and bots) first; empty and closed colours fold away under them, closed by default on phones
     const ctx: SeatCtx = { state: s, me, isHost, links, seated: myRow() >= 0 };
     const filled = s.rows.map((r, i) => (r.k === 'human' || r.k === 'bot' ? seatHtml(ctx, r, i) : '')).join('');
-    const empty = s.rows.map((r, i) => (r.k === 'open' || r.k === 'closed' ? seatHtml(ctx, r, i) : '')).join('');
-    const nEmpty = s.rows.filter((r) => r.k === 'open' || r.k === 'closed').length;
-    const nOpen = s.rows.filter((r) => r.k === 'open').length;
+    const empty = s.rows.map((r, i) => (emptyRow(r, i) ? seatHtml(ctx, r, i) : '')).join('');
+    const nEmpty = s.rows.filter(emptyRow).length;
+    const nOpen = s.rows.filter((r, i) => r.k === 'open' && i < offered).length;
     seats.innerHTML = `<div class="filled">${filled}</div>${
       nEmpty ? `<details class="empties"${emptiesOpen ? ' open' : ''}><summary>${nOpen ? `${nOpen} open colour${nOpen > 1 ? 's' : ''}` : 'No open colours'}${nEmpty > nOpen ? ` · ${nEmpty - nOpen} closed` : ''}</summary><div class="empty-list">${empty}</div></details>` : ''
     }`;

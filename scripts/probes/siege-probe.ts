@@ -5,7 +5,7 @@ import { nodeSetup } from '../../src/campaign/battle';
 import { newRun } from '../../src/campaign/run';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
-import { TICK_HZ } from '../../src/sim/constants';
+import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { Proxy } from '../../src/proxy/proxy';
 const N = Number(process.argv[2] ?? 8);
 const militia = !!process.env.MILITIA;
@@ -31,7 +31,7 @@ for (let k = 0; n < N && k < N * 4; k++) {
   const won = w.winReason === 'held';
   held += +won;
   const sg = w.siege!;
-  const bloom = sg.bloomNests.filter((id) => w.nests[id].owner === 6).length;
+  const bloom = sg.bloomNests.filter((id) => w.nests[id].owner === NEUTRAL).length;
   console.log(`run ${k} depth ${node.depth} ${setup.siege!.seconds}s: ${won ? 'HELD' : 'lost'} (${w.winReason || '-'}) at ${Math.round(w.tick / TICK_HZ)}s, waves ${sg.next}/${sg.waves.length}, bloom nests ${bloom}/${sg.bloomNests.length}, boons ${sg.boons.join(',')}`);
 }
 console.log(`${held}/${n} held${militia ? ' (militia only)' : ''}${idle ? ' (idle)' : ''}`);

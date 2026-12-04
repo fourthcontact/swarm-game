@@ -1,16 +1,16 @@
-import { playerCharacter } from '../game/character';
-import { applyMode, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, randomMap, randomSeed, seedOf, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
-import { PERSONALITIES, validDifficulty, type Personality } from '../sim/ai/bot';
-import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../sim/mapgen';
-import { OPENING_TICKS } from '../sim/constants';
-import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
-import { decodeMsg, encodeMsg } from './codec';
-import type { MatchPeer } from './match';
-import { netNote, short } from './netlog';
-import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from './protocol';
-import { isSeal, seal } from './seal';
-import { parseStartSetup } from './startSetup';
-import type { Transport } from './transport';
+import { playerCharacter } from '../../game/character';
+import { applyMode, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, randomMap, randomSeed, seedOf, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../../game/matchSetup';
+import { PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot';
+import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../../sim/mapgen';
+import { OPENING_TICKS } from '../../sim/constants';
+import { MAX_DEFENDERS, type MatchSetup } from '../../sim/setup';
+import { decodeMsg, encodeMsg } from '../codec';
+import type { MatchPeer } from '../match';
+import { netNote, short } from '../netlog';
+import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../protocol';
+import { isSeal, seal } from '../seal';
+import { parseStartSetup } from '../startSetup';
+import type { Transport } from '../transport';
 
 /**
  * The multiplayer lobby (#162): who sits where, the map, and the start. No

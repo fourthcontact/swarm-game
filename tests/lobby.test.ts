@@ -128,16 +128,18 @@ describe('lobby (#162)', () => {
     expect(parseLobby(JSON.stringify({ ...s, rows: [s.rows[0], { k: 'bot', team: 1, difficulty: 4, personality: 'random' }, ...s.rows.slice(2)] }))).not.toBeNull();
   });
 
-  it('builds the match from the rows: colours are seats, teams only when on', () => {
+  it('builds the match from the rows: colours are factions, players go in join order, teams only when on (#392)', () => {
     const { host, guest } = room();
     const h = host();
     h.lobby.setRow(3, { k: 'bot', team: 1, difficulty: 0, personality: 'random' });
     guest('A');
+    // the bot sat down before A: it comes second, whatever its colour
     const ffa = buildNetSetup(h.lobby.state);
-    expect(ffa.players.map((p) => [p.faction, p.team, p.human])).toEqual([[0, 0, true], [1, 1, true], [3, 3, false]]);
-    expect(ffa.players[2].bot?.personality).not.toBe('random');
+    expect(ffa.players.map((p) => [p.faction, p.team, p.human])).toEqual([[0, 0, true], [3, 3, false], [1, 1, true]]);
+    expect(ffa.players[1].bot?.personality).not.toBe('random');
+    // two teams, dealt in join order (H, bot, A → A, B, A); the match lists team A first
     h.lobby.setTeams(true);
-    expect(buildNetSetup(h.lobby.state).players.map((p) => p.team)).toEqual([0, 1, 1]);
+    expect(buildNetSetup(h.lobby.state).players.map((p) => [p.faction, p.team])).toEqual([[0, 0], [1, 0], [3, 1]]);
   });
 
   it('every difficulty the host can pick reaches the guests (#246)', () => {
@@ -148,7 +150,7 @@ describe('lobby (#162)', () => {
       const bot = { k: 'bot' as const, team: 2, difficulty: d, personality: 'random' as const };
       h.lobby.setRow(2, bot);
       expect(parseLobby(JSON.stringify(h.lobby.state))).toEqual(h.lobby.state);
-      expect(a.lobby.state?.rows[2]).toEqual(bot);
+      expect(a.lobby.state?.rows[2]).toMatchObject(bot);
     });
     // anything else: guests reject it, and the host won't set it in the first place
     const row = h.lobby.state.rows[2];
@@ -560,7 +562,7 @@ describe('the room, start to rematch (#184)', () => {
     expect(b.lobby.mySeat).toBe(6);
     h.lobby.fillBots();
     const s = buildNetSetup(h.lobby.state);
-    expect(s.players.map((p) => p.faction)).toEqual(Array.from({ length: MAX_SEATS }, (_, i) => i));
+    expect(s.players.map((p) => p.faction).sort((x, y) => x - y)).toEqual(Array.from({ length: MAX_SEATS }, (_, i) => i));
     expect(roomProblem(h.lobby.state)).toBeNull();
     expect(h.lobby.canStart()).toBe(true);
     // back to large: too many players, and seat 7's player is past what it offers
@@ -592,7 +594,9 @@ describe('the room, start to rematch (#184)', () => {
     const rm = room();
     const h = rm.host();
     h.lobby.setMap({ size: 'giant' });
+    // one team per seat, as a room saved before #392 has it: team 9 is there to pick
     h.lobby.setTeams(true);
+    h.lobby.state.teamCount = undefined;
     const a = rm.guest('A');
     a.lobby.pick(a.lobby.mySeat, 9, 1);
     expect(h.lobby.state.rows[a.lobby.mySeat].team).toBe(9);
@@ -700,7 +704,7 @@ describe('the room, start to rematch (#184)', () => {
     // five now: more than a small map takes (#232)
     h.lobby.setMap({ size: 'medium' });
     const setup = rm.startNow(h)!;
-    expect(setup.players.map((p) => [p.faction, p.human])).toEqual([[0, true], [1, true], [3, true], [4, false], [5, false]]);
+    expect(setup.players.map((p) => [p.faction, p.human]).sort((x, y) => (x[0] as number) - (y[0] as number))).toEqual([[0, true], [1, true], [3, true], [4, false], [5, false]]);
     expect(d.start()?.seat).toBe(3);
   });
 

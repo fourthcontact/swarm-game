@@ -28,31 +28,42 @@ export function hashOf(v: unknown): string {
 const SIZES: readonly MapSize[] = ['small', 'medium', 'large'];
 
 /**
+ * Giant maps (#389), after the rest so their seeds leave the other lines as
+ * they were: every form × layout at 6, 9 and 12 players, the 9 with key nests
+ * and the 12 with a fortress. 120 lines, so the dump stays a multiple of 60.
+ */
+const GIANT: readonly { players: number; keys?: number; fortress?: number }[] = [{ players: 6 }, { players: 9, keys: 3 }, { players: 12, fortress: 0 }];
+
+/**
  * One line per map: every form × layout × size × player count × keys ×
- * fortress. All of them take over a minute, so the vitest suite checks every
+ * fortress, then the GIANT ones. All of them take over a minute, so the vitest suite checks every
  * `every`th line (`every` > 1 leaves the others out); CI checks them all.
  * `offset` picks which of every `every` lines to keep: CI splits the dump
  * into parts this way and runs them at once.
  */
 export function mapDump(every = 1, offset = 0): string[] {
   const out: string[] = [];
-  let seed = 0;
+  let seed = 0, line = 0;
+  const dump = (p: MapParams) => {
+    if (line++ % every !== offset) return;
+    const name = `${p.form} ${p.layout} ${p.size} ${p.players}p${p.keys ? ` keys ${p.keys}` : ''}${p.fortress !== undefined ? ' fortress' : ''}`;
+    try {
+      const m = generateMap(p);
+      out.push(`${name}: ${hashOf(m)} ${m.width}x${m.height} nests ${m.nests.length} fill ${m.fill ?? '-'}`);
+    } catch (e) {
+      out.push(`${name}: throws ${(e as Error).message}`);
+    }
+  };
   for (const form of MAP_FORMS)
     for (const layout of MAP_LAYOUTS)
       for (const size of SIZES)
         for (let players = 2; players <= 6; players++)
           for (const keys of [undefined, 3])
-            for (const fortress of [undefined, 0]) {
-              const p: MapParams = { seed: ++seed, size, players, terrain: 'standard', events: 'normal', form, layout, keys, fortress };
-              if ((seed - 1) % every !== offset) continue;
-              const name = `${form} ${layout} ${size} ${players}p${keys ? ` keys ${keys}` : ''}${fortress !== undefined ? ' fortress' : ''}`;
-              try {
-                const m = generateMap(p);
-                out.push(`${name}: ${hashOf(m)} ${m.width}x${m.height} nests ${m.nests.length} fill ${m.fill ?? '-'}`);
-              } catch (e) {
-                out.push(`${name}: throws ${(e as Error).message}`);
-              }
-            }
+            for (const fortress of [undefined, 0]) dump({ seed: ++seed, size, players, terrain: 'standard', events: 'normal', form, layout, keys, fortress });
+  seed = 100_000;
+  for (const form of MAP_FORMS)
+    for (const layout of MAP_LAYOUTS)
+      for (const g of GIANT) dump({ seed: ++seed, size: 'giant', terrain: 'standard', events: 'normal', form, layout, ...g });
   return out;
 }
 

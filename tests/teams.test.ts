@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NEUTRAL } from '../src/sim/constants';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { isAlly, possessive, sideOf, teamLayout, teamName, verb } from '../src/ui/teams';
 
@@ -56,7 +57,7 @@ describe('teams (#74)', () => {
   it('orders the strip by team, you first, and sides every faction', () => {
     const w = createWorld(setup(true));
     expect(teamLayout(w, 0).groups.flatMap((g) => g.members)).toEqual([0, 2, 1, 3, 4]);
-    expect([0, 1, 2, 4, -1, 6].map((f) => sideOf(w, 0, f))).toEqual(['you', 'enemy', 'ally', 'enemy', null, null]);
+    expect([0, 1, 2, 4, -1, NEUTRAL].map((f) => sideOf(w, 0, f))).toEqual(['you', 'enemy', 'ally', 'enemy', null, null]);
   });
 
   it('reads free-for-all as no teams', () => {

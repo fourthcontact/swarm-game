@@ -3,7 +3,7 @@ import { nodeSetup } from '../src/campaign/battle';
 import { newRun } from '../src/campaign/run';
 import { LocalSession } from '../src/game/session';
 import { applyCommand, type Command } from '../src/sim/commands';
-import { FACTION_UNIT_CAP, POWER_NEST } from '../src/sim/constants';
+import { FACTION_UNIT_CAP, NEUTRAL, POWER_NEST } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';
 import { POWER_LOCK } from '../src/sim/mods';
 import { Rng } from '../src/sim/rng';
@@ -143,7 +143,7 @@ describe('untrusted commands (#154)', () => {
     expect(sanitizeCommand(w, { t: 'move', p: 0, units: [1], x: NaN, y: 10, nest: 0 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'upgrade', p: 0, nest: 999 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'rally', p: 0, nests: [0, 999], x: 1, y: 1 })).toBeNull();
-    expect(sanitizeCommand(w, { t: 'surge', p: 6, units: [1] })).toBeNull();
+    expect(sanitizeCommand(w, { t: 'surge', p: NEUTRAL, units: [1] })).toBeNull();
     expect(sanitizeCommand(w, { t: 'summon', p: 0, secs: 3 })).toBeNull(); // not an endless world
     w.endless = true;
     expect(sanitizeCommand(w, { t: 'summon', p: 0, secs: 1e9 })).toEqual({ t: 'summon', p: 0, secs: 600 });

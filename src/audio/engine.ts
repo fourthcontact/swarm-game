@@ -38,6 +38,14 @@ const VOICE: { octave: number; type: OscillatorType }[] = [
   { octave: 1, type: 'triangle' },
   { octave: 3, type: 'triangle' },
   { octave: 1, type: 'sine' },
+  // Giant maps' colors 6..11 (#389): the first six registers, in square and sawtooth
+  { octave: 2, type: 'square' },
+  { octave: 2, type: 'sawtooth' },
+  { octave: 3, type: 'square' },
+  { octave: 1, type: 'sawtooth' },
+  { octave: 3, type: 'sawtooth' },
+  { octave: 1, type: 'square' },
+  // neutral
   { octave: 0, type: 'sine' },
 ];
 const A = 220;

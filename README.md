@@ -292,6 +292,7 @@ src/game/     Session: LocalSession (fixed-timestep driver + command log); GameV
   tutorial/     missions.ts (the missions and their coach, MissionRun), progress.ts (what's done, in localStorage)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used
+  lobby/        the room's lobby (#162): state.ts (the lobby types, parseLobby, roomProblem, buildNetSetup: pure, the UI needs only this), host.ts (HostLobby), guest.ts (GuestLobby)
 src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to a distance texture; particles; camera
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)

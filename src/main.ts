@@ -4,13 +4,12 @@ import { AudioEngine } from './audio/engine';
 import { FACTION_HEX, FACTION_RGB } from './content/factions';
 import { GameView, type Services } from './game/gameView';
 import type { EndReason, Recording } from './game/recording';
-import { allMatches, deleteMatch, downloadJson, loadMatch, recordingEnabled, saveMatch, saveRecording } from './game/recordStore';
-import type { MatchSave } from './net/matchSave';
-import type { Character } from './game/character';
+import { downloadJson, recordingEnabled, saveRecording } from './game/recordStore';
 import { LocalSession } from './game/session';
 import { ordinal } from './game/standing';
 import { loadProgress, MISSIONS, MissionRun, nextMission, saveProgress } from './game/tutorial';
 import { TutorialFlow } from './app/tutorial';
+import { RoomLifecycle, type MatchUi } from './app/room/lifecycle';
 import { CampaignFlow } from './app/campaign';
 import { InputController } from './input/controller';
 import { Camera } from './render/camera';
@@ -24,59 +23,21 @@ import { battleType, briefingFor, briefsSeen, markBriefSeen } from './campaign/b
 import { listRuns } from './campaign/store';
 import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
-import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
+import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, resignText, RESIGN_LABEL } from './ui/resign';
-import { endNetSpec, leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
-import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, type SuggestedMatch } from './ui/screens';
-import { BUILD } from './game/recording';
+import { leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
+import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, type SuggestedMatch } from './ui/screens';
 import type { DesyncReport } from './net/desync';
-import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from './net/lobby';
-import type { Router, Transport } from './net/transport';
+import type { HostLobby } from './net/lobby';
 import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
 import { formatTime } from './ui/common/format';
 import { disposeNode, esc } from './ui/common/dom';
-import type { LobbyView } from './ui/lobby';
-import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './app/room/storage';
-import { FACTION_NAMES } from './content/factions';
-import { relayOnly } from './net/ice';
 import { coversDemo } from './ui/cover';
 import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
-import { devStart, exposeApp, lagLink, netLog, PerfOverlay, showPlaytests, StepTimer, type DevContext } from './app/dev';
+import { devStart, exposeApp, lagLink, PerfOverlay, showPlaytests, StepTimer, type DevContext } from './app/dev';
 
-/** the multiplayer code, loaded on first use */
-type Mp = typeof import('./net/mp');
-let mpModule: Promise<Mp> | null = null;
-const loadMp = (): Promise<Mp> => (mpModule ??= import('./net/mp'));
-
-/** A multiplayer room this tab is in (#162): its lobby, and the screen showing it. */
-interface Room {
-  id: string;
-  secret: string;
-  /** we run the room: from the start, or since hosting passed to us (#166) */
-  host: boolean;
-  link: string;
-  /** the characters on offer to us, for the room's screen */
-  choices: Character[];
-  /** this room's match as we saved it when everyone lost touch (#191): ours to pick up if nobody hosts it */
-  save: MatchSave | null;
-  /**
-   * our seat token here (#164), read once: every hello, take-over and save
-   * uses this one, so a save matches our seat's seal even with no
-   * sessionStorage (#191)
-   */
-  token: string;
-  view: LobbyView;
-  router: Router | null;
-  lobby: HostLobby | GuestLobby | null;
-  /** the lobby state the screen last showed, for join and leave notices (#184) */
-  seen: LobbyState | null;
-  /** measures our links to the others every few seconds, for the roster (#184) */
-  linkPoll: ReturnType<typeof setInterval> | null;
-}
-
-
-class App implements DevContext {
+class App implements DevContext, MatchUi {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
   readonly ui = document.getElementById('ui') as HTMLDivElement;
   readonly renderer: Renderer;
@@ -118,12 +79,10 @@ class App implements DevContext {
   /** the tutorial's menu, missions and ghost cursor (app/tutorial.ts) */
   /** the procedural campaign: run hub, map, battles and debrief (app/campaign.ts) */
   readonly campaign = new CampaignFlow(this, { showCampaign: () => this.showCampaign(), playtests: () => showPlaytests(this) });
+  /** the multiplayer room this tab is in, and its lobby (app/room/lifecycle.ts) */
+  private readonly net: RoomLifecycle = new RoomLifecycle(this, { startDemo: () => this.startDemo(), syncAwake: () => this.syncAwake() }, this);
   private readonly tutorial = new TutorialFlow(this, { showCampaign: () => this.showCampaign(), playSuggested: (kind) => this.playSuggested(kind) });
 
-  /** the room the networked match came from (#162) */
-  private room: Room | null = null;
-  /** the multiplayer module, once loaded (a room or a match implies it is) */
-  private mp: Mp | null = null;
   /** the pause menu in a networked match: opened by us, or because the host paused */
   private netMenu: 'user' | 'pause' | null = null;
   private netNote: HTMLElement | null = null;
@@ -134,17 +93,8 @@ class App implements DevContext {
   private demo: LocalSession | null = null;
   private screen: HTMLElement | null = null;
   private modal: HTMLElement | null = null;
-  /** an Easy bot had our seat (#164): its return is worth a word */
-  private ownBot = false;
   /** the resume countdown's last second shown, for its tick (#198) */
   private resumeShown = -1;
-  /** no word from the host; the match waits while a new one is found (#166) */
-  private stalled = false;
-  /** we lost touch with every other player (#191): the match stands still, saved (`saveFailed`: or not, storage refused) */
-  private lostTouch = false;
-  private saveFailed = false;
-  /** we picked the room's match up from our save, and nobody is back yet (#191): saved again now and then, until someone is */
-  private resumeKeep: ReturnType<typeof setInterval> | null = null;
   /** the desync card (#165), while the match is halted for one */
   private desyncView: { el: HTMLDivElement; detail: (text: string) => void; canResync: (on: boolean) => void } | null = null;
   /** the host's word on the last desync, which may come before the halt does */
@@ -198,15 +148,11 @@ class App implements DevContext {
       if (!hidden) this.awake.shown();
     });
     // The browser is about to freeze the page (Page Lifecycle, #193): whoever ranks next runs the match from here.
-    document.addEventListener('freeze', () => {
-      if (this.match?.runner && !this.game?.world.over) this.match.handOffNow();
-    });
+    document.addEventListener('freeze', () => this.net.freeze());
     // Closing the page while hosting: hand hosting to the next player first (#166).
     window.addEventListener('pagehide', (e) => {
       if (e.persisted) return;
-      if (this.match?.runner && !this.game?.world.over) this.match.handOff();
-      // in the room before a match: the next player runs it (#184); with nobody to take it, a reload runs it again
-      else if (!this.match && this.room?.host && this.mp && this.room.lobby instanceof this.mp.HostLobby && this.room.lobby.handOff()) saveHosted(this.room.id, null);
+      this.net.pageHide();
     });
     window.addEventListener('keydown', (e) => {
       this.sfx.unlock();
@@ -232,10 +178,10 @@ class App implements DevContext {
     if (!devStart(this, q)) {
       this.showMenu();
       // a room link: straight into that room
-      this.joinFromHash();
+      this.net.joinFromHash();
     }
     // a room link opened in a tab that already has the game: only the hash changes
-    window.addEventListener('hashchange', () => this.joinFromHash());
+    window.addEventListener('hashchange', () => this.net.joinFromHash());
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -264,13 +210,13 @@ class App implements DevContext {
 
   showMenu(): void {
     this.endGame();
-    this.closeRoom();
+    this.net.closeRoom();
     this.startDemo();
     this.sfx.useTheme(null);
     this.setModal(null);
     const menu = mainMenu({
       skirmish: () => this.showSkirmish(),
-      multiplayer: () => void this.showMultiplayer(),
+      multiplayer: () => void this.net.showMultiplayer(),
       campaign: () => this.showCampaign(),
       howto: () => this.setModal(howToPlay(() => this.setModal(null))),
       settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
@@ -363,7 +309,7 @@ class App implements DevContext {
       skirmishMenu({
         quick: (difficulty) => {
           const setup = randomSetup(difficulty);
-          if (lagLink()) return void this.startLagged(setup);
+          if (lagLink()) return void this.net.startLagged(setup);
           this.startGame(setup);
           this.quick = difficulty;
         },
@@ -374,609 +320,7 @@ class App implements DevContext {
   }
 
   private showSetup(): void {
-    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? void this.startLagged(setup, scenario) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
-  }
-
-  /** with `?lag=`, a skirmish runs over a NetSession behind a simulated link */
-  private async startLagged(setup: MatchSetup, scenario?: string): Promise<void> {
-    const mp = (this.mp = await loadMp());
-    const seat = setup.players.find((p) => p.human)?.faction ?? 0;
-    this.startGame(setup, { scenario, match: mp.NetMatch.local(setup, seat, lagLink()!) });
-  }
-
-  // ---- multiplayer (#162) ---------------------------------------------------
-
-  private async showMultiplayer(): Promise<void> {
-    const mp = (this.mp = await loadMp());
-    this.setModal(
-      mp.multiplayerMenu({
-        saved: (await allMatches()).map((m) => ({
-          label: `Room ${m.room.slice(0, 4)} · ${formatTime(m.tick)} in · saved ${new Date(m.savedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`,
-          open: () => void this.openRoom(m.room, m.secret, false),
-          del: () => void deleteMatch(m.room).then(() => this.showMultiplayer()),
-        })),
-        host: () => void this.openRoom(roomCode(10), roomCode(16), true),
-        join: (link) => {
-          const r = parseRoom(link);
-          if (r) void this.openRoom(r.id, r.secret, false);
-        },
-        back: () => this.setModal(null),
-      }),
-    );
-  }
-
-  /** Join the room in the URL's hash, unless already in it. */
-  private joinFromHash(): void {
-    const r = parseRoom(location.hash);
-    if (!r || this.room?.id === r.id) return;
-    if (this.game) {
-      this.endGame();
-      this.startDemo();
-      this.setScreen(null);
-    }
-    void this.openRoom(r.id, r.secret, false);
-  }
-
-  /**
-   * The room's transport. Over WebRTC, ask our Worker for relay (TURN)
-   * credentials first (#163); without them only direct connections work.
-   */
-  private async openTransport(mp: Mp, id: string, secret: string, view: LobbyView): Promise<Transport> {
-    if (new URLSearchParams(location.search).get('net') === 'local') return mp.broadcastTransport(id);
-    const relay = relayOnly();
-    const turn = await mp.fetchTurn(id);
-    if (relay && !turn) throw new Error('Hide my IP is on, but the relay can’t be reached right now, so you can’t connect. Turn it off in Settings, or try again later.');
-    return mp.webrtcTransport({
-      room: id,
-      secret,
-      ice: { turn: turn ?? undefined, relayOnly: relay },
-      onError: () =>
-        view.status(
-          turn ? 'A player was found but couldn’t connect, even through the relay. Check your connection and try again.' : 'A player was found but couldn’t connect directly, and the relay isn’t available. One of your networks may be blocking it.',
-          true,
-        ),
-    });
-  }
-
-  /** Host a room, or join one: the lobby screen, then the transport, then the lobby on it. */
-  private async openRoom(id: string, secret: string, host: boolean): Promise<void> {
-    this.closeRoom();
-    const raw = host ? null : loadHosted(id);
-    // a match from this room we saved when everyone lost touch (#191): our seat by its token, from any tab.
-    // Not when we'll host it (a reload of a room we ran), and alongside loading the multiplayer code
-    const hosting = host || hostsAgain(raw);
-    const [mp, found] = await Promise.all([loadMp(), hosting ? null : loadMatch(id)]);
-    this.mp = mp;
-    // this tab ran this room before a reload, and nobody took it over: run it again (#184)
-    const hosted = raw ? mp.parseLobby(raw) : null;
-    if (hosted?.phase === 'lobby' || hosted?.phase === 'starting') host = true;
-    const save = host ? null : found;
-    if (save) setSeatToken(id, save.token);
-    const token = save?.token || seatToken(id);
-    const hash = `#room=${id}.${secret}`;
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
-    const link = `${location.origin}${location.pathname}${location.search}${hash}`;
-    const last = mp.loadCharacter();
-    const choices = mp.characterChoices(last ? 3 : 4, last ? [last.name] : []);
-    if (last) choices.unshift(last);
-    const room: Room = { id, secret, host, link, choices, save, token, view: null as unknown as LobbyView, router: null, lobby: null, seen: null, linkPoll: null };
-    const view = (room.view = this.roomView(mp, room));
-    this.room = room;
-    this.setModal(view.el);
-    view.render(null, '', false);
-    view.status(host ? 'Opening the room…' : 'Connecting to the room…');
-    let t: Transport;
-    try {
-      t = await this.openTransport(mp, id, secret, view);
-    } catch (e) {
-      view.fail('Couldn’t connect', e instanceof Error && e.message.startsWith('Hide my IP') ? e.message : 'Couldn’t open the room. Check your connection and try again.', true);
-      return;
-    }
-    if (this.room !== room) return t.close(); // left while it opened
-    const router = new mp.Router(t);
-    room.router = router;
-    mp.netNote(`== room ${id} as ${mp.short(t.self)}${host ? ' (host)' : ''}${hosted ? ' (reclaimed after a reload)' : ''}, told before: ${loadTold(id).map(mp.short).join(' ') || 'none'}`);
-    const clock = () => performance.now();
-    if (host) {
-      room.lobby = this.wireHostLobby(
-        new mp.HostLobby(router.view(mp.LOBBY_KINDS), {
-          build: BUILD,
-          char: choices[0].seed,
-          prefs: loadPrefs(),
-          seed: hosted?.seed ?? randomSeed(),
-          clock,
-          mobile: isMobile(),
-          cell: onCellData(),
-          ownToken: token,
-          roomKey: `${id}.${secret}`,
-          takeOver: hosted ? { state: hosted, connected: [], reclaim: true } : undefined,
-        }),
-      );
-      if (hosted) room.lobby.announce();
-      room.seen = structuredClone(room.lobby.state);
-      view.status('Send the link to your friends. They appear here as they join.');
-    } else {
-      room.lobby = this.wireGuestLobby(new mp.GuestLobby(router.view(mp.LOBBY_KINDS), { build: BUILD, char: choices[0].seed, mobile: isMobile(), cell: onCellData(), token, told: loadTold(id), clock }));
-      view.status('Looking for the host…');
-    }
-    room.linkPoll = setInterval(() => this.pollLinks(room), 3000);
-    this.renderRoom();
-  }
-
-  /** How our link to each player in the room is doing (#184): ping, and whether it's through the relay. */
-  private pollLinks(room: Room): void {
-    const t = room.router?.transport;
-    const s = room.lobby?.state;
-    if (this.room !== room || this.game || !t?.linkInfo || !s) return;
-    const peers = s.rows.flatMap((r) => (r.k === 'human' && r.peer !== t.self ? [r.peer] : []));
-    void Promise.all(peers.map(async (p) => [p, await t.linkInfo!(p).catch(() => ({}))] as const)).then((got) => {
-      if (this.room === room) room.view.links(new Map(got));
-    });
-  }
-
-  /** Who came and went since the screen last looked (#184): a note and a sound for each. */
-  private rosterNews(st: LobbyState): void {
-    const r = this.room, mp = this.mp;
-    if (!r || !mp) return;
-    const prev = r.seen;
-    r.seen = structuredClone(st);
-    if (this.game) return; // mid-match, the match says who's away
-    const self = r.router?.transport.self;
-    const { joined, left } = mp.rosterChanges(prev, st);
-    for (const seat of joined) {
-      const row = st.rows[seat];
-      if (row.k !== 'human' || row.peer === self) continue;
-      r.view.notice(`${mp.playerCharacter(row.char).name} joined`, FACTION_HEX[seat]);
-      this.sfx.joined();
-    }
-    for (const l of left) {
-      r.view.notice(`${mp.playerCharacter(l.char).name} left`, FACTION_HEX[l.seat]);
-      this.sfx.left();
-    }
-  }
-
-  /** The room's screen: with the host's controls when we run the room. */
-  private roomView(mp: Mp, room: Room): LobbyView {
-    const hostLobby = () => (room.lobby instanceof mp.HostLobby ? room.lobby : null);
-    return mp.lobbyScreen(room.link, room.choices, {
-      leave: () => this.leaveRoom(),
-      retry: () => void this.openRoom(room.id, room.secret, room.host),
-      tick: (n) => this.sfx.countTick(n),
-      ready: (on) => (room.lobby instanceof mp.GuestLobby ? room.lobby.mark(on) : undefined),
-      pick: (seat, team, char) => {
-        mp.saveCharacter(mp.playerCharacter(char));
-        const l = room.lobby;
-        if (l instanceof mp.HostLobby) l.pickOwn(seat, team, char);
-        else l?.pick(seat, team, char);
-      },
-      host: room.host
-        ? {
-            map: (patch) => hostLobby()?.setMap(patch),
-            teams: (on) => hostLobby()?.setTeams(on),
-            mode: (mode) => hostLobby()?.setMode(mode),
-            holder: (seat) => hostLobby()?.setHolder(seat),
-            waves: (level) => hostLobby()?.setWaves(level),
-            botSecs: (secs) => hostLobby()?.setBotSecs(secs),
-            seed: (text) => hostLobby()?.setSeed(text),
-            row: (seat, row) => hostLobby()?.setRow(seat, row),
-            kick: (seat) => hostLobby()?.kick(seat),
-            start: () => hostLobby()?.start(),
-            cancel: () => hostLobby()?.cancelStart(),
-            lock: (on) => hostLobby()?.setLocked(on),
-            fillBots: () => hostLobby()?.fillBots(),
-            randomMap: (on) => hostLobby()?.setRandomMap(on),
-            runner: (peer) => hostLobby()?.setRunner(peer),
-          }
-        : undefined,
-    });
-  }
-
-  private wireHostLobby(lobby: HostLobby): HostLobby {
-    lobby.onChange = (st) => {
-      this.rosterNews(st);
-      this.renderRoom();
-      this.peersChanged();
-      // kept for a reload (#184); a match moves hosting its own way
-      if (this.room) saveHosted(this.room.id, st.phase === 'playing' ? null : st);
-    };
-    lobby.onGo = (go) => this.hostGo(go);
-    // a guest reloaded mid-match and proved their seat: it answers to their new connection (#164)
-    lobby.onRejoin = (seat, peer) => this.match?.rebind(seat, peer);
-    // a rejoining player talks to whoever runs the match (#190)
-    lobby.runnerOf = () => this.match?.runnerPeer ?? null;
-    // two of us picked the match up from our saves at once (#191): one keeps it
-    lobby.onRival = (_peer, yieldToIt) => {
-      if (yieldToIt) this.yieldRoom();
-    };
-    return lobby;
-  }
-
-  private wireGuestLobby(lobby: GuestLobby): GuestLobby {
-    const status = (text: string, error = false) => this.room?.view.status(text, error);
-    lobby.onChange = (st) => {
-      this.peersChanged();
-      // in: say so, once (#184)
-      const self = this.room?.router?.transport.self;
-      const wasIn = !!this.room?.seen?.rows.some((r) => r.k === 'human' && r.peer === self);
-      if (!wasIn && st.rows.some((r) => r.k === 'human' && r.peer === self)) this.sfx.joined();
-      this.rosterNews(st);
-      // back in the lobby while the match was still on: the host ended it (#183)
-      const ended = st.phase === 'lobby' && !!this.match && !this.game?.world.over;
-      status(ended ? 'The host ended the match.' : st.phase === 'playing' ? 'The match is starting…' : '');
-      this.renderRoom();
-      // the host brought everyone back after a match
-      if (st.phase === 'lobby' && this.match) this.backToRoom();
-    };
-    lobby.onRefused = (why) => {
-      // mid-match: this tab's seat moved to another tab (#164), or the host removed us
-      if (this.match && this.mp) {
-        this.input.enabled = false;
-        this.setModal(this.mp.messageCard('You left this match', why, [{ label: 'Menu', primary: true, on: () => this.leaveRoom() }]));
-        return;
-      }
-      // a version mismatch won't go away by trying again
-      this.room?.view.fail(/removed you/.test(why) ? 'Removed from the room' : 'Couldn’t join', why, !/different version|removed you/.test(why));
-    };
-    // in a match, the match itself watches the host (and finds a new one, #166)
-    lobby.onNoHost = (why) => {
-      this.mp?.netNote(`!! no host (${why}): ${lobby.debug()}`);
-      if (this.match) return;
-      // nobody runs the match we saved (#191): ours to pick up
-      if (this.room?.save) return this.offerResume();
-      this.roomLost(why);
-    };
-    lobby.onHostLink = (state) => {
-      if (this.match) return;
-      if (state === 'lost') status('Lost connection to the host. Reconnecting…', true);
-      else status(lobby.state?.phase === 'playing' ? 'The match is starting…' : '');
-    };
-    lobby.onStart = (st) => this.guestGo(st);
-    // who has our token (#202), for a reload to go straight to them
-    lobby.onTold = (peer) => {
-      if (this.room) addTold(this.room.id, peer);
-    };
-    // the host left the room before a match, and passed it on (#184)
-    lobby.onPass = (to, mine, tokens) => {
-      if (mine) return this.becomeLobbyHost(tokens);
-      const row = lobby.state?.rows.find((r) => r.k === 'human' && r.peer === to);
-      if (row?.k === 'human' && this.mp) this.room?.view.notice(`${this.mp.playerCharacter(row.char).name} is hosting the room now`);
-    };
-    return lobby;
-  }
-
-  /** The host left the room before a match, and it's ours to run now (#184): its state, everyone still in it, its seat tokens. */
-  private becomeLobbyHost(tokens: string[]): void {
-    const r = this.room, mp = this.mp;
-    if (!r?.router || !mp || r.host || !(r.lobby instanceof mp.GuestLobby) || !r.lobby.state) return;
-    const old = r.lobby;
-    const st = old.state!;
-    old.close();
-    const self = r.router.transport.self;
-    const connected = st.rows.flatMap((row) => (row.k === 'human' && row.peer !== self && row.peer !== st.host ? [row.peer] : []));
-    const lobby = this.takeOverRoom(r, mp, { char: this.ownChar(st), seed: st.seed, takeOver: { state: st, connected, tokens } });
-    r.seen = structuredClone(lobby.state);
-    if (!this.game) this.setModal(r.view.el);
-    lobby.announce();
-    r.view.notice('You’re hosting the room now');
-    r.view.status('The host left, so the room is yours to run.');
-    this.renderRoom();
-  }
-
-  /**
-   * We hosted the room, and another player hosts the match now (#166): we
-   * were cut off and it moved on without us. The room goes with the match:
-   * follow the new host's lobby, so there's never two.
-   */
-  private becomeRoomGuest(leader: string): void {
-    const r = this.room, mp = this.mp;
-    if (!r?.router || !mp || !r.host || !(r.lobby instanceof mp.HostLobby)) return;
-    const old = r.lobby;
-    old.close();
-    r.host = false;
-    r.view.destroy();
-    r.view = this.roomView(mp, r);
-    const lobby = this.wireGuestLobby(new mp.GuestLobby(r.router.view(mp.LOBBY_KINDS), { build: BUILD, char: this.ownChar(old.state), mobile: isMobile(), cell: onCellData(), token: r.token, told: loadTold(r.id), clock: () => performance.now() }));
-    lobby.follow(leader);
-    lobby.state = { ...old.state, host: leader };
-    r.lobby = lobby;
-  }
-
-  /** The character we play in this room: our row's, else the one we came in with. */
-  private ownChar(s: LobbyState | null): number {
-    const self = this.room?.router?.transport.self;
-    const row = s?.rows.find((r) => r.k === 'human' && r.peer === self);
-    return row?.k === 'human' ? row.char : (this.room?.choices[0].seed ?? 0);
-  }
-
-  /** Nobody hosts the match we saved (#191): pick it up from our save, or go. */
-  private offerResume(): void {
-    const save = this.room?.save, mp = this.mp;
-    if (!save || !mp) return;
-    // saved by an older version (#389): say so now, not after Resume
-    if (mp.olderSave(save)) return this.cantResume(this.room!.id, true);
-    const ago = Math.max(1, Math.round((Date.now() - save.savedAt) / 60_000));
-    const when = ago < 60 ? `${ago} min ago` : new Date(save.savedAt).toLocaleString();
-    this.setModal(
-      mp.messageCard(
-        'Nobody’s hosting this match',
-        `You saved it ${when}, ${formatTime(save.tick)} in. Pick it up from your save and you host it: the others get their seats back by opening the same link.`,
-        [
-          { label: 'Back to menu', on: () => this.leaveRoom() },
-          { label: 'Resume the match', primary: true, on: () => this.resumeSaved() },
-        ],
-      ),
-    );
-  }
-
-  /**
-   * Run the room's match again from our save (#191): the room as we last saw
-   * it, the match from where it stood. Checked first, so a save that can't
-   * be picked up never leaves the room half torn down. The save stays until
-   * someone is back: if this page goes too, it can be picked up again.
-   */
-  private resumeSaved(): void {
-    const r = this.room, mp = this.mp, save = r?.save;
-    if (!r?.router || !mp || !save || !(r.lobby instanceof mp.GuestLobby)) return;
-    // a host turned up meanwhile (another player picked it up): theirs it is, we rejoin it
-    if (r.lobby.host) return;
-    if (!mp.canResume(save, `${r.id}.${r.secret}`)) return this.cantResume(r.id);
-    r.lobby.close();
-    r.save = null;
-    try {
-      const own = save.lobby.rows[save.seat];
-      const lobby = this.takeOverRoom(r, mp, { char: own?.k === 'human' ? own.char : r.choices[0].seed, seed: save.lobby.seed, takeOver: { state: save.lobby, connected: [], setup: save.setup, resume: true } });
-      lobby.announce();
-      r.seen = structuredClone(lobby.state);
-      const match = mp.NetMatch.resume(r.router.view(mp.MATCH_KINDS), save);
-      this.startGame(save.setup, { seat: save.seat, match, record: false });
-    } catch (e) {
-      console.warn('couldn’t resume the match', e);
-      return this.cantResume(r.id);
-    }
-    // saved again now and then while we wait, so a crash loses little; the first player back ends it
-    this.resumeKeep = setInterval(() => this.saveRoomMatch(), 30_000);
-  }
-
-  /** The save can't be picked up (#191): say so, and offer to forget it. */
-  private cantResume(room: string, older = false): void {
-    const mp = this.mp;
-    this.closeRoom();
-    if (!mp) return this.showMenu();
-    const why = older
-      ? 'It was saved by an older version of the game, which this one can’t pick up.'
-      : 'It doesn’t match your seat in that room, so the others couldn’t rejoin you. This happens when the browser wouldn’t keep your seat for the room.';
-    this.setModal(
-      mp.messageCard('This save can’t be picked up', why, [
-        { label: 'Back to menu', on: () => this.showMenu() },
-        { label: 'Delete it', primary: true, on: () => void deleteMatch(room).then(() => this.showMenu()) },
-      ]),
-    );
-  }
-
-  /** A player is back in the match we picked up (#191): no need for the save any more. */
-  private resumeDone(): void {
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
-    if (this.room) void deleteMatch(this.room.id);
-  }
-
-  /** Two of us picked this match up at once (#191): the other keeps it; we rejoin theirs, from our save, by our token. */
-  private yieldRoom(): void {
-    const r = this.room;
-    if (!r) return;
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
-    const { id, secret } = r;
-    // save where we stand first, so the rejoin finds a save and our token
-    void this.saveRoomMatch().then(() => {
-      this.endGame();
-      this.closeRoom();
-      void this.openRoom(id, secret, false);
-    });
-  }
-
-  /** The room's match, saved as it stands (#191). False when storage refused it. */
-  private async saveRoomMatch(): Promise<boolean> {
-    const r = this.room, m = this.match;
-    const lobby = r?.lobby?.state;
-    if (!r || !m || !lobby) return false;
-    return saveMatch({ ...m.exportSave(), room: r.id, secret: r.secret, savedAt: Date.now(), token: r.token, lobby: structuredClone(lobby) });
-  }
-
-  /** We lost touch with everyone (#191): save the match where it stands; someone's back: the save goes. */
-  private lostAll(on: boolean): void {
-    this.lostTouch = on;
-    this.saveFailed = false;
-    const r = this.room;
-    if (!r || !this.match) return;
-    if (!on) return void deleteMatch(r.id);
-    void this.saveRoomMatch().then((ok) => (this.saveFailed = !ok));
-  }
-
-  /** The room's rows changed mid-match (a rejoin under a new peer id): the match's list of who could host follows (#166). */
-  private peersChanged(): void {
-    const s = this.room?.lobby?.state;
-    if (this.match && this.game && s?.phase === 'playing') this.match.updatePeers(this.mp!.matchPeers(s, this.game.setup));
-  }
-
-  /**
-   * Hosting passed to us mid-match (#166): the room comes too. Its state as
-   * we last saw it, run from here; its rows carry every seat's seal, so a
-   * player who reloads gets their seat back from us (#192).
-   */
-  private becomeRoomHost(): void {
-    const r = this.room, mp = this.mp, m = this.match;
-    if (!r?.router || !mp || !m || r.host || !(r.lobby instanceof mp.GuestLobby) || !r.lobby.state) return;
-    const old = r.lobby;
-    old.close();
-    const lobby = this.takeOverRoom(r, mp, { char: this.ownChar(old.state), seed: old.state!.seed, takeOver: { state: old.state!, connected: m.livePeers(), setup: m.session.setup } });
-    lobby.announce();
-  }
-
-  /**
-   * We run the room from here on (#184, #166, #191): a host lobby taken over
-   * from `takeOver`, with our token and the room's key, and a host's screen.
-   * The caller has closed the lobby before it, and announces this one.
-   */
-  private takeOverRoom(r: Room, mp: Mp, o: { char: number; seed: string; takeOver: NonNullable<HostLobbyOptions['takeOver']> }): HostLobby {
-    r.host = true;
-    r.view.destroy();
-    r.view = this.roomView(mp, r);
-    const lobby = new mp.HostLobby(r.router!.view(mp.LOBBY_KINDS), {
-      build: BUILD,
-      char: o.char,
-      prefs: loadPrefs(),
-      seed: o.seed,
-      clock: () => performance.now(),
-      mobile: isMobile(),
-      cell: onCellData(),
-      ownToken: r.token,
-      roomKey: `${r.id}.${r.secret}`,
-      takeOver: o.takeOver,
-    });
-    r.lobby = this.wireHostLobby(lobby);
-    return lobby;
-  }
-
-  private renderRoom(): void {
-    const r = this.room;
-    if (!r?.lobby || !r.router) return;
-    const l = r.lobby;
-    r.view.render(l.state, r.router.transport.self, r.host && (l as HostLobby).canStart());
-  }
-
-  /** The host's lobby says go: every guest is ready. */
-  private hostGo(go: HostGo): void {
-    const r = this.room;
-    if (!r?.router || !this.mp) return;
-    this.startGame(go.setup, { seat: go.hostSeat, match: this.mp.NetMatch.host(r.router.view(this.mp.MATCH_KINDS), go), record: false });
-  }
-
-  private guestGo(s: StartInfo): void {
-    const r = this.room;
-    const mp = this.mp;
-    if (!r?.router || r.host || !mp) return;
-    // back after a reload (#164): the match is under way, a snapshot of it is on its way
-    const resume = s.tick > 0;
-    try {
-      const st = (r.lobby as GuestLobby).state;
-      // every human seat, to take over hosting if it comes to that (#166)
-      const peers = st ? mp.matchPeers(st, s.setup) : [];
-      // the host may not be who runs the match (#190)
-      const owner = st ? mp.seatOf(st, st.host) : undefined;
-      // the host's "Runs the match" choice (#190): whoever runs it later honours it too
-      const pinned = st?.runner ? mp.seatOf(st, st.runner) : -1;
-      const match = mp.NetMatch.guest(r.router.view(mp.MATCH_KINDS), s.setup, s.seat, s.runner ?? s.host, {
-        resume,
-        peers,
-        botMs: (st?.botSecs ?? 60) * 1000,
-        owner,
-        // no lobby yet: the host by peer, found once the list of players has them
-        ownerPeer: owner === undefined ? s.host : undefined,
-        runnerSeat: pinned >= 0 ? pinned : undefined,
-      });
-      // back in a match we'd saved (#191): once its world is ours, the save is done with
-      if (resume && r.save) {
-        const id = r.id;
-        match.session.onAdopt = () => {
-          r.save = null;
-          void deleteMatch(id);
-        };
-      }
-      this.startGame(s.setup, { seat: s.seat, match, record: false });
-    } catch {
-      r.view.status('The host sent a match this version can’t play.', true);
-      return;
-    }
-    if (!resume) (r.lobby as GuestLobby).ready();
-  }
-
-  /** After a match: back to the room's lobby (the host brings everyone). */
-  private backToRoom(sameMap = false): void {
-    const r = this.room;
-    if (!r) return this.showMenu();
-    if (!r.host) this.mp?.netNote('== back in the room: the host brought us');
-    if (r.host) (r.lobby as HostLobby | null)?.backToLobby({ sameMap });
-    this.endGame();
-    // nothing runs behind the room (#184): the menu starts the demo again when we leave it
-    this.setScreen(null);
-    this.setModal(r.view.el);
-    this.renderRoom();
-  }
-
-  /**
-   * A room's end-screen buttons: Back to lobby is the host's (#233: it moves
-   * with hosting). A guest waits, and leaving asks first (#292).
-   */
-  private endNet(room: Room): { buttons: { label: string; primary?: boolean; on: () => void }[]; note?: string; wait?: boolean } {
-    const spec = endNetSpec(room.host);
-    const leave = () => this.confirmNet(leaveConfirm('end'), () => this.leaveRoom(), () => this.endEl && this.setModal(this.endEl));
-    return { ...spec, buttons: spec.buttons.map((b) => ({ ...b, on: b.id === 'lobby' ? () => this.backToRoom() : leave })) };
-  }
-
-  /** Who sits in a seat: their character's name in a room, else the colour's. */
-  private seatName(seat: number): string {
-    const row = this.room?.lobby?.state?.rows[seat];
-    return row?.k === 'human' && this.mp ? this.mp.playerCharacter(row.char).name : FACTION_NAMES[seat];
-  }
-
-  /** The host left, never answered, or its link dropped for good. */
-  private roomLost(why: 'none' | 'left' | 'lost'): void {
-    const r = this.room;
-    if (!r) return;
-    if (this.game && this.match) {
-      this.input.enabled = false;
-      this.netMenu = null;
-      this.setModal(
-        this.mp!.messageCard(
-          why === 'left' ? 'The host left' : 'Lost the host',
-          `${why === 'lost' ? 'The connection to the host dropped and didn’t come back. ' : ''}The match can’t go on without the host, who runs it for everyone.`,
-          [{ label: 'Menu', primary: true, on: () => this.leaveRoom() }],
-        ),
-      );
-      return;
-    }
-    if (why === 'left') r.view.fail('The host left', 'The host closed the room. Ask them to open a new one and send you the link.');
-    else if (why === 'lost') r.view.fail('Lost the host', 'The connection to the host dropped and didn’t come back. Check your connection and try again.', true);
-    else r.view.fail('No one is hosting', 'Nobody answered on this link. Check that it’s the latest one, or ask the host to open the room again.', true);
-  }
-
-  /** Leave the room for good, and go back to the menu. */
-  private leaveRoom(): void {
-    const r = this.room, mp = this.mp;
-    let linger = 0;
-    if (r) {
-      saveHosted(r.id, null); // leaving on purpose: a reload doesn't bring the room back
-      // the host leaving before a match: the next player runs the room (#184); give the word a moment to get out
-      if (!this.match && r.host && mp && r.lobby instanceof mp.HostLobby && r.lobby.handOff()) linger = 150;
-    }
-    this.closeRoom(linger);
-    this.showMenu();
-  }
-
-  private closeRoom(linger = 0): void {
-    const r = this.room;
-    if (!r) return;
-    this.mp?.netNote(`== left room ${r.id}${r.lobby && 'debug' in r.lobby ? `: ${r.lobby.debug()}` : ''}`);
-    this.room = null;
-    if (r.linkPoll) clearInterval(r.linkPoll);
-    // the room's timers end with it, whatever the caller does next (#317)
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
-    r.view.destroy();
-    this.match?.close();
-    this.match = null;
-    this.syncAwake();
-    if (linger > 0) {
-      setTimeout(() => {
-        r.lobby?.close();
-        r.router?.close();
-      }, linger);
-    } else {
-      r.lobby?.close();
-      r.router?.close();
-    }
-    if (parseRoom(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
+    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? void this.net.startLagged(setup, scenario) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
   }
 
   // ---- networked pause menu (#162): only the host stops the match --------
@@ -997,8 +341,8 @@ class App implements DevContext {
   }
 
   /** Players' games stopped matching (#165): the match halted for everyone; say so, and what can be done. */
-  private showDesync(tick: number): void {
-    const mp = this.mp, m = this.match, g = this.game;
+  showDesync(tick: number): void {
+    const mp = this.net.mp, m = this.match, g = this.game;
     if (!mp || !m || !g) return;
     this.netMenu = null;
     this.netNote = null;
@@ -1027,10 +371,10 @@ class App implements DevContext {
   }
 
   /** The host's findings, on its desync card. */
-  private desyncDetail(r: DesyncReport): void {
+  desyncDetail(r: DesyncReport): void {
     const v = this.desyncView;
     if (!v) return;
-    const who = r.odd.length < Object.keys(r.hashes).length ? ` Out of step: ${r.odd.map((s) => this.seatName(s)).join(', ')}.` : ' No majority to tell who is out of step.';
+    const who = r.odd.length < Object.keys(r.hashes).length ? ` Out of step: ${r.odd.map((s) => this.net.seatName(s)).join(', ')}.` : ' No majority to tell who is out of step.';
     v.detail(r.first ? `First difference: ${r.first}.${who}` : r.ref < 0 ? `No game to compare with came in.${who}` : `No field differs, only the hash.${who}`);
     v.canResync(r.ref >= 0);
   }
@@ -1044,7 +388,7 @@ class App implements DevContext {
 
   /** Everything needed to see this desync again, as a file (#165). Anyone's has the whole match, unless they rejoined from a snapshot (#316). */
   private downloadDesync(tick: number): void {
-    const mp = this.mp, m = this.match, g = this.game;
+    const mp = this.net.mp, m = this.match, g = this.game;
     if (!mp || !m || !g) return;
     const s = m.session;
     const r = m.desyncReport;
@@ -1088,16 +432,16 @@ class App implements DevContext {
     const h = this.hud;
     if (!h) return;
     // first: nobody at all, the match saved (#191); then no host to be had, rejoining or not; there's a way out
-    if (this.lostTouch && !g.result) {
-      const text = this.saveFailed ? 'Lost touch with everyone. Reconnecting… (couldn’t save this match)' : 'Lost touch with everyone. Reconnecting… Your match is saved: open the room link again to pick it up.';
-      return h.banner(text, [{ label: LEAVE_ROOM, on: () => this.leaveRoom() }]);
+    if (this.net.lostTouch && !g.result) {
+      const text = this.net.saveFailed ? 'Lost touch with everyone. Reconnecting… (couldn’t save this match)' : 'Lost touch with everyone. Reconnecting… Your match is saved: open the room link again to pick it up.';
+      return h.banner(text, [{ label: LEAVE_ROOM, on: () => this.net.leaveRoom() }]);
     }
-    if (this.stalled && !g.result) return h.banner('Lost touch with the host. Finding a new one…', [{ label: LEAVE_ROOM, on: () => this.leaveRoom() }]);
+    if (this.net.stalled && !g.result) return h.banner('Lost touch with the host. Finding a new one…', [{ label: LEAVE_ROOM, on: () => this.net.leaveRoom() }]);
     // paused with the menu closed: say so, and count down a resume, so it never looks like a hang (#198)
     const pause = this.pauseLine(g);
     if (pause) return h.banner(pause);
     if (g.session.syncing) return h.banner('Rejoining the match…');
-    if (g.session.seatBot) this.ownBot = true; // back from a reload with a bot in our seat: no control entry said so
+    if (g.session.seatBot) this.net.ownBot = true; // back from a reload with a bot in our seat: no control entry said so
     if (g.session.seatBot && !g.spectating && !g.result) return h.banner('An Easy bot is playing for you. Taking your seat back…');
     if (!g.spectating || g.result) return h.banner(null);
     const p = g.placing;
@@ -1112,15 +456,15 @@ class App implements DevContext {
    */
   private leaveMatch(): void {
     const m = this.match;
-    if (!m?.runner || this.game?.world.over) return this.leaveRoom();
+    if (!m?.runner || this.game?.world.over) return this.net.leaveRoom();
     if (m.handOff()) {
       this.input.enabled = false;
-      setTimeout(() => this.leaveRoom(), 150);
+      setTimeout(() => this.net.leaveRoom(), 150);
       return;
     }
     // nobody can take over right now (the others are hidden, or still rejoining): say what leaving does
-    if (m.livePeers().length === 0) return this.leaveRoom();
-    this.confirmNet({ title: 'Leave the match?', text: 'Nobody can take over hosting right now, so leaving ends the match for everyone else. To stop it and keep the room, use End match instead.', yes: 'Leave and end it' }, () => this.leaveRoom());
+    if (m.livePeers().length === 0) return this.net.leaveRoom();
+    this.confirmNet({ title: 'Leave the match?', text: 'Nobody can take over hosting right now, so leaving ends the match for everyone else. To stop it and keep the room, use End match instead.', yes: 'Leave and end it' }, () => this.net.leaveRoom());
   }
 
   /**
@@ -1133,7 +477,7 @@ class App implements DevContext {
     if (m?.runner && !this.game?.world.over && m.livePeers().length > 0 && m.successorSeat() < 0) return this.leaveMatch();
     const next = m?.host ? this.nextHostSeat() : -1;
     const back = where === 'match' ? undefined : () => this.closeNetMenu();
-    this.confirmNet(leaveConfirm(where, next >= 0 ? this.seatName(next) : undefined), () => this.leaveMatch(), back);
+    this.confirmNet(leaveConfirm(where, next >= 0 ? this.net.seatName(next) : undefined), () => this.leaveMatch(), back);
   }
 
   /** Who'd be host if we left now (#190): whoever runs the match, or if that's us, who'd run it next. */
@@ -1145,20 +489,20 @@ class App implements DevContext {
 
   /** Host (#183): stop the match for everyone and bring them back to the room, to change settings or let someone in. */
   private endMatch(): void {
-    this.confirmNet({ title: 'End the match for everyone?', text: 'Everyone goes back to the room, where you can change the settings or let someone new join, then start again.', yes: 'End match' }, () => this.backToRoom());
+    this.confirmNet({ title: 'End the match for everyone?', text: 'Everyone goes back to the room, where you can change the settings or let someone new join, then start again.', yes: 'End match' }, () => this.net.backToRoom());
   }
 
   /** Host (#183): the same room and settings, from the start. */
   private restartMatch(): void {
     this.confirmNet({ title: 'Restart the match for everyone?', text: 'Same room, same settings, from the start.', yes: 'Restart' }, () => {
-      this.backToRoom(true);
-      (this.room?.lobby as HostLobby | null)?.start();
+      this.net.backToRoom(true);
+      (this.net.room?.lobby as HostLobby | null)?.start();
     });
   }
 
   /** A yes/no card over the match; no goes `back` (by default, to the menu it came from). */
-  private confirmNet(c: { title: string; text: string; yes: string; no?: string }, on: () => void, back?: () => void): void {
-    if (!this.mp || !this.game) return;
+  confirmNet(c: { title: string; text: string; yes: string; no?: string }, on: () => void, back?: () => void): void {
+    if (!this.net.mp || !this.game) return;
     // back to the same kind of menu: a guest's 'pause' menu still closes itself when the host resumes (#292)
     const kind = this.netMenu ?? 'user';
     back ??= () => this.openNetMenu(kind === 'pause' && this.game?.session.paused ? 'pause' : 'user');
@@ -1168,7 +512,7 @@ class App implements DevContext {
     this.netPlayers = null;
     this.input.enabled = false;
     this.setModal(
-      this.mp.messageCard(c.title, c.text, [
+      this.net.mp.messageCard(c.title, c.text, [
         { label: c.yes, primary: true, on },
         { label: c.no ?? 'Back', on: back },
       ]),
@@ -1224,7 +568,7 @@ class App implements DevContext {
   }
 
   /** The host paused or resumed: guests' menus follow. */
-  private netPaused(paused: boolean): void {
+  netPaused(paused: boolean): void {
     if (!this.game || this.match?.host) return;
     if (paused && !this.netMenu) this.openNetMenu('pause');
     else if (!paused && this.netMenu === 'pause') this.closeNetMenu();
@@ -1272,7 +616,7 @@ class App implements DevContext {
       const tick = 1000 / TICK_HZ;
       const ms = (ticks: number) => Math.round(ticks * tick);
       const parts = `${r.rtt} ms network + ${ms(r.d - r.hold)} ms scheduling + ${ms(r.buffer)} ms smoothing${r.hold ? ` + ${ms(r.hold)} ms evening out (PvP)` : ''}`;
-      return `<tr><td><i style="background:${FACTION_HEX[r.seat]}"></i>${esc(this.seatName(r.seat))}${r.seat === me ? ' (you)' : ''}${role(r.seat)}${tag}</td><td>${r.rtt} ms</td><td class="${cls}" title="${parts}">${r.delay} ms</td></tr>`;
+      return `<tr><td><i style="background:${FACTION_HEX[r.seat]}"></i>${esc(this.net.seatName(r.seat))}${r.seat === me ? ' (you)' : ''}${role(r.seat)}${tag}</td><td>${r.rtt} ms</td><td class="${cls}" title="${parts}">${r.delay} ms</td></tr>`;
     });
     // phones can't hover: say what our own delay is made of under the table
     const mine = lat.find((r) => r.seat === me);
@@ -1281,6 +625,26 @@ class App implements DevContext {
       ? `<p class="hint lat-why">Your orders: ${mine.rtt} ms network, ${Math.round((mine.d - mine.hold) * tick)} ms scheduling, ${Math.round(mine.buffer * tick)} ms smoothing${mine.hold ? `, ${Math.round(mine.hold * tick)} ms evening out with a slower rival` : ''}.</p>`
       : '';
     return `<table class="lat"><thead><tr><th></th><th title="To whoever runs the match">Round trip</th><th>Order delay</th></tr></thead><tbody>${rows.join('')}</tbody></table>${why}`;
+  }
+
+  // ---- MatchUi: what the room lifecycle asks of the in-match UI (app/room/lifecycle.ts) ----
+
+  leaderChanged(): void {
+    if (this.netPlayers) this.netPlayers.innerHTML = this.playersHtml();
+  }
+
+  ownerChanged(): void {
+    const halted = this.match?.session.halted ?? -1;
+    if (this.desyncView && halted >= 0) this.showDesync(halted);
+  }
+
+  desyncNoted(tick: number, text: string): void {
+    this.desyncNote = { tick, text };
+    this.desyncView?.detail(`First difference: ${text}`);
+  }
+
+  dropMenu(): void {
+    this.netMenu = null;
   }
 
   private startDemo(): void {
@@ -1331,57 +695,8 @@ class App implements DevContext {
     this.quick = null;
     this.run = null;
     const record = opts.record !== false && recordingEnabled();
-    this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.room) });
-    if (this.match) {
-      this.match.events = {
-        onSeat: (seat, state) => {
-          if (seat === this.game?.human) {
-            if (state === 'human' && this.ownBot) this.hud?.toast('You’re back in control', '#8aa0b8');
-            this.ownBot = state === 'bot';
-            return;
-          }
-          // a player back in a match we picked up from our save (#191)
-          if (state === 'human' && this.resumeKeep) this.resumeDone();
-          const who = this.seatName(seat);
-          if (state === 'away') this.hud?.toast(`${who} lost connection`, '#8aa0b8');
-          else if (state === 'bot') this.hud?.toast(`${who} dropped: an Easy bot took over`, '#ffb627');
-          else this.hud?.toast(`${who} is back`, '#8aa0b8');
-        },
-        onPause: (p) => this.netPaused(p),
-        // another player runs the match now (#166, #190): a performance detail, the Players table shows it
-        onLeader: () => {
-          if (this.netPlayers) this.netPlayers.innerHTML = this.playersHtml();
-        },
-        // the host left: someone new is host (#190), and the room goes with them
-        onOwner: (seat, peer) => {
-          const me = peer === this.room?.router?.transport.self;
-          this.hud?.toast(me ? 'You’re hosting now' : `${this.seatName(seat)} is now hosting`, '#8aa0b8');
-          if (me) this.becomeRoomHost();
-          else if (this.room?.host) this.becomeRoomGuest(peer);
-          else (this.room?.lobby as GuestLobby | null)?.follow(peer);
-          // on the end screen (#233): "Back to lobby" goes with hosting; only its buttons change, whatever is open over it stays
-          if (this.endEl && this.room) endButtons(this.endEl, this.endNet(this.room));
-          // halted by a desync: the card's host buttons (resync, resume) go with hosting
-          const halted = this.match?.session.halted ?? -1;
-          if (this.desyncView && halted >= 0) this.showDesync(halted);
-        },
-        onStall: (stalled) => (this.stalled = stalled),
-        onLost: (on) => this.lostAll(on),
-        onDesync: (t) => this.showDesync(t),
-        onDesyncReport: (r) => this.desyncDetail(r),
-        // the host's word can come before our halt turn does: keep it for the card
-        onDesyncNote: (t, text) => {
-          this.desyncNote = { tick: t, text };
-          this.desyncView?.detail(`First difference: ${text}`);
-        },
-      };
-    }
-    // dev (#165): `?desync=<tick>` nudges this tab's world at that tick, to see a desync end to end
-    const nudgeAt = Number(new URLSearchParams(location.search).get('desync'));
-    if (this.match && this.mp && nudgeAt > 0) {
-      const nudge = this.mp.nudgeWorld;
-      this.match.session.beforeStep = (t, w) => void (t === nudgeAt && nudge(w));
-    }
+    this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.net.room) });
+    this.net.matchStarted();
     this.sfx.useTheme(setup.seed);
     this.input.game = this.game;
     this.input.enabled = true;
@@ -1404,7 +719,7 @@ class App implements DevContext {
       next: () => this.game?.nextStep(),
     });
     this.hud.setMuted(this.sfx.muted);
-    if (this.room) this.hud.names = (f) => this.seatName(f);
+    if (this.net.room) this.hud.names = (f) => this.net.seatName(f);
     this.applyInsets();
     if (record) this.hud.toast(opts.scenario ? `Recording: ${opts.scenario}` : 'Recording this match', '#8aa0b8');
     // Open on the player's home, zoomed in a little.
@@ -1434,7 +749,7 @@ class App implements DevContext {
       type === 'domination'
         ? `Domination: hold the ${w.keys.length} gold-marked key nests to score`
         : type === 'stronghold'
-          ? `♛ Stronghold: take ${this.seatName(holder)}'s citadel to win`
+          ? `♛ Stronghold: take ${this.net.seatName(holder)}'s citadel to win`
           : (w.siege?.defenders.length ?? 1) > 1
             ? 'Hold the line together: keep every capital until the clock runs out'
             : 'Hold the line: keep your capital until the clock runs out';
@@ -1454,11 +769,7 @@ class App implements DevContext {
     this.match = null;
     this.endEl = null;
     this.syncAwake();
-    this.ownBot = false;
-    this.stalled = false;
-    this.lostTouch = false;
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
+    this.net.endGame();
     this.desyncView = null;
     this.desyncNote = null;
     this.netMenu = null;
@@ -1483,7 +794,7 @@ class App implements DevContext {
   private togglePause(): void {
     const g = this.game;
     if (!g || g.result) return;
-    if (this.match && this.room) return this.toggleNetMenu();
+    if (this.match && this.net.room) return this.toggleNetMenu();
     g.rec?.pause(g.world, !g.session.paused, performance.now() / 1000);
     if (g.session.paused) {
       g.session.setPaused(false);
@@ -1537,7 +848,7 @@ class App implements DevContext {
    * the host stands now. In the console: `copy(swarm.netLog())`.
    */
   netLog(): string {
-    return netLog(this.room, this.mp);
+    return this.net.netLog();
   }
 
   /** Dev, or `?debug` (#193): the longest and 95th-percentile gaps between world steps since the last call, ms. */
@@ -1550,20 +861,13 @@ class App implements DevContext {
     this.endShown = true;
     this.syncAwake();
     // the match is over: nothing left to pick up (#191)
-    if (this.room && this.match) void deleteMatch(this.room.id);
+    this.net.matchOver();
     this.input.enabled = false;
     this.input.reset();
     const won = g.result === 'victory';
     if (this.campaign.showEnd(won)) return;
     if (this.tutorial.showEnd(g, won)) return;
-    if (this.match && this.room) {
-      const room = this.room;
-      const names: Record<number, string> = {};
-      room.lobby?.state?.rows.forEach((_, i) => (names[i] = this.seatName(i)));
-      this.endEl = endScreen(g.world, g.human, won, { rematch: () => undefined, newMap: () => undefined, quit: () => this.leaveRoom() }, { names, ...this.endNet(room) });
-      this.setModal(this.endEl);
-      return;
-    }
+    if (this.net.showEnd(g, won)) return;
     this.setModal(
       endScreen(g.world, g.human, g.result === 'victory', {
         rematch: () => {
@@ -1613,7 +917,7 @@ class App implements DevContext {
     r.beginFrame();
     this.frame++;
 
-    this.room?.lobby?.update();
+    this.net.update();
     if (this.game) {
       const g = this.game;
       this.input.update(dt);

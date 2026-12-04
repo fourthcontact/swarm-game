@@ -10,8 +10,9 @@ import { HostLobby, parseLobby, type LobbyState } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
 import { canResume, type MatchSave } from '../src/net/matchSave';
 import { hostsAgain, loadHosted, loadTold, seatToken } from '../src/app/room/storage';
+import { MAX_SEATS } from '../src/net/protocol';
 import { LOBBY_KINDS, MATCH_KINDS } from '../src/net/transport';
-import { fullHash } from '../src/sim/snapshot';
+import { fullHash, isCurrentSnap } from '../src/sim/snapshot';
 import { allFixtures, memoryStorage, rawOf, revive, type SaveFixture } from './fixtures/saves/fixture';
 import { prefs, room } from './rig';
 
@@ -113,7 +114,9 @@ const CHECKS: Record<string, (f: SaveFixture) => void> = {
     // main.ts decides from the raw text, before the multiplayer code loads
     expect(hostsAgain(raw)).toBe(v.phase === 'lobby' || v.phase === 'starting');
     const state = parseLobby(raw!);
-    expect(state).toEqual(v);
+    // A room from before #389 had six rows: it loads with the six new seats open.
+    const pad = Array.from({ length: MAX_SEATS - v.rows.length }, (_, k) => ({ k: 'open', team: v.rows.length + k }));
+    expect(state).toEqual({ ...v, rows: [...v.rows, ...pad] });
     // the room runs again from it, as main.ts openRoom does (#184)
     const rm = room();
     const lobby = new HostLobby(rm.link('H2').view(LOBBY_KINDS), { build: 'test', char: 0, prefs: prefs(), seed: state!.seed, clock: () => 0, roomKey: `${roomOf(f)}.s3cret`, takeOver: { state: state!, connected: [], reclaim: true } });
@@ -126,6 +129,12 @@ const CHECKS: Record<string, (f: SaveFixture) => void> = {
     const save = revive<MatchSave>(f.value);
     expect(save.snap).toBeInstanceOf(Uint8Array);
     const roomKey = `${save.room}.${save.secret}`;
+    // Before #389 neutral was faction 6: such a world can't be resumed, and is refused before the room is touched.
+    if (!isCurrentSnap(save.snap)) {
+      expect(canResume(save, roomKey)).toBe(false);
+      expect(canResume({ ...save, snap: undefined }, roomKey), 'refused for its layout alone').toBe(true);
+      return;
+    }
     expect(canResume(save, roomKey)).toBe(true);
     // picked up as main.ts resumeSaved does (#191): the room from the save, then the match
     const rm = room();

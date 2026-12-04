@@ -270,14 +270,20 @@ export function worthMoving(from: number, to: number, margin = RANK_MARGIN_MS, g
   return from - to >= Math.max(margin, from * gain);
 }
 
+/** Epochs per takeover round: one per seat (#190), 16 since seats reach 12 (#389). */
+export const EPOCH_SEATS = 16;
+
 /**
  * Epoch for a takeover: the round, then the claimant's seat (#190), so two
  * claimants never share one, even when they ranked each other differently;
  * the highest epoch always wins.
  */
 export function epochFor(round: number, seat: number): number {
-  return round * 8 + (7 - Math.min(7, seat));
+  return round * EPOCH_SEATS + (EPOCH_SEATS - 1 - Math.min(EPOCH_SEATS - 1, seat));
 }
+
+/** The takeover round an epoch belongs to. */
+export const roundOf = (epoch: number) => Math.floor(epoch / EPOCH_SEATS);
 
 export class NetMatch {
   readonly session: NetSession;
@@ -517,7 +523,7 @@ export class NetMatch {
     for (const p of peers) if (p.peer !== remote.self) m.gone.add(p.peer);
     if (old) m.gone.add(old);
     m.epoch = save.epoch;
-    m.promote(epochFor(Math.floor(save.epoch / 8) + 1, save.seat));
+    m.promote(epochFor(roundOf(save.epoch) + 1, save.seat));
     for (const p of peers) if (p.peer !== remote.self) m.seq_?.peerLost(p.peer);
     // who hosts, in the log: a rejoiner's snapshot carries it
     m.seq_?.addCtrl({ k: 'owner', seat: save.seat });
@@ -745,7 +751,7 @@ export class NetMatch {
     const seat = succ ? this.seatOf(succ) : -1;
     if (!succ || seat < 0 || succ === this.self || this.gone.has(succ) || !this.canHost(succ, now)) return false;
     seq.sendRange(succ, seq.ackOf(succ) + 1, seq.closed);
-    const epoch = epochFor(Math.floor(this.epoch / 8) + 1, seat);
+    const epoch = epochFor(roundOf(this.epoch) + 1, seat);
     const state = JSON.stringify(seq.exportState());
     // no longer ours before it goes out: whatever answers it finds us a follower
     this.stepDown();
@@ -1307,7 +1313,7 @@ export class NetMatch {
     const rank = rankOf(this.peers, this.rank);
     const first = rank.find((p) => voters.includes(p) && (p === this.self ? !this.session.syncing : !this.beats.get(p)?.syncing));
     if (first !== this.self) return;
-    const epoch = epochFor(Math.floor(this.epoch / 8) + 1, this.mySeat);
+    const epoch = epochFor(roundOf(this.epoch) + 1, this.mySeat);
     this.candidate = { epoch, until: now + COLLECT_MS };
     this.broadcast({ k: 'claim', epoch, held: this.session.heldTick });
   }

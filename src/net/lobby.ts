@@ -1,5 +1,5 @@
 import { playerCharacter } from '../game/character';
-import { applyMode, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, randomMap, randomSeed, seedOf, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
+import { applyMode, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, randomMap, randomSeed, seedOf, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
 import { PERSONALITIES, validDifficulty, type Personality } from '../sim/ai/bot';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../sim/mapgen';
 import { OPENING_TICKS } from '../sim/constants';
@@ -99,10 +99,21 @@ export type BotSecs = (typeof BOT_SECS)[number];
 const SIZES = Object.keys(MAP_SIZES) as MapSize[];
 const LAYOUTS: readonly (MapLayout | 'random')[] = ['random', ...MAP_LAYOUTS];
 const MAX_SEED_TEXT = 64;
+/** seat rows before #389 */
+const OLD_SEATS = 6;
 
 export const humans = (s: LobbyState) => s.rows.filter((r) => r.k === 'human').length;
 export const players = (s: LobbyState) => s.rows.filter((r) => r.k === 'human' || r.k === 'bot').length;
 export const seatOf = (s: LobbyState, peer: string) => s.rows.findIndex((r) => r.k === 'human' && r.peer === peer);
+/**
+ * Seats the room offers (#389): all twelve on a Giant map (or a random one,
+ * sized at Start for whoever sits), else the first six. Rows past it stay in
+ * the state, so a Giant room switched back keeps its players until they move.
+ */
+export const seatsFor = (size: MapSize, randomMap: boolean) => (randomMap || size === 'giant' ? MAX_SEATS : LARGE_MAX_PLAYERS);
+export const seatCount = (s: Pick<LobbyState, 'map' | 'randomMap'>) => seatsFor(s.map.size, s.randomMap);
+/** the first row of kind `k` the room offers, or -1 */
+const firstOffered = (s: LobbyState, k: SeatRow['k']) => s.rows.findIndex((r, i) => r.k === k && i < seatCount(s));
 const nameOf = (r: SeatRow) => (r.k === 'human' ? playerCharacter(r.char).name : null);
 
 /** The holder's index in the match's `players` (the seats before it that play), -1 if no bot sits. */
@@ -116,6 +127,8 @@ export function roomProblem(s: LobbyState): string | null {
   // a random map is sized for the players already (randomMap)
   const sized = s.randomMap ? null : sizeProblem(s.map.size, players(s));
   if (sized) return sized;
+  // a Giant room switched to a smaller map: seats 7 to 12 are taken but no longer offered (#389)
+  if (s.rows.some((r, i) => i >= seatCount(s) && (r.k === 'human' || r.k === 'bot'))) return `Seats ${LARGE_MAX_PLAYERS + 1} to ${MAX_SEATS} need a Giant map: pick Giant, or move or remove them`;
   if (s.mode === 'hold') {
     if (s.rows.some((r) => r.k === 'bot')) return 'Hold the line has no bots: remove them';
     return humans(s) > MAX_DEFENDERS ? `Hold the line takes at most ${MAX_DEFENDERS} players` : null;
@@ -143,6 +156,8 @@ export function buildNetSetup(s: LobbyState): MatchSetup {
 export function parseLobby(json: string): LobbyState | null {
   try {
     const o = JSON.parse(json) as LobbyState;
+    // a room saved before #389 has six rows: the six seats past them are open
+    if (Array.isArray(o?.rows) && o.rows.length === OLD_SEATS) o.rows = [...o.rows, ...Array.from({ length: MAX_SEATS - OLD_SEATS }, (_, k) => ({ k: 'open', team: OLD_SEATS + k }) as SeatRow)];
     const m = o?.map;
     const ok =
       typeof o.host === 'string' &&
@@ -349,7 +364,8 @@ export class HostLobby {
     this.sentAt = o.clock();
     const p = o.prefs;
     const rows: SeatRow[] = Array.from({ length: MAX_SEATS }, (_, i) => ({ k: 'open', team: i }) as SeatRow);
-    const me = Math.min(MAX_SEATS - 1, Math.max(0, p.color));
+    // the host sits at their color, if the room offers that seat (#389: 7 to 12 on Giant only)
+    const me = p.color >= 0 && p.color < seatsFor(p.size, false) ? p.color : 0;
     // the room opens empty (#184): every seat but the host's is free for friends; bots come later, by "Fill with bots"
     rows[me] = { k: 'human', team: 0, peer: t.self, char: o.char >>> 0, mobile: !!o.mobile, ...(o.cell ? { cell: true } : {}), ...this.sealOf(o.ownToken) };
     this.state = {
@@ -480,8 +496,9 @@ export class HostLobby {
 
   /** Every open seat gets a bot (Normal, any personality); each one's settings are then the host's to change (#184). */
   fillBots(): void {
-    if (!this.state.rows.some((r) => r.k === 'open')) return;
-    this.edit(() => (this.state.rows = this.state.rows.map((r) => (r.k === 'open' ? { k: 'bot', team: r.team, difficulty: 1, personality: 'random' } : r))));
+    if (firstOffered(this.state, 'open') < 0) return;
+    const n = seatCount(this.state);
+    this.edit(() => (this.state.rows = this.state.rows.map((r, i) => (r.k === 'open' && i < n ? { k: 'bot', team: r.team, difficulty: 1, personality: 'random' } : r))));
   }
 
   /** How many guests say they're ready, of all the guests (#184). The host doesn't count: Start is its say. */
@@ -650,8 +667,8 @@ export class HostLobby {
     // a closed room still lets back in anyone who sat here before (a reload, #184)
     if (this.state.locked && !(m.token && this.seenTokens.has(m.token))) return this.send(peer, { k: 'refuse', reason: 'The host has closed this room to new players. Ask them to reopen it.' });
     // an open seat, or else a bot's: bots step aside for people (#184)
-    let seat = this.state.rows.findIndex((r) => r.k === 'open');
-    if (seat < 0) seat = this.state.rows.findIndex((r) => r.k === 'bot');
+    let seat = firstOffered(this.state, 'open');
+    if (seat < 0) seat = firstOffered(this.state, 'bot');
     if (seat < 0) return this.send(peer, { k: 'refuse', reason: 'This room is full.' });
     if (m.token) this.seenTokens.add(m.token);
     this.edit(() => (this.state.rows[seat] = { k: 'human', team: this.state.rows[seat].team, peer, char: this.freeChar(m.char >>> 0, -1), mobile: m.mobile, ...(m.cell ? { cell: true } : {}), ...(s ? { seal: s } : {}) }));
@@ -695,7 +712,7 @@ export class HostLobby {
     if (from < 0) return;
     const row = this.state.rows[from] as Extract<SeatRow, { k: 'human' }>;
     let to = from;
-    if (seat !== from && this.state.rows[seat]?.k === 'open') to = seat;
+    if (seat !== from && seat < seatCount(this.state) && this.state.rows[seat]?.k === 'open') to = seat;
     const name = playerCharacter(char >>> 0).name;
     const taken = this.state.rows.some((r, i) => i !== from && nameOf(r) === name);
     this.edit(() => {

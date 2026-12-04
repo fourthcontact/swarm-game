@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playerCharacter } from '../src/game/character';
 import { loadPrefs, type SetupPrefs } from '../src/game/matchSetup';
-import { ASK_MS, LONE_ASKS, RESEND_MS, buildNetSetup, roomProblem, COUNTDOWN_MS, GuestLobby, HostLobby, nextHost, parseLobby, rosterChanges, type HostGo, type LobbyState, type StartInfo } from '../src/net/lobby';
+import { ASK_MS, LONE_ASKS, RESEND_MS, buildNetSetup, roomProblem, COUNTDOWN_MS, GuestLobby, HostLobby, nextHost, parseLobby, seatCount, rosterChanges, type HostGo, type LobbyState, type StartInfo } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
-import { PROTOCOL_VERSION, type Msg } from '../src/net/protocol';
+import { MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../src/net/protocol';
 import { decodeMsg, encodeMsg } from '../src/net/codec';
 import { LOBBY_KINDS, LoopbackHub, MATCH_KINDS, PeerGrace, Router, type LinkState, type Transport } from '../src/net/transport';
 import { Proxy } from '../src/proxy/proxy';
@@ -14,7 +14,8 @@ import { createWorld } from '../src/sim/setup';
 import { ordinal, placingOf } from '../src/game/standing';
 import { DIFFICULTY_NAMES } from '../src/sim/ai/bot';
 
-const occupant = (s: LobbyState) => s.rows.map((r) => (r.k === 'human' ? r.peer : r.k));
+/** who sits in each seat the room offers (#389: six off a Giant map) */
+const occupant = (s: LobbyState) => s.rows.slice(0, seatCount(s)).map((r) => (r.k === 'human' ? r.peer : r.k));
 
 
 describe('lobby (#162)', () => {
@@ -420,7 +421,7 @@ describe('lobby to match (#162)', () => {
     // a pick for a seat out of range, a team out of range
     a.r.transport.send('H', encodeMsg({ k: 'pick', seat: 5, team: 200, char: 1 }));
     const row = h.lobby.state.rows[5];
-    expect(row.k === 'human' && row.team).toBeLessThan(6);
+    expect(row.k === 'human' && row.team).toBeLessThan(MAX_SEATS);
     // hello from a peer speaking another protocol
     const t: Transport = a.r.transport;
     t.send('H', encodeMsg({ k: 'hello', proto: PROTOCOL_VERSION + 1, build: 'test', mobile: false, char: 3, token: '' }));
@@ -543,6 +544,33 @@ describe('the room, start to rematch (#184)', () => {
     // locked: no bot gives way
     h.lobby.setLocked(true);
     expect(rm.guest('C').refused[0]).toMatch(/closed/);
+  });
+
+  it('offers seats 7 to 12 on a giant map only (#389), and won’t start with them taken on a smaller one', () => {
+    const rm = room();
+    const h = rm.host();
+    h.lobby.setMap({ size: 'large' });
+    h.lobby.fillBots();
+    expect(h.lobby.state.rows.slice(MAX_SEATS / 2).every((r) => r.k === 'open')).toBe(true);
+    // a newcomer takes a bot's seat among the six, never one past them
+    expect(rm.guest('A').lobby.mySeat).toBeLessThan(MAX_SEATS / 2);
+    h.lobby.setMap({ size: 'giant' });
+    expect(seatCount(h.lobby.state)).toBe(MAX_SEATS);
+    const b = rm.guest('B');
+    expect(b.lobby.mySeat).toBe(6);
+    h.lobby.fillBots();
+    const s = buildNetSetup(h.lobby.state);
+    expect(s.players.map((p) => p.faction)).toEqual(Array.from({ length: MAX_SEATS }, (_, i) => i));
+    expect(roomProblem(h.lobby.state)).toBeNull();
+    expect(h.lobby.canStart()).toBe(true);
+    // back to large: too many players, and seat 7's player is past what it offers
+    h.lobby.setMap({ size: 'large' });
+    expect(roomProblem(h.lobby.state)).toMatch(/Giant/);
+    for (let i = 7; i < MAX_SEATS; i++) h.lobby.setRow(i, { k: 'open', team: i });
+    const bot = h.lobby.state.rows.findIndex((r) => r.k === 'bot');
+    h.lobby.setRow(bot, { k: 'open', team: bot });
+    expect(bot).toBeLessThan(MAX_SEATS / 2);
+    expect(roomProblem(h.lobby.state)).toMatch(/Seats 7 to 12/);
   });
 
   it('ready is each guest’s own, shown to everyone, and cleared after a match', () => {

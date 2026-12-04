@@ -256,7 +256,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 - **Win** by eliminating every rival, or by holding 70% of the nests (60% on Large and Giant maps) for 30 seconds.
 - **Resign** from the pause menu, in a skirmish or a room match (#291). In a skirmish the match ends as a defeat. In a room your dots die, your nests go unowned, and you watch the rest. When the last human still playing resigns, the match ends: the live team with the most nests wins (then the most dots), and a team with a resigned player can't win this way.
 - **Domination** (skirmish mode, and campaign Domination battles) swaps the nest share for gold-ringed key nests, sealed for the first minute. Only the side holding the most key nests uncontested scores, a point a tick for each; on a tie at the top nobody scores (#255). The first side to the target wins: 45 seconds' worth per key nest, counting at most four.
-- **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial.ts`; `tests/tutorial.test.ts` plays each one headlessly.
+- **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial/missions.ts`, progress in `progress.ts`; `tests/tutorial.test.ts` plays each one headlessly.
 - **Bots** have four difficulties (Easy to Brutal; only Brutal gets a production bonus) and four personalities. Every bot expands for the first 90 seconds, then:
   - **Rusher** attacks nearby players, commits hard, and Surges as soon as a fight starts.
   - **Turtler** upgrades nests, builds Bastions and keeps a big home guard.
@@ -285,9 +285,11 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   hash.ts       state checksum
 src/main.ts   the app shell: screens, the frame loop, and the flows not yet moved to src/app/
 src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
+  tutorial.ts   the tutorial's menu, mission briefing, play and debrief, and the ghost cursor
   room/         room links and what a tab keeps about its rooms (sessionStorage)
   dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
 src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
+  tutorial/     missions.ts (the missions and their coach, MissionRun), progress.ts (what's done, in localStorage)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used
 src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to a distance texture; particles; camera

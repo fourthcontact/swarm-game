@@ -16,7 +16,7 @@ import { formatTime } from '../../ui/common/format';
 import { esc } from '../../ui/common/dom';
 import { DELAY_BAD_MS, DELAY_WARN_MS } from '../../ui/hud';
 import { canResign, resign, resignText, RESIGN_LABEL } from '../../ui/resign';
-import { leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from '../../ui/roomExit';
+import { leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from '../../ui/lobby/roomExit';
 import { pauseMenu } from '../../ui/screens';
 import { teamLayout, teamsList } from '../../ui/teams';
 import type { AppContext } from '../context';

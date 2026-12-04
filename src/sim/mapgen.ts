@@ -16,6 +16,18 @@ export const MAP_SIZES: Record<MapSize, { w: number; h: number; perSector: numbe
   giant: { w: 2970, h: 1870, perSector: 5 },
 };
 
+/**
+ * A size's nests per sector, before the per-map roll. A Giant map keeps its
+ * full house's density with fewer players (#389): its sectors grow as the
+ * players drop, and so does what's in them.
+ */
+function basePerSector(size: MapSize, players: number): number {
+  const dims = MAP_SIZES[size];
+  return size === 'giant' ? Math.round((dims.perSector * GIANT_FULL) / players) : dims.perSector;
+}
+/** the player count a Giant map's perSector is set for */
+const GIANT_FULL = 12;
+
 /** Large and Giant share their terrain and spacing scales (#389): a Giant sector is about a Large one. */
 const bigMap = (size: MapSize) => size === 'large' || size === 'giant';
 
@@ -405,10 +417,11 @@ export function generateMap(p: MapParams): MapSpec {
   // more nests, packed; sparse: fewer, far apart), starts a little in or out
   // and turned, and a slightly squashed or stretched ellipse.
   const roll = Math.max(-1, Math.min(2, Math.round(-1 + 3 * density + rng.range(-0.5, 0.5))));
-  let perSector = p.nestsPerSector ?? Math.max(2, dims.perSector + (L.extra ?? 0) + roll);
+  const base0 = basePerSector(p.size, P);
+  let perSector = p.nestsPerSector ?? Math.max(2, base0 + (L.extra ?? 0) + roll);
   // A 1v1 has only two sectors to fill: never sparser than the size's
   // default (one more each when there's no center nest), and only varies upward.
-  if (!p.nestsPerSector && P === 2) perSector = Math.max(perSector, dims.perSector + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
+  if (!p.nestsPerSector && P === 2) perSector = Math.max(perSector, base0 + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
   const spacing = L.spacing * (1.35 - 0.6 * density) * rng.range(0.92, 1.08);
   const capR = rng.range(0.76, 0.9);
   // Spiral: each sector's nests follow one arm, curling `twist` (radians) from the middle out.

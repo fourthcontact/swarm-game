@@ -105,6 +105,23 @@ describe('giant maps (#389)', () => {
     expect(area('giant') / area('large')).toBeCloseTo(2, 1);
   });
 
+  it('keep their nest density with fewer players: a bigger sector holds more nests', () => {
+    const density = (players: number) => {
+      let nests = 0, area = 0;
+      for (let s = 0; s < 12; s++) {
+        const m = generateMap({ seed: 900 + s, size: 'giant', players, terrain: 'standard' });
+        nests += m.nests.length;
+        area += m.width * m.height;
+      }
+      return nests / area;
+    };
+    const full = density(12);
+    for (const players of [4, 6, 8]) expect(density(players) / full, `${players}p`).toBeGreaterThan(0.7);
+    // Large keeps its fixed count: more players, more nests
+    const large = (players: number) => generateMap({ seed: 5, size: 'large', players }).nests.length / players;
+    expect(Math.abs(large(3) - large(6))).toBeLessThan(2);
+  });
+
   it('seat up to 12 players: every form puts each start in, keeps nests apart and reachable, and stays fair', () => {
     for (const form of MAP_FORMS) {
       for (const players of [8, 12]) {

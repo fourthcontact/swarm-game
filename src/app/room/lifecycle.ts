@@ -283,7 +283,10 @@ export class RoomLifecycle {
       host: room.host
         ? {
             map: (patch) => hostLobby()?.setMap(patch),
-            teams: (on) => hostLobby()?.setTeams(on),
+            teamFormat: (n) => hostLobby()?.setTeamFormat(n),
+            shuffle: () => hostLobby()?.shuffleTeams(),
+            setTeam: (seat, team) => hostLobby()?.setTeam(seat, team),
+            moveBot: (from, to) => hostLobby()?.moveBot(from, to),
             mode: (mode) => hostLobby()?.setMode(mode),
             holder: (seat) => hostLobby()?.setHolder(seat),
             waves: (level) => hostLobby()?.setWaves(level),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildNetSetup, parseLobby, playOrder, rosterOrder, smallestTeam, teamFormats, type LobbyState, type SeatRow } from '../src/net/lobby';
+import { createWorld } from '../src/sim/setup';
 import { room } from './rig';
 
 /** who sits in each listed place: peer for a person, `bot@<row>` for a bot */
@@ -84,6 +85,28 @@ describe('lobby list and teams (#392)', () => {
     const s = h.lobby.state;
     const order = playOrder(s).map((i) => (s.rows[i] as { order?: number }).order!);
     expect(order.slice(0, 3)).toEqual([...order.slice(0, 3)].sort((x, y) => x - y));
+  });
+
+  it('on the map, each team’s capitals sit together round the ring', () => {
+    const { host, guest } = room();
+    const h = host();
+    guest('A');
+    guest('B');
+    h.lobby.fillBots();
+    h.lobby.setTeamFormat(3);
+    for (const seed of ['ring-1', 'ring-2', 'ring-3']) {
+      h.lobby.setSeed(seed);
+      h.lobby.setMap({ layout: 'classic' });
+      const setup = buildNetSetup(h.lobby.state);
+      const w = createWorld(setup);
+      const teamOf = new Map(setup.players.map((p) => [p.faction, p.team]));
+      // each player's capital, by angle round the map's centre
+      const caps = setup.players.map((p) => w.nests.find((n) => n.owner === p.faction && n.capital)!);
+      const ring = caps.map((n) => ({ team: teamOf.get(n.owner)!, a: Math.atan2(n.y - w.height / 2, n.x - w.width / 2) })).sort((x, y) => x.a - y.a);
+      // going round once, the team changes exactly once per team: no team is split
+      const changes = ring.filter((x, k) => x.team !== ring[(k + 1) % ring.length].team).length;
+      expect(changes).toBe(3);
+    }
   });
 
   it('the host moves anyone between teams, and moves a bot to another colour with its place', () => {

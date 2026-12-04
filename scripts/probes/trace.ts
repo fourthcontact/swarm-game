@@ -1,5 +1,6 @@
 // Timeline of one bot match: units/nests per player every 30s.
 // Usage: npx vite-node scripts/probes/trace.ts [players] [size] [seed]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -7,7 +8,7 @@ import { step } from '../../src/sim/step';
 import { TICK_HZ } from '../../src/sim/constants';
 
 const players = Number(process.argv[2] ?? 5);
-const size = (process.argv[3] ?? 'large') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'large') as MapSize;
 const seed = Number(process.argv[4] ?? 1000);
 const pers = Array.from({ length: players }, (_, i) => PERSONALITIES[(i + seed - 1000 + 4000) % 4] /* same seating as balance.ts */);
 const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS,  seed, size, players: pers.map((p, i) => ({ faction: i, team: i, human: false, bot: { difficulty: 1, personality: p } })) });

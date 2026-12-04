@@ -5,14 +5,19 @@ import { Rng } from './rng';
 import { UnionFind, floodMask, pushSectorCopies, weightedIndex } from './util';
 import { BlockMask, T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
 
-export type MapSize = 'small' | 'medium' | 'large';
+export type MapSize = 'small' | 'medium' | 'large' | 'giant';
 
 /** Each size's reference map (its area, at 1.6:1) and nests per sector; the seed picks the actual shape (#98). */
 export const MAP_SIZES: Record<MapSize, { w: number; h: number; perSector: number }> = {
   small: { w: 1300, h: 820, perSector: 3 },
   medium: { w: 1650, h: 1040, perSector: 4 },
   large: { w: 2100, h: 1320, perSector: 5 },
+  // Twice Large's area (#389): 12 players get a 6-player Large map's ground each.
+  giant: { w: 2970, h: 1870, perSector: 5 },
 };
+
+/** Large and Giant share their terrain and spacing scales (#389): a Giant sector is about a Large one. */
+const bigMap = (size: MapSize) => size === 'large' || size === 'giant';
 
 /**
  * How much of each terrain feature to place. 0 = none, 1 = standard; values
@@ -442,7 +447,7 @@ export function generateMap(p: MapParams): MapSpec {
   if (rng.next() < 0.35 && !islands && !caverns) {
     const n = 1 + rng.int(2);
     for (let tries = 0; tries < 20 && gulfs.length < n; tries++) {
-      const r = rng.range(0.35, 0.85), da = rng.range(-0.45, 0.45) * sector, R = rng.range(90, 160) * (p.size === 'large' ? 1.15 : 1);
+      const r = rng.range(0.35, 0.85), da = rng.range(-0.45, 0.45) * sector, R = rng.range(90, 160) * (bigMap(p.size) ? 1.15 : 1);
       const [gx, gy] = pos(r, base + da), [kx, ky] = pos(capR, base);
       // Never over the start, the middle, or its natural expansion.
       if ((gx - kx) ** 2 + (gy - ky) ** 2 < (R + 140) ** 2 || (gx - cx) ** 2 + (gy - cy) ** 2 < (R + 60) ** 2) continue;
@@ -473,7 +478,7 @@ export function generateMap(p: MapParams): MapSpec {
     if (isl) {
       if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
       const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
-      const gap = (70 * (p.size === 'large' ? 1.15 : 1)) / ctx.unit;
+      const gap = (70 * (bigMap(p.size) ? 1.15 : 1)) / ctx.unit;
       for (let tries = 0; tries < 80 && isl.length < want; tries++) {
         const R = rng.range(0.19, 0.26), r = rng.range(0.32, 1.0), a = rng.range(-0.42, 0.42) * sector;
         // Clear of the others (and of its own copies next door), with sea between.
@@ -837,7 +842,7 @@ function generateTerrain(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: 
   const spec = emptyTerrain();
   if (tp.walls <= 0 && tp.nebula <= 0 && tp.rifts <= 0 && tp.crystals <= 0 && !cp) return spec;
   const { w, h, P, sector, base, pos, polarOf, nests } = f;
-  const scale = f.size === 'small' ? 0.9 : f.size === 'large' ? 1.15 : 1;
+  const scale = f.size === 'small' ? 0.9 : bigMap(f.size) ? 1.15 : 1;
 
   /** Copy a sector-local feature into every sector. */
   const rotate = (pc: PolarCapsule): Capsule[] => {

@@ -5,7 +5,8 @@
 // `mapdump.ts 2/4` prints only part 2 of 4: every 4th map, starting with the
 // 2nd. CI runs the parts at once and interleaves them back into the whole dump
 // with `paste -d '\n'`. That needs equal parts: the map count is a multiple of
-// 60 (3 sizes × 5 player counts × 2 × 2), so any part count dividing 60 works.
+// 60 (3 sizes × 5 player counts × 2 × 2, plus 120 giant ones), so any part
+// count dividing 60 works.
 import { mapDump } from './goldens';
 
 const arg = process.argv[2];

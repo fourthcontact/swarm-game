@@ -1,6 +1,7 @@
 // Headless balance probe: run bot FFAs and report match length, how they
 // ended, and how often the lead changed hands.
 // Usage: npx vite-node scripts/probes/balance.ts [players] [size] [games] [difficulty]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
@@ -8,7 +9,7 @@ import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
 
 const players = Number(process.argv[2] ?? 3);
-const size = (process.argv[3] ?? 'small') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'small') as MapSize;
 const games = Number(process.argv[4] ?? 12);
 const difficulty = Number(process.argv[5] ?? 1);
 let totalMin = 0, totalChanges = 0, comebacks = 0, firstOut = 0, straggle = 0;

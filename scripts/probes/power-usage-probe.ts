@@ -1,5 +1,6 @@
 // How often do bots use each power, and what do armies end up made of?
 // Usage: npx vite-node scripts/probes/power-usage-probe.ts [games] [players] [size]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -10,7 +11,7 @@ import type { World } from '../../src/sim/world';
 
 const games = Number(process.argv[2] ?? 12);
 const players = Number(process.argv[3] ?? 4);
-const size = (process.argv[4] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[4] ?? 'medium') as MapSize;
 const used: Record<string, number> = {};
 const orig = (Bot.prototype as any).issue;
 (Bot.prototype as any).issue = function (w: World, c: Command) {

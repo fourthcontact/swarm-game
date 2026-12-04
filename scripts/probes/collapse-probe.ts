@@ -1,5 +1,6 @@
 // Trace how the first-eliminated player loses: where its dots die, its army
 // and nest curve, and personalities of early losers vs winners.
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -8,7 +9,7 @@ import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { UNIT_FEEDING } from '../../src/sim/world';
 
 const players = Number(process.argv[2] ?? 4);
-const size = (process.argv[3] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 
 type Loss = { neutral: number; enemy: number; turret: number; other: number };

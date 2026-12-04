@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEST_RADIUS } from '../src/sim/constants';
 import { T_RIFT, Terrain, capsuleDist, segDist2, type FieldSpec } from '../src/sim/terrain';
-import { expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, type MapForm, type MapSize, type MapSpec } from '../src/sim/mapgen';
+import { expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type MapForm, type MapSize, type MapSpec } from '../src/sim/mapgen';
 import { fbm, ridged, vnoise } from '../src/sim/mathx';
 
 describe('map layouts (#38)', () => {
@@ -77,8 +77,8 @@ describe('map layouts (#38)', () => {
   });
 
   it('1v1 maps are never sparser than the old fixed count', () => {
-    const floor: Record<MapSize, number> = { small: 9, medium: 11, large: 13 };
-    for (const size of ['small', 'medium', 'large'] as MapSize[]) {
+    const floor: Record<MapSize, number> = { small: 9, medium: 11, large: 13, giant: 13 };
+    for (const size of Object.keys(floor) as MapSize[]) {
       for (let s = 0; s < 60; s++) expect(generateMap({ seed: s, size, players: 2 }).nests.length).toBeGreaterThanOrEqual(floor[size]);
     }
   });
@@ -96,6 +96,31 @@ describe('map layouts (#38)', () => {
     const m = generateMap({ seed: 3, size: 'medium', players: 4, layout: 'open', terrain: 'standard', form: 'classic' });
     expect(m.nests.some((n) => n.x === m.width / 2 && n.y === m.height / 2)).toBe(false);
     expect(m.terrain.crystals.some((c) => c.x === m.width / 2 && c.y === m.height / 2)).toBe(true);
+  });
+});
+
+describe('giant maps (#389)', () => {
+  it('have twice a large map’s area', () => {
+    const area = (size: MapSize) => MAP_SIZES[size].w * MAP_SIZES[size].h;
+    expect(area('giant') / area('large')).toBeCloseTo(2, 1);
+  });
+
+  it('seat up to 12 players: every form puts each start in, keeps nests apart and reachable, and stays fair', () => {
+    for (const form of MAP_FORMS) {
+      for (const players of [8, 12]) {
+        const m = generateMap({ seed: 389 + players * 31 + form.length, size: 'giant', players, form, terrain: 'standard' });
+        const at = `${form} ${players}p`;
+        expect(m.nests.filter((n) => n.player >= 0).map((n) => n.player).sort((a, b) => a - b), at).toEqual(Array.from({ length: players }, (_, i) => i));
+        const t = new Terrain(m.terrain, m.width, m.height);
+        expect(t.connected(m.nests.map((n) => [n.x, n.y])), at).toBe(true);
+        for (const n of m.nests) {
+          expect(t.clearance(n.x, n.y), at).toBeGreaterThan(NEST_RADIUS[n.type]);
+          for (const o of m.nests) if (o !== n) expect((n.x - o.x) ** 2 + (n.y - o.y) ** 2, at).toBeGreaterThan(60 * 60);
+        }
+        expect(m.nests.length % players, at).toBeLessThanOrEqual(1);
+        expect(expansionSpread(m.nests, players), at).toBeLessThan(1.35);
+      }
+    }
   });
 });
 

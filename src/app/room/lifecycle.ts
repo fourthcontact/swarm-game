@@ -4,8 +4,8 @@
  * hosting passing between players, saving and resuming a room's match, and
  * leaving. The multiplayer module itself (`net/mp`) loads on first use.
  *
- * The in-match UI (the pause menu and the desync card) is reached through
- * `MatchUi`.
+ * The in-match UI (the pause menu and the desync card) is `InMatchUi`
+ * (inMatch.ts), reached through `MatchUi`.
  */
 
 import { BUILD } from '../../game/recording';
@@ -27,6 +27,7 @@ import { endButtons, endScreen, loadPrefs, randomSeed } from '../../ui/screens';
 import { lagLink } from '../dev/lag';
 import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
+import { InMatchUi } from './inMatch';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './storage';
 
 /** the multiplayer code, loaded on first use */
@@ -99,12 +100,15 @@ export class RoomLifecycle {
   saveFailed = false;
   /** we picked the room's match up from our save, and nobody is back yet (#191): saved again now and then, until someone is */
   private resumeKeep: ReturnType<typeof setInterval> | null = null;
+  /** the match's own UI: the pause menu and the desync card (inMatch.ts, #332) */
+  readonly ui: InMatchUi;
 
   constructor(
     private readonly app: AppContext,
     private readonly shell: RoomShell,
-    private readonly ui: MatchUi,
-  ) {}
+  ) {
+    this.ui = new InMatchUi(app, this);
+  }
 
   /** with `?lag=`, a skirmish runs over a NetSession behind a simulated link */
   async startLagged(setup: MatchSetup, scenario?: string): Promise<void> {

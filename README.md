@@ -283,11 +283,11 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
-src/main.ts   the app shell: screens, the frame loop, and the flows not yet moved to src/app/
+src/main.ts   the app shell: the menu and skirmish screens, a match's start and end, the pause menu, and the frame loop
 src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
   tutorial.ts   the tutorial's menu, mission briefing, play and debrief, and the ghost cursor
   campaign.ts   the procedural campaign's run hub, map, battles, debrief and saves
-  room/         lifecycle.ts (the multiplayer menu, a room's lobby, hosting handoffs, save and resume, leaving; loads net/mp), storage.ts (room links, what a tab keeps about its rooms)
+  room/         lifecycle.ts (the multiplayer menu, a room's lobby, hosting handoffs, save and resume, leaving; loads net/mp), inMatch.ts (a room match's pause menu, players table, desync card, banner and leaving), storage.ts (room links, what a tab keeps about its rooms)
   dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
 src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
   tutorial/     missions.ts (the missions and their coach, MissionRun), progress.ts (what's done, in localStorage)

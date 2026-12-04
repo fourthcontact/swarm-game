@@ -25,12 +25,13 @@ import { isSeal } from '../seal';
 export type SeatRow =
   | { k: 'open'; team: number }
   | { k: 'closed'; team: number }
-  | { k: 'bot'; team: number; difficulty: number; personality: Personality | 'random' }
+  /** `order`: when the seat was taken (#392): the roster lists seats by it, and a colour change keeps it */
+  | { k: 'bot'; team: number; difficulty: number; personality: Personality | 'random'; order?: number }
   /**
    * `seal`: the player's seat token, sealed (#192): whoever hosts the room
    * checks a rejoining player against it, without ever learning the token
    */
-  | { k: 'human'; team: number; peer: string; char: number; mobile: boolean; ready?: boolean; cell?: boolean; seal?: string };
+  | { k: 'human'; team: number; peer: string; char: number; mobile: boolean; ready?: boolean; cell?: boolean; seal?: string; order?: number };
 
 export interface LobbyMap {
   size: MapSize;
@@ -51,6 +52,8 @@ export interface LobbyState {
   /** Quick match (#184): a new random map, sized for the players, at each Start */
   randomMap: boolean;
   teams: boolean;
+  /** how many teams the room plays in (#392), with `teams`; absent: one per seat, as before */
+  teamCount?: number;
   seed: string;
   rows: SeatRow[];
   /** how long a dropped player's seat idles before an Easy bot takes it, seconds (#164) */
@@ -95,6 +98,10 @@ export type BotSecs = (typeof BOT_SECS)[number];
 const SIZES = Object.keys(MAP_SIZES) as MapSize[];
 const LAYOUTS: readonly (MapLayout | 'random')[] = ['random', ...MAP_LAYOUTS];
 export const MAX_SEED_TEXT = 64;
+/** The team formats a room offers (#392): 2, 3, 4 or 6 teams. */
+export const TEAM_FORMATS = [2, 3, 4, 6] as const;
+/** a join order past any a room reaches: bounds what a guest accepts */
+const MAX_ORDER = 1 << 20;
 /** seat rows before #389 */
 const OLD_SEATS = 6;
 
@@ -113,12 +120,50 @@ export const seatCount = (s: Pick<LobbyState, 'map' | 'randomMap' | 'rows'>) =>
   s.randomMap ? (s.rows.filter((r) => r.k === 'human').length >= LARGE_MAX_PLAYERS ? MAX_SEATS : LARGE_MAX_PLAYERS) : seatsFor(s.map.size);
 /** the first row of kind `k` the room offers, or -1 */
 export const firstOffered = (s: LobbyState, k: SeatRow['k']) => s.rows.findIndex((r, i) => r.k === k && i < seatCount(s));
+/** A seat someone plays: a person or a bot. */
+export const seated = (r: SeatRow): r is Extract<SeatRow, { k: 'human' | 'bot' }> => r.k === 'human' || r.k === 'bot';
+/** How many teams the room's team menus offer: its format, or one per seat (#392). */
+export const teamsOf = (s: Pick<LobbyState, 'teams' | 'teamCount' | 'map' | 'randomMap' | 'rows'>) => (s.teams && s.teamCount ? s.teamCount : seatCount(s));
+/** The team formats this room can pick (#392): never more teams than sides, but 2 teams always. */
+export const teamFormats = (s: LobbyState) => TEAM_FORMATS.filter((n) => n === 2 || n <= players(s));
+/**
+ * The seated rows in the order the room lists them (#392): by when they sat
+ * down, so nobody moves when someone changes colour. Row index breaks a tie.
+ */
+export function rosterOrder(s: Pick<LobbyState, 'rows'>): number[] {
+  return s.rows
+    .map((r, i) => ({ r, i }))
+    .filter((x) => seated(x.r))
+    .sort((a, b) => ((a.r as { order?: number }).order ?? a.i) - ((b.r as { order?: number }).order ?? b.i) || a.i - b.i)
+    .map((x) => x.i);
+}
+/** The team with the fewest players (the first on a tie): where a newcomer goes (#392). */
+export function smallestTeam(s: LobbyState, except = -1): number {
+  const n = teamsOf(s);
+  const size = Array.from({ length: n }, () => 0);
+  s.rows.forEach((r, i) => {
+    if (i !== except && seated(r) && r.team < n) size[r.team]++;
+  });
+  return size.indexOf(Math.min(...size));
+}
 export const nameOf = (r: SeatRow) => (r.k === 'human' ? playerCharacter(r.char).name : null);
 
-/** The holder's index in the match's `players` (the seats before it that play), -1 if no bot sits. */
+/**
+ * The rows in the match's `players` order (#392): by team, then by when they
+ * sat down. Spawns go round the map in this order, so teammates start side by
+ * side; neither colour nor list position decides where anyone starts.
+ */
+export function playOrder(s: LobbyState): number[] {
+  const team = (i: number) => (s.teams ? s.rows[i].team : 0);
+  const listed = rosterOrder(s);
+  const at = new Map(listed.map((i, k) => [i, k]));
+  return listed.slice().sort((a, b) => team(a) - team(b) || at.get(a)! - at.get(b)!);
+}
+
+/** The holder's index in the match's `players`, -1 if no bot sits. */
 function holderIndex(s: LobbyState): number {
   const seat = holderSeat(s);
-  return seat < 0 ? -1 : s.rows.slice(0, seat).filter((r) => r.k === 'human' || r.k === 'bot').length;
+  return seat < 0 ? -1 : playOrder(s).indexOf(seat);
 }
 
 /** Why the room can't start as its match type (#222), or null. */
@@ -138,12 +183,16 @@ export function roomProblem(s: LobbyState): string | null {
   return modeProblem(buildNetSetup({ ...s, mode: 'conquest' }), 'stronghold', holder);
 }
 
-/** The match a lobby describes: row i plays faction i; without teams, every seat is its own team. */
+/**
+ * The match a lobby describes: row i plays faction i (its colour); without
+ * teams, every seat is its own team. Players go in `playOrder` (#392).
+ */
 export function buildNetSetup(s: LobbyState): MatchSetup {
   const seed = seedOf(s.seed);
   const pick = personalityPicker(seed);
   const players: MatchSetup['players'] = [];
-  s.rows.forEach((r, i) => {
+  playOrder(s).forEach((i) => {
+    const r = s.rows[i];
     const team = s.teams ? r.team : i;
     if (r.k === 'human') players.push({ faction: i, team, human: true });
     else if (r.k === 'bot') players.push({ faction: i, team, human: false, bot: { difficulty: r.difficulty, personality: pick(r.personality) } });
@@ -163,6 +212,7 @@ export function parseLobby(json: string): LobbyState | null {
       PHASES.includes(o.phase) &&
       typeof o.locked === 'boolean' &&
       typeof o.teams === 'boolean' &&
+      (o.teamCount === undefined || (TEAM_FORMATS as readonly number[]).includes(o.teamCount)) &&
       typeof o.randomMap === 'boolean' &&
       typeof o.seed === 'string' &&
       o.seed.length <= MAX_SEED_TEXT &&
@@ -183,7 +233,7 @@ export function parseLobby(json: string): LobbyState | null {
       (o.waves === undefined || (Number.isInteger(o.waves) && o.waves >= 0 && o.waves < WAVE_NAMES.length)) &&
       uniqueSeals(o.rows);
     if (!ok) return null;
-    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}) };
+    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}) };
   } catch {
     return null;
   }
@@ -197,6 +247,9 @@ function uniqueSeals(rows: SeatRow[]): boolean {
 
 export function validRow(r: SeatRow): boolean {
   if (!r || !Number.isInteger(r.team) || r.team < 0 || r.team >= MAX_SEATS) return false;
+  // when the seat was taken (#392); a row from before has none, and lists by its index
+  const order = (r as { order?: unknown }).order;
+  if (order !== undefined && !(Number.isInteger(order) && (order as number) >= 0 && (order as number) < MAX_ORDER)) return false;
   switch (r.k) {
     case 'open':
     case 'closed':

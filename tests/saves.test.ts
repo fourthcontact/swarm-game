@@ -8,7 +8,7 @@ import { buildSetup, loadPrefs, prefsProblem, type SetupPrefs } from '../src/gam
 import { loadProgress, MISSIONS, type TutorialProgress } from '../src/game/tutorial';
 import { HostLobby, parseLobby, type LobbyState } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
-import { canResume, type MatchSave } from '../src/net/matchSave';
+import { canResume, olderSave, type MatchSave } from '../src/net/matchSave';
 import { hostsAgain, loadHosted, loadTold, seatToken } from '../src/app/room/storage';
 import { MAX_SEATS } from '../src/net/protocol';
 import { LOBBY_KINDS, MATCH_KINDS } from '../src/net/transport';
@@ -131,6 +131,7 @@ const CHECKS: Record<string, (f: SaveFixture) => void> = {
     const roomKey = `${save.room}.${save.secret}`;
     // Before #389 neutral was faction 6: such a world can't be resumed, and is refused before the room is touched.
     if (!isCurrentSnap(save.snap)) {
+      expect(olderSave(save), 'told apart, so the game says why').toBe(true);
       expect(canResume(save, roomKey)).toBe(false);
       expect(canResume({ ...save, snap: undefined }, roomKey), 'refused for its layout alone').toBe(true);
       return;

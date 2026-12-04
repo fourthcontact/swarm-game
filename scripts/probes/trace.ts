@@ -5,7 +5,7 @@ import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
-import { TICK_HZ } from '../../src/sim/constants';
+import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 
 const players = Number(process.argv[2] ?? 5);
 const size = (process.argv[3] ?? 'large') as MapSize;
@@ -19,7 +19,7 @@ while (!w.over && w.tick < 15 * 60 * TICK_HZ) {
   w.fx = []; w.deaths = [];
   if (w.tick % (30 * TICK_HZ) === 0) {
     const cells = pers.map((_, f) => (w.factions[f].eliminated ? 'out' : `${w.unitCount[f]}/${w.nests.filter((n) => n.owner === f).length}`).padEnd(10));
-    const neutral = w.nests.filter((n) => n.owner === 6 || n.owner < 0).length;
+    const neutral = w.nests.filter((n) => n.owner === NEUTRAL || n.owner < 0).length;
     console.log(`${(w.tick / TICK_HZ / 60).toFixed(1).padStart(4)}m ${cells.join('')}${neutral}`);
   }
 }

@@ -2407,10 +2407,10 @@ classic open giant 12p fortress: d4966a88 3052x2348 nests 59 fill noise
 classic core giant 6p: 68770512 2632x2025 nests 73 fill sprinkle
 classic core giant 9p keys 3: 6c14857f 2897x2228 nests 73 fill sprinkle
 classic core giant 12p fortress: 03f6fbf6 2683x2064 nests 95 fill sprinkle
-classic clusters giant 6p: 17ecffd8 2721x2721 nests 42 fill noise
+classic clusters giant 6p: a76e9989 2721x2721 nests 54 fill noise
 classic clusters giant 9p keys 3: ff0b7607 3066x2358 nests 81 fill noise
 classic clusters giant 12p fortress: 327227f1 2638x2029 nests 87 fill noise
-classic lanes giant 6p: 08cb61d3 2739x2107 nests 79 fill sprinkle
+classic lanes giant 6p: 6d107dfd 2739x2107 nests 61 fill sprinkle
 classic lanes giant 9p keys 3: fbc4eb33 2756x2120 nests 91 fill noise
 classic lanes giant 12p fortress: 54be89be 2446x2446 nests 95 fill sprinkle
 ring classic giant 6p: 307009c3 2626x2626 nests 66 fill sprinkle
@@ -2422,11 +2422,11 @@ ring open giant 12p fortress: b8b71834 2721x2093 nests 70 fill noise
 ring core giant 6p: 37cf1f53 2612x2612 nests 60 fill sprinkle
 ring core giant 9p keys 3: cf2f7da9 2896x2227 nests 72 fill sprinkle
 ring core giant 12p fortress: 2d1b90bb 2883x2217 nests 71 fill sprinkle
-ring clusters giant 6p: 9fc14a77 2967x2282 nests 54 fill noise
+ring clusters giant 6p: 10cf1ba1 2967x2282 nests 54 fill noise
 ring clusters giant 9p keys 3: 5ee0949a 2466x2466 nests 81 fill noise
 ring clusters giant 12p fortress: a112b169 3010x2315 nests 81 fill sprinkle
 ring lanes giant 6p: eba9679a 2210x2210 nests 66 fill sprinkle
-ring lanes giant 9p keys 3: 1521df8c 2602x2001 nests 45 fill sprinkle
+ring lanes giant 9p keys 3: b07da7b2 2602x2001 nests 72 fill sprinkle
 ring lanes giant 12p fortress: 2be50106 2719x2091 nests 72 fill sprinkle
 river classic giant 6p: f7b5c2cc 2828x2175 nests 67 fill sprinkle
 river classic giant 9p keys 3: 0fb25c09 2914x2241 nests 73 fill noise
@@ -2437,12 +2437,12 @@ river open giant 12p fortress: 14d16e72 2217x2217 nests 91 fill sprinkle
 river core giant 6p: 0a649ec8 2780x2139 nests 67 fill sprinkle
 river core giant 9p keys 3: ec4466f2 2533x2533 nests 73 fill noise
 river core giant 12p fortress: 57b9430a 2544x1957 nests 92 fill sprinkle
-river clusters giant 6p: 20a3cef0 2136x2136 nests 54 fill noise
-river clusters giant 9p keys 3: 29b75e5c 2329x2329 nests 63 fill sprinkle
+river clusters giant 6p: e7741679 2136x2136 nests 66 fill noise
+river clusters giant 9p keys 3: 88885f55 2329x2329 nests 72 fill sprinkle
 river clusters giant 12p fortress: 4682e4f8 2324x2324 nests 82 fill noise
-river lanes giant 6p: 3b105f6a 2932x2255 nests 49 fill sprinkle
-river lanes giant 9p keys 3: 850ff669 2691x2070 nests 55 fill sprinkle
-river lanes giant 12p fortress: 42481304 3115x2396 nests 62 fill sprinkle
+river lanes giant 6p: bb83b0fa 2932x2255 nests 55 fill sprinkle
+river lanes giant 9p keys 3: eea783f2 2691x2070 nests 73 fill sprinkle
+river lanes giant 12p fortress: c016c2c0 3115x2396 nests 72 fill sprinkle
 spiral classic giant 6p: 86022565 2641x2641 nests 49 fill sprinkle
 spiral classic giant 9p keys 3: 8fdcf596 2796x2151 nests 73 fill noise
 spiral classic giant 12p fortress: 86c12df6 3062x2355 nests 62 fill sprinkle
@@ -2485,7 +2485,7 @@ regions core giant 12p fortress: d698d011 2703x2080 nests 83 fill -
 regions clusters giant 6p: 0576a14d 2435x2435 nests 60 fill -
 regions clusters giant 9p keys 3: 6dfaa0b3 3020x2323 nests 81 fill -
 regions clusters giant 12p fortress: 34dd65b3 2855x2196 nests 78 fill -
-regions lanes giant 6p: fe9e7246 2685x2066 nests 55 fill -
+regions lanes giant 6p: cded10f9 2685x2066 nests 61 fill -
 regions lanes giant 9p keys 3: cc514979 2791x2147 nests 91 fill -
 regions lanes giant 12p fortress: c90e213e 2678x2060 nests 83 fill -
 islands classic giant 6p: ce2d5d8b 3154x2426 nests 61 fill -

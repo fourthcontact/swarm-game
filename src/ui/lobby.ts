@@ -415,7 +415,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
 
   const teamSelect = (r: SeatRow, editable: boolean) =>
     state!.teams
-      ? `<select data-a="team"${editable ? '' : ' disabled'}>${Array.from({ length: seatCount(state!) }, (_, t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${teamLetter(t)}</option>`).join('')}</select>`
+      ? `<select data-a="team"${editable ? '' : ' disabled'}>${Array.from({ length: Math.max(seatCount(state!), r.team + 1) }, (_, t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${teamLetter(t)}</option>`).join('')}</select>`
       : '';
 
   const netHtml = (peer: string) => {

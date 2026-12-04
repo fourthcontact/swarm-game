@@ -573,6 +573,38 @@ describe('the room, start to rematch (#184)', () => {
     expect(roomProblem(h.lobby.state)).toMatch(/Seats 7 to 12/);
   });
 
+  it('a Quick match fills six seats with bots, and offers more once six people sit (#389)', () => {
+    const rm = room();
+    const h = rm.host();
+    h.lobby.setRandomMap(true);
+    rm.guest('A');
+    h.lobby.fillBots();
+    expect(h.lobby.state.rows.filter((r) => r.k === 'human' || r.k === 'bot')).toHaveLength(6);
+    expect(h.lobby.state.rows.slice(6).every((r) => r.k === 'open')).toBe(true);
+    // bots give way to people; the sixth person opens seats 7 to 12 for a seventh
+    for (const p of ['B', 'C', 'D', 'E']) rm.guest(p);
+    expect(seatCount(h.lobby.state)).toBe(MAX_SEATS);
+    expect(rm.guest('F').lobby.mySeat).toBe(6);
+    expect(roomProblem(h.lobby.state)).toBeNull();
+  });
+
+  it('teams past the offered seats move back in range when the map shrinks (#389)', () => {
+    const rm = room();
+    const h = rm.host();
+    h.lobby.setMap({ size: 'giant' });
+    h.lobby.setTeams(true);
+    const a = rm.guest('A');
+    a.lobby.pick(a.lobby.mySeat, 9, 1);
+    expect(h.lobby.state.rows[a.lobby.mySeat].team).toBe(9);
+    h.lobby.setMap({ size: 'large' });
+    const team = h.lobby.state.rows[a.lobby.mySeat].team;
+    expect(team).toBeLessThan(seatCount(h.lobby.state));
+    expect(buildNetSetup(h.lobby.state).players.find((p) => p.faction === a.lobby.mySeat)!.team).toBe(team);
+    // and a guest can't pick one past them
+    a.lobby.pick(a.lobby.mySeat, 9, 1);
+    expect(h.lobby.state.rows[a.lobby.mySeat].team).toBeLessThan(6);
+  });
+
   it('ready is each guest’s own, shown to everyone, and cleared after a match', () => {
     const rm = room();
     const h = rm.host();

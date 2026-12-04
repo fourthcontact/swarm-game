@@ -1038,6 +1038,8 @@ class App implements DevContext {
   private offerResume(): void {
     const save = this.room?.save, mp = this.mp;
     if (!save || !mp) return;
+    // saved by an older version (#389): say so now, not after Resume
+    if (mp.olderSave(save)) return this.cantResume(this.room!.id, true);
     const ago = Math.max(1, Math.round((Date.now() - save.savedAt) / 60_000));
     const when = ago < 60 ? `${ago} min ago` : new Date(save.savedAt).toLocaleString();
     this.setModal(
@@ -1082,12 +1084,15 @@ class App implements DevContext {
   }
 
   /** The save can't be picked up (#191): say so, and offer to forget it. */
-  private cantResume(room: string): void {
+  private cantResume(room: string, older = false): void {
     const mp = this.mp;
     this.closeRoom();
     if (!mp) return this.showMenu();
+    const why = older
+      ? 'It was saved by an older version of the game, which this one can’t pick up.'
+      : 'It doesn’t match your seat in that room, so the others couldn’t rejoin you. This happens when the browser wouldn’t keep your seat for the room.';
     this.setModal(
-      mp.messageCard('This save can’t be picked up', 'It doesn’t match your seat in that room, so the others couldn’t rejoin you. This happens when the browser wouldn’t keep your seat for the room.', [
+      mp.messageCard('This save can’t be picked up', why, [
         { label: 'Back to menu', on: () => this.showMenu() },
         { label: 'Delete it', primary: true, on: () => void deleteMatch(room).then(() => this.showMenu()) },
       ]),

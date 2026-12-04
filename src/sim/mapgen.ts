@@ -25,6 +25,14 @@ function basePerSector(size: MapSize, players: number): number {
   const dims = MAP_SIZES[size];
   return size === 'giant' ? Math.round((dims.perSector * GIANT_FULL) / players) : dims.perSector;
 }
+/**
+ * Fewest nests a sector may end with (#389): three quarters of what a Giant
+ * one wants, so a seed whose layout can't fill a big sector isn't left empty.
+ * Other sizes keep what their layout places.
+ */
+function minPerSector(size: MapSize, perSector: number): number {
+  return size === 'giant' ? Math.round(perSector * 0.75) : 0;
+}
 /** the player count a Giant map's perSector is set for */
 const GIANT_FULL = 12;
 
@@ -589,10 +597,7 @@ export function generateMap(p: MapParams): MapSpec {
           return [0.24 + 0.76 * t + rng.range(-0.04, 0.04), arm.dir * arm.twist * (0.5 - t) + rng.range(-0.06, 0.06) * sector] as [number, number];
         }
       : L.sampler(rng, ctx);
-    for (let tries = 0; tries < 400 && placed < perSector; tries++) {
-      const [r, da] = sample();
-      // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.
-      if (!fits(r, da, tries < 300 ? 1 : 0.8) || (tries < 300 && inGulf(...pos(r, base + da)))) continue;
+    const put = (r: number, da: number) => {
       let type = pickType(rng, weights);
       for (let k = 0; k < 6 && !allowed(type); k++) type = pickType(rng, weights);
       if (!allowed(type)) type = [NestType.Forge, NestType.Spire, NestType.Swift, NestType.Hive].find(allowed) ?? NestType.Hive;
@@ -603,6 +608,19 @@ export function generateMap(p: MapParams): MapSpec {
       if (type === NestType.Forge) g += 2;
       place(r, da, type, level, g);
       placed++;
+    };
+    for (let tries = 0; tries < 400 && placed < perSector; tries++) {
+      const [r, da] = sample();
+      // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.
+      if (!fits(r, da, tries < 300 ? 1 : 0.8) || (tries < 300 && inGulf(...pos(r, base + da)))) continue;
+      put(r, da);
+    }
+    // A Giant sector the layout's sampler left short (#389: its narrow bands
+    // and arms can't fill a big sector) takes the rest from anywhere in it.
+    const floor = isl || caverns ? 0 : minPerSector(p.size, perSector);
+    for (let tries = 0; tries < 600 && placed < floor; tries++) {
+      const r = rng.range(0.22, 1.0), da = rng.range(-0.46, 0.46) * sector;
+      if (fits(r, da, 0.8)) put(r, da);
     }
     return { nests, polar, isl };
   };

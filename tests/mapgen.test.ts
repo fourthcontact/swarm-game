@@ -117,6 +117,12 @@ describe('giant maps (#389)', () => {
     };
     const full = density(12);
     for (const players of [4, 6, 8]) expect(density(players) / full, `${players}p`).toBeGreaterThan(0.7);
+    // and no seed leaves a few players a near-empty map: every form gets most of its nests in
+    for (const players of [2, 3, 4])
+      for (let s = 0; s < 30; s++) {
+        const m = generateMap({ seed: 950 + s, size: 'giant', players, caves: (['off', 'belt', 'full'] as const)[s % 3] });
+        expect(m.nests.length / players, `${players}p seed ${950 + s} ${m.form}`).toBeGreaterThanOrEqual(Math.round((5 * 12) / players) * 0.75 - 2);
+      }
     // Large keeps its fixed count: more players, more nests
     const large = (players: number) => generateMap({ seed: 5, size: 'large', players }).nests.length / players;
     expect(Math.abs(large(3) - large(6))).toBeLessThan(2);

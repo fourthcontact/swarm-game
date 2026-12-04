@@ -1,6 +1,7 @@
 // Do upgrades pay? Mirror matches between the same personality, where one
 // side upgrades eagerly and the other never does. Seats swap every game.
 // Usage: npx vite-node scripts/probes/upgrade-probe.ts [personality] [size] [games] [difficulty]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { type Personality } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
@@ -8,7 +9,7 @@ import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 
 const pers = (process.argv[2] ?? 'expander') as Personality;
-const size = (process.argv[3] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 40);
 const difficulty = Number(process.argv[5] ?? 2);
 

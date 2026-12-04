@@ -1,6 +1,7 @@
 // How well does a player who never issues a command do against bots?
 // Runs the same games with individual anti-snowball rules switched off.
 // Usage: npx vite-node scripts/probes/idle-probe.ts [games] [size] [bots]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -8,7 +9,7 @@ import { step } from '../../src/sim/step';
 import { BALANCE, CAPITAL, SUPPLY, TICK_HZ } from '../../src/sim/constants';
 
 const games = Number(process.argv[2] ?? 40);
-const size = (process.argv[3] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'medium') as MapSize;
 const bots = Number(process.argv[4] ?? 3);
 const base = { ...BALANCE };
 const baseCap = { ...CAPITAL };

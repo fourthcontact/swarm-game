@@ -26,7 +26,7 @@ describe('the setup a guest gets from its host (#317)', () => {
       h.lobby.setMode(mode);
       for (const teams of [false, true]) {
         h.lobby.setTeams(teams);
-        for (const size of ['small', 'medium', 'large'] as const) {
+        for (const size of ['small', 'medium', 'large', 'giant'] as const) {
           h.lobby.setMap({ size, terrain: TERRAIN_LEVELS[1], caves: CAVE_LEVELS[1], events: EVENT_LEVELS[1], layout: size === 'large' ? 'random' : MAP_LAYOUTS[0] });
           const s = buildNetSetup(h.lobby.state);
           expect(roundTrip(s), `${mode} ${teams} ${size}`).toEqual(s);
@@ -40,6 +40,15 @@ describe('the setup a guest gets from its host (#317)', () => {
       expect(s.siege).toBeDefined();
       expect(roundTrip(s)).toEqual(s);
     }
+  });
+
+  it('a giant room’s twelve seats come through (#389)', () => {
+    const { h } = setupRoom();
+    h.lobby.setMap({ size: 'giant' });
+    h.lobby.fillBots();
+    const s = buildNetSetup(h.lobby.state);
+    expect(s.players).toHaveLength(12);
+    expect(roundTrip(s)).toEqual(s);
   });
 
   it('turns away what a room never sends', () => {

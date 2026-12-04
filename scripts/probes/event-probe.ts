@@ -1,6 +1,7 @@
 // Living-map events: how often each fires, who profits, and whether the
 // profits decide matches. Every game seats all personalities, rotated.
 // Usage: EVENTS=normal TERRAIN=standard npx vite-node scripts/probes/event-probe.ts [players] [size] [games] [difficulty]
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
@@ -8,7 +9,7 @@ import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 
 const players = Number(process.argv[2] ?? 4);
-const size = (process.argv[3] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 const difficulty = Number(process.argv[5] ?? 1);
 

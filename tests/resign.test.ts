@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
-import { Kind } from '../src/sim/constants';
+import { Kind, NEUTRAL } from '../src/sim/constants';
 import { sanitizeCommand } from '../src/sim/sanitize';
 import { step } from '../src/sim/step';
 import { fullHash } from '../src/sim/snapshot';
@@ -54,7 +54,7 @@ describe('resignation (#291)', () => {
   it('survives sanitizing, and only for a player faction', () => {
     const w = match([0, 1], [0], [0, 1], [1, 1]);
     expect(sanitizeCommand(w, { t: 'resign', p: 1, junk: 3 })).toEqual({ t: 'resign', p: 1 });
-    expect(sanitizeCommand(w, { t: 'resign', p: 6 })).toBeNull();
+    expect(sanitizeCommand(w, { t: 'resign', p: NEUTRAL })).toBeNull();
     expect(sanitizeCommand(w, { t: 'resign', p: -1 })).toBeNull();
   });
 

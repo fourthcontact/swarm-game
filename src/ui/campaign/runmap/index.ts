@@ -25,7 +25,6 @@ import {
 import { renderScale } from '../../../render/resolution';
 import {
   stranded,
-  revealed,
   warlordAt,
   warlordFighting,
   RUN_DIFFICULTY,
@@ -35,13 +34,13 @@ import {
 } from '../../../campaign/run';
 import { MAX_ROSTER } from '../../../campaign/broods';
 import { KEYS, TICK_HZ } from '../../../sim/constants';
-import { stepsFor, type TourCamp, type TourKind, type TourFocus, type TourMark } from '../../../campaign/tour';
+import { stepsFor, type TourCamp, type TourKind, type TourFocus } from '../../../campaign/tour';
 import { mountTour, runHowTo, type Tour } from '../../runtour';
 import { onRival, rivalStrip, showBigMap, showRival } from '../../battlepeek';
 import { el, esc, onDispose } from '../../common/dom';
 import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from '../../common/labels';
 import { mapSheet } from '../../mapsheet';
-import { camView, homeCam, homePoint, spanZoom, type Cam, type View } from '../../mapcam';
+import { camView, homeCam, homePoint, spanZoom, type Cam } from '../../mapcam';
 import { FACTION_HEX } from '../../../content/factions';
 import { DIFFICULTY_NAMES } from '../../../sim/ai/bot';
 import { isMobile } from '../../common/mobile';
@@ -49,17 +48,10 @@ import { stillMotion } from '../../common/motion';
 import { marchGate } from '../march';
 import { FogLayer } from './fog';
 import { FramePace } from '../pace';
-import { CAMP_AT, drawMap } from './draw';
+import { drawMap } from './draw';
+import { flyStep, mapGestures, pickNode, zoomAbout } from './camera';
+import { ANIM, introFrame, mapState, type MapIntro } from './state';
 import { campModal, woundBadge, type CampEl, type CampTab } from '../camp';
-
-export interface MapIntro {
-  /** the Bloom time before this turn, to animate it growing */
-  from: number;
-  /** nodes it swallowed this turn */
-  fresh: number[];
-  /** seconds to wait before playing it: the screen is still fading in (#299) */
-  delay?: number;
-}
 
 export function runMap(
   run: RunState,
@@ -95,7 +87,7 @@ export function runMap(
     if (e.target === veil) close();
   });
   const close = () => {
-    selected = null;
+    s.selected = null;
     veil.hidden = true;
     sheet.drop();
   };
@@ -129,10 +121,8 @@ export function runMap(
     m.querySelector('.map-wrap')!.append(campEl);
   };
 
-  let selected: number | null = null;
-  let hover: number | null = null;
-  let view: View = { s: 1, ox: 0, oy: 0 };
-  const fresh = new Set(intro?.fresh ?? []);
+  const s = mapState(run, intro);
+  const { fresh, known } = s;
   const fx = new MapFx(run);
   /** The header's ways out wait while the swarm marches (#309). */
   const lockHeader = (on: boolean) => {
@@ -169,18 +159,18 @@ export function runMap(
     veil,
     screen: m,
     dpr: renderScale,
-    cam: () => cam,
-    view: () => view,
-    flying: () => fly?.to ?? null,
-    glide: (to) => cam && (fly = { from: { ...cam }, to, t0: performance.now() }),
+    cam: () => s.cam,
+    view: () => s.view,
+    flying: () => s.fly?.to ?? null,
+    glide: (to) => s.cam && (s.fly = { from: { ...s.cam }, to, t0: performance.now() }),
     settle: (to) => camView(c.width, c.height, to, 0, homePoint(run)),
-    chosen: () => (selected === null ? null : run.nodes[selected]),
+    chosen: () => (s.selected === null ? null : run.nodes[s.selected]),
   });
 
   const preview = () => {
-    veil.hidden = selected === null || run.status !== 'active';
-    if (veil.hidden || selected === null) return sheet.drop();
-    const n = run.nodes[selected];
+    veil.hidden = s.selected === null || run.status !== 'active';
+    if (veil.hidden || s.selected === null) return sheet.drop();
+    const n = run.nodes[s.selected];
     const taken = run.visited.includes(n.id);
     const dead = run.swallowed.includes(n.id);
     const rows: string[] = [];
@@ -282,125 +272,36 @@ export function runMap(
     });
 
   const dpr = renderScale;
-  const local = (e: { clientX: number; clientY: number }) => {
-    const r = c.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * dpr(), y: (e.clientY - r.top) * dpr() };
-  };
-  const known = revealed(run);
-  const pick = (e: PointerEvent): number | null => {
-    const p = local(e);
-    let best: number | null = null, bestD = (30 * dpr()) ** 2;
-    const here = run.nodes[run.at];
-    const off = 12 * CAMP_AT * dpr();
-    if ((view.ox + here.x * view.s + off - p.x) ** 2 + (view.oy + here.y * view.s - off - p.y) ** 2 < (16 * dpr()) ** 2) return run.at;
-    for (const n of run.nodes) {
-      if (!known.has(n.id)) continue;
-      const d = (view.ox + n.x * view.s - p.x) ** 2 + (view.oy + n.y * view.s - p.y) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = n.id;
-      }
-    }
-    return best;
-  };
-
   // Camera: one finger or the mouse drags the map, a tap selects, the wheel
   // or a pinch zooms. Starts zoomed in on the swarm.
-  let cam: Cam | null = null;
-  const zoomAt = (px: number, py: number, factor: number) => {
-    // A view with no scale (#304) has no map point under the pointer.
-    if (!cam || view.s <= 0) return;
-    // Keep the map point under (px, py) where it is.
-    const mx = (px - view.ox) / view.s, my = (py - view.oy) / view.s;
-    cam.zoom *= factor;
-    const v = camView(c.width, c.height, cam, sheet.pad(), homePoint(run));
-    if (v.s <= 0) return;
-    cam.cx += mx - (px - v.ox) / v.s;
-    cam.cy += my - (py - v.oy) / v.s;
-  };
-  const pointers = new Map<number, { x: number; y: number }>();
-  /** Input since the last drawn frame (a wheel zoom, a new hover): draw the next frame, idle or not (#386). */
-  let poked = false;
-  let dragged = false;
-  let downAt = { x: 0, y: 0 };
-  let pinch = 0;
-  c.addEventListener('pointerdown', (e) => {
-    c.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, local(e));
-    if (pointers.size === 1) {
-      dragged = false;
-      downAt = local(e);
-    } else {
-      dragged = true;
-      const [a, b] = [...pointers.values()];
-      pinch = Math.hypot(a.x - b.x, a.y - b.y);
-    }
-  });
-  c.addEventListener('pointermove', (e) => {
-    const p = local(e);
-    const prev = pointers.get(e.pointerId);
-    if (!prev) {
-      if (e.pointerType !== 'mouse') return;
-      const n = pick(e);
-      if (n !== hover) poked = true;
-      if (n !== hover && n !== null) sfx.mapHover();
-      hover = n;
-      c.style.cursor = n !== null ? 'pointer' : 'grab';
-      return;
-    }
-    pointers.set(e.pointerId, p);
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinch > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch);
-      pinch = d;
-      return;
-    }
-    if (!dragged && Math.hypot(p.x - downAt.x, p.y - downAt.y) < 8 * dpr()) return;
-    dragged = true;
-    c.style.cursor = 'grabbing';
-    if (cam) {
-      cam.cx -= (p.x - prev.x) / view.s;
-      cam.cy -= (p.y - prev.y) / view.s;
-    }
-  });
-  const up = (e: PointerEvent) => {
-    if (!pointers.delete(e.pointerId)) return;
-    if (pointers.size > 0) return;
-    c.style.cursor = '';
-    pinch = 0;
-    if (dragged) return;
-    if (gate.moving) return;
-    const n = pick(e);
-    if (n !== null && n === run.at && run.status === 'active') return camp();
-    if (n === null || n === selected) return;
-    selected = n;
-    sfx.mapSelect();
-    preview();
-  };
-  c.addEventListener('pointerup', up);
-  c.addEventListener('pointercancel', (e) => {
-    pointers.delete(e.pointerId);
-    pinch = 0;
-  });
-  c.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      poked = true;
-      const p = local(e);
-      zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
+  const gestures = mapGestures(c, {
+    dpr,
+    pan: (dx, dy) => {
+      if (!s.cam) return;
+      s.cam.cx -= dx / s.view.s;
+      s.cam.cy -= dy / s.view.s;
     },
-    { passive: false },
-  );
+    zoom: (px, py, factor) => s.cam && zoomAbout(s.cam, s.view, px, py, factor, (cam) => camView(c.width, c.height, cam, sheet.pad(), homePoint(run))),
+    hover: (p) => {
+      const n = pickNode(run, known, s.view, p, dpr());
+      if (n !== s.hover) s.poked = true;
+      if (n !== s.hover && n !== null) sfx.mapHover();
+      s.hover = n;
+      c.style.cursor = n !== null ? 'pointer' : 'grab';
+    },
+    tap: (p) => {
+      if (gate.moving) return;
+      const n = pickNode(run, known, s.view, p, dpr());
+      if (n !== null && n === run.at && run.status === 'active') return camp();
+      if (n === null || n === s.selected) return;
+      s.selected = n;
+      sfx.mapSelect();
+      preview();
+    },
+    poke: () => (s.poked = true),
+  });
 
   // ---- the tour (#217) and How to play ----
-  let marks: TourMark[] = [];
-  /** What the map shows: what you know, plus the tour's peeks; a new set only when they change (#386). */
-  let shown: ReadonlySet<number> = known;
-  /** a camera flight: from, to, start time (ms) */
-  let fly: { from: Cam; to: Cam; t0: number } | null = null;
-  const FLY = 700;
   const wrap = m.querySelector('.map-wrap') as HTMLElement;
   const camFor = (f: TourFocus): Cam => {
     const cw = c.clientWidth * dpr(), ch = c.clientHeight * dpr();
@@ -411,19 +312,19 @@ export function runMap(
     if (active || gate.moving || run.status !== 'active') return;
     close();
     closeCamp();
-    hover = null;
+    s.hover = null;
     c.style.cursor = '';
     m.classList.add('touring');
     active = mountTour(wrap, stepsFor(kind, run), run, {
       focus: (f) => {
-        if (!cam) return;
-        fly = { from: { ...cam }, to: camFor(f), t0: performance.now() };
+        if (!s.cam) return;
+        s.fly = { from: { ...s.cam }, to: camFor(f), t0: performance.now() };
       },
-      mark: (ms) => (marks = ms),
-      peek: (ids) => (shown = ids.length ? new Set([...known, ...ids]) : known),
+      mark: (ms) => (s.marks = ms),
+      peek: (ids) => (s.shown = ids.length ? new Set([...known, ...ids]) : known),
       select: (id) => {
         if (id === null) return close();
-        selected = id;
+        s.selected = id;
         preview();
       },
       camp: (tab: TourCamp | null) => (tab ? camp(tab, true) : closeCamp()),
@@ -434,13 +335,13 @@ export function runMap(
       sound: () => sfx.mapHover(),
       end: () => {
         active = null;
-        marks = [];
-        shown = known;
+        s.marks = [];
+        s.shown = known;
         m.classList.remove('touring');
         close();
         closeCamp();
         // homeCam needs both sizes for its zoom (#304).
-        if (cam && c.clientWidth > 0 && c.clientHeight > 0) fly = { from: { ...cam }, to: homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr()), t0: performance.now() };
+        if (s.cam && c.clientWidth > 0 && c.clientHeight > 0) s.fly = { from: { ...s.cam }, to: homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr()), t0: performance.now() };
         h.toured?.(kind);
       },
     });
@@ -462,14 +363,14 @@ export function runMap(
   });
   /** Rings around what the tour step is about, over the map. */
   const drawMarks = (time: number) => {
-    if (!marks.length) return;
+    if (!s.marks.length) return;
     const g = c.getContext('2d')!;
     const u = dpr();
     const k = 0.5 + 0.5 * Math.sin(time * 4);
     g.save();
     g.strokeStyle = '#ffffff';
-    for (const mk of marks) {
-      const x = view.ox + mk.x * view.s, y = view.oy + mk.y * view.s;
+    for (const mk of s.marks) {
+      const x = s.view.ox + mk.x * s.view.s, y = s.view.oy + mk.y * s.view.s;
       g.globalAlpha = 0.55 + 0.45 * k;
       g.lineWidth = 2.5 * u;
       g.beginPath();
@@ -485,7 +386,6 @@ export function runMap(
   };
 
   // The Bloom's advance plays when the map opens after a turn.
-  const ANIM = 1.4;
   let advanceSounded = !intro || intro.from === run.bloom.time;
   const pace = new FramePace();
   let disposed = false;
@@ -511,16 +411,13 @@ export function runMap(
     const time = (now - t0) / 1000;
     // The turn's animation starts once the screen has faded in (#299); with reduced motion it shows its end.
     const it = still ? Infinity : time - (intro?.delay ?? 0);
-    const busy = poked || pointers.size > 0 || !!fly || gate.moving || !!active || !!tour || (!!intro && it < ANIM * 1.5);
+    const busy = s.poked || gestures.held || !!s.fly || gate.moving || !!active || !!tour || (!!intro && it < ANIM * 1.5);
     if (!pace.due(now, busy)) {
       requestAnimationFrame(frame);
       return;
     }
-    poked = false;
-    const k = intro ? Math.max(0, Math.min(1, it / ANIM)) : 1;
-    const ease = k * k * (3 - 2 * k);
-    const bloomT = intro ? intro.from + (run.bloom.time - intro.from) * ease : run.bloom.time;
-    const freshT = intro ? Math.max(0, Math.min(1, (it - ANIM * 0.5) / ANIM)) : 1;
+    s.poked = false;
+    const { k, bloomT, freshT } = introFrame(intro, it, run.bloom.time);
     if (!advanceSounded && it >= 0) {
       advanceSounded = true;
       sfx.bloomAdvance();
@@ -530,22 +427,16 @@ export function runMap(
       [...fresh].forEach((_, i) => sfx.swallow(i));
     }
     // Both sizes: a zero height gives no zoom to start from (#304).
-    if (!cam && c.clientWidth > 0 && c.clientHeight > 0) {
-      cam = homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr());
+    if (!s.cam && c.clientWidth > 0 && c.clientHeight > 0) {
+      s.cam = homeCam(run, c.clientWidth * dpr(), c.clientHeight * dpr());
     }
     // After a battle, the reminder waits for the Bloom's advance to finish playing.
-    if (tour && cam && it >= (intro ? ANIM * 1.5 : 0)) {
+    if (tour && s.cam && it >= (intro ? ANIM * 1.5 : 0)) {
       startTour(tour);
       tour = null;
     }
-    if (fly && cam) {
-      const t = still ? 1 : Math.min(1, (performance.now() - fly.t0) / FLY);
-      const e = t * t * (3 - 2 * t);
-      // Zoom moves in log space, so zooming in and out feel alike.
-      cam.cx = fly.from.cx + (fly.to.cx - fly.from.cx) * e;
-      cam.cy = fly.from.cy + (fly.to.cy - fly.from.cy) * e;
-      cam.zoom = fly.from.zoom * Math.pow(fly.to.zoom / fly.from.zoom, e);
-      if (t >= 1) fly = null;
+    if (s.fly && s.cam) {
+      if (flyStep(s.cam, s.fly, performance.now(), still)) s.fly = null;
     }
     fx.tick(time);
     // A burst of spores as each swallowed node goes under.
@@ -555,7 +446,7 @@ export function runMap(
     }
     // Hidden or not laid out yet: nothing to draw (and a zero-size view would break the fog).
     if (c.clientWidth > 0 && c.clientHeight > 0) {
-      view = drawMap(c, run, { bloomT, selected, hover, time, fresh, freshT, cam: cam ?? undefined, fx, ghost: k >= 1 && !gate.moving, fog, known: shown, pad: sheet.pad() });
+      s.view = drawMap(c, run, { bloomT, selected: s.selected, hover: s.hover, time, fresh, freshT, cam: s.cam ?? undefined, fx, ghost: k >= 1 && !gate.moving, fog, known: s.shown, pad: sheet.pad() });
       drawMarks(time);
     }
     requestAnimationFrame(frame);

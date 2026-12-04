@@ -26,6 +26,7 @@ import { VIEW_SPAN, camView, homePoint, type Cam, type View } from '../../mapcam
 import { FACTION_HEX } from '../../../content/factions';
 import { KIND_GLYPH } from '../text';
 import { FogLayer } from './fog';
+import { CAMP_AT } from './camera';
 import { DotBuckets } from '../../dotbuckets';
 
 /** The Bloom edge's glow: [line width, alpha] from the outside in, a close match for `shadowBlur = 14`. */
@@ -357,9 +358,6 @@ function crown(g: CanvasRenderingContext2D, x: number, y: number, u: number, col
 
 /** The field for hub thumbnails, which have no effects state. */
 const THUMB_FIELD = new BloomField();
-
-/** Where the camp symbol sits from the current node, in node radii (both axes). */
-export const CAMP_AT = 1.75;
 
 /** A small campfire badge: a dark disc, a ring in your colour and a flickering flame. */
 function campSymbol(g: CanvasRenderingContext2D, x: number, y: number, u: number, me: string, pulse: number): void {

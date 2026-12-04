@@ -4,6 +4,7 @@
  */
 
 export { runHub } from './hub';
-export { runMap, type MapIntro } from './runmap';
+export { runMap } from './runmap';
+export type { MapIntro } from './runmap/state';
 export { drawMap } from './runmap/draw';
 export { starterPick } from './starter';

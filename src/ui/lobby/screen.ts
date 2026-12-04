@@ -1,6 +1,6 @@
 /**
- * Multiplayer screens (#162): the entry card and the room lobby. Rendering
- * only: `src/net/lobby.ts` owns the state, `main.ts` wires the two.
+ * The room lobby (#162). Rendering only: `src/net/lobby.ts` owns the state,
+ * `app/room/lifecycle.ts` wires the two.
  */
 
 import { creatureCanvas } from '../../art/creature';

@@ -63,7 +63,6 @@ export function desyncCard(o: {
   };
 }
 
-/** The Multiplayer entry: host a room, or paste a link to join one. */
 /** A match saved when everyone lost touch (#191), as the Multiplayer menu lists it. */
 export interface SavedMatchItem {
   label: string;
@@ -71,6 +70,7 @@ export interface SavedMatchItem {
   del: () => void;
 }
 
+/** The Multiplayer entry: host a room, or paste a link to join one. */
 export function multiplayerMenu(h: { host: () => void; join: (link: string) => void; back: () => void; saved?: SavedMatchItem[] }): HTMLDivElement {
   const m = el(`
     <div class="screen modal">

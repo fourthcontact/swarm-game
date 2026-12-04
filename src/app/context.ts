@@ -4,8 +4,9 @@
  * moves into `src/app/` and reaches the shell only through these two types, so
  * no flow imports `main.ts`, and #197 can load a flow with `import()`.
  *
- * Hooks into the frame loop, the end screen and the pause menu are added with
- * the flows that need them (#329 onwards), not before.
+ * A flow's hooks into the shell (the frame loop, the end screen, a match's
+ * teardown) are named methods the shell calls at fixed points, so the order of
+ * work in a frame is the same as before the move (#329).
  */
 
 import type { AudioEngine } from '../audio/engine';
@@ -63,9 +64,12 @@ export interface AppContext {
   readonly input: InputController;
   readonly camera: Camera;
   readonly renderer: Renderer;
+  /** the page's UI layer, over the canvas */
+  readonly ui: HTMLDivElement;
   setModal(m: HTMLElement | null): void;
   setScreen(s: HTMLElement | null): void;
   showMenu(): void;
-  startGame(setup: MatchSetup, opts?: StartOpts): void;
+  /** `prevEnd`: how the match this one replaces ended, for its recording */
+  startGame(setup: MatchSetup, opts?: StartOpts, prevEnd?: EndReason): void;
   endGame(reason?: EndReason): void;
 }

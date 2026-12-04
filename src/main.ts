@@ -10,6 +10,7 @@ import type { Character } from './game/character';
 import { LocalSession } from './game/session';
 import { ordinal } from './game/standing';
 import { loadProgress, MISSIONS, MissionRun, nextMission, saveProgress } from './game/tutorial';
+import { TutorialFlow } from './app/tutorial';
 import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
@@ -31,13 +32,12 @@ import { runHub, runMap, starterPick, type MapIntro } from './ui/campaign';
 import { recruitPick, rewardPick } from './ui/rewardpick';
 import { runHowTo } from './ui/runtour';
 import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from './campaign/tour';
-import { DemoOverlay } from './ui/demo';
 import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, resignText, RESIGN_LABEL } from './ui/resign';
 import { endNetSpec, leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
-import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, missionBriefing, missionDebrief, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, tutorialMenu, type SuggestedMatch } from './ui/screens';
+import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, type SuggestedMatch } from './ui/screens';
 import { BUILD } from './game/recording';
 import type { DesyncReport } from './net/desync';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from './net/lobby';
@@ -88,7 +88,7 @@ interface Room {
 
 class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
-  private ui = document.getElementById('ui') as HTMLDivElement;
+  readonly ui = document.getElementById('ui') as HTMLDivElement;
   readonly renderer: Renderer;
   readonly camera = new Camera();
   private particles = new Particles();
@@ -126,6 +126,8 @@ class App implements DevContext {
   private set covered(v) { this.state.covered = v; }
   private get fader() { return this.state.fader; }
   private services: Services;
+  /** the tutorial's menu, missions and ghost cursor (app/tutorial.ts) */
+  private readonly tutorial = new TutorialFlow(this, { showCampaign: () => this.showCampaign(), playSuggested: (kind) => this.playSuggested(kind) });
 
   /** the room the networked match came from (#162) */
   private room: Room | null = null;
@@ -162,9 +164,6 @@ class App implements DevContext {
   private readonly awake = new ScreenAwake();
   /** difficulty of the current quick match, so "New map" rolls another one */
   private quick: number | null = null;
-  /** ghost cursor acting out the current tutorial step */
-  private demoOverlay: DemoOverlay | null = null;
-  private demoKey = '';
   private last = 0;
   private time = 0;
   private frame = 0;
@@ -320,7 +319,7 @@ class App implements DevContext {
           on: () => {
             saveProgress({ ...p, offered: true });
             c.remove();
-            this.briefMission(0);
+            this.tutorial.briefMission(0);
           },
         },
         { label: 'Not now', on: dismiss({ offered: true }) },
@@ -330,7 +329,7 @@ class App implements DevContext {
     if (!p.graduated && p.done.length > 0) {
       const i = nextMission(p);
       const c = menuCard(`<b>Continue the tutorial:</b> mission ${i + 1} of ${MISSIONS.length}, ${MISSIONS[i].title}.`, [
-        { label: 'Continue', primary: true, on: () => this.briefMission(i) },
+        { label: 'Continue', primary: true, on: () => this.tutorial.briefMission(i) },
         { label: 'Not now', on: () => c.remove() },
       ]);
       return c;
@@ -342,11 +341,11 @@ class App implements DevContext {
           : p.next === 'rematch'
             ? [
                 // The Normal 1v1 is the tutorial's last mission (#147): replay it there, tracked.
-                { label: 'Rematch Normal', primary: true, on: () => this.briefMission(MISSIONS.length - 1) },
+                { label: 'Rematch Normal', primary: true, on: () => this.tutorial.briefMission(MISSIONS.length - 1) },
                 { label: '1v1 vs Beginner', on: () => this.playSuggested('beginner1v1') },
                 { label: '1v1 vs Easy', on: () => this.playSuggested('easy1v1') },
               ]
-            : [{ label: 'Play the 1v1', primary: true, on: () => this.briefMission(MISSIONS.length - 1) }];
+            : [{ label: 'Play the 1v1', primary: true, on: () => this.tutorial.briefMission(MISSIONS.length - 1) }];
       buttons.push({ label: 'Dismiss', on: dismiss({ next: undefined }) });
       return menuCard(NEXT_STEP_TEXT[p.next], buttons);
     }
@@ -361,7 +360,7 @@ class App implements DevContext {
   private showCampaign(): void {
     this.setModal(
       campaignMenu(loadProgress(), listRuns().length, {
-        tutorial: () => this.showTutorial(),
+        tutorial: () => this.tutorial.showTutorial(),
         run: () => this.showRunHub(),
         back: () => this.setModal(null),
       }),
@@ -632,80 +631,6 @@ class App implements DevContext {
   private saveRunState(run: RunState): void {
     if (run.status === 'active') saveRun(run);
     else finishRun(run);
-  }
-
-  private showTutorial(): void {
-    // Back from a mission's briefing returns here, and from here to the Campaign menu.
-    this.setModal(tutorialMenu(loadProgress(), { play: (i) => this.briefMission(i, () => this.showTutorial()), back: () => this.showCampaign() }));
-  }
-
-  private briefMission(i: number, back: () => void = () => this.setModal(null)): void {
-    if (this.game) this.showMenu();
-    this.setModal(missionBriefing(MISSIONS[i], i, { start: () => this.playMission(i), back }));
-  }
-
-  private playMission(i: number, prevEnd: EndReason = 'quit'): void {
-    const m = MISSIONS[i];
-    this.startGame(m.setup(), { scenario: `tutorial: ${m.title}`, goal: false }, prevEnd);
-    const g = this.game!;
-    g.mission = new MissionRun(m, i);
-    g.locked = new Set(m.locked);
-    this.demoOverlay = new DemoOverlay(this.ui, this.camera, () => this.renderer.dpr, isMobile);
-    // Tutorial maps are small: show all of it.
-    this.camera.fit();
-  }
-
-  /** Restart the ghost-cursor demo whenever the tutorial step changes. */
-  private updateDemo(g: GameView, dt: number): void {
-    const d = this.demoOverlay;
-    const m = g.mission;
-    if (!d || !m) return;
-    // Once you've done your part and the step waits on the world, the demo stops (#115):
-    // replaying the action then reads as the next thing to do.
-    const waiting = !!g.waitHint;
-    const key = `${m.step}:${waiting}`;
-    if (key !== this.demoKey) {
-      this.demoKey = key;
-      const step = m.current;
-      d.play(step?.demo && !waiting ? () => step.demo!(m.ctx({ w: g.world, human: g.human, log: g.session.log })) : null);
-    }
-    // The demo is decoration: if it ever breaks, drop it rather than the game loop.
-    try {
-      d.update(dt, !g.result && !g.session.paused && !this.input.busy);
-    } catch (err) {
-      console.error('tutorial demo stopped', err);
-      d.destroy();
-      this.demoOverlay = null;
-    }
-  }
-
-  /** Record a finished (or skipped) mission and move on. */
-  private completeMission(i: number): void {
-    const p = loadProgress();
-    const first = !p.done.includes(MISSIONS[i].id);
-    if (first) p.done.push(MISSIONS[i].id);
-    // Winning the graduation 1v1 (#147) the first time: graduated, and the menu suggests a
-    // free-for-all. A replay later doesn't bring that suggestion back.
-    if (MISSIONS[i].real && first) {
-      p.graduated = true;
-      p.next = 'ffa';
-    }
-    saveProgress(p);
-  }
-
-  /** Straight into the next mission: the debrief already said what's next, and the coach names it. */
-  private afterMission(i: number): void {
-    if (i < MISSIONS.length - 1) this.playMission(i + 1);
-  }
-
-  private skipMission(): void {
-    const m = this.game?.mission;
-    // A battle briefing (#218): skipping it just lets the battle go on.
-    if (this.game?.briefing) return this.game.endGuide();
-    // The graduation match can't be skipped (#147).
-    if (!m || m.mission.real) return;
-    this.completeMission(m.index);
-    this.afterMission(m.index);
   }
 
   private showSkirmish(): void {
@@ -1744,7 +1669,7 @@ class App implements DevContext {
       barrage: () => this.game?.startAim('barrage'),
       blink: () => this.game?.startAim('blink'),
       lockdown: () => this.game?.startAim('lockdown'),
-      skip: () => this.skipMission(),
+      skip: () => this.tutorial.skipMission(),
       go: () => this.game?.skipRead(),
       next: () => this.game?.nextStep(),
     });
@@ -1809,9 +1734,7 @@ class App implements DevContext {
     this.netMenu = null;
     this.netNote = null;
     this.netPlayers = null;
-    this.demoOverlay?.destroy();
-    this.demoOverlay = null;
-    this.demoKey = '';
+    this.tutorial.endGame();
     this.hud?.destroy();
     this.hud = null;
     this.camera.setInsets(0, 0);
@@ -1845,7 +1768,7 @@ class App implements DevContext {
           resume: () => this.togglePause(),
           // No Restart in a campaign battle (#253): retreat, and the loss seals the node until you pay to reopen it.
           restart: this.run ? undefined : () => {
-            if (g.mission) this.playMission(g.mission.index, 'restart');
+            if (g.mission) this.tutorial.playMission(g.mission.index, 'restart');
             else this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, goal: true }, 'restart');
           },
           // Leaving a campaign battle is a retreat: it counts as a loss.
@@ -1919,22 +1842,7 @@ class App implements DevContext {
       }, FADE.debrief);
       return;
     }
-    if (g.mission) {
-      const i = g.mission.index;
-      const real = !!g.mission.mission.real;
-      if (won) this.completeMission(i);
-      // Lost the graduation 1v1 before ever winning it: the menu suggests a rematch, or a warm-up.
-      else if (real && !loadProgress().done.includes(g.mission.mission.id)) saveProgress({ ...loadProgress(), next: 'rematch' });
-      this.setModal(
-        missionDebrief(g.mission.mission, i, won, {
-          next: () => (won ? this.afterMission(i) : this.skipMission()),
-          retry: () => this.playMission(i, 'restart'),
-          menu: () => this.showMenu(),
-          warmUp: () => this.playSuggested('beginner1v1'),
-        }),
-      );
-      return;
-    }
+    if (this.tutorial.showEnd(g, won)) return;
     if (this.match && this.room) {
       const room = this.room;
       const names: Record<number, string> = {};
@@ -2011,7 +1919,7 @@ class App implements DevContext {
       // resynced or resumed: turns flow again, so the card goes (#165)
       if (this.desyncView && !g.session.paused) this.closeDesync();
       this.applyInsets();
-      this.updateDemo(g, dt);
+      this.tutorial.updateDemo(g, dt);
       g.render(this.time);
       if (g.result && !this.endShown && this.time - g.resultTime > 1.6) this.showEnd();
     } else if (this.demo && this.covered) {

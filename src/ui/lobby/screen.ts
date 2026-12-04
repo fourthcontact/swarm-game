@@ -4,21 +4,18 @@
  */
 
 import { creatureCanvas } from '../../art/creature';
-import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { characterCreature, playerCharacter, type Character } from '../../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, holderSeat, ROOM_MODES, roomProblem, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport';
-import { DIFFICULTY_NAMES, PERSONALITIES, type Personality } from '../../sim/ai/bot';
+import type { Personality } from '../../sim/ai/bot';
 import { relayOnly } from '../../net/ice';
-import { difficultyOptions, mapFields, type MapChoice } from '../screens';
+import { mapFields, type MapChoice } from '../screens';
+import { netHtml, paintPortraits, seatHtml, type SeatCtx } from './roster';
 
 import { el, esc } from '../common/dom';
-import { PERSONALITY_LABEL } from '../common/labels';
 import { timers } from '../common/timers';
-
-const TEAM = 'ABCDEF';
 
 export interface LobbyHandlers {
   leave: () => void;
@@ -305,54 +302,6 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   fail.querySelector('[data-a=back]')!.addEventListener('click', h.leave);
   fail.querySelector('[data-a=retry]')!.addEventListener('click', () => h.retry?.());
 
-  const teamSelect = (r: SeatRow, editable: boolean) =>
-    state!.teams
-      ? `<select data-a="team"${editable ? '' : ' disabled'}>${[0, 1, 2, 3, 4, 5].map((t) => `<option value="${t}"${t === r.team ? ' selected' : ''}>Team ${TEAM[t]}</option>`).join('')}</select>`
-      : '';
-
-  const netHtml = (peer: string) => {
-    const l = links.get(peer);
-    if (!l || (l.rtt === undefined && l.relay === undefined)) return '';
-    const ms = l.rtt === undefined ? '' : `${l.rtt} ms`;
-    const cls = l.rtt === undefined ? '' : l.rtt < 120 ? 'good' : l.rtt < 250 ? 'ok' : 'bad';
-    return `<span class="${cls}" title="Round trip from you${l.relay ? ', through the relay' : ''}">${ms}</span>${l.relay ? ' <i class="relay" title="Through the relay">relay</i>' : ''}`;
-  };
-
-  const seatHtml = (r: SeatRow, i: number): string => {
-    const mine = r.k === 'human' && r.peer === me;
-    const open = state!.phase === 'lobby';
-    const sw = `<i class="sw on" style="--c:${FACTION_HEX[i]}" title="${FACTION_NAMES[i]}"></i>`;
-    let who = '';
-    let actions = '';
-    let side = '';
-    if (r.k === 'human') {
-      const c = playerCharacter(r.char);
-      const tags = [mine ? 'you' : '', r.peer === state!.host ? 'host' : ''].filter(Boolean).join(', ');
-      who = `<span class="portrait" data-p="${i}"></span><b>${esc(c.name)}</b>${tags ? ` <small>(${tags})</small>` : ''}`;
-      side = `${r.peer !== state!.host ? `<span class="rdy${r.ready ? ' on' : ''}" title="${r.ready ? 'Ready' : 'Not ready yet'}">${r.ready ? '✓ Ready' : ''}</span>` : ''}<span class="net" data-net="${esc(r.peer)}">${mine ? '' : netHtml(r.peer)}</span>`;
-      if (isHost && !mine && open) actions = '<button class="small" data-a="kick" title="Remove from the room">Remove</button>';
-    } else if (r.k === 'bot') {
-      who = isHost
-        ? `<span class="bot-tag">Bot</span><select data-a="diff">${difficultyOptions(r.difficulty)}</select>
-           <select data-a="pers">${(['random', ...PERSONALITIES] as const).map((p) => `<option value="${p}"${p === r.personality ? ' selected' : ''}>${PERSONALITY_LABEL[p]}</option>`).join('')}</select>`
-        : `<span class="bot-tag">Bot</span> ${DIFFICULTY_NAMES[r.difficulty]} · ${PERSONALITY_LABEL[r.personality]}`;
-      // Stronghold (#222): a crown on the bot holding the citadel; the host can hand it to another bot
-      if (state!.mode === 'stronghold') {
-        const holds = holderSeat(state!) === i;
-        side = isHost && open ? `<button class="small icon crown${holds ? ' on' : ''}" data-a="holder" title="${holds ? 'Holds the stronghold' : 'Hold the stronghold'}">♛</button>` : holds ? '<span class="crown on" title="Holds the stronghold">♛</span>' : '';
-      }
-      if (isHost && open) actions = '<button class="small" data-a="open" title="Remove the bot">✕</button>';
-    } else if (r.k === 'open') {
-      who = `<span class="hint" title="${state!.locked ? 'Empty: the room is closed' : 'A player who joins sits here'}">${state!.locked ? 'Empty' : 'Open'}</span>`;
-      if (open) actions = `${myRow() >= 0 ? '<button class="small" data-a="sit" title="Switch to this colour">Play this colour</button>' : ''}${isHost ? `${state!.mode === 'hold' ? '' : '<button class="small" data-a="bot">+ Bot</button>'}<button class="small" data-a="close">Close</button>` : ''}`;
-    } else {
-      who = '<span class="hint">Closed</span>';
-      if (isHost && open) actions = '<button class="small" data-a="open">Open</button>';
-    }
-    const teamEditable = open && (mine || (isHost && r.k !== 'human'));
-    return `<div class="seat${mine ? ' me' : ''} ${r.k}" data-seat="${i}">${sw}<span class="who">${who}</span>${side}${teamSelect(r, teamEditable)}<span class="acts">${actions}</span></div>`;
-  };
-
   const renderChars = () => {
     const mine = myChar();
     const color = Math.max(0, myRow());
@@ -471,17 +420,15 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     const sides = s.rows.filter((r) => r.k === 'human' || r.k === 'bot').length;
     m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${s.rows.filter((r) => r.k !== 'closed').length}`));
     // the players (and bots) first; empty and closed colours fold away under them, closed by default on phones
-    const filled = s.rows.map((r, i) => (r.k === 'human' || r.k === 'bot' ? seatHtml(r, i) : '')).join('');
-    const empty = s.rows.map((r, i) => (r.k === 'open' || r.k === 'closed' ? seatHtml(r, i) : '')).join('');
+    const ctx: SeatCtx = { state: s, me, isHost, links, seated: myRow() >= 0 };
+    const filled = s.rows.map((r, i) => (r.k === 'human' || r.k === 'bot' ? seatHtml(ctx, r, i) : '')).join('');
+    const empty = s.rows.map((r, i) => (r.k === 'open' || r.k === 'closed' ? seatHtml(ctx, r, i) : '')).join('');
     const nEmpty = s.rows.filter((r) => r.k === 'open' || r.k === 'closed').length;
     const nOpen = s.rows.filter((r) => r.k === 'open').length;
     seats.innerHTML = `<div class="filled">${filled}</div>${
       nEmpty ? `<details class="empties"${emptiesOpen ? ' open' : ''}><summary>${nOpen ? `${nOpen} open colour${nOpen > 1 ? 's' : ''}` : 'No open colours'}${nEmpty > nOpen ? ` · ${nEmpty - nOpen} closed` : ''}</summary><div class="empty-list">${empty}</div></details>` : ''
     }`;
-    seats.querySelectorAll<HTMLElement>('[data-p]').forEach((slot) => {
-      const r = s.rows[Number(slot.dataset.p)];
-      if (r.k === 'human') slot.replaceChildren(creatureCanvas(characterCreature(playerCharacter(r.char), Number(slot.dataset.p)), 28));
-    });
+    paintPortraits(seats, s.rows);
     renderChars();
     // Quick match rolls the map at Start: the fields show it, but there's nothing to choose
     // a stronghold or a defender's walls are a fortress: no cave rock, which could seal its gates (#222);
@@ -549,7 +496,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     links: (info) => {
       links = info;
       seats.querySelectorAll<HTMLElement>('[data-net]').forEach((n) => {
-        if (n.dataset.net !== me) n.innerHTML = netHtml(n.dataset.net!);
+        if (n.dataset.net !== me) n.innerHTML = netHtml(links, n.dataset.net!);
       });
     },
     destroy: () => {

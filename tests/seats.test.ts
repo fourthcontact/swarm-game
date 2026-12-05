@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotConfig } from '../src/sim/ai/bot';
-import { localSeat } from '../src/game/gameView';
+import { localSeat } from '../src/game/view';
 import { Proxy } from '../src/proxy/proxy';
 import { NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { resolveDamage } from '../src/sim/combat';

@@ -13,7 +13,7 @@ import { endRun, mapBloom, needsBattle, newRun, payRetry, resolveTurn, stranded,
 import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from '../campaign/store';
 import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from '../campaign/tour';
 import { FACTION_HEX } from '../content/factions';
-import type { GameView } from '../game/gameView';
+import type { GameView } from '../game/view';
 import { MissionRun } from '../game/tutorial';
 import { runHub, runMap, starterPick, type MapIntro } from '../ui/campaign';
 import { FADE } from '../ui/common/fade';

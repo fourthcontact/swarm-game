@@ -2,7 +2,7 @@
  * Holding the line (#67) in the HUD: the wave timeline, its clock, the fallen
  * capital's countdown and the boon offer. Split out of hud.ts in #336.
  */
-import type { GameView } from '../../game/gameView';
+import type { GameView } from '../../game/view';
 import { TICK_HZ, NEUTRAL } from '../../sim/index';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
 import type { WaveKind } from '../../sim/world';

@@ -1,4 +1,4 @@
-import type { GameView } from '../../game/gameView';
+import type { GameView } from '../../game/view';
 
 /** Resignation (#291): the pause menu's button, and the card that asks first. */
 export const RESIGN_LABEL = 'Resign';

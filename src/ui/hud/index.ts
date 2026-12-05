@@ -1,5 +1,5 @@
 import { FACTION_NAMES } from '../../content/factions';
-import { hex, type GameView } from '../../game/gameView';
+import { hex, type GameView } from '../../game/view';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
 import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';

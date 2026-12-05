@@ -2,7 +2,7 @@ import './style.css';
 import { teamLayout, teamsList } from './ui/hud/teams';
 import { AudioEngine } from './audio/engine';
 import { FACTION_HEX, FACTION_RGB } from './content/factions';
-import { GameView, type Services } from './game/gameView';
+import { GameView, type Services } from './game/view';
 import type { EndReason, Recording } from './game/recording';
 import { recordingEnabled, saveRecording } from './game/recordStore';
 import { LocalSession } from './game/session';

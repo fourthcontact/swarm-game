@@ -19,7 +19,7 @@ import {
   nodeRadius,
   tendrils,
   wobble,
-} from '../../runmapfx';
+} from '../fx';
 import { renderScale } from '../../../render/resolution';
 import { MAP_H, MAP_W, canStep, revealed, type RunState } from '../../../campaign/run';
 import { VIEW_SPAN, camView, homePoint, type Cam, type View } from '../../mapcam';

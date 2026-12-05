@@ -6,14 +6,14 @@
  * allocates nothing for particles.
  */
 
-import { nodeSetup } from '../campaign/battle';
-import { MAP_H, bloomGapWith, type Bloom, type RunNode, type RunState } from '../campaign/run';
-import { FACTION_HEX } from '../content/factions';
-import { generateMap, type MapSpec } from '../sim/mapgen';
-import { createWorld, mapParamsOf } from '../sim/setup';
-import { ROCK_RES, rockGrid } from '../sim/terrain';
-import { Lru } from '../common/lru';
-import { DotBuckets } from './dotbuckets';
+import { nodeSetup } from '../../../campaign/battle';
+import { MAP_H, bloomGapWith, type Bloom, type RunNode, type RunState } from '../../../campaign/run';
+import { FACTION_HEX } from '../../../content/factions';
+import { generateMap, type MapSpec } from '../../../sim/mapgen';
+import { createWorld, mapParamsOf } from '../../../sim/setup';
+import { ROCK_RES, rockGrid } from '../../../sim/terrain';
+import { Lru } from '../../../common/lru';
+import { DotBuckets } from '../../dotbuckets';
 
 export const BLOOM = '#c04a9a';
 const DIFF_COLOR = ['#b4ff39', '#ffb627', '#ff6b4a', '#ff3cac'] as const;

@@ -1,7 +1,7 @@
 import { FACTION_HEX } from '../content/factions';
 import { CAVE_LEVELS, generateMap, MAP_FORMS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize } from '../sim/mapgen';
 import type { MatchSetup } from '../sim/setup';
-import { drawBattleMap } from './runmapfx';
+import { drawBattleMap } from './campaign/fx';
 
 /**
  * Dev grid (`?maps`): 24 generated maps side by side at their true shape, to

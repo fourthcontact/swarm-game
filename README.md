@@ -40,6 +40,7 @@ Dev URL flags:
 
 ### Multiplayer
 Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.
+- **The lobby** (#392): the player list, in the order people joined (a colour change moves nobody), beside the settings (Game, Map, Room); on a phone they are two tabs, Players first. Tap your colour or portrait to change it. The host picks the teams: free-for-all, or 2, 3, 4 or 6 teams, which deals everyone out in join order. Players join a team from its header; the host can move anyone (or drag them, on desktop), add a bot to a team, or shuffle. Teammates start side by side on the map: the match lists players by team, then join order, and spawns go round the ring in that order.
 - **No server of ours.** Peers find each other through public Nostr relays ([Trystero](https://github.com/dmotz/trystero)) and then talk directly over WebRTC. The secret in the link encrypts that signaling, so only people with the link can join.
 - **The host runs the match** (the Sequencer) for everyone, and only the host can pause it. The host's pause menu has a Hosting group: Restart match, End match (back to lobby: everyone back to the room, to change settings or let someone in), and Leave room (stop hosting). If the host leaves (or closes the tab), hosting passes to the next player and the match goes on; if the host just vanishes, the players notice within a couple of seconds and elect a new one (desktop before phone, then seat order). The room moves with it, so the new host can end the match and start the next.
 - **Drops and rejoins:** a player whose page is hidden or whose connection drops is shown as away, and after the room's timeout (30 s, 1 min or 2 min, a lobby setting) an Easy bot plays their colour. Back on the same tab, even after a reload, they rejoin from a snapshot of the match and get their colour back. The seat token that proves it lives in that tab's sessionStorage and only the host sees it.
@@ -293,14 +294,14 @@ src/game/     Session: LocalSession (fixed-timestep driver + command log); GameV
   tutorial/     missions.ts (the missions and their coach, MissionRun), progress.ts (what's done, in localStorage)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used
-  lobby/        the room's lobby (#162): state.ts (the lobby types, parseLobby, roomProblem, buildNetSetup: pure, no transport), host.ts (HostLobby), guest.ts (GuestLobby)
+  lobby/        the room's lobby (#162): state.ts (the lobby types, parseLobby, roomProblem, buildNetSetup, join and play order: pure, no transport), host.ts (HostLobby), guest.ts (GuestLobby)
 src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to a distance texture; particles; camera
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)
   common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
   campaign/     campaign screens: hub.ts (runs and past runs), camp.ts (the camp modal), starter.ts (starter pick), text.ts (unit glyphs, brood chips, warlord fates), march.ts, pace.ts
     runmap/       the run map: index.ts (the screen), state.ts (what it keeps between frames, the Bloom's advance), camera.ts (drag, pinch, zoom, flights, hit tests), draw.ts (drawMap), fog.ts
-  lobby/        multiplayer screens, loaded with net/mp: screen.ts (a room's lobby), roster.ts (its seat rows and portraits), cards.ts (the Multiplayer menu, desync and message cards); roomExit.ts (Leave room labels and the card before leaving) is in the main chunk
+  lobby/        multiplayer screens, loaded with net/mp: screen.ts (a room's lobby), roster.ts (its player list, team groups and the panel that edits a row), summary.ts (what the room plays, in a line and as a guest's list), cards.ts (the Multiplayer menu, desync and message cards); roomExit.ts (Leave room labels and the card before leaving) is in the main chunk
 src/audio/    procedural WebAudio sound effects
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)

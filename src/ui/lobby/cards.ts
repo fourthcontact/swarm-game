@@ -1,6 +1,6 @@
 /** Multiplayer cards (#162): messages, the desync card and the Multiplayer entry. */
 
-import { relayField } from '../screens';
+import { relayField } from '../menu';
 
 import { el } from '../common/dom';
 

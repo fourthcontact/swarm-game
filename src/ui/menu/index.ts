@@ -1,22 +1,22 @@
-import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
-import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, validDifficulty, type Personality } from '../sim/ai/bot';
-import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapSize, type TerrainLevel } from '../sim/mapgen';
-import type { MatchSetup } from '../sim/setup';
-import type { World } from '../sim/world';
-import { NEUTRAL, POWER, TICK_HZ } from '../sim/constants';
-import { formatTime } from './common/format';
-import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL, SIZE_LABEL, teamLetter } from './common/labels';
-import type { AudioEngine, VolumeKind } from '../audio/engine';
-import { THEMES } from '../audio/themes';
-import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../game/recordStore';
-import { buildSetup, loadPrefs, MAX_PLAYERS, PLAYER_COLORS, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomMap, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../game/matchSetup';
-import { relayOnly, setRelayOnly, TURN_URL } from '../net/ice';
-import { MISSIONS, missionUnlocked, type Mission, type NextStep, type TutorialProgress } from '../game/tutorial';
-import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from './common/mobile';
-import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../render/resolution';
-import { AUDIO_QUALITIES, type AudioQuality } from '../audio/quality';
-import { el } from './common/dom';
-import { readKey, writeKey } from '../common/storage';
+import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot';
+import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapSize, type TerrainLevel } from '../../sim/mapgen';
+import type { MatchSetup } from '../../sim/setup';
+import type { World } from '../../sim/world';
+import { NEUTRAL, POWER, TICK_HZ } from '../../sim/constants';
+import { formatTime } from '../common/format';
+import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL, SIZE_LABEL, teamLetter } from '../common/labels';
+import type { AudioEngine, VolumeKind } from '../../audio/engine';
+import { THEMES } from '../../audio/themes';
+import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../../game/recordStore';
+import { buildSetup, loadPrefs, MAX_PLAYERS, PLAYER_COLORS, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomMap, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../../game/matchSetup';
+import { relayOnly, setRelayOnly, TURN_URL } from '../../net/ice';
+import { MISSIONS, missionUnlocked, type Mission, type NextStep, type TutorialProgress } from '../../game/tutorial';
+import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';
+import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../render/resolution';
+import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
+import { el } from '../common/dom';
+import { readKey, writeKey } from '../../common/storage';
 
 
 
@@ -102,7 +102,7 @@ export const NEXT_STEP_TEXT: Record<NextStep, string> = {
   rematch: '<b>Next step:</b> take on the Normal bot again, or warm up first against a Beginner or Easy bot.',
 };
 
-export { buildSetup, loadPrefs, quickSetup, randomSeed, type SetupPrefs, type SuggestedMatch } from '../game/matchSetup';
+export { buildSetup, loadPrefs, quickSetup, randomSeed, type SetupPrefs, type SuggestedMatch } from '../../game/matchSetup';
 
 // ---- skirmish sub-menu (#43) --------------------------------------------------
 

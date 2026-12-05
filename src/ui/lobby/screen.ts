@@ -10,7 +10,7 @@ import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, seatCount, seated, sma
 import type { LinkInfo } from '../../net/transport';
 import type { Personality } from '../../sim/ai/bot';
 import { relayOnly } from '../../net/ice';
-import { mapFields, type MapChoice } from '../screens';
+import { mapFields, type MapChoice } from '../menu';
 import { editable, firstOpen, netHtml, paintPortraits, panelHtml, rosterHtml, slotsHtml, type PanelPart, type SeatCtx } from './roster';
 import { settingsHtml, summaryLine } from './summary';
 

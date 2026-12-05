@@ -21,7 +21,7 @@ import { runDebrief } from '../ui/debrief';
 import { defeatScreen } from '../ui/defeat';
 import { recruitPick, rewardPick } from '../ui/rewardpick';
 import { runHowTo } from '../ui/runtour';
-import { loadPrefs, randomSeed } from '../ui/screens';
+import { loadPrefs, randomSeed } from '../ui/menu';
 import type { AppContext } from './context';
 
 /** What the campaign asks of the menu it lives in. */

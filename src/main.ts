@@ -24,7 +24,7 @@ import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, type SuggestedMatch } from './ui/screens';
+import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, type SuggestedMatch } from './ui/menu';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/cover';
 import { Fader } from './ui/common/fade';

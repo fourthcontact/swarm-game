@@ -1,4 +1,4 @@
-import type { Camera } from '../render/camera';
+import type { Camera } from '../../render/camera';
 
 /**
  * Tutorial demos (#17): a ghost cursor (or finger, in mobile mode) that acts

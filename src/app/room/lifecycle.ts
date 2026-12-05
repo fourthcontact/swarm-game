@@ -23,7 +23,7 @@ import { isMobile, onCellData } from '../../ui/common/mobile';
 import { formatTime } from '../../ui/common/format';
 import type { LobbyView } from '../../ui/lobby';
 import { endNetSpec, leaveConfirm } from '../../ui/lobby/roomExit';
-import { endButtons, endScreen, loadPrefs, randomSeed } from '../../ui/screens';
+import { endButtons, endScreen, loadPrefs, randomSeed } from '../../ui/menu';
 import { lagLink } from '../dev/lag';
 import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';

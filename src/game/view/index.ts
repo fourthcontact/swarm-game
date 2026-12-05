@@ -1,15 +1,13 @@
 import type { TraitId } from '../../campaign/warlords';
-import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
-import { FACTION_NAMES, FACTION_RGB, WHITE, mixRgb, type RGB } from '../../content/factions';
+import { FACTION_RGB, WHITE } from '../../content/factions';
 import { Selection } from '../../input/selection';
 import type { Camera } from '../../render/camera';
 import type { Particles, Rings } from '../../render/particles';
 import type { Renderer } from '../../render/renderer';
-import { BOON_RGB, DROP_RGB as DROP_MARK, FERAL, KEY_RGB, drawWorld, type SceneOpts } from '../../render/scene';
-import { BLOOM_GLOW, BLOOM_RGB, bloomNestMask, growthTarget, type BloomView } from '../../render/bloom';
-import { isAlly, possessive, teamName, verb } from '../../ui/hud/teams';
+import { KEY_RGB, drawWorld, type SceneOpts } from '../../render/scene';
+import { isAlly } from '../../ui/hud/teams';
 import type { AudioEngine } from '../../audio/engine';
-import { DAMAGE_VS, dominationStatus, keyScoring, keyTeam, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
+import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
 import { barrageLaunch, feedNeed, hasPower, novaRadius, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { placingOf, type Placing } from '../standing';
@@ -19,7 +17,15 @@ import { LocalSession, type OrderFail, type Session } from '../session';
 import { drawPending, PendingOrders } from '../pending';
 import { Beacon } from '../beacon';
 import type { Command } from '../../sim/commands';
-import type { Hint, Lock, MissionRun, StepCtx } from '../tutorial';
+import type { Hint, Lock, MissionRun } from '../tutorial';
+import { AimMarks } from './aim';
+import { BloomFx } from './bloom';
+import { Coach } from './coach';
+import { Feedback } from './feedback';
+import { EdgeMarkers } from './markers';
+import * as sel from './selection';
+
+export { hex } from './feedback';
 
 export interface Services {
   renderer: Renderer;
@@ -32,10 +38,6 @@ export interface Services {
 
 type MatchResult = 'victory' | 'defeat';
 
-/** Seconds the game holds when a tutorial instruction changes (missions with readPause). */
-const READ_PAUSE = 10;
-/** Barrage aim outside every nest's range */
-const OUT_OF_RANGE: RGB = [150, 155, 175];
 
 /** The local seat (#156): `seat` if it is one of the setup's human seats, else the first human (-1: none). */
 export function localSeat(setup: MatchSetup, seat?: number): number {
@@ -74,8 +76,6 @@ export function rejectText(cmd: Command, why: OrderFail, blood: boolean): string
 /** The opening (#235): seconds on the whole map before the zoom in, and settled on home before GO. */
 const INTRO_HOLD = 0.4;
 const INTRO_SETTLE = 0.5;
-/** Off-screen key nests that get an edge arrow at once (#232): the nearest. */
-const KEY_ARROWS = 2;
 
 export class GameView {
   readonly session: Session;
@@ -89,8 +89,6 @@ export class GameView {
   hoverNest = -1;
   /** a targeted power waiting for a click (touch / HUD buttons) */
   aim: NestPower | null = null;
-  /** a clamped Blink's reach, flashed after the cast so the limit is learned (#97) */
-  private blinkFlash: { x: number; y: number; r: number; tx: number; ty: number; at: number } | null = null;
   /** the last render time (s), for the flash */
   private now = 0;
   /** "you are here" on your home nest at the start (#235) */
@@ -132,25 +130,20 @@ export class GameView {
   briefing: MissionRun | null = null;
   /** the briefing ended, finished or skipped */
   onGuideEnd: (() => void) | null = null;
-  /** the step whose camera focus was last applied */
-  private focusStep = -1;
   /** actions this mission hides */
   locked = new Set<Lock>();
   /** why a locked action is locked, when it isn't the tutorial's "not in this lesson" */
   private lockReason = new Map<Lock, string>();
-  private highlightAt = 0;
-  /** reading pause: the step it is for, and when it ends (seconds); see READ_PAUSE */
-  private readStep = -1;
-  readUntil = 0;
-  readFrom = 0;
-  /** orders issued when the reading pause began: one more ends it (#115) */
-  private readIssued = 0;
-  /** orders you gave while the game was held, still waiting when the pause began */
-  private readHeld = false;
-  /** the coach's waiting line this frame (#115), read by the HUD and the demo */
-  waitHint: Hint | null = null;
-  /** 0..1 of the reading pause left, for the coach's bar */
-  readLeft = 0;
+  /** steps the mission or briefing; its reading pause and hint are read through the getters below */
+  private readonly coach: Coach;
+  /** edge arrows for what's off screen */
+  private readonly markers: EdgeMarkers;
+  /** rings, sparks, sounds and toasts for what happened */
+  private readonly feedback: Feedback;
+  /** the Bloom's nests (#94): their client-side growth and swell */
+  private readonly bloom: BloomFx;
+  /** the armed power's aim, and the Blink flash */
+  private readonly aimMarks: AimMarks;
   private mask = new Uint8Array(MAX_UNITS);
   private spawnSeen: number[] = [];
   private domSecs = -1;
@@ -162,30 +155,15 @@ export class GameView {
   private supplyBlocked = false;
   private supplyNests = 0;
   private supplyToastTick = -1e9;
-  private bloomToasted = false;
-  /** the Bloom's nests (#94): which they are, and their client-side growth and swell */
-  private bloomMask: Uint8Array | null = null;
-  private bloom: BloomView | null = null;
-  private shedAt = 0;
   /** factions on your team, in a team match (#74); null in free-for-all */
   private allies: Uint8Array | null | undefined;
   // Per-frame scratch, reused so a frame allocates nothing for these (#313).
   private readonly scene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
   private readonly pendingOpts: Parameters<typeof drawPending>[3] = { alpha: 0, color: WHITE, time: 0, now: 0, zoom: 1 };
-  private readonly stepBase: StepCtx = { w: null!, human: -1, log: [] };
-  private readonly edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
-  private readonly keyBuf: number[] = [];
   /** Scratch point for per-frame camera transforms (#379); read it before the next call. */
   private readonly pt = new Float64Array(2);
-  private keyCx = 0;
-  private keyCy = 0;
-  /** the tick of the last Bloom surge wave toasted (-1: none yet) */
-  private surgeWave = -1;
   /** a campaign warlord in this battle (#66, #100): its units' look, its citadel's marker */
   warlord: { faction: number; trait: TraitId } | null = null;
-  /** the citadel's walls were breached (sounded once) */
-  private breached = false;
-
   constructor(
     readonly setup: MatchSetup,
     private readonly s: Services,
@@ -196,6 +174,11 @@ export class GameView {
     // a networked match brings its own session (#159); otherwise play locally
     this.session = opts.session ?? new LocalSession(setup, localSeat(setup, opts.seat));
     this.human = this.session.localSeat;
+    this.coach = new Coach(s, this.session);
+    this.markers = new EdgeMarkers(s.camera, s.renderer);
+    this.feedback = new Feedback(s);
+    this.bloom = new BloomFx(s.particles);
+    this.aimMarks = new AimMarks(s.renderer);
     // Networked, orders take a moment to run: show them on their way (#161).
     if (this.session.net) {
       this.session.onEffect = (id) => void this.pending.take(id);
@@ -222,8 +205,8 @@ export class GameView {
   update(dt: number, time: number): void {
     this.session.update(dt);
     this.pending.expire(this.now);
-    this.drainEvents();
-    this.updateBloom(dt, time);
+    this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
+    this.bloom.update(this.world, dt, time);
     this.selection.prune(this.world, this.human);
     const w = this.world;
     this.rec?.frame(w, this.s.camera);
@@ -234,7 +217,15 @@ export class GameView {
       else if (me?.eliminated) this.finish('defeat', time);
     }
     if (!this.result && !this.spectating) this.checkSupply();
-    if (!this.result && this.coached) this.updateMission(time);
+    const m = this.coached;
+    if (!this.result && m && this.coach.update(m, w, this.human, time)) {
+      if (m === this.briefing) this.endGuide();
+      else {
+        this.session.held = false;
+        this.coach.waitHint = null;
+        this.finish('victory', time);
+      }
+    }
     this.updateBeacon(time);
     this.updateIntro();
     this.s.sfx.update(dt, w, this.human, this.result ? 'ended' : this.session.paused ? 'paused' : 'play');
@@ -264,73 +255,6 @@ export class GameView {
     }
   }
 
-  /** Advance the tutorial steps, pulse the nests the current step is about, end on success. */
-  private updateMission(time: number): void {
-    const m = this.coached!;
-    const base = this.stepBase;
-    base.w = this.world;
-    base.human = this.human;
-    base.log = this.session.log;
-    let entered = 0;
-    const enter = () => {
-      for (const c of m.take(m.ctx(base))) {
-        this.session.issue(c);
-        entered++;
-      }
-    };
-    enter();
-    if (m.update(base)) {
-      const c = this.s.camera;
-      this.s.sfx.levelUp(c.cx, c.cy, true);
-      // The new step's own commands (a summoned swarm) go out now, before its reading pause starts.
-      entered = 0;
-      enter();
-    }
-    if (m.complete && m === this.briefing) return this.endGuide();
-    if (m.complete) {
-      this.session.held = false;
-      this.waitHint = null;
-      return this.finish('victory', time);
-    }
-    // Hold the game briefly on each new instruction, so it can be read before things move.
-    if (m.mission.readPause && this.readStep !== m.step) {
-      this.readStep = m.step;
-      this.readFrom = time;
-      this.readUntil = time + READ_PAUSE;
-      // The step's own commands don't count; orders you gave while held already do.
-      this.readIssued = this.session.issued;
-      this.readHeld = this.session.queued > entered;
-    }
-    // Your first order ends the pause and goes through (#115): no hint asks for what you can't do yet.
-    if (this.readUntil > time && this.pendingOrders()) this.skipRead();
-    // A tour step holds the game until Next.
-    this.session.held = time < this.readUntil || !!m.current?.next;
-    this.readLeft = this.session.held ? (this.readUntil - time) / READ_PAUSE : 0;
-    this.waitHint = m.waitText(base);
-    // After waitText: ctx() refills one shared object, so take it last (#313).
-    const ctx = m.ctx(base);
-    if (this.focusStep !== m.step) {
-      this.focusStep = m.step;
-      const f = m.current?.focus?.(ctx);
-      const cam = this.s.camera;
-      if (f === null) cam.fit();
-      else if (f) cam.focus(f.x, f.y, f.zoom ? cam.fitZoom * f.zoom : cam.zoom);
-      // Rings on the step's nests right away, not up to a second later.
-      this.highlightAt = 0;
-    }
-    if (time - this.highlightAt < 1.1) return;
-    this.highlightAt = time;
-    for (const id of m.current?.highlight?.(ctx) ?? []) {
-      const n = this.world.nests[id];
-      if (n) this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 2.6, dur: 0.9, c: WHITE, thick: 3 });
-    }
-  }
-
-  /** Has the player given an order during the reading pause (still queued, or logged)? */
-  private pendingOrders(): boolean {
-    return this.readHeld || this.session.issued > this.readIssued;
-  }
-
   /**
    * End a battle briefing (#218), done or skipped: the battle goes on from
    * where it was held, the camera back on your home.
@@ -338,11 +262,7 @@ export class GameView {
   endGuide(): void {
     if (!this.briefing) return;
     this.briefing = null;
-    this.focusStep = -1;
-    this.readUntil = 0;
-    this.readLeft = 0;
-    this.waitHint = null;
-    this.session.held = false;
+    this.coach.end();
     this.s.camera.open(...this.homePoint(), this.s.renderer.dpr);
     const done = this.onGuideEnd;
     this.onGuideEnd = null;
@@ -402,7 +322,7 @@ export class GameView {
     if (level <= 0 || !n) return null;
     const { camera, renderer } = this.s;
     const d = renderer.dpr;
-    const e = this.edgeOf(n.x, n.y);
+    const e = this.markers.edgeOf(n.x, n.y);
     if (e) {
       // a little in from the arrow, toward the middle
       const len = Math.hypot(e.dx, e.dy) || 1;
@@ -424,7 +344,7 @@ export class GameView {
       // Domination (#232): the key nests on screen ping in gold with it, so the opening shows what to fight for.
       for (const k of this.world.keys) {
         const kn = this.world.nests[k];
-        if (this.edgeOf(kn.x, kn.y)) continue;
+        if (this.markers.edgeOf(kn.x, kn.y)) continue;
         this.s.rings.add({ x: kn.x, y: kn.y, r0: kn.r * 1.8, r1: kn.r * 3.4, dur: 0.9, c: KEY_RGB, thick: 3 });
       }
     }
@@ -442,9 +362,23 @@ export class GameView {
 
   /** End the reading pause now (the coach's Go button). */
   skipRead(): void {
-    this.readUntil = 0;
-    this.readLeft = 0;
-    this.session.held = false;
+    this.coach.skipRead();
+  }
+
+  /** The reading pause (see READ_PAUSE): when it ends and when it began (seconds). */
+  get readUntil(): number {
+    return this.coach.readUntil;
+  }
+  get readFrom(): number {
+    return this.coach.readFrom;
+  }
+  /** the coach's waiting line this frame (#115), read by the HUD and the demo */
+  get waitHint(): Hint | null {
+    return this.coach.waitHint;
+  }
+  /** 0..1 of the reading pause left, for the coach's bar */
+  get readLeft(): number {
+    return this.coach.readLeft;
   }
 
   /** A mission hides this action: say so instead of doing it. */
@@ -484,7 +418,7 @@ export class GameView {
   render(time: number): void {
     this.frame++;
     this.now = time;
-    this.hitSparks();
+    this.feedback.sparks(this.world, this.session.paused);
     const o = this.scene;
     o.alpha = this.session.alpha;
     o.time = time;
@@ -494,7 +428,7 @@ export class GameView {
     o.hoverNest = this.hoverNest;
     o.human = this.human;
     o.warlord = this.warlord;
-    o.bloom = this.bloom;
+    o.bloom = this.bloom.view;
     o.allies = this.allyMask();
     drawWorld(this.s.renderer, this.world, o);
     if (this.pending.size) {
@@ -507,33 +441,12 @@ export class GameView {
       po.zoom = camera.zoom / renderer.dpr;
       drawPending(renderer, this.world, this.pending.values(), po);
     }
-    this.drawAim(time);
-    this.drawBlinkFlash(time);
-    this.drawEdgeMarkers(time);
+    this.aimMarks.draw(this, time);
+    this.aimMarks.drawBlinkFlash(time);
+    this.markers.draw(this.world, this.human, this.warlord?.faction, this.youAt, time);
     if (this.brush) {
       const b = this.brush;
       this.s.renderer.shape(true, b.x, b.y, b.r, 0, 1, 0, 1.5 / b.r, WHITE, 120);
-    }
-  }
-
-  /** Sparks where counters land, glints where shots bounce off. Sampled, client-only. */
-  private hitSparks(): void {
-    const w = this.world;
-    if (w.beamCount === 0 || this.session.paused) return;
-    const { particles, camera } = this.s;
-    for (let n = 0; n < 8; n++) {
-      const k = Math.floor(Math.random() * w.beamCount);
-      const a = w.beams[k * 2], t = w.beams[k * 2 + 1];
-      if (a < 0) continue;
-      const p = camera.toScreenInto(w.x[t], w.y[t], this.pt);
-      const sx = p[0], sy = p[1];
-      if (sx < 0 || sy < 0 || sx > camera.viewW || sy > camera.viewH) continue;
-      const eff = DAMAGE_VS[w.kind[a]][w.kind[t]];
-      if (eff >= 1.3 && Math.random() < 0.5) {
-        particles.burst(w.x[t], w.y[t], mixRgb(FACTION_RGB[w.owner[a]], WHITE, 0.5), 2, 70, 1.6, 0.22);
-      } else if (eff <= 0.75 && Math.random() < 0.2) {
-        particles.burst(w.x[t], w.y[t], [170, 176, 196], 1, 50, 1.2, 0.15);
-      }
     }
   }
 
@@ -552,209 +465,9 @@ export class GameView {
     return (this.allies = any ? m : null);
   }
 
-  /** The Bloom's nests (#94): growth eases toward who holds them; the heart sheds spores in its last phase. */
-  private updateBloom(dt: number, time: number): void {
-    const w = this.world;
-    if (!this.bloomMask) {
-      const m = (this.bloomMask = bloomNestMask(w));
-      if (m.some((v) => v)) {
-        this.bloom = { growth: new Float32Array(m.length), swell: new Float32Array(m.length).fill(-1) };
-        for (let id = 0; id < m.length; id++) this.bloom.growth[id] = growthTarget(w, id, m);
-      }
-    }
-    const v = this.bloom;
-    if (v) {
-      for (let id = 0; id < v.growth.length; id++) {
-        const t = growthTarget(w, id, this.bloomMask);
-        const g = v.growth[id];
-        // It withers fast when taken, and creeps back slowly.
-        v.growth[id] = g + (t - g) * Math.min(1, dt * (t > g ? 0.5 : 1.6));
-      }
-    }
-    const h = w.heart;
-    if (h && !h.slain && h.phase >= 2 && time - this.shedAt > 0.12) {
-      this.shedAt = time;
-      const a = Math.random() * Math.PI * 2;
-      this.s.particles.burst(h.x + Math.cos(a) * 30, h.y + Math.sin(a) * 30, BLOOM_GLOW, 1, 30, 2.6, 2.4, 0.5);
-    }
-  }
-
-  /** A wave born at a Bloom nest: it swells and puffs spores. */
-  private bloomSwell(x: number, y: number): void {
-    const v = this.bloom;
-    if (!v) return;
-    const w = this.world;
-    for (let id = 0; id < v.growth.length; id++) {
-      const n = w.nests[id];
-      if (!this.bloomMask![id] || (n.x - x) ** 2 + (n.y - y) ** 2 > (n.r * 3) ** 2) continue;
-      v.swell[id] = this.now;
-      this.s.particles.burst(n.x, n.y, BLOOM_GLOW, 14, 70, 2.6, 1.4, 1.2);
-    }
-  }
-
-  /** Arrows at the screen edge pointing to off-screen drops, Colossi and swarms. */
-  private drawEdgeMarkers(time: number): void {
-    const ev = this.world.events;
-    const w = this.world;
-    const pulse = 0.6 + 0.4 * Math.sin(time * 5);
-    // A stronghold's citadel (#100), while it's still the goal.
-    if (w.citadel >= 0 && w.nests[w.citadel].owner !== this.human) {
-      const c = w.nests[w.citadel];
-      this.edgeMark(c.x, c.y, FACTION_RGB[this.warlord?.faction ?? c.owner] ?? WHITE, 3, pulse);
-    }
-    // A key nest a rival scores on points in its color (#254): an off-screen hold is never invisible.
-    // Its diamond (4), not a triangle, so it can't pass for a drop.
-    for (const k of this.keyArrows()) this.edgeMark(w.nests[k].x, w.nests[k].y, keyScoring(w, k) ? (FACTION_RGB[w.nests[k].owner] ?? KEY_RGB) : KEY_RGB, 4, pulse);
-    // Your home, at the start (#235).
-    const you = this.youAt;
-    if (you) this.edgeMark(you.x, you.y, FACTION_RGB[this.human] ?? WHITE, 3, pulse);
-    if (!ev) return;
-    for (const d of ev.drops) this.edgeMark(d.x, d.y, DROP_MARK, 3, pulse);
-    for (const c of ev.colossi) {
-      const s = w.uidToSlot.get(c.uid);
-      if (s !== undefined) this.edgeMark(w.x[s], w.y[s], FERAL, 3, pulse);
-    }
-    for (const sw of ev.swarms) {
-      let x = 0, y = 0, n = 0;
-      for (const u of sw.uids) {
-        const s = w.uidToSlot.get(u);
-        if (s === undefined) continue;
-        x += w.x[s];
-        y += w.y[s];
-        n++;
-      }
-      if (n >= 6) this.edgeMark(x / n, y / n, FERAL, 3, pulse);
-    }
-  }
-
-  /** One edge arrow, drawn straight away rather than collected (#313): a triangle (3) or a diamond (4). */
-  private edgeMark(x: number, y: number, c: readonly number[], shape: number, pulse: number): void {
-    const e = this.edgeOf(x, y);
-    if (!e) return;
-    const { camera, renderer } = this.s;
-    const p = camera.toWorldInto(e.x, e.y, this.pt);
-    const wx = p[0], wy = p[1];
-    // Both shapes point "up" at rotation 0; turn them toward the target.
-    renderer.shape(true, wx, wy, ((shape === 4 ? 14 : 11) * renderer.dpr) / camera.zoom, shape, 0, -e.rot, 0.6, c, Math.round(230 * pulse));
-  }
-
-  /**
-   * Key nests to point at off screen (#232): once the seal opens, the
-   * KEY_ARROWS off-screen ones your side doesn't hold: those a rival scores on
-   * first (#254), then the nearest the view's center. A reused buffer (#313).
-   */
-  private keyArrows(): readonly number[] {
-    const w = this.world;
-    const out = this.keyBuf;
-    out.length = 0;
-    if (!w.keys.length || w.keySealUntil > w.tick) return out;
-    const myTeam = this.human >= 0 ? w.teamOf[this.human] : -1;
-    const { camera } = this.s;
-    const c = camera.toWorldInto(camera.viewW / 2, camera.viewH / 2, this.pt);
-    this.keyCx = c[0];
-    this.keyCy = c[1];
-    for (const k of w.keys) {
-      const t = keyTeam(w, k);
-      if ((t < 0 || t !== myTeam) && this.edgeOf(w.nests[k].x, w.nests[k].y)) out.push(k);
-    }
-    out.sort(this.keyOrder);
-    if (out.length > KEY_ARROWS) out.length = KEY_ARROWS;
-    return out;
-  }
-
-  private readonly keyOrder = (a: number, b: number): number => {
-    const w = this.world, na = w.nests[a], nb = w.nests[b], cx = this.keyCx, cy = this.keyCy;
-    const d2 = (na.x - cx) ** 2 + (na.y - cy) ** 2 - ((nb.x - cx) ** 2 + (nb.y - cy) ** 2);
-    return Number(keyScoring(w, b)) - Number(keyScoring(w, a)) || d2 || a - b;
-  };
-
-  /**
-   * Where an edge arrow for a world point sits (device px), and the direction
-   * it points from the view's center; null while the point is on screen.
-   * The result is one shared object, overwritten by the next call (#313).
-   */
-  private edgeOf(x: number, y: number): { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; readonly rot: number } | null {
-    const camera = this.s.camera;
-    const pad = 28;
-    const p = camera.toScreenInto(x, y, this.pt);
-    const sx = p[0], sy = p[1];
-    if (sx >= 0 && sy >= 0 && sx <= camera.viewW && sy <= camera.viewH) return null;
-    const cx = camera.viewW / 2, cy = camera.viewH / 2;
-    const dx = sx - cx, dy = sy - cy;
-    const k = Math.min((cx - pad) / Math.abs(dx || 1e-6), (cy - pad) / Math.abs(dy || 1e-6));
-    const e = this.edge;
-    e.x = cx + dx * k;
-    e.y = cy + dy * k;
-    e.dx = dx;
-    e.dy = dy;
-    e.rot = Math.atan2(dx, -dy);
-    return e;
-  }
-
   /** How far Blink carries your dots: the same reach the sim clamps to (commands.ts). */
   blinkRange(): number {
     return POWER.blinkRange * powerBoost(this.world, this.human, 'blink') * this.world.factions[this.human].mods.blinkRange;
-  }
-
-  /** A ring of short dashes, turning slowly: the edge of a power's reach. */
-  private dashedRing(x: number, y: number, R: number, c: readonly number[], a: number, time: number): void {
-    const r = this.s.renderer;
-    const n = 40, spin = time * 0.25;
-    for (let k = 0; k < n; k++) {
-      const a0 = spin + (k / n) * Math.PI * 2, a1 = a0 + (Math.PI * 2) / n / 2;
-      r.beam(x + Math.cos(a0) * R, y + Math.sin(a0) * R, x + Math.cos(a1) * R, y + Math.sin(a1) * R, c[0], c[1], c[2], a, 1.6);
-    }
-  }
-
-  private drawAim(time: number): void {
-    const power = this.aim;
-    const cur = this.cursor;
-    const r = this.s.renderer;
-    const c = FACTION_RGB[this.human];
-    if (power === 'blink') {
-      // Blink's reach shows as soon as it's armed, cursor or not (#97): touch has no hover.
-      const from = this.selectionCenter();
-      if (!from) return;
-      const range = this.blinkRange();
-      r.shape(true, from[0], from[1], range, 7, 1, 0, 0, c, 28);
-      r.shape(true, from[0], from[1], range, 0, 1, 0, 0.012, c, 170);
-      this.dashedRing(from[0], from[1], range * 1.03, c, 120, time);
-      if (!cur) return;
-      let dx = cur[0] - from[0], dy = cur[1] - from[1];
-      const d = Math.hypot(dx, dy);
-      if (d > range) {
-        dx *= range / d;
-        dy *= range / d;
-        // The part you won't reach, dimmed.
-        r.beam(from[0] + dx, from[1] + dy, cur[0], cur[1], c[0], c[1], c[2], 45, 1.2);
-        r.shape(true, cur[0], cur[1], 10, 0, 1, 0, 0.12, OUT_OF_RANGE, 120);
-      }
-      r.beam(from[0], from[1], from[0] + dx, from[1] + dy, c[0], c[1], c[2], 200, 1.8);
-      r.shape(true, from[0] + dx, from[1] + dy, 16, 0, 1, 0, 0.14, WHITE, 240);
-      return;
-    }
-    if (!power || !cur) return;
-    const boost = powerBoost(this.world, this.human, power);
-    if (power === 'barrage') {
-      const R = POWER.barrageRadius * boost;
-      // Where it can reach: a ring around every nest we own.
-      for (const n of this.world.nests) {
-        if (n.owner === this.human) r.shape(true, n.x, n.y, POWER.barrageRange, 0, 1, 0, 0.006, c, 55);
-      }
-      const from = barrageLaunch(this.world, this.human, cur[0], cur[1]);
-      if (!from) {
-        r.shape(true, cur[0], cur[1], R, 0, 1, 0, 0.03, OUT_OF_RANGE, 160);
-        return;
-      }
-      r.beam(from.x, from.y, cur[0], cur[1], c[0], c[1], c[2], 60, 1.2);
-      r.shape(true, cur[0], cur[1], R, 0, 1, 0, 0.03, c, 200);
-      r.shape(true, cur[0], cur[1], R, 7, 1, 0, 0, c, 40);
-    } else if (power === 'lockdown') {
-      const n = this.nestAt(cur[0], cur[1], 1.6);
-      const ok = n && n.owner >= 0 && n.owner !== NEUTRAL && this.world.hostile(n.owner, this.human);
-      if (n) r.shape(true, n.x, n.y, n.r * 1.6, 0, 1, 0, 0.06, ok ? WHITE : [255, 93, 115], 220);
-      else r.shape(true, cur[0], cur[1], 14, 0, 1, 0, 0.1, [255, 93, 115], 160);
-    }
   }
 
   /** Your army vs your supply cap. */
@@ -785,295 +498,10 @@ export class GameView {
     this.supplyNests = nests;
   }
 
-  private drainEvents(): void {
-    const w = this.world;
-    const { particles, rings, sfx, camera, toast } = this.s;
-    const d = w.deaths;
-    for (let k = 0; k < d.length; k += 4) {
-      // The Bloom's units burst into slow, drifting spores (#94).
-      if (d[k + 3]) particles.burst(d[k], d[k + 1], BLOOM_GLOW, 4, 35, 2.2, 1.4, 1.2);
-      else particles.burst(d[k], d[k + 1], FACTION_RGB[d[k + 2]], 4, 55, 2, 0.5);
-      sfx.death(d[k], d[k + 1], d[k + 2]);
-    }
-    w.deaths.length = 0;
-    // A stronghold's walls breached: the first time you contest the citadel.
-    if (!this.breached && w.citadel >= 0 && w.nests[w.citadel].contested && w.nests[w.citadel].owner !== this.human) {
-      this.breached = true;
-      sfx.citadelBreach();
-      toast('At the citadel: take it to win', hex(this.warlord?.faction ?? w.nests[w.citadel].owner));
-    }
-
-    for (const e of w.fx) {
-      const c = FACTION_RGB[e.f] ?? WHITE;
-      const nest = w.nests[e.nest];
-      switch (e.type) {
-        case 'capture':
-          if (e.nest === w.citadel && e.f === this.human) sfx.citadelFall();
-          rings.add({ x: e.x, y: e.y, r0: e.r, r1: e.r * 3.2, dur: 0.7, c, thick: 2.5 });
-          particles.burst(e.x, e.y, c, 26, 120, 2.6, 0.8);
-          sfx.capture(e.x, e.y, e.f === this.human);
-          if (e.f === this.human) toast(`Captured ${NEST_NAMES[nest.type]}`, hex(e.f));
-          break;
-        case 'neutralize':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 1.4, r1: e.r * 0.6, dur: 0.5, c: FACTION_RGB[e.prev] ?? WHITE, thick: 2 });
-          // a resigner's nests all go at once (#291): no toast for each
-          if (this.human >= 0 && e.prev === this.human && !w.factions[this.human].resigned) {
-            sfx.lost(e.x, e.y);
-            toast(`Lost ${NEST_NAMES[nest.type]}`, '#ff5d73');
-          }
-          break;
-        case 'levelup':
-          rings.add({ x: e.x, y: e.y, r0: e.r, r1: e.r * 2.2, dur: 0.6, c: WHITE, thick: 2 });
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.5, r1: e.r * 1.6, dur: 0.5, c, thick: 4 });
-          sfx.levelUp(e.x, e.y, e.f === this.human);
-          if (e.f === this.human) {
-            toast(`${NEST_NAMES[nest.type]} upgraded to level ${nest.level}`, hex(e.f));
-          }
-          break;
-        case 'nova': {
-          rings.add({ x: e.x, y: e.y, r0: 6, r1: e.r, dur: 0.55, c: WHITE, thick: 5 });
-          rings.add({ x: e.x, y: e.y, r0: 4, r1: e.r * 1.15, dur: 0.8, c, thick: 3 });
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.2, r1: e.r, dur: 0.35, c, thick: 0, disc: true });
-          particles.burst(e.x, e.y, c, 60, e.r * 2.2, 2.8, 1.2);
-          const [sx, sy] = camera.toScreen(e.x, e.y);
-          if (sx > -200 && sy > -200 && sx < camera.viewW + 200 && sy < camera.viewH + 200) {
-            camera.shake = Math.min(1, camera.shake + (e.f === this.human ? 0.9 : 0.5));
-          }
-          sfx.nova(e.x, e.y, e.f === this.human);
-          break;
-        }
-        case 'swarmCall':
-          rings.add({ x: e.x, y: e.y, r0: 4, r1: e.r, dur: 0.35, c, thick: 1.5 });
-          break;
-        case 'surge':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.3, r1: e.r * 1.4, dur: 0.5, c, thick: 2 });
-          sfx.surge(e.x, e.y, e.f === this.human);
-          break;
-        case 'fortify':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 1.3, r1: e.r * 0.8, dur: 0.45, c: WHITE, thick: 3 });
-          sfx.fortify(e.x, e.y, e.f === this.human);
-          break;
-        case 'barrage':
-          sfx.barrageCast(e.x, e.y);
-          if (e.f !== this.human && this.isNearMine(e.x, e.y, e.r * 1.5)) toast('Incoming Barrage! Move out', '#ff5d73');
-          break;
-        case 'barrageHit': {
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.2, r1: e.r * 1.1, dur: 0.5, c: WHITE, thick: 4 });
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.5, r1: e.r, dur: 0.3, c, thick: 0, disc: true });
-          particles.burst(e.x, e.y, c, 40, e.r * 2, 2.6, 1.5);
-          const [sx, sy] = camera.toScreen(e.x, e.y);
-          if (sx > -200 && sy > -200 && sx < camera.viewW + 200 && sy < camera.viewH + 200) {
-            camera.shake = Math.min(1, camera.shake + (e.f === this.human ? 0.9 : 0.5));
-          }
-          sfx.barrageHit(e.x, e.y, e.f === this.human);
-          break;
-        }
-        case 'blink':
-          particles.burst(e.x0, e.y0, c, 30, 90, 2.2, 0.5);
-          particles.burst(e.x, e.y, c, 30, 90, 2.2, 0.5);
-          rings.add({ x: e.x0, y: e.y0, r0: e.r, r1: 4, dur: 0.3, c, thick: 2 });
-          rings.add({ x: e.x, y: e.y, r0: 4, r1: e.r * 1.3, dur: 0.4, c, thick: 2 });
-          sfx.blink(e.x0, e.y0, e.x, e.y, e.f === this.human);
-          break;
-        case 'lockdown':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r * 1.2, dur: 0.5, c: WHITE, thick: 3 });
-          sfx.lockdown(e.x, e.y, e.f === this.human || e.prev === this.human);
-          if (e.prev === this.human) toast(`Your ${NEST_NAMES[nest.type]} is locked down`, '#ff5d73');
-          break;
-        case 'upgradeFail':
-          if (e.f === this.human) {
-            sfx.fail();
-            toast(`Need ${e.r} more dots near the nest to upgrade`, '#ffb627');
-          }
-          break;
-        case 'eliminated':
-          if (e.f === this.human) toast(w.factions[e.f].resigned ? 'You resigned' : 'You have been eliminated', '#ff5d73');
-          else {
-            toast(`${FACTION_NAMES[e.f]} ${w.factions[e.f].resigned ? 'resigned' : 'eliminated'}`, hex(e.f));
-            sfx.eliminated();
-          }
-          break;
-        case 'absorb':
-          break;
-        case 'swarmSpawn':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 2.5, r1: e.r * 0.5, dur: 0.8, c: FERAL, thick: 3 });
-          sfx.swarmHorn();
-          toast('A wild swarm is coming! It hunts the biggest army', '#d65c4e');
-          break;
-        case 'bloomSwarm':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 2.5, r1: e.r * 0.5, dur: 0.9, c: FERAL, thick: 3 });
-          this.bloomSwell(e.x, e.y);
-          sfx.bloomSwarm();
-          if (!this.bloomToasted) toast('The Bloom sends its swarms. They hunt every army alike', '#d65c4e');
-          this.bloomToasted = true;
-          break;
-        case 'surgeWarn':
-          sfx.escalation();
-          camera.shake = Math.min(1, camera.shake + 0.4);
-          toast(`The Bloom is coming for this field: it surges in ${e.r}s, and every wave grows`, '#d65c4e');
-          break;
-        case 'bloomSurge':
-          rings.add({ x: e.x, y: e.y, r0: 40 + e.r * 3, r1: 20, dur: 1.1, c: FERAL, thick: 4 });
-          sfx.swarmHorn();
-          if (this.surgeWave !== w.tick) toast(this.surgeWave < 0 ? 'The Bloom surges! End this battle before it ends you' : `The Bloom surges again, ${e.r} strong`, '#d65c4e');
-          this.surgeWave = w.tick;
-          break;
-        case 'heartWindup':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 1.6, r1: e.r, dur: 0.9, c: FERAL, thick: 2 });
-          sfx.heartWindup(e.x, e.y);
-          break;
-        case 'siegeWave': {
-          // e.prev: the wave's index in the schedule; e.x0: which side (a pincer fires one per side).
-          const wave = w.siege?.waves[e.prev];
-          rings.add({ x: e.x, y: e.y, r0: 20, r1: 140, dur: 0.9, c: FERAL, thick: 3 });
-          if (wave && e.x0 === 0) {
-            sfx.siegeWave();
-            toast(`Wave ${e.prev + 1}: ${WAVE_KINDS[wave.kind].name}, ${waveSize(w, wave)} strong`, '#e3707a');
-          }
-          break;
-        }
-        case 'capitalLost':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r, dur: 0.6, c: [255, 93, 115], thick: 3 });
-          // Co-op (#228): your own capital sounds the alarm; an ally's is a call for help.
-          if (e.f === this.human || (w.siege?.defenders.length ?? 1) === 1) {
-            sfx.capitalAlarm();
-            toast(`Your capital has fallen: retake it within ${SIEGE.retake / TICK_HZ} seconds!`, '#ff5d73');
-          } else toast(`${FACTION_NAMES[e.f]}'s capital has fallen: help retake it!`, hex(e.f));
-          break;
-        case 'boonOffer':
-          sfx.boonOffer();
-          break;
-        case 'boonTaken': {
-          const id = (Object.keys(BOONS) as (keyof typeof BOONS)[])[e.prev];
-          const own = e.f === this.human;
-          if (id) toast(`${own ? '' : `${FACTION_NAMES[e.f]}: `}${BOONS[id].name}: ${BOONS[id].text.toLowerCase()}`, hex(e.f));
-          rings.add({ x: e.x, y: e.y, r0: e.r, r1: e.r * 3, dur: 0.6, c: FACTION_RGB[e.f], thick: 3 });
-          sfx.levelUp(e.x, e.y, true);
-          break;
-        }
-        case 'capitalRetaken':
-          toast('Capital retaken', hex(e.f));
-          break;
-        case 'boonDrop': {
-          // Co-op (#228): a boon drops outside a defender's walls; capture it to take it.
-          const id = (Object.keys(BOONS) as (keyof typeof BOONS)[])[e.prev];
-          rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r, dur: 0.8, c: BOON_RGB, thick: 3 });
-          if (id) toast(`A boon drops${e.f === this.human ? ' outside your walls' : ` near ${FACTION_NAMES[e.f]}`}: ${BOONS[id].name}. Capture it!`, `rgb(${BOON_RGB.join(',')})`);
-          sfx.boonOffer();
-          break;
-        }
-        case 'heartPulse': {
-          rings.add({ x: e.x, y: e.y, r0: 20, r1: e.r, dur: 0.4, c: FERAL, thick: 5 });
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.4, r1: e.r, dur: 0.35, c: FERAL, thick: 0, disc: true });
-          const [sx, sy] = camera.toScreen(e.x, e.y);
-          if (sx > -100 && sy > -100 && sx < camera.viewW + 100 && sy < camera.viewH + 100) camera.shake = Math.min(1, camera.shake + 0.3);
-          sfx.heartPulse(e.x, e.y);
-          break;
-        }
-        case 'heartPhase':
-          rings.add({ x: e.x, y: e.y, r0: 20, r1: e.r * 2.2, dur: 1, c: WHITE, thick: 4 });
-          particles.burst(e.x, e.y, FERAL, 60, 160, 3, 1);
-          particles.burst(e.x, e.y, BLOOM_GLOW, 50, 90, 3, 2.4, 0.8);
-          camera.shake = Math.min(1, camera.shake + 0.5);
-          sfx.heartPhase();
-          toast('The heart rages! Its swarms rally to defend it', '#d65c4e');
-          break;
-        case 'heartDown': {
-          const kc = e.f >= 0 && e.f < NEUTRAL ? c : FERAL;
-          rings.add({ x: e.x, y: e.y, r0: 10, r1: e.r * 3, dur: 1.4, c: WHITE, thick: 6 });
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.3, r1: e.r * 2, dur: 0.8, c: kc, thick: 0, disc: true });
-          // It collapses into a cloud of spores that drifts and fades (#94).
-          particles.burst(e.x, e.y, BLOOM_RGB, 70, 240, 3.4, 1.6);
-          particles.burst(e.x, e.y, BLOOM_GLOW, 140, 130, 3.4, 3.4, 0.6);
-          camera.shake = 1;
-          sfx.heartDown(e.x, e.y, e.f === this.human);
-          if (e.f === this.human) toast('You destroyed the heart of the Bloom!', hex(e.f));
-          else if (e.f >= 0 && e.f < NEUTRAL) toast(`${FACTION_NAMES[e.f]} destroyed the heart. Now beat them`, hex(e.f));
-          break;
-        }
-        case 'dropIncoming':
-          sfx.dropIncoming();
-          toast('Supply drop incoming: hold it alone for energy and a free upgrade', '#ffe28c');
-          break;
-        case 'dropTaken':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.4, r1: e.r * 2.4, dur: 0.7, c, thick: 3 });
-          particles.burst(e.x, e.y, c, 30, 110, 2.4, 0.8);
-          sfx.dropTaken(e.x, e.y, e.f === this.human);
-          if (e.f === this.human) toast(e.nest >= 0 ? 'Supply drop: +energy and a free upgrade' : 'Supply drop: +energy', hex(e.f));
-          else toast(`${FACTION_NAMES[e.f]} took the supply drop`, hex(e.f));
-          break;
-        case 'colossusSpawn':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r * 0.5, dur: 1.2, c: FERAL, thick: 4 });
-          sfx.colossus();
-          toast('The Colossus wakes. Land the killing blow for full energy and a free upgrade', '#d65c4e');
-          break;
-        case 'stomp': {
-          rings.add({ x: e.x, y: e.y, r0: 8, r1: e.r, dur: 0.35, c: FERAL, thick: 3 });
-          const [sx, sy] = camera.toScreen(e.x, e.y);
-          if (sx > -50 && sy > -50 && sx < camera.viewW + 50 && sy < camera.viewH + 50) camera.shake = Math.min(1, camera.shake + 0.15);
-          sfx.stomp(e.x, e.y);
-          break;
-        }
-        case 'colossusDown': {
-          const kc = e.f >= 0 && e.f < NEUTRAL ? c : FERAL;
-          rings.add({ x: e.x, y: e.y, r0: 10, r1: e.r * 2, dur: 0.9, c: WHITE, thick: 5 });
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.3, r1: e.r * 1.5, dur: 0.5, c: kc, thick: 0, disc: true });
-          particles.burst(e.x, e.y, FERAL, 70, 180, 3, 1.1);
-          camera.shake = Math.min(1, camera.shake + 0.6);
-          sfx.colossusDown(e.x, e.y, e.f === this.human);
-          if (e.f === this.human) toast('You felled the Colossus! Full energy and a free upgrade', hex(e.f));
-          else if (e.f >= 0 && e.f < NEUTRAL) toast(`${FACTION_NAMES[e.f]} felled the Colossus`, hex(e.f));
-          break;
-        }
-        case 'domStart': {
-          const mine = w.teamOf[e.f] === w.teamOf[this.human];
-          sfx.domStart(mine);
-          const keys = w.keys.length;
-          // In a team match, name the team (#74).
-          const who = teamName(w, this.human, e.f);
-          const are = verb(who, 'is', 'are');
-          if (mine) toast(keys ? `Halfway to a key-nest win! Keep scoring on the ${keys} key nests` : `${who.name} ${are} dominating! Hold ${w.domNeed(w.teamOf[e.f])} nests for 30s to win`, hex(e.f));
-          else toast(keys ? `${who.name} ${are} halfway to a key-nest win! Take or contest their key nests` : `${who.name} ${are} dominating! Take back a nest to stop them`, '#ff5d73');
-          for (const n of w.nests) {
-            if (n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] === w.teamOf[e.f]) {
-              rings.add({ x: n.x, y: n.y, r0: n.r, r1: n.r * 3, dur: 0.8, c: FACTION_RGB[n.owner], thick: 3 });
-            }
-          }
-          break;
-        }
-        case 'domBreak': {
-          const mine = w.teamOf[e.f] === w.teamOf[this.human];
-          sfx.domBreak(mine);
-          toast(`${possessive(teamName(w, this.human, e.f))} domination ${mine ? 'was' : 'is'} broken`, mine ? '#ff5d73' : '#9aa4c7');
-          break;
-        }
-        case 'crystal':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 0.4, r1: e.r * 1.5, dur: 0.6, c, thick: 2 });
-          particles.burst(e.x, e.y, c, 14, 70, 2, 0.6);
-          sfx.crystal(e.x, e.y, e.f === this.human);
-          break;
-        case 'escalation':
-          toast('Escalation: comeback bonuses are fading. Time to close it out!', '#ffb627');
-          sfx.escalation();
-          break;
-      }
-    }
-    w.fx.length = 0;
-  }
-
   // ---- player actions (from input and HUD) -------------------------------
 
   nestAt(wx: number, wy: number, slack = 1.25): Nest | null {
-    let best: Nest | null = null;
-    let bd = Infinity;
-    for (const n of this.world.nests) {
-      const d = (n.x - wx) ** 2 + (n.y - wy) ** 2;
-      if (d <= (n.r * slack) ** 2 && d < bd) {
-        bd = d;
-        best = n;
-      }
-    }
-    return best;
+    return sel.nestAt(this.world, wx, wy, slack);
   }
 
   /** Any of your dots within `r` of a point (#115: a tap on them isn't snapped to a nest). */
@@ -1082,13 +510,7 @@ export class GameView {
   }
 
   private ownUnitsIn(test: (x: number, y: number) => boolean): number[] {
-    const w = this.world;
-    const out: number[] = [];
-    for (let i = 0; i < w.n; i++) {
-      if (w.owner[i] !== this.human || !inArmy(w, i)) continue;
-      if (test(w.x[i], w.y[i])) out.push(w.uid[i]);
-    }
-    return out;
+    return sel.ownUnitsIn(this.world, this.human, test);
   }
 
   selectBox(x0: number, y0: number, x1: number, y1: number, additive: boolean): void {
@@ -1155,27 +577,8 @@ export class GameView {
 
   /** A spectator's click (#183): whose nest, or whose dots, is this? */
   private inspectAt(wx: number, wy: number, radius: number): boolean {
-    const n = this.nestAt(wx, wy);
-    if (n) {
-      this.inspect = { nest: n.id };
-      return true;
-    }
-    const w = this.world;
-    let best = -1, bd = radius * radius;
-    for (let i = 0; i < w.n; i++) {
-      if (!w.alive[i] || w.owner[i] < 0 || w.owner[i] === NEUTRAL) continue;
-      const d = (w.x[i] - wx) ** 2 + (w.y[i] - wy) ** 2;
-      if (d <= bd) (best = i), (bd = d);
-    }
-    if (best < 0) {
-      this.inspect = null;
-      return false;
-    }
-    const owner = w.owner[best], R = radius * 2.2;
-    let count = 0;
-    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === owner && (w.x[i] - wx) ** 2 + (w.y[i] - wy) ** 2 <= R * R) count++;
-    this.inspect = { owner, count };
-    return true;
+    this.inspect = sel.inspectAt(this.world, wx, wy, radius);
+    return this.inspect !== null;
   }
 
   /** Brush selection (hold Space and move): adds own dots under the brush. */
@@ -1204,18 +607,11 @@ export class GameView {
 
   /** Selected unit counts by kind. */
   selectionMix(): number[] {
-    const w = this.world;
-    const counts = [0, 0, 0, 0];
-    for (const u of this.selection.units) {
-      const s = w.uidToSlot.get(u);
-      if (s !== undefined) counts[w.kind[s]]++;
-    }
-    return counts;
+    return sel.selectionMix(this.world, this.selection.units);
   }
 
   private kindOf(uid: number): number {
-    const s = this.world.uidToSlot.get(uid);
-    return s === undefined ? -1 : this.world.kind[s];
+    return sel.kindOf(this.world, uid);
   }
 
   /** Keep only `kind` in the selection (or drop it, when `remove`). */
@@ -1269,17 +665,7 @@ export class GameView {
 
   /** Own unit kind under a world point, or -1. */
   kindAt(wx: number, wy: number, radius: number): number {
-    const w = this.world;
-    let best = -1, bd = radius * radius;
-    for (let i = 0; i < w.n; i++) {
-      if (!w.alive[i] || w.owner[i] !== this.human) continue;
-      const d = (w.x[i] - wx) ** 2 + (w.y[i] - wy) ** 2;
-      if (d < bd) {
-        bd = d;
-        best = w.kind[i];
-      }
-    }
-    return best;
+    return sel.kindAt(this.world, this.human, wx, wy, radius);
   }
 
   /**
@@ -1463,7 +849,7 @@ export class GameView {
       const range = this.blinkRange();
       if (from && Math.hypot(wx - from[0], wy - from[1]) > range) {
         const k = range / Math.hypot(wx - from[0], wy - from[1]);
-        this.blinkFlash = { x: from[0], y: from[1], r: range, tx: from[0] + (wx - from[0]) * k, ty: from[1] + (wy - from[1]) * k, at: this.now };
+        this.aimMarks.flashBlink(from[0], from[1], range, from[0] + (wx - from[0]) * k, from[1] + (wy - from[1]) * k, this.now);
       }
       this.order({ t: 'blink', p: this.human, units: [...this.selection.units], x: wx, y: wy }, POWER.blinkCost);
     } else {
@@ -1478,35 +864,12 @@ export class GameView {
     }
   }
 
-  /** After a clamped Blink: its reach and where the dots landed, fading over 0.7 s. */
-  private drawBlinkFlash(time: number): void {
-    const f = this.blinkFlash;
-    if (!f) return;
-    const t = (time - f.at) / 0.7;
-    if (t >= 1 || t < 0) {
-      this.blinkFlash = null;
-      return;
-    }
-    const a = 1 - t;
-    const r = this.s.renderer;
-    r.shape(true, f.x, f.y, f.r, 0, 1, 0, 0.018, WHITE, Math.round(220 * a));
-    r.shape(true, f.tx, f.ty, 16 + 10 * t, 0, 1, 0, 0.14, WHITE, Math.round(240 * a));
-  }
-
   /** HUD button: Fortify fires at once; the others wait for a click. */
   startAim(power: NestPower): void {
     if (this.blocked(power)) return;
     if (power === 'fortify') return this.fortify();
     if (!this.canUse(power)) return void this.power(power, 0);
     this.aim = this.aim === power ? null : power;
-  }
-
-  private isNearMine(x: number, y: number, r: number): boolean {
-    const w = this.world;
-    for (let i = 0; i < w.n; i++) {
-      if (w.alive[i] && w.owner[i] === this.human && (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 < r * r) return true;
-    }
-    return false;
   }
 
   upgrade(): void {
@@ -1533,27 +896,7 @@ export class GameView {
    * cursor if there is one, else your selection.
    */
   focusMix(pickRadius: number): { enemy: boolean; counts: number[] } | null {
-    const w = this.world;
-    const cur = this.cursor;
-    if (cur) {
-      const counts = [0, 0, 0, 0];
-      let n = 0;
-      const r2 = (pickRadius * 2) ** 2;
-      for (let i = 0; i < w.n; i++) {
-        if (!w.alive[i] || w.owner[i] === NEUTRAL || !w.hostile(w.owner[i], this.human)) continue;
-        if ((w.x[i] - cur[0]) ** 2 + (w.y[i] - cur[1]) ** 2 > r2) continue;
-        counts[w.kind[i]]++;
-        n++;
-      }
-      if (n >= 3) return { enemy: true, counts };
-    }
-    if (!this.selection.units.size) return null;
-    const counts = [0, 0, 0, 0];
-    for (const u of this.selection.units) {
-      const s = w.uidToSlot.get(u);
-      if (s !== undefined) counts[w.kind[s]]++;
-    }
-    return { enemy: false, counts };
+    return sel.focusMix(this.world, this.human, this.selection.units, this.cursor, pickRadius);
   }
 
   /** Your home nest: your capital, or else your first nest. */
@@ -1578,25 +921,6 @@ export class GameView {
   }
 
   selectionCenter(): [number, number] | null {
-    const w = this.world;
-    let x = 0, y = 0, c = 0;
-    for (const u of this.selection.units) {
-      const s = w.uidToSlot.get(u);
-      if (s === undefined) continue;
-      x += w.x[s];
-      y += w.y[s];
-      c++;
-    }
-    for (const id of this.selection.nests) {
-      x += w.nests[id].x;
-      y += w.nests[id].y;
-      c++;
-    }
-    return c ? [x / c, y / c] : null;
+    return sel.selectionCenter(this.world, this.selection.units, this.selection.nests);
   }
-}
-
-export function hex(f: number): string {
-  const c = FACTION_RGB[f] ?? FACTION_RGB[NEUTRAL];
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
 }

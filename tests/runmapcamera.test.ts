@@ -48,10 +48,19 @@ describe('run map camera (#334)', () => {
     expect(cam).toEqual(fly.to);
   });
 
+  // The node farthest from yours among `ids`: nothing else (your node, its camp badge) is near it.
+  const farthest = (ids: number[]) => {
+    const here = run.nodes[run.at];
+    const d = (id: number) => (run.nodes[id].x - here.x) ** 2 + (run.nodes[id].y - here.y) ** 2;
+    return run.nodes[ids.reduce((a, b) => (d(b) > d(a) ? b : a))];
+  };
+
   it('pickNode finds a known node under the point, your node from its camp symbol, and nothing in empty space', () => {
     const view: View = { s: 1, ox: 0, oy: 0 };
     const known = revealed(run);
-    const other = run.nodes.find((n) => n.id !== run.at && known.has(n.id))!;
+    const others = [...known].filter((id) => id !== run.at);
+    expect(others.length).toBeGreaterThan(0);
+    const other = farthest(others);
     expect(pickNode(run, known, view, { x: other.x + 5, y: other.y }, 1)).toBe(other.id);
     const here = run.nodes[run.at];
     expect(pickNode(run, known, view, { x: here.x + 12 * CAMP_AT, y: here.y - 12 * CAMP_AT }, 1)).toBe(run.at);
@@ -60,8 +69,12 @@ describe('run map camera (#334)', () => {
 
   it('pickNode skips nodes you do not know about', () => {
     const view: View = { s: 1, ox: 0, oy: 0 };
-    const hidden = run.nodes.find((n) => !revealed(run).has(n.id))!;
-    expect(pickNode(run, new Set([run.at]), view, { x: hidden.x, y: hidden.y }, 1)).not.toBe(hidden.id);
+    const known = revealed(run);
+    const hiddenIds = run.nodes.map((n) => n.id).filter((id) => !known.has(id));
+    expect(hiddenIds.length).toBeGreaterThan(0);
+    const hidden = farthest(hiddenIds);
+    expect(pickNode(run, new Set([run.at]), view, { x: hidden.x, y: hidden.y }, 1)).toBe(null);
+    expect(pickNode(run, new Set([run.at, hidden.id]), view, { x: hidden.x, y: hidden.y }, 1)).toBe(hidden.id);
   });
 });
 

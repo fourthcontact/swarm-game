@@ -7,7 +7,7 @@ import { defeatChoices, defeatStats, lossCause } from '../campaign/defeat';
 import type { RunDifficulty, RunState, TurnResult } from '../campaign/run';
 import { randomSeed } from '../game/matchSetup';
 import { RUN_SCREEN } from './cover';
-import { drawMap } from './campaign';
+import { drawMap } from './campaign/runmap/draw';
 import { KIND_GLYPH, lordText } from './campaign/text';
 import { homeCam, type Cam } from './mapcam';
 import { EVENT_TEXT } from '../campaign/text';

@@ -1,6 +1,6 @@
 /**
  * What a run map node's card says about it, and what it lets you do (#272): plain text and flags,
- * so tests can check them without a DOM. The card itself is preview() in ui/campaign/index.ts.
+ * so tests can check them without a DOM. The card itself is preview() in ui/campaign/runmap/index.ts.
  */
 import { canRetry, moves, needsBattle, retriesLeft, retryCost, sealedMoves, type RunState } from '../campaign/run';
 import { lossShort, retryNote } from './costs';

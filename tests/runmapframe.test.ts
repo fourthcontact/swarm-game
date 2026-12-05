@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRun, revealed } from '../src/campaign/run';
-import { FOG_HZ, FogLayer, fogDue, type FogKey } from '../src/ui/campaign/fog';
+import { FOG_HZ, FogLayer, fogDue, type FogKey } from '../src/ui/campaign/runmap/fog';
 import { FramePace } from '../src/ui/campaign/pace';
 import { disposeNode, onDispose } from '../src/ui/common/dom';
 import { DotBuckets } from '../src/ui/dotbuckets';

@@ -3,7 +3,7 @@
  * and the key in the `?` card both draw from, so the key can't drift from the map.
  */
 import { moves, reachable, reopenable, retriesLeft, type RunState } from '../campaign/run';
-import { BLOOM, glyph } from './runmapfx';
+import { BLOOM, glyph } from './campaign/fx';
 
 export type NodeState = 'here' | 'open' | 'taken' | 'plain' | 'missed' | 'reopen' | 'sealed' | 'swallowed' | 'heart';
 

@@ -4,7 +4,7 @@ import { broodPick } from '../../broodpick';
 import { nodeActions, nodeStatus } from '../../nodestatus';
 import type { AudioEngine } from '../../../audio/engine';
 import { mountCreatures } from '../../../art/creature';
-import { MapFx, battleMapCanvas, cardMap, sigilCanvas } from '../../runmapfx';
+import { MapFx, battleMapCanvas, cardMap, sigilCanvas } from '../fx';
 import { bloomLabel, keyNests, rivals, siegeFor, warlordOf, type Rival } from '../../../campaign/battle';
 import { FORTRESS_LABEL } from '../../../sim/modes/fortify';
 import { STRONGHOLD_WEIGHT, TRAITS } from '../../../campaign/warlords';

@@ -301,6 +301,7 @@ src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: to
   common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
   campaign/     campaign screens: hub.ts (runs and past runs), camp.ts (the camp modal), starter.ts (starter pick), text.ts (unit glyphs, brood chips, warlord fates), march.ts, pace.ts
     runmap/       the run map: index.ts (the screen), state.ts (what it keeps between frames, the Bloom's advance), camera.ts (drag, pinch, zoom, flights, hit tests), draw.ts (drawMap), fog.ts
+    fx/           the run map's effects and art: bloom.ts (the Bloom's edge, spores, tendrils), icons.ts (node icon styles), battleMap.ts (battle-map pictures for cards), art.ts (their caches), swarm.ts (your swarm's dots), index.ts (MapFx)
   lobby/        multiplayer screens, loaded with net/mp: screen.ts (a room's lobby), roster.ts (its player list, team groups and the panel that edits a row), summary.ts (what the room plays, in a line and as a guest's list), cards.ts (the Multiplayer menu, desync and message cards); roomExit.ts (Leave room labels and the card before leaving) is in the main chunk
 src/audio/    procedural WebAudio sound effects
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)

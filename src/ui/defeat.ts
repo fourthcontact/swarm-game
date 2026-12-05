@@ -11,7 +11,7 @@ import { drawMap } from './campaign/runmap/draw';
 import { KIND_GLYPH, lordText } from './campaign/text';
 import { homeCam, type Cam } from './mapcam';
 import { EVENT_TEXT } from '../campaign/text';
-import { MapFx, bloomGapView } from './runmapfx';
+import { MapFx, bloomGapView } from './campaign/fx';
 import { el, esc } from './common/dom';
 import { stillMotion } from './common/motion';
 

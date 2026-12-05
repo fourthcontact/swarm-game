@@ -3,7 +3,7 @@ import { nodeSetup, rivals } from '../src/campaign/battle';
 import { newRun, type RunState } from '../src/campaign/run';
 import { createWorld } from '../src/sim/setup';
 import { rivalStrip } from '../src/ui/battlepeek';
-import { battleMarks, cardMap, homeOf } from '../src/ui/runmapfx';
+import { battleMarks, cardMap, homeOf } from '../src/ui/campaign/fx';
 
 const runs: RunState[] = ['alpha', 'beta', 'gamma'].map((s) => newRun(`peek-${s}`, 0, 'swarm', 0, 'hard'));
 

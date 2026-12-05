@@ -11,7 +11,7 @@ import type { RunNode, RunState } from '../campaign/run';
 import { TRAITS } from '../campaign/warlords';
 import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
 import { DIFFICULTY_NAMES, type Personality } from '../sim/ai/bot';
-import { battleMapCanvas, battleMarks, cardMap, homeOf } from './runmapfx';
+import { battleMapCanvas, battleMarks, cardMap, homeOf } from './campaign/fx';
 import { esc } from './common/dom';
 import { PERSONALITY_LABEL } from './common/labels';
 

@@ -1,7 +1,7 @@
 import { FACTION_HEX } from '../content/factions';
 import { FORTRESS_LABEL } from '../sim/modes/fortify';
 import { generateMap, MAP_SIZES, type MapSize } from '../sim/mapgen';
-import { drawBattleMap } from './runmapfx';
+import { drawBattleMap } from './campaign/fx';
 
 /**
  * Dev grid (`?fortress`): 24 fortresses side by side, to review how varied

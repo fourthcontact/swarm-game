@@ -9,7 +9,8 @@ import type { EndReason } from '../game/recording';
 import { loadProgress, MISSIONS, MissionRun, saveProgress } from '../game/tutorial';
 import { DemoOverlay } from '../ui/menu/demo';
 import { isMobile } from '../ui/common/mobile';
-import { missionBriefing, missionDebrief, tutorialMenu, type SuggestedMatch } from '../ui/menu';
+import { missionBriefing, missionDebrief, tutorialMenu } from '../ui/menu';
+import type { SuggestedMatch } from '../game/matchSetup';
 import type { AppContext } from './context';
 
 /** What the tutorial asks of the menu it lives in. */

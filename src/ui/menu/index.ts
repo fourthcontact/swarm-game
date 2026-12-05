@@ -6,5 +6,3 @@ export { relayField, settingsScreen } from './settings';
 export { howToPlay } from './controls';
 export { pauseMenu } from './pause';
 export { endButtons, endScreen } from './end';
-
-export { buildSetup, loadPrefs, quickSetup, randomSeed, type SetupPrefs, type SuggestedMatch } from '../../game/matchSetup';

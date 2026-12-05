@@ -1,8 +1,8 @@
 /**
  * What the game view reads out of the world for picking and selecting:
  * nests and dots under a point, unit kinds, and the inspect target of a
- * spectator's click. Pure, so they test without a GameView. Split out of
- * gameView.ts in #338.
+ * spectator's click, the middle of a selection. Pure, so they test without a
+ * GameView. Split out of gameView.ts in #338.
  */
 import { NEUTRAL } from '../../sim/index';
 import { inArmy, type Nest, type World } from '../../sim/world';
@@ -70,7 +70,7 @@ export function inspectAt(w: World, wx: number, wy: number, radius: number): Ins
   return { owner, count };
 }
 
-/** Selected unit counts by kind. */
+/** Unit counts by kind, for the units still alive among `units`. */
 export function selectionMix(w: World, units: Iterable<number>): number[] {
   const counts = [0, 0, 0, 0];
   for (const u of units) {
@@ -97,17 +97,11 @@ export function focusMix(w: World, human: number, units: ReadonlySet<number>, cu
     }
     if (n >= 3) return { enemy: true, counts };
   }
-  if (!units.size) return null;
-  const counts = [0, 0, 0, 0];
-  for (const u of units) {
-    const s = w.uidToSlot.get(u);
-    if (s !== undefined) counts[w.kind[s]]++;
-  }
-  return { enemy: false, counts };
+  return units.size ? { enemy: false, counts: selectionMix(w, units) } : null;
 }
 
-/** The middle of the selected dots and nests, or null when nothing is selected. */
-export function selectionCenter(w: World, units: Iterable<number>, nests: Iterable<number>): [number, number] | null {
+/** Sum the positions of the units still alive among `units` into `out`; returns how many there are. */
+function sumUnits(w: World, units: Iterable<number>, out: Float64Array): number {
   let x = 0, y = 0, c = 0;
   for (const u of units) {
     const s = w.uidToSlot.get(u);
@@ -116,6 +110,27 @@ export function selectionCenter(w: World, units: Iterable<number>, nests: Iterab
     y += w.y[s];
     c++;
   }
+  out[0] = x;
+  out[1] = y;
+  return c;
+}
+
+/** The middle of the units still alive among `units`, written to `out`; returns how many there are. */
+export function unitCenter(w: World, units: Iterable<number>, out: Float64Array): number {
+  const c = sumUnits(w, units, out);
+  if (c) {
+    out[0] /= c;
+    out[1] /= c;
+  }
+  return c;
+}
+
+const sum = new Float64Array(2);
+
+/** The middle of the selected dots and nests, or null when nothing is selected. */
+export function selectionCenter(w: World, units: Iterable<number>, nests: Iterable<number>): [number, number] | null {
+  let c = sumUnits(w, units, sum);
+  let x = sum[0], y = sum[1];
   for (const id of nests) {
     x += w.nests[id].x;
     y += w.nests[id].y;

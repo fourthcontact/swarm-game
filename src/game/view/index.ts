@@ -8,11 +8,12 @@ import { KEY_RGB, drawWorld, type SceneOpts } from '../../render/scene';
 import { isAlly } from '../../ui/hud/teams';
 import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
-import { barrageLaunch, feedNeed, hasPower, novaRadius, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
+import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { placingOf, type Placing } from '../standing';
 import { Recorder, type SelectMethod } from '../recording';
 import { nearestNestOrders } from '../nearest';
+import { inNova } from '../nova';
 import { LocalSession, type OrderFail, type Session } from '../session';
 import { drawPending, PendingOrders } from '../pending';
 import { Beacon } from '../beacon';
@@ -556,15 +557,8 @@ export class GameView {
     }
     if (units.length) {
       // Grow to the whole local blob so a click grabs a group, not one dot.
-      const w = this.world;
-      let cx = 0, cy = 0;
-      for (const u of units) {
-        const s = w.uidToSlot.get(u)!;
-        cx += w.x[s];
-        cy += w.y[s];
-      }
-      cx /= units.length;
-      cy /= units.length;
+      sel.unitCenter(this.world, units, this.pt);
+      const cx = this.pt[0], cy = this.pt[1];
       const R = radius * 2.2;
       this.selection.set(this.ownUnitsIn((x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= R * R), [], additive);
       this.s.sfx.click();
@@ -780,24 +774,11 @@ export class GameView {
     this.order({ t: 'nova', p: this.human, units: [...this.selection.units] }, POWER.novaCost);
   }
 
+  /** Would a Nova from the selected dots hit an enemy? */
   private novaWouldHit(): boolean {
     const w = this.world;
-    let cx = 0, cy = 0, n = 0;
-    for (const u of this.selection.units) {
-      const s = w.uidToSlot.get(u);
-      if (s === undefined) continue;
-      cx += w.x[s];
-      cy += w.y[s];
-      n++;
-    }
-    if (!n) return false;
-    cx /= n;
-    cy /= n;
-    const r = novaRadius(n, w.factions[this.human].mods.novaRadius);
-    for (let i = 0; i < w.n; i++) {
-      if (w.alive[i] && w.hostile(w.owner[i], this.human) && (w.x[i] - cx) ** 2 + (w.y[i] - cy) ** 2 < r * r) return true;
-    }
-    return false;
+    const n = sel.unitCenter(w, this.selection.units, this.pt);
+    return n > 0 && inNova(w, this.human, this.pt[0], this.pt[1], n, w.factions[this.human].mods.novaRadius, false);
   }
 
   canUse(power: NestPower): boolean {

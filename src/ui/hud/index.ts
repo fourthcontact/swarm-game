@@ -1,15 +1,15 @@
-import { FACTION_NAMES } from '../content/factions';
-import { hex, type GameView } from '../game/gameView';
+import { FACTION_NAMES } from '../../content/factions';
+import { hex, type GameView } from '../../game/gameView';
 
-import { esc } from './common/dom';
-import { setHtml, setStyle, setText, setTitle } from './common/patch';
-import { formatSecs, formatTime } from './common/format';
-import { isMobile, LAYOUT_EVENT } from './common/mobile';
-import { MISSIONS, type StepCtx } from '../game/tutorial';
+import { esc } from '../common/dom';
+import { setHtml, setStyle, setText, setTitle } from '../common/patch';
+import { formatSecs, formatTime } from '../common/format';
+import { isMobile, LAYOUT_EVENT } from '../common/mobile';
+import { MISSIONS, type StepCtx } from '../../game/tutorial';
 import { ALLY_MARK, sideOf, teamLayout, teamName, teamsLine, teamsList, verb, type TeamGroup, type TeamLayout } from './teams';
-import { heartSlot, standingNests } from '../sim/modes/heart';
-import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../sim/modes/siege';
-import type { WaveKind } from '../sim/world';
+import { heartSlot, standingNests } from '../../sim/modes/heart';
+import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
+import type { WaveKind } from '../../sim/world';
 
 /** Seconds of upcoming waves the siege timeline shows (#67). */
 const SIEGE_SPAN = 90;
@@ -23,9 +23,9 @@ const WAVE_ICON: Record<WaveKind, string> = {
   pincer: svg('<path d="M1 8l4-4v3h6V4l4 4-4 4V9H5v3z"/>'),
   colossus: svg('<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="8" cy="8" r="2"/>'),
 };
-import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../sim/index';
-import { readKey, writeKey } from '../common/storage';
-import { timers } from './common/timers';
+import { type NestPower, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, UNIT_STATS, KEYS, MAX_LEVEL, NEST_BLURB, NEST_NAMES, NEUTRAL, POWER, TICK_HZ, UPGRADE_COST, bloodCost, siphonWait, surgeCost } from '../../sim/index';
+import { readKey, writeKey } from '../../common/storage';
+import { timers } from '../common/timers';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
 const setDisabled = (b: HTMLButtonElement, v: boolean): void => {

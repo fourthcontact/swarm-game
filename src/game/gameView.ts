@@ -7,7 +7,7 @@ import type { Particles, Rings } from '../render/particles';
 import type { Renderer } from '../render/renderer';
 import { BOON_RGB, DROP_RGB as DROP_MARK, FERAL, KEY_RGB, drawWorld, type SceneOpts } from '../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB, bloomNestMask, growthTarget, type BloomView } from '../render/bloom';
-import { isAlly, possessive, teamName, verb } from '../ui/teams';
+import { isAlly, possessive, teamName, verb } from '../ui/hud/teams';
 import type { AudioEngine } from '../audio/engine';
 import { DAMAGE_VS, dominationStatus, keyScoring, keyTeam, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../sim/index';
 import { barrageLaunch, feedNeed, hasPower, novaRadius, powerBoost, siphonWait, surgeCost } from '../sim/commands';

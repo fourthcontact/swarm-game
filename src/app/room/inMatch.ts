@@ -15,10 +15,10 @@ import { TICK_HZ } from '../../sim/constants';
 import { formatTime } from '../../ui/common/format';
 import { esc } from '../../ui/common/dom';
 import { DELAY_BAD_MS, DELAY_WARN_MS } from '../../ui/hud';
-import { canResign, resign, resignText, RESIGN_LABEL } from '../../ui/resign';
+import { canResign, resign, resignText, RESIGN_LABEL } from '../../ui/hud/resign';
 import { leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from '../../ui/lobby/roomExit';
 import { pauseMenu } from '../../ui/screens';
-import { teamLayout, teamsList } from '../../ui/teams';
+import { teamLayout, teamsList } from '../../ui/hud/teams';
 import type { AppContext } from '../context';
 import type { MatchUi, RoomLifecycle } from './lifecycle';
 

@@ -6,10 +6,10 @@
  * letter, never colour alone.
  */
 
-import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
-import { NEUTRAL } from '../sim/index';
-import type { World } from '../sim/world';
-import { teamLetter } from './common/labels';
+import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { NEUTRAL } from '../../sim/index';
+import type { World } from '../../sim/world';
+import { teamLetter } from '../common/labels';
 
 /** the mark an ally wears in text: a shape, so it doesn't rely on colour */
 export const ALLY_MARK = '◆';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEUTRAL } from '../src/sim/constants';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
-import { isAlly, possessive, sideOf, teamLayout, teamName, verb } from '../src/ui/teams';
+import { isAlly, possessive, sideOf, teamLayout, teamName, verb } from '../src/ui/hud/teams';
 
 /** You (Cyan, 0) and Lime (2) against Magenta (1) and Amber (3), and Violet (4) alone. */
 const setup = (teams: boolean): MatchSetup => ({

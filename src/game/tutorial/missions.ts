@@ -3,7 +3,7 @@ import { NEUTRAL, NestType, POWER, TICK_HZ, UPGRADE_PICK_RADIUS } from '../../si
 import type { MatchSetup } from '../../sim/setup';
 import type { CrystalSpec, FieldSpec, Capsule } from '../../sim/terrain';
 import type { World } from '../../sim/world';
-import type { DemoAction } from '../../ui/demo';
+import type { DemoAction } from '../../ui/menu/demo';
 import { feedNeed, novaRadius, type Command } from '../../sim/commands';
 import { nestIcon } from '../../ui/nesticon';
 import { quickSetup } from '../matchSetup';

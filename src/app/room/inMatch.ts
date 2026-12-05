@@ -17,7 +17,7 @@ import { esc } from '../../ui/common/dom';
 import { DELAY_BAD_MS, DELAY_WARN_MS } from '../../ui/hud';
 import { canResign, resign, resignText, RESIGN_LABEL } from '../../ui/hud/resign';
 import { leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from '../../ui/lobby/roomExit';
-import { pauseMenu } from '../../ui/screens';
+import { pauseMenu } from '../../ui/menu';
 import { teamLayout, teamsList } from '../../ui/hud/teams';
 import type { AppContext } from '../context';
 import type { MatchUi, RoomLifecycle } from './lifecycle';

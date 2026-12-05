@@ -299,6 +299,7 @@ src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to 
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)
   common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
+  menu/         the menus and the screens around a match: menu.ts (main, skirmish and campaign menus, menu cards), setup.ts (custom skirmish setup, map fields), tutorial.ts (mission list, briefing, debrief), settings.ts (settings and the relay field), controls.ts (controls lists, How to play), pause.ts (pause menu), end.ts (end screen and its chart), demo.ts (the tutorial's ghost cursor)
   hud/          the in-match HUD: index.ts (Hud: the top bar, energy and powers, toasts, layout), siege.ts (Hold the line's waves and boons), coach.ts (the tutorial coach and its spotlight), cards.ts (selection line, type chips, counter wheel, nest card), banner.ts (key-nest strip and the domination countdown); teams.ts (who's on your team, in text), resign.ts (resigning)
   campaign/     campaign screens: hub.ts (runs and past runs), camp.ts (the camp modal), starter.ts (starter pick), text.ts (unit glyphs, brood chips, warlord fates), march.ts, pace.ts
     runmap/       the run map: index.ts (the screen), state.ts (what it keeps between frames, the Bloom's advance), camera.ts (drag, pinch, zoom, flights, hit tests), draw.ts (drawMap), fog.ts

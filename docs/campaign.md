@@ -14,7 +14,7 @@ Inspiration: *Bad North*. Its runs are about 2–3 hours of 2–3 minute island 
 **Target length:** 8–10 battles of 4–7 minutes each, about 45–60 minutes, with a mid-run checkpoint and save/resume.
 
 ## Words
-Player-facing text uses one name for each thing (#298). The code and this doc still say *node* for a territory. Text helpers live in `src/campaign/` (`text.ts` for the run screens), and `tests/campaigntext.test.ts` checks them for retired words and length.
+Player-facing text uses one name for each thing (#298). The code and this doc still say *node* for a territory. Text helpers live in `src/campaign/` (`text.ts` for the run screens), and `tests/ui/campaigntext.test.ts` checks them for retired words and length.
 
 | Thing | Say | Don't say |
 |---|---|---|
@@ -302,7 +302,7 @@ Every new sound is procedural WebAudio in `src/audio/sfx/` (the run map's in `ru
   - how often warlords get fought, avoided, or eaten by the Bloom;
   - whether any reward is a must-pick.
 - **Reward-impact probe:** an A/B for each item, which sets the rarity tiers.
-- **Beatable tests:** every battle type gets one, the same pattern as `tests/tutorial.test.ts`.
+- **Beatable tests:** every battle type gets one, the same pattern as `tests/tutorial/tutorial.test.ts`.
 - **Map tests:** every generated run map is connected, every node can be reached from the start, and the heart is reachable before the Bloom closes the route.
 
 ## Build phases

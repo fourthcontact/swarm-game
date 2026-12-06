@@ -61,7 +61,7 @@ export function paceFor(nodes: RunNode[], start: number, heart: number, b: Bloom
   // The shortest route stepping only ahead (#128), as a player must.
   const from = bfs(nodes.map((n) => n.links), start, (a, b) => ahead(nodes, heart, a, b), heart).via;
   // No forward route to the heart (#310): the walk can't be measured, so give the slowest
-  // Bloom instead of looping forever. newRun's links rule this out; campaign.test.ts
+  // Bloom instead of looping forever. newRun's links rule this out; tests/campaign/campaign.test.ts
   // checks every node has a link ahead (#128), so a map bug fails there first.
   if (from[heart] < 0) return 1;
   const route = [heart];

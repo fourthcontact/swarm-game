@@ -1,6 +1,6 @@
 # Save fixtures (#319)
 
-Real entries the game wrote to browser storage, kept exactly as an older build left them. `tests/saves.test.ts` loads every file here through today's loaders and checks that the save still works: a run is still playable, a room still runs again, a saved match still resumes to the same world hash.
+Real entries the game wrote to browser storage, kept exactly as an older build left them. `tests/net/saves.test.ts` loads every file here through today's loaders and checks that the save still works: a run is still playable, a room still runs again, a saved match still resumes to the same world hash.
 
 The tests built "old" saves from today's code before this, so a change to a save format went unnoticed. These files don't change with the code, so they catch it.
 
@@ -33,7 +33,7 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 
 - It writes one file per kind, tagged with the short commit (`--tag <name>` to choose). It refuses to run with uncommitted changes outside this folder, since the tag would name the wrong build, and it never overwrites a file that exists.
 - Commit the new files. Keep the old ones: every build's saves should keep loading.
-- A new kind of save: add it to `scripts/capture-saves/capture.ts` and give it a check in `CHECKS` in `tests/saves.test.ts`. The suite fails on a fixture with no check, or a check with no fixture.
+- A new kind of save: add it to `scripts/capture-saves/capture.ts` and give it a check in `CHECKS` in `tests/net/saves.test.ts`. The suite fails on a fixture with no check, or a check with no fixture.
 
 ## When one fails
 A failing fixture means saves from that build no longer load as they did. Fix the loader so they do, with a migration where needed, as `loadRun` does for older runs. Don't edit or delete the fixture.

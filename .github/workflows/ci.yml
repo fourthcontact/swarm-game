@@ -45,7 +45,7 @@ jobs:
           retention-days: 3
 
   # Vitest splits the suite by file, so the slowest file sets a floor on each
-  # half: keep long matches in files of their own (tests/heart-finale*.test.ts).
+  # half: keep long matches in files of their own (tests/sim/heart-finale*.test.ts).
   test:
     name: Tests (${{ matrix.shard }}/2)
     if: github.event.action != 'closed'

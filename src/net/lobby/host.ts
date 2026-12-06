@@ -1,7 +1,7 @@
 import { playerCharacter } from '../../game/character';
 import { LARGE_MAX_PLAYERS, randomMap, randomSeed, WAVE_NAMES, type SetupPrefs } from '../../game/matchSetup';
 import { type MatchSetup } from '../../sim/setup';
-import { decodeMsg, encodeMsg } from '../codec';
+import { decodeMsg, encodeMsg } from '../wire/codec';
 import { netNote } from '../netlog';
 import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../protocol';
 import { seal } from '../seal';

@@ -2,10 +2,10 @@
 // happened, find what differs, tell everyone, and resync from the majority's
 // world when the host asks.
 import { decodeSnap, hashBytes, restoreWorld } from '../../sim/snapshot';
-import { encodeMsg } from '../codec';
+import { encodeMsg } from '../wire/codec';
 import { analyzeDesync } from '../desync';
 import type { Msg } from '../protocol';
-import { oddOnes, type Sequencer } from '../sequencer';
+import { oddOnes, type Sequencer } from '../lockstep/sequencer';
 import { chunkSnap, packSnap, settle, unpackSnap } from '../snapwire';
 import { HOST_SELF } from '../transport';
 import type { MatchCtx } from './context';

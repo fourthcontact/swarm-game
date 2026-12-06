@@ -1,11 +1,11 @@
 import { limitsOf } from '../../sim/sanitize';
 import type { MatchSetup } from '../../sim/setup';
-import { decodeMsg, encodeMsg, msgKind } from '../codec';
+import { decodeMsg, encodeMsg, msgKind } from '../wire/codec';
 import type { DesyncReport } from '../desync';
 import type { HostGo } from '../lobby';
-import { NetSession, type NetSessionOptions } from '../netSession';
+import { NetSession, type NetSessionOptions } from '../lockstep/session';
 import type { Ctrl, MsgKind } from '../protocol';
-import { Sequencer, type SequencerOptions } from '../sequencer';
+import { Sequencer, type SequencerOptions } from '../lockstep/sequencer';
 import { HOST_SELF, type Transport } from '../transport';
 import { HOST_BUFFER, MatchCtx, type MatchInit } from './context';
 import { adoptSeq, checkCollect, recollect, resync, snapIn } from './desyncCollect';

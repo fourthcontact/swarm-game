@@ -4,7 +4,7 @@ import { loadPrefs, type SetupPrefs } from '../src/game/matchSetup';
 import { ASK_MS, LONE_ASKS, RESEND_MS, buildNetSetup, roomProblem, COUNTDOWN_MS, GuestLobby, HostLobby, nextHost, parseLobby, seatCount, rosterChanges, type HostGo, type LobbyState, type StartInfo } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
 import { MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../src/net/protocol';
-import { decodeMsg, encodeMsg } from '../src/net/codec';
+import { decodeMsg, encodeMsg } from '../src/net/wire/codec';
 import { LOBBY_KINDS, LoopbackHub, MATCH_KINDS, PeerGrace, Router, type LinkState, type Transport } from '../src/net/transport';
 import { Proxy } from '../src/proxy/proxy';
 import { DT } from '../src/sim/constants';

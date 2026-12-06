@@ -1,4 +1,4 @@
-import { decodeMsg, msgKind } from './codec';
+import { decodeMsg, msgKind } from './wire/codec';
 import type { MsgKind } from './protocol';
 
 /**

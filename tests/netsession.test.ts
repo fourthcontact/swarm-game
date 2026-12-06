@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LocalSession } from '../src/game/session';
-import { decodeMsg, encodeMsg } from '../src/net/codec';
-import { NetSession, type NetSessionOptions } from '../src/net/netSession';
-import type { SequencerOptions } from '../src/net/sequencer';
+import { decodeMsg, encodeMsg } from '../src/net/wire/codec';
+import { NetSession, type NetSessionOptions } from '../src/net/lockstep/session';
+import type { SequencerOptions } from '../src/net/lockstep/sequencer';
 import { hostSequencer, LoopbackHub, type Transport } from '../src/net/transport';
 import { Proxy } from '../src/proxy/proxy';
 import { DT, TICK_HZ } from '../src/sim/constants';

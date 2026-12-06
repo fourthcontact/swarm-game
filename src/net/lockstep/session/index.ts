@@ -1,17 +1,19 @@
-import { rejectedIn, type OrderFail, type Session, type TimedCommand } from '../game/session';
-import type { Command } from '../sim/commands';
-import { DT } from '../sim/constants';
-import { normalizeCommand } from '../sim/sanitize';
-import { applySeatCtrl, seatHasBot } from '../sim/seats';
-import { createWorld, type MatchSetup } from '../sim/setup';
-import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../sim/snapshot';
-import { step } from '../sim/step';
-import type { World } from '../sim/world';
-import { decodeMsg, encodeMsg } from './codec';
-import { KEEP_TURNS } from './sequencer';
-import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from './protocol';
-import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
-import type { Transport } from './transport';
+import { rejectedIn, type OrderFail, type Session, type TimedCommand } from '../../../game/session';
+import type { Command } from '../../../sim/commands';
+import { DT } from '../../../sim/constants';
+import { normalizeCommand } from '../../../sim/sanitize';
+import { applySeatCtrl, seatHasBot } from '../../../sim/seats';
+import { createWorld, type MatchSetup } from '../../../sim/setup';
+import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../../../sim/snapshot';
+import { step } from '../../../sim/step';
+import type { World } from '../../../sim/world';
+import { decodeMsg, encodeMsg } from '../../wire/codec';
+import { KEEP_TURNS } from '../sequencer';
+import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from '../../protocol';
+import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from '../../snapwire';
+import type { Transport } from '../../transport';
+import { Jitter } from './jitter';
+import { PendingOrders } from './pending';
 
 /**
  * A networked match on one client (#159). It sends its orders to the
@@ -123,15 +125,6 @@ export interface SessionSave {
   pausedBy: number;
 }
 
-interface Pending {
-  cmd: Command;
-  issuedAt: number;
-  sentAt: number;
-  resends: number;
-  /** the tick a turn put it on, once seen */
-  tick: number;
-}
-
 export class NetSession implements Session {
   private world_: World;
   readonly setup: MatchSetup;
@@ -226,14 +219,10 @@ export class NetSession implements Session {
   /** round-trip estimate to the sequencer, ms */
   rtt = 0;
   private rttSeen = false;
-  /** the jitter buffer target in ticks */
-  target: number;
   /** stats: ms spent wanting a turn that hadn't come; turns stepped by catch-up; bad messages */
   stallMs = 0;
   caughtUp = 0;
   badMessages = 0;
-  /** buffered-turn counts seen at each update, 0..maxBuffer*4 (the last bucket is "more") */
-  readonly bufferHist: number[];
 
   private readonly transport: Transport;
   /** the peer running the sequencer: changes when hosting passes to another player (#166) */
@@ -251,15 +240,13 @@ export class NetSession implements Session {
   /** when the last new turn came in */
   private turnAt = -1;
   private seq = 0;
-  private pending = new Map<number, Pending>();
+  private readonly pending = new PendingOrders();
   private lastLanded = 0;
   private acc = 0;
   private started = false;
   private pingAt = -Infinity;
   private ackAt = -Infinity;
-  private offsets: number[] = [];
-  private lowerAt = 0;
-  private retargetAt = -Infinity;
+  private readonly jitter: Jitter;
   private stepCost = 1;
   private landMs = 0;
 
@@ -273,9 +260,8 @@ export class NetSession implements Session {
     this.transport = cfg.transport;
     this.host = cfg.host;
     this.clock = cfg.clock;
-    this.target = this.opts.fixedBuffer ?? this.clampTarget(this.opts.minBuffer);
+    this.jitter = new Jitter(this.opts);
     this.held_ = this.world_.tick;
-    this.bufferHist = new Array(this.opts.maxBuffer * 4 + 1).fill(0);
     if (this.opts.stepCostMs !== undefined) this.stepCost = this.opts.stepCostMs;
     this.onMessage = (peer, bytes) => {
       if (peer !== this.host) return;
@@ -378,6 +364,16 @@ export class NetSession implements Session {
     this.send({ k: 'reclaim' });
   }
 
+  /** the jitter buffer target in ticks */
+  get target(): number {
+    return this.jitter.target;
+  }
+
+  /** buffered-turn counts seen at each update, 0..maxBuffer*4 (the last bucket is "more") */
+  get bufferHist(): readonly number[] {
+    return this.jitter.hist;
+  }
+
   /** orders sent that haven't run yet */
   get queued(): number {
     return this.pending.size;
@@ -419,14 +415,8 @@ export class NetSession implements Session {
     this.host = leader;
     this.epoch = epoch;
     for (const t of [...this.turns.keys()]) if (t >= next) this.turns.delete(t);
-    for (const p of this.pending.values()) {
-      if (p.tick >= next) p.tick = -1;
-      if (p.tick < 0) {
-        p.sentAt = -Infinity;
-        p.resends = 0;
-      }
-    }
-    this.offsets.length = 0;
+    this.pending.unland(next);
+    this.jitter.clear();
     this.gapSince = -1;
     this.wantAt = -Infinity;
     this.turnAt = now;
@@ -440,7 +430,7 @@ export class NetSession implements Session {
     if (this.world_.tick >= next) {
       // forked: the orders that ran in the lost stretch go again, with the agreed world
       for (const [s, l] of this.landed) {
-        if (l.tick >= next && !this.pending.has(s)) this.pending.set(s, { cmd: l.cmd, issuedAt: l.issuedAt, sentAt: -Infinity, resends: 0, tick: -1 });
+        if (l.tick >= next && !this.pending.has(s)) this.pending.requeue(s, l.cmd, l.issuedAt);
       }
       this.syncing = true;
       this.snapReqAt = -Infinity;
@@ -476,7 +466,7 @@ export class NetSession implements Session {
     const cmd = normalizeCommand(order);
     const s = ++this.seq;
     const now = this.clock();
-    this.pending.set(s, { cmd, issuedAt: now, sentAt: now, resends: 0, tick: -1 });
+    this.pending.add(s, cmd, now);
     this.issued++;
     this.onIssue?.(cmd);
     this.send({ k: 'cmd', seq: s, cmd });
@@ -605,7 +595,7 @@ export class NetSession implements Session {
     this.started = false;
     this.acc = 0;
     this.gapSince = -1;
-    this.offsets.length = 0;
+    this.jitter.clear();
   }
 
   /**
@@ -653,7 +643,7 @@ export class NetSession implements Session {
     this.wantAt = -Infinity;
     this.ackAt = -Infinity;
     // the turns that came while syncing came in a burst: their timing says nothing about the link
-    this.offsets.length = 0;
+    this.jitter.clear();
     this.onAdopt?.(tick);
   }
 
@@ -685,16 +675,13 @@ export class NetSession implements Session {
     if (tick <= floor || this.turns.has(tick)) return;
     this.turns.set(tick, turn);
     this.turnAt = now;
-    if (turn.ctrl?.some((c) => c.k === 'resume')) this.offsets.length = 0; // the clock restarted: old timing says nothing
-    this.offsets.push(now - tick * DT_MS);
-    if (this.offsets.length > this.opts.jitterWindow) this.offsets.shift();
+    this.jitter.arrived(tick, now, !!turn.ctrl?.some((c) => c.k === 'resume'));
     if (tick > this.maxSeen) this.maxSeen = tick;
     while (this.turns.has(this.held_ + 1)) this.held_++;
     for (const e of turn.entries) {
       if (e.seat !== this.localSeat) continue;
-      const p = this.pending.get(e.seq);
-      if (!p || p.tick >= 0) continue;
-      p.tick = tick;
+      const p = this.pending.land(e.seq, tick);
+      if (!p) continue;
       this.landMs = this.landMs ? this.landMs * 0.8 + (now - p.issuedAt) * 0.2 : now - p.issuedAt;
       if (e.seq > this.lastLanded) this.lastLanded = e.seq;
       this.onLand?.(e.seq, tick);
@@ -719,7 +706,7 @@ export class NetSession implements Session {
       return 0;
     }
     this.timers(now);
-    this.retarget(now);
+    this.jitter.retarget(now);
     this.reclaimSeat(now);
     for (const [s, l] of this.landed) {
       if (now - l.at <= 30_000) break; // in the order they landed
@@ -732,7 +719,7 @@ export class NetSession implements Session {
       return 0;
     }
     const buffered = this.buffered;
-    this.bufferHist[Math.min(buffered, this.bufferHist.length - 1)]++;
+    this.jitter.record(buffered);
     if (!this.started) {
       if (buffered < this.target) {
         this.alpha = 1;
@@ -824,9 +811,8 @@ export class NetSession implements Session {
     let failed: Map<number, OrderFail> | null = null;
     turn.entries.forEach((e, i) => {
       if (e.seat !== this.localSeat) return;
-      const p = this.pending.get(e.seq);
+      const p = this.pending.take(e.seq);
       if (!p) return;
-      this.pending.delete(e.seq);
       this.landed.set(e.seq, { cmd: p.cmd, tick: t, at: now, issuedAt: p.issuedAt });
       failed ??= rejectedIn(w, fx);
       const why = failed.get(i);
@@ -903,21 +889,7 @@ export class NetSession implements Session {
     // can't show up yet, and the sequencer holds it for the resume
     if (this.paused) return;
     const late = 2 * this.rtt + this.opts.resendMs;
-    for (const [s, p] of this.pending) {
-      if (p.tick >= 0 || now - p.sentAt < late) continue;
-      if (p.resends >= this.opts.maxResends) {
-        this.pending.delete(s); // the sequencer refused it (throttled, or our seat isn't ours right now)
-        this.onReject?.(s, 'lost');
-        continue;
-      }
-      p.resends++;
-      p.sentAt = now;
-      this.send({ k: 'cmd', seq: s, cmd: p.cmd });
-    }
-  }
-
-  private clampTarget(v: number): number {
-    return Math.min(this.opts.maxBuffer, Math.max(this.opts.minBuffer, v));
+    this.pending.resend(now, late, this.opts.maxResends, (seq, cmd) => this.send({ k: 'cmd', seq, cmd }), (seq) => this.onReject?.(seq, 'lost'));
   }
 
   /**
@@ -926,33 +898,6 @@ export class NetSession implements Session {
    * measured from jitter, starting afresh).
    */
   setFixedBuffer(ticks: number | null): void {
-    if (ticks === null) {
-      delete this.opts.fixedBuffer;
-      this.offsets.length = 0;
-      this.target = Math.max(this.target, this.clampTarget(this.opts.minBuffer));
-    } else {
-      this.opts.fixedBuffer = ticks;
-      this.target = ticks;
-    }
-  }
-
-  /** The buffer target from the p95 of recent arrival jitter: up at once, down a tick per lowerMs. */
-  private retarget(now: number): void {
-    if (this.opts.fixedBuffer !== undefined) return;
-    const o = this.offsets;
-    if (o.length < 10 || now - this.retargetAt < 250) return;
-    this.retargetAt = now;
-    let min = Infinity;
-    for (const v of o) if (v < min) min = v;
-    const j = o.map((v) => v - min).sort((a, b) => a - b);
-    const p95 = j[Math.min(j.length - 1, Math.floor(j.length * 0.95))];
-    const want = this.clampTarget(Math.ceil((p95 + this.opts.marginMs) / DT_MS - 1e-9));
-    if (want > this.target) {
-      this.target = want;
-      this.lowerAt = now;
-    } else if (want < this.target && now - this.lowerAt >= this.opts.lowerMs) {
-      this.target--;
-      this.lowerAt = now;
-    }
+    this.jitter.setFixed(ticks);
   }
 }

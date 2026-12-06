@@ -3,7 +3,7 @@
 import { limitsOf } from '../../sim/sanitize';
 import type { MatchSetup } from '../../sim/setup';
 import { FakeNetwork, VirtualClock, type LinkSpec } from '../fakeTransport';
-import { NetSession } from '../netSession';
+import { NetSession } from '../lockstep/session';
 import { hostSequencer } from '../transport';
 import { NetMatch } from '.';
 

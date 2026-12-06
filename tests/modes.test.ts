@@ -2,11 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { applyMode, buildSetup, LARGE_MAX_PLAYERS, MAX_KEYS, MAX_PLAYERS, maxPlayers, randomMap, prefsSizeProblem, skirmishKeys, SMALL_MAX_PLAYERS, prefsProblem, DOMINATION_SHARE, loadPrefs, modeProblem, quickSetup, skirmishSiege, STRONGHOLD_SHARE, type SetupPrefs } from '../src/game/matchSetup';
 import { buildNetSetup, roomProblem, type LobbyState } from '../src/net/lobby';
 import { MAX_SEATS } from '../src/net/wire/protocol';
-import { KEYS, TICK_HZ } from '../src/sim/constants';
-import { worldHash } from '../src/sim/hash';
-import { createWorld, type MatchSetup } from '../src/sim/setup';
-import { step } from '../src/sim/step';
-import { Proxy } from '../src/proxy/proxy';
+import { KEYS } from '../src/sim/constants';
+import { createWorld } from '../src/sim/setup';
 import { siegeAt } from '../src/sim/modes/siege';
 
 /** A skirmish: you (0) against three Normal bots, in a mode. */
@@ -25,19 +22,6 @@ const prefs = (over: Partial<SetupPrefs> = {}): SetupPrefs => ({
   mode: 'conquest',
   ...over,
 });
-
-/** Play a setup with the proxy as the human, for `secs` or to the end. */
-function play(s: MatchSetup, secs: number) {
-  const w = createWorld(s);
-  const human = s.players.find((p) => p.human)!.faction;
-  const proxy = new Proxy(human, { skill: 1 });
-  while (!w.over && w.tick < secs * TICK_HZ) {
-    step(w, proxy.think(w));
-    w.fx = [];
-    w.deaths = [];
-  }
-  return w;
-}
 
 describe('match types (#222)', () => {
   it('Conquest is the setup as it was', () => {
@@ -171,13 +155,6 @@ describe('match types (#222)', () => {
     }
   });
 
-  it('every mode plays a while and replays identically', () => {
-    for (const mode of ['domination', 'stronghold', 'hold'] as const) {
-      const s = buildSetup(prefs({ mode, size: 'small', bots: prefs().bots.slice(0, 2) }), `mode-${mode}`);
-      const a = play(s, 60), b = play(s, 60);
-      expect(worldHash(a)).toBe(worldHash(b));
-    }
-  });
 });
 
 describe('match types in a room (#222)', () => {

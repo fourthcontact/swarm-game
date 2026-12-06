@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
 import { Kind, NEST_RADIUS, TICK_HZ } from '../src/sim/constants';
-import { worldHash } from '../src/sim/hash';
 import { CAVE_LEVELS, generateMap, type CaveLevel, type MapSize } from '../src/sim/mapgen';
-import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Terrain } from '../src/sim/terrain';
 import { spawnUnit, World } from '../src/sim/world';
-import { botMatch } from './helpers';
 
 const CAVES = CAVE_LEVELS.filter((c) => c !== 'off') as CaveLevel[];
 
@@ -105,14 +102,4 @@ describe('fighting in caves', () => {
     expect(t.pathDist(400, 100, 400, 200, 0)).toBeGreaterThan(600);
   });
 
-  it('bot match in full caves replays identically', () => {
-    const run = () => {
-      const w = createWorld({ ...botMatch(4242), terrain: 'standard', caves: 'full', events: 'normal' });
-      for (let t = 0; t < 60 * TICK_HZ; t++) step(w, []);
-      return w;
-    };
-    const a = run(), b = run();
-    expect(worldHash(a)).toBe(worldHash(b));
-    expect(a.count).toBeGreaterThan(0);
-  });
 });

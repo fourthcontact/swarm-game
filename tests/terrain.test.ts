@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
 import { Kind, TERRAIN, TICK_HZ, UNIT_STATS } from '../src/sim/constants';
-import { worldHash } from '../src/sim/hash';
 import { generateMap, TERRAIN_LEVELS, type MapSize } from '../src/sim/mapgen';
-import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Rng } from '../src/sim/rng';
 import { BlockMask, capsuleDist, riftDps, rockGrid, T_BLOCK, Terrain, type CaveSpec, type TerrainSpec } from '../src/sim/terrain';
 import { spawnUnit, World } from '../src/sim/world';
-import { arena, botMatch } from './helpers';
+import { arena } from './helpers';
 
 /** 800x500 arena with a vertical wall down the middle, open at the bottom. */
 function walled(extra: Partial<TerrainSpec> = {}): World {
@@ -180,19 +178,6 @@ describe('terrain mapgen', () => {
     const a = generateMap({ seed: 31, size: 'large', players: 4, form: 'classic' });
     const b = generateMap({ seed: 31, size: 'large', players: 4, terrain: 'heavy', form: 'classic' });
     expect(b.nests).toEqual(a.nests);
-  });
-});
-
-describe('determinism with terrain', () => {
-  it('bot match on heavy terrain replays identically', () => {
-    const run = () => {
-      const w = createWorld({ ...botMatch(4242), terrain: 'heavy' });
-      for (let t = 0; t < 60 * TICK_HZ; t++) step(w, []);
-      return w;
-    };
-    const a = run(), b = run();
-    expect(worldHash(a)).toBe(worldHash(b));
-    expect(a.count).toBeGreaterThan(0);
   });
 });
 

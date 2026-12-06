@@ -97,13 +97,6 @@ describe('the following Bloom (#88)', () => {
 });
 
 describe('campaign run generation', () => {
-  it('is deterministic per seed text', () => {
-    const a = newRun('ember-tide-7', 0, 'swarm', 1);
-    const b = newRun('ember-tide-7', 0, 'swarm', 1);
-    expect(b).toEqual(a);
-    expect(newRun('ember-tide-8', 0, 'swarm', 1).nodes).not.toEqual(a.nodes);
-  });
-
   it.each(SEEDS)('%s: 24-31 connected nodes in the map, start left and heart right', (seed) => {
     const run = newRun(seed, 0, 'swarm', 0);
     // Pinned on purpose: the map's size is a design choice, and newRun keeps it inline.

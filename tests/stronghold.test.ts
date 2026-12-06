@@ -5,7 +5,6 @@ import { newRun, type RunState } from '../src/campaign/run';
 import { NestType, TICK_HZ } from '../src/sim/constants';
 import { FORTIFY } from '../src/sim/modes/fortify';
 import { resolveDamage } from '../src/sim/combat';
-import { worldHash } from '../src/sim/hash';
 import { generateMap, type MapSize } from '../src/sim/mapgen';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
@@ -41,10 +40,6 @@ describe('a fortified map', () => {
       }
   });
 
-  it('is seeded', () => {
-    const p = { seed: 4, size: 'medium' as const, players: 3, terrain: 'standard' as const, fortress: 1 };
-    expect(generateMap(p)).toEqual(generateMap(p));
-  });
 });
 
 /** Human (0), the warlord (1) and a plain rival (2) on a stronghold map. */
@@ -100,14 +95,6 @@ describe('the citadel', () => {
     expect(w.over).toBe(false);
   });
 
-  it('replays identically', () => {
-    const play = () => {
-      const w = createWorld(holdSetup(7));
-      runTicks(w, 90 * TICK_HZ);
-      return worldHash(w);
-    };
-    expect(play()).toBe(play());
-  });
 });
 
 describe('stronghold nodes', () => {

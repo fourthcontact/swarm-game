@@ -16,7 +16,7 @@ import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import type { DesyncReport } from '../../net/desync';
 import { relayOnly } from '../../net/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
-import type { MatchSave } from '../../net/matchSave';
+import type { MatchSave } from '../../net/match/save';
 import type { Router, Transport } from '../../net/transport';
 import type { MatchSetup } from '../../sim/setup';
 import { isMobile, onCellData } from '../../ui/common/mobile';

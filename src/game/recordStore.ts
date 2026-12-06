@@ -1,4 +1,4 @@
-import { keepNewest, MAX_SAVED_MATCHES, type MatchSave } from '../net/matchSave';
+import { keepNewest, MAX_SAVED_MATCHES, type MatchSave } from '../net/match/save';
 import type { Recording } from './recording';
 import { readKey, writeKey } from '../common/storage';
 

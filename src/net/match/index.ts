@@ -1,16 +1,16 @@
-import { limitsOf } from '../sim/sanitize';
-import type { MatchSetup } from '../sim/setup';
-import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../sim/snapshot';
-import { decodeMsg, encodeMsg, msgKind } from './codec';
-import { analyzeDesync, type DesyncReport } from './desync';
-import { FakeNetwork, VirtualClock, type LinkSpec } from './fakeTransport';
-import type { HostGo } from './lobby';
-import { NetSession, type NetSessionOptions, type SessionSave } from './netSession';
-import { MAX_TURNS_PER_MSG, type Ctrl, type Msg, type MsgKind } from './protocol';
-import { oddOnes, rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerOptions, type SequencerState } from './sequencer';
-import { netNote, short } from './netlog';
-import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
-import { HOST_SELF, hostSequencer, type Transport } from './transport';
+import { limitsOf } from '../../sim/sanitize';
+import type { MatchSetup } from '../../sim/setup';
+import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../../sim/snapshot';
+import { decodeMsg, encodeMsg, msgKind } from '../codec';
+import { analyzeDesync, type DesyncReport } from '../desync';
+import { FakeNetwork, VirtualClock, type LinkSpec } from '../fakeTransport';
+import type { HostGo } from '../lobby';
+import { NetSession, type NetSessionOptions, type SessionSave } from '../netSession';
+import { MAX_TURNS_PER_MSG, type Ctrl, type Msg, type MsgKind } from '../protocol';
+import { oddOnes, rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerOptions, type SequencerState } from '../sequencer';
+import { netNote, short } from '../netlog';
+import { canGzip, chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from '../snapwire';
+import { HOST_SELF, hostSequencer, type Transport } from '../transport';
 
 /**
  * One networked match from this peer's side (#162): the local NetSession,

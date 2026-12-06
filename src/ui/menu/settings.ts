@@ -1,5 +1,5 @@
 import type { AudioEngine, VolumeKind } from '../../audio/engine';
-import { THEMES } from '../../audio/themes';
+import { THEMES } from '../../audio/music/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../../game/replay/store';
 import { relayOnly, setRelayOnly, TURN_URL } from '../../net/transport/ice';
 import { setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';

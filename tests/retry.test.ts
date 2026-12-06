@@ -81,6 +81,15 @@ describe('fighting a lost battle again (#253)', () => {
     expect(retryCost(run, other)).toBe(10);
   });
 
+  it('a loss leaves the price as it was before the battle: what the card promised (#272)', () => {
+    const run = rich();
+    const id = moves(run)[0];
+    const promised = retryCost(run, id);
+    lose(run, id);
+    expect(run.sealed).toContain(id);
+    expect(retryCost(run, id)).toBe(promised);
+  });
+
   it("a battle's rising price is its own: a win or a retry elsewhere doesn't reset it", () => {
     const run = rich('gentle');
     const [a, b] = moves(run);

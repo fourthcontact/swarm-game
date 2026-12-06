@@ -21,14 +21,6 @@ describe('a battle says what losing it costs before you fight (#272)', () => {
     expect(lossShort(run, id)).toBe(`Lose and it's sealed: a retry costs ${retryCost(run, id)} biomass.`);
   });
 
-  it('the price it promises is the price after a real loss', () => {
-    const { run, id } = firstFight();
-    const promised = retryCost(run, id);
-    resolveTurn(run, id, LOSS, run.broods.map((b) => b.id), 0);
-    expect(run.sealed).toContain(id);
-    expect(retryCost(run, id)).toBe(promised);
-  });
-
   it('says the last retry is the last', () => {
     const { run, id } = firstFight('hard');
     expect(RUN_DIFFICULTY.hard.retries).toBe(1);

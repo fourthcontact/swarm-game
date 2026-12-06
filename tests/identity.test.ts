@@ -36,36 +36,6 @@ describe('unit identity', () => {
 });
 
 describe('nest powers', () => {
-  it('powers need the matching nest and energy', () => {
-    const w = field();
-    spawnUnit(w, 1, Kind.Dot, 790, 490, 790, 490, 4);
-    w.factions[0].energy = 100;
-    w.grid.build(w);
-    applyCommand(w, { t: 'barrage', p: 0, x: 400, y: 250 });
-    expect(w.barrages.length).toBe(0); // no Spire held
-    site(w, NestType.Spire, 0, 100, 100);
-    applyCommand(w, { t: 'barrage', p: 0, x: 400, y: 250 });
-    expect(w.barrages.length).toBe(1);
-    expect(w.factions[0].energy).toBe(100 - POWER.barrageCost);
-  });
-
-  it('Barrage lands after its delay and only hurts enemies', () => {
-    const w = field();
-    site(w, NestType.Spire, 0, 300, 275);
-    w.factions[0].energy = 100;
-    // 50 apart: both inside the blast, but beyond each other's notice range.
-    const enemy = spawnUnit(w, 1, Kind.Tank, 600, 250, 600, 250, 4);
-    const friend = spawnUnit(w, 0, Kind.Tank, 600, 300, 600, 300, 4);
-    const hp0 = w.hp[enemy], friendHp = w.hp[friend];
-    w.grid.build(w);
-    applyCommand(w, { t: 'barrage', p: 0, x: 600, y: 275 });
-    while (w.tick < w.barrages[0].impact - 2) step(w, []);
-    expect(w.hp[enemy]).toBe(hp0); // telegraph only
-    for (let t = 0; t < 4; t++) step(w, []);
-    expect(w.hp[enemy]).toBeLessThan(hp0 - POWER.barrageDamage * 0.5);
-    expect(w.hp[friend]).toBe(friendHp);
-  });
-
   it('Lockdown stops an enemy nest from spawning', () => {
     const w = field();
     site(w, NestType.Bastion, 0, 100, 100);

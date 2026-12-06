@@ -19,10 +19,11 @@ export function finale(seed: number, strength: number): { run: RunState; setup: 
  * A sanity check, not tuning (#68): the first of 16 seeds on which the human
  * proxy, in the real finale (rivals and warlords and all), kills the heart, or
  * undefined. Strong hearts are rarely beaten (about 3 seeds in 20 at strength
- * 10), hence the long seed list.
+ * 10), hence the long seed list. `first` is tried first: the seed it was last
+ * beaten on, so a passing run plays one match, not every losing seed before it (#355).
  */
-export function heartBeatenOn(strength: number): number | undefined {
-  return Array.from({ length: 16 }, (_, k) => k).find((seed) => {
+export function heartBeatenOn(strength: number, first = 0): number | undefined {
+  return [first, ...Array.from({ length: 16 }, (_, k) => k).filter((k) => k !== first)].find((seed) => {
     const { run, setup } = finale(seed, strength);
     const w = createWorld(setup);
     const proxy = new Proxy(run.color, { skill: 1 });

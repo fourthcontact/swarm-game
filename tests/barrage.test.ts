@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MISSIONS } from '../src/game/tutorial';
 import { Bot } from '../src/sim/ai/bot';
 import { applyCommand, barrageLaunch } from '../src/sim/commands';
-import { Kind, NestType, POWER, VARIANTS } from '../src/sim/constants';
+import { Kind, LEVEL, NestType, POWER, VARIANTS } from '../src/sim/constants';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { spawnUnit, type World } from '../src/sim/world';
@@ -33,6 +33,48 @@ function strike(w: World, x: number, y: number): number {
 }
 
 describe('Barrage (#41)', () => {
+  it('needs a Spire held, and costs energy', () => {
+    const w = arena(11, 800, 500);
+    spawnUnit(w, 1, Kind.Dot, 790, 490, 790, 490, 4);
+    w.factions[0].energy = 100;
+    w.grid.build(w);
+    applyCommand(w, { t: 'barrage', p: 0, x: 400, y: 250 });
+    expect(w.barrages.length).toBe(0); // no Spire held
+    nest(w, 0, 100, 100, { type: NestType.Spire });
+    applyCommand(w, { t: 'barrage', p: 0, x: 400, y: 250 });
+    expect(w.barrages.length).toBe(1);
+    expect(w.factions[0].energy).toBe(100 - POWER.barrageCost);
+  });
+
+  it('lands after its delay and only hurts enemies', () => {
+    const w = arena(11, 800, 500);
+    nest(w, 0, 300, 275, { type: NestType.Spire });
+    w.factions[0].energy = 100;
+    // 50 apart: both inside the blast, but beyond each other's notice range.
+    const enemy = spawnUnit(w, 1, Kind.Tank, 600, 250, 600, 250, 4);
+    const friend = spawnUnit(w, 0, Kind.Tank, 600, 300, 600, 300, 4);
+    const hp0 = w.hp[enemy], friendHp = w.hp[friend];
+    w.grid.build(w);
+    applyCommand(w, { t: 'barrage', p: 0, x: 600, y: 275 });
+    while (w.tick < w.barrages[0].impact - 2) step(w, []);
+    expect(w.hp[enemy]).toBe(hp0); // telegraph only
+    for (let t = 0; t < 4; t++) step(w, []);
+    expect(w.hp[enemy]).toBeLessThan(hp0 - POWER.barrageDamage * 0.5);
+    expect(w.hp[friend]).toBe(friendHp);
+  });
+
+  it('a level-3 Spire makes it wider', () => {
+    const radius = (level: number) => {
+      const w = arena(9, 800, 500);
+      nest(w, 0, 100, 100, { type: NestType.Spire, level });
+      w.factions[0].energy = 100;
+      applyCommand(w, { t: 'barrage', p: 0, x: 400, y: 250 });
+      return w.barrages[0].r;
+    };
+    expect(radius(2)).toBe(POWER.barrageRadius);
+    expect(radius(3)).toBeCloseTo(POWER.barrageRadius * LEVEL.powerBoost);
+  });
+
   it('is refused out of range of every nest you own, and costs nothing', () => {
     const w = field();
     site(w, NestType.Spire, 0, 100, 300);

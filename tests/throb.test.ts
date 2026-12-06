@@ -4,12 +4,12 @@ import { domThrob } from '../src/render/throb';
 import { PERSONALITIES } from '../src/sim/ai/bot';
 import { DOMINATION, KEYS } from '../src/sim/constants';
 import { createWorld } from '../src/sim/setup';
-import { keyRates, keyScores, keyTarget } from '../src/sim/step';
+import { keyRates, keyTarget } from '../src/sim/step';
 import type { World } from '../src/sim/world';
 
 // The near-win throb (#260): Conquest throbs every nest of the dominating side,
 // Domination only the key nests that side scores on. The key-nest diamond beats
-// on the same rule (keyScores).
+// on the same rule (keyScores, tested in objectives.test.ts).
 
 /** Four factions; `teams` gives each one's team (default: every faction alone). */
 function match(mode: 'conquest' | 'domination', teams = [0, 1, 2, 3]): World {
@@ -23,7 +23,6 @@ const throbbing = (w: World) => {
   const rates = keyRates(w).slice();
   return w.nests.filter((n) => domThrob(w, n.id, w.keys.includes(n.id), rates) >= 0).map((n) => n.id);
 };
-const scoring = (w: World) => w.keys.filter((k) => keyScores(w, k)).sort((a, b) => a - b);
 const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
 /** Mark faction `f`'s team past the threat line, as the sim does. */
 function threat(w: World, f: number): void {
@@ -86,20 +85,5 @@ describe('near-win throb (#260)', () => {
     hold(w, c, 2);
     threat(w, 1);
     expect(throbbing(w)).toEqual(sorted([a, b]));
-  });
-});
-
-describe('the key-nest diamond beats only where its holder scores (#260)', () => {
-  it('a key held by a side that holds fewer does not count as scoring', () => {
-    const w = match('domination');
-    const [a, b, c, d] = w.keys;
-    hold(w, a, 0);
-    hold(w, b, 0);
-    hold(w, c, 0);
-    hold(w, d, 1);
-    expect(scoring(w)).toEqual(sorted([a, b, c]));
-    // 2-2: nobody scores.
-    hold(w, c, 1);
-    expect(scoring(w)).toEqual([]);
   });
 });

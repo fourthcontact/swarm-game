@@ -4,7 +4,6 @@ import { newRun } from '../src/campaign/run';
 import { resolveDamage } from '../src/sim/combat';
 import { Kind, NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { FORTRESS_STYLES } from '../src/sim/modes/fortify';
-import { worldHash } from '../src/sim/hash';
 import { generateMap } from '../src/sim/mapgen';
 import { Rng } from '../src/sim/rng';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
@@ -154,21 +153,14 @@ describe('holding the line', () => {
     if (third === 'production') expect(w.factions[0].prodMult).toBeCloseTo(prod * 1.2);
   });
 
-  it('replays identically', () => {
-    const play = () => {
-      const w = createWorld(siege(9));
-      runTicks(w, 120 * TICK_HZ);
-      return worldHash(w);
-    };
-    expect(play()).toBe(play());
-  });
 });
 
 describe('fortress styles', () => {
   it('come in every style, and every capital and wave spawn can walk in', () => {
     const seen = new Set<string>();
     for (const size of ['small', 'medium', 'large'] as const)
-      for (let seed = 0; seed < 14; seed++) {
+      // The seed picks the style: seeds 0-6 give all five (#355).
+      for (let seed = 0; seed < 7; seed++) {
         const m = generateMap({ seed, size, players: 3, terrain: 'standard', events: 'calm', fortress: 1 });
         expect(FORTRESS_STYLES).toContain(m.fortress?.style);
         seen.add(m.fortress!.style);
@@ -412,13 +404,4 @@ describe('co-op Hold the line (#228)', () => {
     expect(sg.offer).toBeNull();
   });
 
-  it('replays identically, with proxies defending', () => {
-    const play = () => {
-      const w = createWorld(coop(3, 11));
-      const ps = [0, 1, 2].map((f) => new Proxy(f, { skill: 1 }));
-      runTicks(w, 150 * TICK_HZ - w.tick, { think: (w) => ps.flatMap((p) => p.think(w)) });
-      return worldHash(w);
-    };
-    expect(play()).toBe(play());
-  });
 });

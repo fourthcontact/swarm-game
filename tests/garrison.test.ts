@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
-import { Kind, TICK_HZ } from '../src/sim/constants';
+import { Kind, NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { step } from '../src/sim/step';
 import { spawnUnit, type World } from '../src/sim/world';
 import { arena as field, nest } from './helpers';
@@ -64,5 +64,31 @@ describe('holding a nest', () => {
     const r = w.uid[spawnUnit(w, 1, Kind.Swift, NX - 120, NY + 20, NX + 300, NY + 20, 10)];
     for (let t = 0; t < 8 * TICK_HZ; t++) step(w, []);
     expect(w.uidToSlot.has(r)).toBe(false);
+  });
+});
+
+describe('capturing a nest', () => {
+  function emptyWorld() {
+    // Two live factions so the match does not end immediately.
+    const w = field(5, 600, 400);
+    spawnUnit(w, 1, Kind.Dot, 580, 380, 580, 380, 4);
+    nest(w, NEUTRAL, 300, 200);
+    return w;
+  }
+
+  it('an uncontested army captures a neutral nest', () => {
+    const w = emptyWorld();
+    for (let k = 0; k < 12; k++) spawnUnit(w, 0, Kind.Dot, 300 + (k % 4) * 4, 200 + Math.floor(k / 4) * 4, 300, 200, 20);
+    for (let t = 0; t < 12 * TICK_HZ && w.nests[0].owner !== 0; t++) step(w, []);
+    expect(w.nests[0].owner).toBe(0);
+    expect(w.fx.some((f) => f.type === 'capture')).toBe(true);
+  });
+
+  it('a garrison blocks capture', () => {
+    const w = emptyWorld();
+    for (let k = 0; k < 40; k++) spawnUnit(w, NEUTRAL, Kind.Tank, 300, 200, 300, 200, 4);
+    spawnUnit(w, 0, Kind.Dot, 300, 200, 300, 200, 4);
+    for (let t = 0; t < 60; t++) step(w, []);
+    expect(w.nests[0].owner).toBe(NEUTRAL);
   });
 });

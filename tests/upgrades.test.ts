@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
-import { Kind, LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST } from '../src/sim/constants';
+import { Kind, LEVEL, NEUTRAL, NestType, TICK_HZ, UNIT_STATS, UPGRADE_COST } from '../src/sim/constants';
 import { step } from '../src/sim/step';
 import { spawnUnit, type World } from '../src/sim/world';
 import { arena, nest } from './helpers';
@@ -36,18 +36,6 @@ describe('nest levels', () => {
     expect(vets).toBeGreaterThan(0);
   });
 
-  it('a level-3 Spire makes Barrage wider', () => {
-    const radius = (level: number) => {
-      const w = field();
-      site(w, NestType.Spire, 0, level, 100, 100);
-      w.factions[0].energy = 100;
-      applyCommand(w, { t: 'barrage', p: 0, x: 400, y: 250 });
-      return w.barrages[0].r;
-    };
-    expect(radius(2)).toBe(POWER.barrageRadius);
-    expect(radius(3)).toBeCloseTo(POWER.barrageRadius * LEVEL.powerBoost);
-  });
-
   it('captured nests keep their level', () => {
     const w = field();
     const n = site(w, NestType.Hive, 1, 3);
@@ -57,6 +45,20 @@ describe('nest levels', () => {
     for (let t = 0; t < 40 * TICK_HZ && n.owner !== 0; t++) step(w, []);
     expect(n.owner).toBe(0);
     expect(n.level).toBe(3);
+  });
+
+  it('feeding dots upgrades the nest', () => {
+    // Two live factions so the match does not end immediately.
+    const w = arena(5, 600, 400);
+    spawnUnit(w, 1, Kind.Dot, 580, 380, 580, 380, 4);
+    const n = nest(w, 0, 300, 200);
+    for (let k = 0; k < 25; k++) spawnUnit(w, 0, Kind.Dot, 200 + k * 3, 150, 200, 150, 30);
+    w.grid.build(w);
+    applyCommand(w, { t: 'upgrade', p: 0, nest: n.id });
+    expect(n.feedIncoming).toBe(UPGRADE_COST[1]);
+    for (let t = 0; t < 10 * TICK_HZ; t++) step(w, []);
+    expect(n.level).toBe(2);
+    expect(n.feedIncoming).toBe(0);
   });
 
   it('feeding a damaged nest repairs its control before levelling it', () => {

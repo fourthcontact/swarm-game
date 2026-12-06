@@ -4,7 +4,7 @@ import { newRun, type RunState } from '../src/campaign/run';
 import { KEYS, Kind, NEUTRAL, SURGE, TICK_HZ } from '../src/sim/constants';
 import { generateMap } from '../src/sim/mapgen';
 import { createWorld, mapParamsOf } from '../src/sim/setup';
-import { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyTarget, soonestKeyWin } from '../src/sim/step';
+import { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScores, keyTarget, soonestKeyWin, step } from '../src/sim/step';
 import { applyMode } from '../src/game/matchSetup';
 import { PERSONALITIES } from '../src/sim/ai/bot';
 import { removeUnit, spawnUnit, type World } from '../src/sim/world';
@@ -201,9 +201,9 @@ describe('key nests (#87)', () => {
 });
 
 describe('key nests: only the side holding the most scores (#255)', () => {
-  /** A four-player skirmish Domination (four key nests), emptied and unsealed. */
-  function skirmish(): World {
-    const players = Array.from({ length: 4 }, (_, i) => ({ faction: i, team: i, human: false, bot: { difficulty: 1, personality: PERSONALITIES[i] } }));
+  /** A skirmish Domination (one key nest per player, four by default), emptied and unsealed. */
+  function skirmish(n = 4): World {
+    const players = Array.from({ length: n }, (_, i) => ({ faction: i, team: i, human: false, bot: { difficulty: 1, personality: PERSONALITIES[i % PERSONALITIES.length] } }));
     const w = createWorld(applyMode({ seed: 255, size: 'medium', players }, 'domination'));
     empty(w);
     w.keySealUntil = 0;
@@ -258,6 +258,32 @@ describe('key nests: only the side holding the most scores (#255)', () => {
     // 2 / 2 / 0: tied at the top.
     hold(w, 3, 1);
     expect(rates(w)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('keyScores marks only the key nests of the side that scores: the diamond beats on it (#260)', () => {
+    const w = skirmish();
+    const scoring = () => [0, 1, 2, 3].filter((k) => keyScores(w, w.keys[k]));
+    hold(w, 0, 0);
+    hold(w, 1, 0);
+    hold(w, 2, 0);
+    hold(w, 3, 1);
+    expect(scoring()).toEqual([0, 1, 2]);
+    // 2-2: nobody scores.
+    hold(w, 2, 1);
+    expect(scoring()).toEqual([]);
+  });
+
+  it('the score to win counts at most KEYS.maxScored key nests (#232): with five, holding them all wins sooner', () => {
+    expect(keyTarget(skirmish(3))).toBe(3 * KEYS.points);
+    const w = skirmish(5);
+    expect(w.keys).toHaveLength(5);
+    expect(keyTarget(w)).toBe(KEYS.maxScored * KEYS.points);
+    for (let k = 0; k < 5; k++) Object.assign(w.nests[w.keys[k]], { owner: 0, controller: 0, control: 1, garrison: 0 });
+    let t = 0;
+    for (; t < KEYS.points && !w.over; t++) step(w, []);
+    expect(w.over).toBe(true);
+    expect(w.winReason).toBe('domination');
+    expect(t).toBeLessThan(KEYS.points);
   });
 
   it('the threat mark follows who scores, not the top score', () => {

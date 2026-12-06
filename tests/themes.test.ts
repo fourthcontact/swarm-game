@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, THEMES, chord, leadNotes, mapSemi, themeById, themeForSeed } from '../src/audio/themes';
+import { CLASSIC, THEMES, chord, leadNotes, mapSemi, themeById, themeForSeed } from '../src/audio/music/themes';
 
 describe('music themes', () => {
   it('has at least 8 themes with unique ids, including major-side modes', () => {

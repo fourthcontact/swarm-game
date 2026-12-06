@@ -1,12 +1,12 @@
-import type { Command } from '../sim/commands';
-import { worldHash } from '../sim/hash';
-import { applySeatCtrl } from '../sim/seats';
-import { createWorld, type MatchSetup } from '../sim/setup';
-import { step } from '../sim/step';
-import type { World } from '../sim/world';
-import type { Ctrl } from '../net/protocol';
+import type { Command } from '../../sim/commands';
+import { worldHash } from '../../sim/hash';
+import { applySeatCtrl } from '../../sim/seats';
+import { createWorld, type MatchSetup } from '../../sim/setup';
+import { step } from '../../sim/step';
+import type { World } from '../../sim/world';
+import type { Ctrl } from '../../net/protocol';
 import type { Recording } from './recording';
-import type { TimedCommand } from './session';
+import type { TimedCommand } from '../session';
 
 /** A control entry as logged: only seat changes touch the sim (pauses are in the log for the record). */
 type LoggedCtrl = { tick: number; ctrl: Ctrl };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replayLog } from '../src/game/replay';
+import { replayLog } from '../src/game/replay/replay';
 import { analyzeBundle, buildBundle, recordTurns } from '../src/net/desync';
 import { NetSession } from '../src/net/lockstep/session';
 import { hostSequencer, LoopbackHub, Router, MATCH_KINDS } from '../src/net/transport';

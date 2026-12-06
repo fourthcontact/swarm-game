@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
-import { Kind, TERRAIN, TICK_HZ } from '../src/sim/constants';
+import { Kind, TERRAIN, TICK_HZ, UNIT_STATS } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';
 import { generateMap, TERRAIN_LEVELS, type MapSize } from '../src/sim/mapgen';
 import { createWorld } from '../src/sim/setup';
@@ -90,9 +90,9 @@ describe('fields', () => {
     applyCommand(w, { t: 'move', p: 0, units: [w.uid[dash]], x: 440, y: 200, nest: -1 });
     for (let t = 0; t < 3 * TICK_HZ; t++) step(w, []);
     expect(w.x[dash]).toBeGreaterThan(420);
-    expect(10 - w.hp[dash]).toBeLessThan(1.5);
+    expect(UNIT_STATS[Kind.Dot].hp - w.hp[dash]).toBeLessThan(1.5);
     expect(w.heat[dash]).toBe(0);
-    expect(34 - w.hp[stay]).toBeGreaterThan(9);
+    expect(UNIT_STATS[Kind.Tank].hp - w.hp[stay]).toBeGreaterThan(9);
     expect(riftDps(TERRAIN.rift.heatTicks)).toBe(TERRAIN.rift.maxDps);
     expect(riftDps(0)).toBe(TERRAIN.rift.minDps);
   });

@@ -256,21 +256,18 @@ describe('hosting moves (#166)', () => {
 });
 
 describe('election edge cases (#166 review)', () => {
-  /** a private field of the match's shared state (#346), read for the test's sake */
-  const peek = <T,>(m: NetMatch, k: string) => (m as unknown as { c: Record<string, T> }).c[k];
-
   it('a candidate keeps its claim over a lower-ranked player’s lead that crossed it', () => {
     const { matches, run, kill, inject } = play({ guests: ['A', 'B', 'C'], bot: false });
     run(10_000);
     kill('H');
     // step until A is collecting turns as a candidate
-    for (let i = 0; i < 400 && !peek(matches.get('A')!, 'candidate'); i++) run(16);
-    const cand = peek<{ epoch: number } | null>(matches.get('A')!, 'candidate');
+    for (let i = 0; i < 400 && matches.get('A')!.candidateEpoch === null; i++) run(16);
+    const cand = matches.get('A')!.candidateEpoch;
     expect(cand).not.toBeNull();
     // B's lead, from a claim of its own one rank down, arrives now
     const ranks = [...matches.values()].map((m) => ({ seat: m.session.localSeat, team: 0, peer: [...matches].find(([, x]) => x === m)![0], mobile: false }));
     const lowB = epochFor(1, rankOf(ranks).indexOf('B'));
-    expect(lowB).toBeLessThan(cand!.epoch);
+    expect(lowB).toBeLessThan(cand!);
     inject('B', 'A', encodeMsg({ k: 'lead', epoch: lowB, next: matches.get('B')!.session.heldTick + 1 }));
     run(4000);
     expect(matches.get('A')!.runner).toBe(true);
@@ -359,8 +356,6 @@ describe('election edge cases (#166 review)', () => {
 });
 
 describe('election edge cases (#166, second review)', () => {
-  const peek = <T,>(o: object, k: string) => (o as unknown as Record<string, T>)[k];
-
   it('a host slow to start (still building its world) is not taken for gone', () => {
     const { matches, run } = play({ guests: ['A'] });
     run(4000, ['H']); // H's page hasn't started its match yet: not a word from it
@@ -464,9 +459,8 @@ describe('election edge cases (#166, second review)', () => {
     run(40_000);
     h.session.setPaused(false);
     run(5000);
-    const landed = peek<Map<number, { at: number; issuedAt: number }>>(b, 'landed');
     // issued 45 s ago, but it ran only just now
-    expect(clock.now - landed.get(seq)!.issuedAt).toBeGreaterThan(30_000);
+    expect(clock.now - b.issuedAt(seq)!).toBeGreaterThan(30_000);
   });
 
   it('a pause the vanished host was in the middle of keeps only what was left of its allowance', () => {

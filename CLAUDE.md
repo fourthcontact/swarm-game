@@ -24,7 +24,7 @@ SWARM is a browser dot-swarm RTS: TypeScript, Vite, WebGL2, with a deterministic
 ### Sim changes in a PR
 - If a change alters outcomes (bot behaviour, hashes, balance), the PR must say so and say what it affects: old replays stop reproducing, and peers on another build are refused.
 - When practical, keep sim changes and presentation-only changes (render, HUD, CSS, audio) in separate commits.
-- **Ask before changing balance numbers** in `src/sim/constants.ts` or bot/personality knobs. Propose the change along with probe numbers, then wait for an OK.
+- **Ask before changing balance numbers** in `src/sim/constants.ts` or the bot and personality knobs in `src/sim/ai/bot/config.ts`. Propose the change along with probe numbers, then wait for an OK.
 
 ## Campaign and tutorial
 - Tutorial missions are in `src/game/tutorial/missions/`. `tests/tutorial.test.ts` plays every mission headlessly, and it must keep passing. A changed or new mission needs its scripted playthrough updated or added there.

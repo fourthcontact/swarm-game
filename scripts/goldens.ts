@@ -1,6 +1,6 @@
 // Golden outputs (#318): hashes of map generation and campaign run maps over a
 // fixed spread of inputs, checked against tests/fixtures/golden/ by
-// tests/golden.test.ts and CI, so a refactor that changes either fails. A
+// tests/tools/golden.test.ts and CI, so a refactor that changes either fails. A
 // change meant to alter them regenerates the files (README > Tools > Golden outputs).
 import { generateMap, MAP_FORMS, MAP_LAYOUTS, type MapParams, type MapSize } from '../src/sim/mapgen';
 import { hashString } from '../src/sim/rng';

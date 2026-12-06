@@ -23,7 +23,7 @@ npm ci             # exact versions from package-lock.json
 | `npm run dev -- --host` | Same, also reachable from a phone on the same network (use the printed LAN address) |
 | `npm test` | All tests once (`vitest run`): determinism, sim, mapgen, caves, bots, tutorial and more |
 | `npx vitest` | Tests in watch mode |
-| `npx vitest run tests/chokes.test.ts` | One test file |
+| `npx vitest run tests/sim/chokes.test.ts` | One test file |
 | `npm run typecheck` | `tsc --noEmit` for `src` and `tests`, then `tsc -p scripts` for `scripts/`. Scripts get no `@types/node`: the Node APIs they use are declared in `scripts/node.d.ts` |
 | `npm run check` | Typecheck, then tests: the same checks CI runs, in one go |
 | `npm run build` | Typecheck and build the static site into `dist/` (host anywhere) |
@@ -100,7 +100,7 @@ While offline, keep the usual one-branch-per-issue flow and commit locally. Thes
 If you need a new dependency on the plane, there's no way to get it: note it and add it when you land.
 
 ### Deploys and CI
-`.github/workflows/ci.yml` runs three jobs at once on every push and PR: typecheck and build; the tests, split in two halves; and the golden outputs under Node and Bun. Vitest splits the suite by file, so a long match goes in a file of its own (`tests/heart-finale*.test.ts`). Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
+`.github/workflows/ci.yml` runs three jobs at once on every push and PR: typecheck and build; the tests, split in two halves; and the golden outputs under Node and Bun. Vitest splits the suite by file, so a long match goes in a file of its own (`tests/sim/heart-finale*.test.ts`). Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
 
 ## Tools: headless bot matches and probes
 The sim runs in Node, so balance questions are answered by running many bot-vs-bot games. Each script's header comment documents its arguments.
@@ -182,7 +182,7 @@ npx vite-node scripts/maps/bastion-probe.ts                   # stress test: eve
 ```bash
 npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capture.ts   # this build's saves into tests/fixtures/saves/
 ```
-`tests/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
+`tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
 Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
@@ -207,7 +207,7 @@ npx vite-node scripts/hashtrace.ts 60 --full > tests/fixtures/golden/hashtrace.t
 npx vite-node scripts/mapdump.ts > tests/fixtures/golden/mapdump.txt   # about a minute
 npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
 ```
-`tests/determinism.test.ts` also lints `src/sim/`. It bans engine-dependent `Math`, `Math.random`, clock reads (`Date`, `performance.now`), browser globals (`document`, `window`, …), and imports from outside `src/sim/`.
+`tests/sim/determinism.test.ts` also lints `src/sim/`. It bans engine-dependent `Math`, `Math.random`, clock reads (`Date`, `performance.now`), browser globals (`document`, `window`, …), and imports from outside `src/sim/`.
 
 ### Recording your own games (#29)
 1. Turn on Settings → Recording → "Record my games".
@@ -257,7 +257,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 - **Win** by eliminating every rival, or by holding 70% of the nests (60% on Large and Giant maps) for 30 seconds.
 - **Resign** from the pause menu, in a skirmish or a room match (#291). In a skirmish the match ends as a defeat. In a room your dots die, your nests go unowned, and you watch the rest. When the last human still playing resigns, the match ends: the live team with the most nests wins (then the most dots), and a team with a resigned player can't win this way.
 - **Domination** (skirmish mode, and campaign Domination battles) swaps the nest share for gold-ringed key nests, sealed for the first minute. Only the side holding the most key nests uncontested scores, a point a tick for each; on a tie at the top nobody scores (#255). The first side to the target wins: 45 seconds' worth per key nest, counting at most four.
-- **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial/missions/`, progress in `progress.ts`; `tests/tutorial.test.ts` plays each one headlessly.
+- **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial/missions/`, progress in `progress.ts`; `tests/tutorial/tutorial.test.ts` plays each one headlessly.
 - **Bots** have four difficulties (Easy to Brutal; only Brutal gets a production bonus) and four personalities. Every bot expands for the first 90 seconds, then:
   - **Rusher** attacks nearby players, commits hard, and Surges as soon as a fight starts.
   - **Turtler** upgrades nests, builds Bastions and keeps a big home guard.
@@ -323,10 +323,10 @@ src/campaign/ the procedural campaign's rules, pure and seeded (docs/campaign.md
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)
-tests/        vitest suites, all headless
+tests/        vitest suites, all headless, in folders named for the src/ area they test (sim/, net/, campaign/, ui/, …; tools/ for scripts/); helpers.ts, rig.ts, storage.ts and fixtures/ are shared
 ```
 
-**Why deterministic:** the same seed and command log always produce the same match, and `tests/sim.test.ts` checks this. That gives us:
+**Why deterministic:** the same seed and command log always produce the same match, and `tests/sim/sim.test.ts` checks this. That gives us:
 - **Sequenced-lockstep multiplayer** (#152): clients send Commands to one Sequencer, which stamps each with an execution tick and broadcasts a closed turn every tick without waiting for anyone. Each client steps tick T once turn T arrives, behind a small jitter buffer, and reports `fullHash` to catch desyncs. A laggy player's own orders take longer; nobody else stalls. Sequencer and clients keep only the last few minutes of turns; each client's order and control logs are the match's record ([docs/net-history.md](docs/net-history.md), #316).
 - **Replays**: `LocalSession.log` already records every command.
 - **Headless bot-vs-bot tests**.

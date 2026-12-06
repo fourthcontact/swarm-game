@@ -314,6 +314,8 @@ src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: to
   dev/          dev-flag scenes: playtest.ts (?playtest), creatures.ts (?creatures), fortressGrid.ts (?fortress), mapGrid.ts (?maps)
   lobby/        multiplayer screens, loaded with net/mp: screen.ts (a room's lobby), roster.ts (its player list, team groups and the panel that edits a row), summary.ts (what the room plays, in a line and as a guest's list), cards.ts (the Multiplayer menu, desync and message cards); roomExit.ts (Leave room labels and the card before leaving) is in the main chunk
 src/audio/    procedural WebAudio sound effects
+src/campaign/ the procedural campaign's rules, pure and seeded (docs/campaign.md): broods, rewards, warlords, a node's battle, saves
+  run/          a run: index.ts (newRun: the map and its battles), types.ts (RunState, RunNode, the difficulty rules), graph.ts (scatter, links, walks), bloom.ts (the Bloom's edge and pace), turns.ts (steps, resolveTurn, the checkpoint), camp.ts (spending, retries), rewards.ts (picks), warlords.ts
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)

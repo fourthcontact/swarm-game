@@ -11,7 +11,7 @@
 
 import type { AudioEngine } from '../audio/engine';
 import type { RunState } from '../campaign/run';
-import type { EndReason } from '../game/recording';
+import type { EndReason } from '../game/replay/recording';
 import type { GameView } from '../game/view';
 import type { InputController } from '../input/controller';
 import type { NetMatch } from '../net/match';

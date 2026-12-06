@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Recorder, STAT_FIELDS, type Recording } from '../src/game/recording';
-import { replay } from '../src/game/replay';
+import { Recorder, STAT_FIELDS, type Recording } from '../src/game/replay/recording';
+import { replay } from '../src/game/replay/replay';
 import { LocalSession } from '../src/game/session';
 import { DT, TICK_HZ } from '../src/sim/constants';
 import type { MatchSetup } from '../src/sim/setup';

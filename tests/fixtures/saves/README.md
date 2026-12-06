@@ -18,7 +18,7 @@ One file per kind of save, named `<kind>.<build>.json`:
 | `seat-token` | sessionStorage `swarm-seat:<room>` | `app/room/storage.ts` `seatToken` |
 | `told` | sessionStorage `swarm-told:<room>` | `app/room/storage.ts` `addTold` |
 | `hosted-room` | sessionStorage `swarm-hosted:<room>` | `app/room/storage.ts` `saveHosted` |
-| `match-save` | IndexedDB `swarm` / `matches` | `game/recordStore.ts` `saveMatch` |
+| `match-save` | IndexedDB `swarm` / `matches` | `game/replay/store.ts` `saveMatch` |
 
 Each file holds the storage, the key and the entry: `value` when it's a JSON object or array, `raw` when it's plain text. In `match-save`, the world snapshot (a `Uint8Array` in IndexedDB) is `{ "$bytes": "<base64>" }`.
 

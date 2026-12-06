@@ -5,7 +5,7 @@
  */
 
 import type { GameView } from '../game/view';
-import type { EndReason } from '../game/recording';
+import type { EndReason } from '../game/replay/recording';
 import { loadProgress, MISSIONS, MissionRun, saveProgress } from '../game/tutorial';
 import { DemoOverlay } from '../ui/menu/demo';
 import { isMobile } from '../ui/common/mobile';

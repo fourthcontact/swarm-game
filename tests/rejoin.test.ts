@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replayLog } from '../src/game/replay';
+import { replayLog } from '../src/game/replay/replay';
 import { parseLobby } from '../src/net/lobby';
 import type { NetMatch } from '../src/net/match';
 import { SNAP_CHUNK } from '../src/net/wire/protocol';

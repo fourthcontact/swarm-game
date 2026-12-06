@@ -6,7 +6,7 @@
  */
 
 import type { GameView } from '../../game/view';
-import { downloadJson } from '../../game/recordStore';
+import { downloadJson } from '../../game/replay/store';
 import { ordinal } from '../../game/standing';
 import { FACTION_HEX } from '../../content/factions';
 import type { DesyncReport } from '../../net/lockstep/desync';

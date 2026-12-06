@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STYLES, hits, notes, phrase, styleOf } from '../src/audio/styles';
-import { THEMES, leadNotes, themeById, voiced } from '../src/audio/themes';
+import { STYLES, hits, notes, phrase, styleOf } from '../src/audio/music/styles';
+import { THEMES, leadNotes, themeById, voiced } from '../src/audio/music/themes';
 
 const seeded = (seed: number) => () => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

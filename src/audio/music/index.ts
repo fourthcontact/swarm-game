@@ -12,7 +12,7 @@
  */
 
 import { hits, notes, phrase, styleOf, type MelodyNote, type Style } from './styles';
-import type { AudioPart } from './quality';
+import type { AudioPart } from '../quality';
 import { CLASSIC, chord, leadNotes, voiced, type Mood, type Theme } from './themes';
 
 export type MusicMode = 'menu' | 'play' | 'paused' | 'ended';

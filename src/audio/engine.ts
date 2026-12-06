@@ -3,7 +3,7 @@ import type { World } from '../sim/world';
 import { Ambience } from './ambience';
 import { Music, type MusicMode, type SchedulerStats } from './music';
 import { admit, audioProfile, audioQuality, parseAudioOff, setAudioQuality, type AudioProfile, type AudioQuality, type Priority } from './quality';
-import { CLASSIC, leadNotes, mapSemi, themeById, themeForSeed, type Theme } from './themes';
+import { CLASSIC, leadNotes, mapSemi, themeById, themeForSeed, type Theme } from './music/themes';
 import { readJson, writeJson } from '../common/storage';
 
 /** What the audio needs to know about the camera. */

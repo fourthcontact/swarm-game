@@ -277,7 +277,8 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   commands.ts   the only way to change the world: move / rally / upgrade / surge / nova
   ai/bot.ts     bot players — run inside the sim and issue the same Commands as humans
   ai/chokes.ts  tunnel-mouth map bots read: where chambers narrow, where to stage an attack
-  mapgen.ts     MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
+  mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
+                index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain.ts (walls, crystals, nebula, rift), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)
   terrain.ts    walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
   events.ts     living-map director: wild swarms, supply drops, the Colossus, garrison regrowth
   mathx.ts      table-based deterministic sin/cos

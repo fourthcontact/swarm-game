@@ -259,7 +259,7 @@ export function runMap(
   };
   preview();
 
-  /** Before a battle: pick who fights (#295, src/ui/broodpick.ts). */
+  /** Before a battle: pick who fights (#295, src/ui/campaign/broodpick.ts). */
   const choose = (n: RunNode) =>
     broodPick(panel, run, n, sfx, {
       back: preview,

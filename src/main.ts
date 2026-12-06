@@ -591,7 +591,7 @@ class App implements DevContext {
       g.render(this.time);
       if (g.result && !this.endShown && this.time - g.resultTime > 1.6) this.showEnd();
     } else if (this.demo && this.covered) {
-      // Hidden under a covering modal (ui/cover.ts): keep the score going, but don't step or draw the battle.
+      // Hidden under a covering modal (ui/common/cover.ts): keep the score going, but don't step or draw the battle.
       this.sfx.update(dt, this.demo.world, -1, 'menu');
     } else if (this.demo) {
       const d = this.demo;

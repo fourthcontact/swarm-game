@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Proxy, knobsFor, EXPERT } from '../src/proxy/proxy';
 import { TICK_HZ } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';
@@ -36,14 +36,20 @@ describe('human proxy (#29, #37)', () => {
     // how often the once-a-second power decision runs, calling think every `stride` ticks (`twice`: two calls each time)
     const powers = (stride: number, twice = false) => {
       const w = createWorld(setup());
-      const p = new Proxy(0, { skill: 1 });
-      const spy = vi.spyOn(p as unknown as { powers: () => void }, 'powers');
+      let calls = 0;
+      class Counting extends Proxy {
+        protected override powers(...a: Parameters<Proxy['powers']>): void {
+          calls++;
+          super.powers(...a);
+        }
+      }
+      const p = new Counting(0, { skill: 1 });
       while (w.tick < 10 * TICK_HZ) {
         p.think(w);
         if (twice) p.think(w);
         for (let k = 0; k < stride; k++) step(w, []);
       }
-      return spy.mock.calls.length;
+      return calls;
     };
     const every = powers(1);
     expect(every).toBe(10); // ticks 0, 30, ..., 270: every stride below passes each of them

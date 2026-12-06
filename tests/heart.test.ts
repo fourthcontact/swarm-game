@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Kind, NEUTRAL, TICK_HZ } from '../src/sim/constants';
+import { Kind, NEUTRAL, TICK_HZ, UNIT_STATS } from '../src/sim/constants';
 import { resolveDamage, updateCombat } from '../src/sim/combat';
 import { initEvents } from '../src/sim/events';
 import { HEART, heartSlot, heartWard, initHeart, shieldedHeart, standingNests } from '../src/sim/modes/heart';
@@ -141,10 +141,10 @@ describe("the Bloom's heart", () => {
     units(w, NEUTRAL, Kind.Tank, 60, w.nests[1].x - 14, w.nests[1].y - 30);
     units(w, 0, Kind.Dot, 60, 160, 160);
     step(w, []);
-    const fresh = new Proxy(0, { skill: 1 }) as unknown as { nearestWard: (w: World, x: number, y: number, n: number) => unknown; goal: number };
+    const fresh = new Proxy(0, { skill: 1 });
     expect(fresh.nearestWard(w, 170, 180, 60)).toBe(null);
-    fresh.goal = id;
-    expect(fresh.nearestWard(w, 170, 180, 60)).toBe(w.nests[id]);
+    // The same blob, already committed to that ward.
+    expect(fresh.nearestWard(w, 170, 180, 60, id)).toBe(w.nests[id]);
   });
   it("the proxy leaves a ward it can't take", () => {
     const w = arena();
@@ -182,8 +182,9 @@ describe("the Bloom's heart", () => {
     });
     expect(fx.indexOf('heartWindup')).toBeGreaterThanOrEqual(0);
     expect(fx.indexOf('heartWindup')).toBeLessThan(fx.indexOf('heartPulse'));
-    for (const i of inside) expect(w.hp[i]).toBeLessThan(34);
-    for (const i of outside) expect(w.hp[i]).toBe(34);
+    const full = UNIT_STATS[Kind.Tank].hp;
+    for (const i of inside) expect(w.hp[i]).toBeLessThan(full);
+    for (const i of outside) expect(w.hp[i]).toBe(full);
   });
 
   it('rages at two thirds and one third of its health, and its swarms rally to it', () => {

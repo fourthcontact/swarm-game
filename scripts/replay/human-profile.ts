@@ -6,8 +6,8 @@ import type { Command } from '../../src/sim/commands';
 import { Bot } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
 import type { World } from '../../src/sim/world';
-import { STAT_FIELDS, type Recording } from '../../src/game/recording';
-import { replay } from '../../src/game/replay';
+import { STAT_FIELDS, type Recording } from '../../src/game/replay/recording';
+import { replay } from '../../src/game/replay/replay';
 import { currentBuild, label, loadRecordings } from './recordings';
 
 const POWERS = new Set<Command['t']>(['surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown']);

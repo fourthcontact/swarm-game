@@ -4,7 +4,7 @@ import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel,
 import type { MatchSetup } from '../../sim/setup';
 import { NEUTRAL } from '../../sim/constants';
 import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL, SIZE_LABEL, teamLetter } from '../common/labels';
-import { recordingEnabled } from '../../game/recordStore';
+import { recordingEnabled } from '../../game/replay/store';
 import { buildSetup, loadPrefs, MAX_PLAYERS, PLAYER_COLORS, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../../game/matchSetup';
 import { el } from '../common/dom';
 

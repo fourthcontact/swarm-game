@@ -1,11 +1,11 @@
-import type { Command } from '../sim/commands';
-import { TICK_HZ } from '../sim/constants';
-import { worldHash } from '../sim/hash';
-import { supplyCap } from '../sim/nests';
-import type { MatchSetup } from '../sim/setup';
-import type { Ctrl } from '../net/protocol';
-import type { World } from '../sim/world';
-import type { TimedCommand } from './session';
+import type { Command } from '../../sim/commands';
+import { TICK_HZ } from '../../sim/constants';
+import { worldHash } from '../../sim/hash';
+import { supplyCap } from '../../sim/nests';
+import type { MatchSetup } from '../../sim/setup';
+import type { Ctrl } from '../../net/protocol';
+import type { World } from '../../sim/world';
+import type { TimedCommand } from '../session';
 
 /**
  * One recorded match (#29): the setup and command log reproduce it on the

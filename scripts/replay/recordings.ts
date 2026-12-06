@@ -1,7 +1,7 @@
 // Shared loading for recording scripts: accepts exported files ({recordings: [...]}) or single recordings.
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import type { Recording } from '../../src/game/recording';
+import type { Recording } from '../../src/game/replay/recording';
 
 export function loadRecordings(paths: string[]): Recording[] {
   if (!paths.length) {

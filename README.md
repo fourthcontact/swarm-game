@@ -28,6 +28,7 @@ npm ci             # exact versions from package-lock.json
 | `npm run check` | Typecheck, then tests: the same checks CI runs, in one go |
 | `npm run build` | Typecheck and build the static site into `dist/` (host anywhere) |
 | `npm run preview` | Serve the built `dist/` at http://localhost:4173 |
+| `npx vite-node scripts/bundle.ts` | Build, list each chunk's minified and gzipped size, and fail if the main chunk is over its gzipped budget (`BUDGET_KB`). CI runs it. Add `top 30` to list each chunk's 30 biggest modules |
 
 Dev URL flags:
 - `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking: `swarm.netLog()` gives the room traffic this page saw, `swarm.turnGaps()` the longest gaps between world steps since the last call.
@@ -288,15 +289,15 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
 src/main.ts   the app shell: the menu and skirmish screens, a match's start and end, the pause menu, and the frame loop
-src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
+src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts). The campaign, tutorial, room and dev scenes each load on first use (#197, lazy.ts): main.ts imports them by type only, and prefetches the campaign and tutorial once the menu is up. A failed load (offline, or an old tab after a deploy) offers a reload
   tutorial.ts   the tutorial's menu, mission briefing, play and debrief, and the ghost cursor
   campaign.ts   the procedural campaign's run hub, map, battles, debrief and saves
   room/         lifecycle.ts (the multiplayer menu, a room's lobby, hosting handoffs, save and resume, leaving; loads net/mp), inMatch.ts (a room match's pause menu, players table, desync card, banner and leaving), storage.ts (room links, what a tab keeps about its rooms)
-  dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
+  dev/          dev URL flags (?bench, ?maps, ?playtest…; the scenes are start.ts and scenes.ts), the perf/audio overlay, window.swarm, netLog/turnGaps
 src/game/     Session: LocalSession (fixed-timestep driver + command log); nova.ts (who a Nova would hit, shared with the tutorial)
   replay/       recording.ts (Recorder: a match's setup, command log, client trace and periodic stats), replay.ts (re-runs a recording or a command log to its hash), store.ts (recordings and saved room matches in IndexedDB, the JSON download)
   view/         the match on screen: index.ts (GameView: session, selection, orders and powers, the opening), coach.ts (steps a mission or briefing, the reading pause), markers.ts (edge arrows, key-nest arrows), selection.ts (pure pickers: nest and dots under a point, kind counts, centroids), feedback.ts (rings, sounds and toasts for fx events), bloom.ts (the Bloom's nest growth), aim.ts (a power's aim)
-  tutorial/     missions/ (the mission scripts: basics.ts, powers.ts, endgame.ts), types.ts (Mission, Step), maps.ts (map and setup builders, brisk), helpers.ts (step checks, coach lines, demos), run.ts (MissionRun), progress.ts (what's done, in localStorage)
+  tutorial/     missions/ (the mission scripts: basics.ts, powers.ts, endgame.ts), types.ts (Mission, Step), maps.ts (map and setup builders, brisk), helpers.ts (step checks, coach lines, demos), run.ts (MissionRun), progress.ts (what's done, in localStorage), catalog.ts (mission ids and titles, for the menu and HUD without the mission scripts)
 src/net/      multiplayer (#152): wire codec, lockstep (Sequencer, NetSession), lobby, match, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used
   wire/         codec.ts (the binary codec for wire messages, #157: each kind's encoder beside its decoder), bytes.ts (Writer and Reader: the only varint code), protocol.ts (the wire messages as objects, `PROTOCOL_VERSION`), snapwire.ts (world snapshots on the wire, #164), seal.ts (seat seals, #192)

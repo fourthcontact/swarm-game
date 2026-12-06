@@ -37,6 +37,10 @@ jobs:
           # The TURN credentials Worker (#163); unset: players connect directly only.
           VITE_TURN_URL: ${{ vars.VITE_TURN_URL }}
 
+      # The main chunk's gzipped size budget (#197): every visit parses it before
+      # the menu shows. Builds again into a temp dir and lists every chunk.
+      - run: npx vite-node scripts/bundle.ts
+
       # Hand the built site to the deploy jobs.
       - uses: actions/upload-artifact@v4
         with:

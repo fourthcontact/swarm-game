@@ -14,13 +14,10 @@ import { MILITIA, fighters, veteran, type BattleReport } from './broods';
 import { modsFor } from './rewards';
 import { RUN_DIFFICULTY, bloomStrength, difficultyOf, erosion, finaleWarlords, maxFielded, pressure, warlordFighting, type RunState } from './run';
 import { EROSION, EROSION_FLOOR, TRAITS, type TraitId, type Warlord } from './warlords';
+import { CONQUEST_SHARE } from './kinds';
 
-/**
- * Conquest is won by wiping out every rival, or by holding this share of the
- * nests for the usual 30 s: without it, two rivals can turtle and stall the
- * battle (the run probe saw 11-15% of Normal × 2 battles hit its 15-minute cap).
- */
-export const CONQUEST_SHARE = 0.8;
+export { CONQUEST_SHARE };
+
 /** The army size (#100) a stronghold's starting garrisons are tuned for; bigger armies meet bigger garrisons. */
 export const STRONGHOLD_ARMY = 32;
 const armySize = (run: RunState, fielded: number[]) => armyFor(run, fielded).reduce((a, b) => a + b.count, 0);

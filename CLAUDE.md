@@ -53,6 +53,7 @@ If you skipped a step or couldn't do it, say so in the PR's Testing section.
 - Strict TypeScript. Follow the style of the surrounding code: dense, typed arrays in the sim, small exported functions.
 - Comments explain *why* and cite the issue they came from, e.g. `// The opening (#235): …`.
 - Don't keep growing the giant files (`main.ts`, `game/view/index.ts`, `campaign.ts`, `net/match/index.ts`, `lobby.ts`). Put new features in a new module and wire them in.
+- The campaign, tutorial, room and dev scenes load on first use (`src/app/lazy.ts`): `main.ts` imports them by type only. CI fails if the main chunk grows past its gzipped budget (`npx vite-node scripts/bundle.ts`).
 - **Ask before adding any npm dependency.** The game makes no network requests and must stay workable offline.
 - The UI has two modes, desktop and `body.mobile` (touch layout and touch wording). New UI must work in both.
 

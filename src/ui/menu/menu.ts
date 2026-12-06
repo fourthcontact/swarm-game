@@ -2,7 +2,8 @@ import { FACTION_HEX } from '../../content/factions';
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, validDifficulty } from '../../sim/ai/bot/config';
 import type { MatchSetup } from '../../sim/setup';
 import { buildSetup, loadPrefs, PLAYER_COLORS, randomMap, randomSeed } from '../../game/matchSetup';
-import { MISSIONS, type NextStep, type TutorialProgress } from '../../game/tutorial';
+import { MISSION_LIST as MISSIONS } from '../../game/tutorial/catalog';
+import type { NextStep, TutorialProgress } from '../../game/tutorial/progress';
 import { el } from '../common/dom';
 import { readKey, writeKey } from '../../common/storage';
 

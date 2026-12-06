@@ -1,7 +1,7 @@
 /** Tutorial progress (#17), kept in localStorage: split from the mission scripts (#329). */
 
 import { readJson, writeJson } from '../../common/storage';
-import { MISSIONS } from './missions';
+import { MISSION_LIST as MISSIONS } from './catalog';
 
 export interface TutorialProgress {
   /** missions completed, by id */

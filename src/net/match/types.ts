@@ -1,6 +1,6 @@
 // The match's public shapes (#346): its events, config, players and save.
 import type { MatchSetup } from '../../sim/setup';
-import type { DesyncReport } from '../desync';
+import type { DesyncReport } from '../lockstep/desync';
 import type { NetSessionOptions, SessionSave } from '../lockstep/session';
 import type { SequencerOptions } from '../lockstep/sequencer';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchTurn } from '../src/net/ice';
+import { fetchTurn } from '../src/net/transport/ice';
 import { Budget, CHECK_MS, GRAPHQL_URL, monthRange, STALE_MS } from '../workers/turn/src/budget';
 import { cleanServers, handle as handleWith, TTL_SECONDS, type Env } from '../workers/turn/src/index';
 
@@ -215,10 +215,14 @@ describe('the client’s side (#163)', () => {
     expect(await fetchTurn('abc123def4', { url: 'https://w.example', fetchImpl: refused })).toBeNull();
     const broken = (async () => new Response('not json')) as unknown as typeof fetch;
     expect(await fetchTurn('abc123def4', { url: 'https://w.example', fetchImpl: broken })).toBeNull();
+    // answers only when fetchTurn gives up on it
+    const signals: AbortSignal[] = [];
     const hang = ((_u: string, init: RequestInit) =>
-      new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))))) as unknown as typeof fetch;
-    const t0 = Date.now();
+      new Promise((_, reject) => {
+        signals.push(init.signal!);
+        init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as unknown as typeof fetch;
     expect(await fetchTurn('abc123def4', { url: 'https://w.example', fetchImpl: hang, timeoutMs: 50 })).toBeNull();
-    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(signals.map((s) => s.aborted)).toEqual([true]);
   });
 });

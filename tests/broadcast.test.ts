@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { broadcastTransport } from '../src/net/broadcast';
-import type { Transport } from '../src/net/transport';
+import { broadcastTransport } from '../src/net/transport/broadcast';
+import type { Transport } from '../src/net/transport/transport';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

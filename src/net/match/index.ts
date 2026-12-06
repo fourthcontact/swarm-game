@@ -1,12 +1,12 @@
 import { limitsOf } from '../../sim/sanitize';
 import type { MatchSetup } from '../../sim/setup';
 import { decodeMsg, encodeMsg, msgKind } from '../wire/codec';
-import type { DesyncReport } from '../desync';
+import type { DesyncReport } from '../lockstep/desync';
 import type { HostGo } from '../lobby';
 import { NetSession, type NetSessionOptions } from '../lockstep/session';
-import type { Ctrl, MsgKind } from '../protocol';
+import type { Ctrl, MsgKind } from '../wire/protocol';
 import { Sequencer, type SequencerOptions } from '../lockstep/sequencer';
-import { HOST_SELF, type Transport } from '../transport';
+import { HOST_SELF, type Transport } from '../transport/transport';
 import { HOST_BUFFER, MatchCtx, type MatchInit } from './context';
 import { adoptSeq, checkCollect, recollect, resync, snapIn } from './desyncCollect';
 import { beatNow, checkLonely, elect, handOff, links, mesh, promote, successor, tryOut, watchThrottle } from './election';

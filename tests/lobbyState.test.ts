@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playerCharacter } from '../src/game/character';
 import { nameOf, validRow, type SeatRow } from '../src/net/lobby/state';
-import { MAX_SEATS } from '../src/net/protocol';
+import { MAX_SEATS } from '../src/net/wire/protocol';
 
 // The helpers the host uses from the lobby's pure state (#347).
 describe('lobby state helpers (#347)', () => {

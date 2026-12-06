@@ -2,10 +2,10 @@ import { playerCharacter } from '../../game/character';
 import { LARGE_MAX_PLAYERS, randomMap, randomSeed, WAVE_NAMES, type SetupPrefs } from '../../game/matchSetup';
 import { type MatchSetup } from '../../sim/setup';
 import { decodeMsg, encodeMsg } from '../wire/codec';
-import { netNote } from '../netlog';
-import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../protocol';
-import { seal } from '../seal';
-import type { Transport } from '../transport';
+import { netNote } from '../lockstep/netlog';
+import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../wire/protocol';
+import { seal } from '../wire/seal';
+import type { Transport } from '../transport/transport';
 import { BOT_SECS, buildNetSetup, COUNTDOWN_MS, firstOffered, rosterOrder, seatCount, seatsFor, seated, smallestTeam, teamsOf, TEAM_FORMATS, MAX_SEED_TEXT, nameOf, parseLobby, players, RESEND_MS, ROOM_MODES, roomProblem, seatOf, validRow, type SeatRow, type LobbyMap, type LobbyState, type RoomMode, type BotSecs } from './state';
 
 // ---- host -------------------------------------------------------------------

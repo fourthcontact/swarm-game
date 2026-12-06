@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSeal, seal, sha256 } from '../src/net/seal';
+import { isSeal, seal, sha256 } from '../src/net/wire/seal';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 

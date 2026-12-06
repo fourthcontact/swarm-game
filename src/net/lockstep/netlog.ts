@@ -1,5 +1,5 @@
-import { decodeMsg, msgKind } from './wire/codec';
-import type { MsgKind } from './protocol';
+import { decodeMsg, msgKind } from '../wire/codec';
+import type { MsgKind } from '../wire/protocol';
 
 /**
  * What this page's room traffic did, for chasing a bug only real browsers

@@ -113,8 +113,11 @@ describe('battle briefings (#218)', () => {
     delete g.localStorage;
     try {
       expect(briefsSeen()).toEqual([]);
-      expect(() => markBriefSeen('hold')).not.toThrow();
-      expect(() => resetBriefs()).not.toThrow();
+      // nothing is kept, so nothing is seen
+      markBriefSeen('hold');
+      expect(briefsSeen()).toEqual([]);
+      resetBriefs();
+      expect(briefsSeen()).toEqual([]);
     } finally {
       g.localStorage = before;
     }

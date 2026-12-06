@@ -1,6 +1,6 @@
 import { isCurrentSnap } from '../../sim/snapshot';
 import type { LobbyState } from '../lobby';
-import { seal } from '../seal';
+import { seal } from '../wire/seal';
 import type { MatchResume } from '.';
 
 /**

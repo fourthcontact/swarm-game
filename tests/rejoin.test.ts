@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { replayLog } from '../src/game/replay/replay';
 import { parseLobby } from '../src/net/lobby';
 import type { NetMatch } from '../src/net/match';
-import { SNAP_CHUNK } from '../src/net/protocol';
-import { chunkSnap, packSnap, SnapAssembler, unpackSnap, type SnapMeta } from '../src/net/snapwire';
+import { SNAP_CHUNK } from '../src/net/wire/protocol';
+import { chunkSnap, packSnap, SnapAssembler, unpackSnap, type SnapMeta } from '../src/net/wire/snapwire';
 import { DT } from '../src/sim/constants';
 import { fullHash } from '../src/sim/snapshot';
 import { play, ROOM_KEY } from './rig';
-import { seal } from '../src/net/seal';
+import { seal } from '../src/net/wire/seal';
 
 /** Every hash each peer reported, by tick. */
 function hashes(matches: Map<string, NetMatch>) {

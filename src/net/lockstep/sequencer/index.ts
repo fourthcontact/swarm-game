@@ -1,7 +1,7 @@
 import type { Command } from '../../../sim/commands';
 import { DT } from '../../../sim/constants';
 import { normalizeCommand, sanitizeCommand, type CommandLimits } from '../../../sim/sanitize';
-import { MAX_ENTRIES_PER_TURN, MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type Entry, type LatRow, type Msg, type SeatState, type Turn } from '../../protocol';
+import { MAX_ENTRIES_PER_TURN, MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type Entry, type LatRow, type Msg, type SeatState, type Turn } from '../../wire/protocol';
 import { oddOnes, SEQ_WINDOW, SEQUENCER_DEFAULTS, type SeatConfig, type SeatRec, type SequencerOptions, type SequencerState } from './state';
 
 export { KEEP_TURNS, oddOnes, rebuildState, SEQUENCER_DEFAULTS, type SeatConfig, type SequencerOptions, type SequencerState } from './state';

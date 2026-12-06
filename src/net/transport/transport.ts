@@ -1,7 +1,7 @@
-import { decodeMsg, encodeMsg, msgKind } from './wire/codec';
-import { netMsg, netNote, short } from './netlog';
-import type { Msg, MsgKind } from './protocol';
-import { Sequencer, type SequencerConfig } from './lockstep/sequencer';
+import { decodeMsg, encodeMsg, msgKind } from '../wire/codec';
+import { netMsg, netNote, short } from '../lockstep/netlog';
+import type { Msg, MsgKind } from '../wire/protocol';
+import { Sequencer, type SequencerConfig } from '../lockstep/sequencer';
 
 /**
  * Moves bytes between peers (#152's `Transport` seam). Implementations:

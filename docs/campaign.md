@@ -309,7 +309,7 @@ Every new sound is procedural WebAudio in `src/audio/sfx/` (the run map's in `ru
 Each phase ships something playable and includes its own sounds.
 
 1. **Run skeleton:**
-   - run-map generation (`src/campaign/run.ts`, pure and seeded) and the run-map screen;
+   - run-map generation (`src/campaign/run/`, pure and seeded) and the run-map screen;
    - the Bloom front advancing and swallowing nodes;
    - Conquest and Domination nodes scaled by distance;
    - a plain finale battle, with a fixed starting army;

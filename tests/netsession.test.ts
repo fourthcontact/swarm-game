@@ -3,7 +3,7 @@ import { LocalSession } from '../src/game/session';
 import { decodeMsg, encodeMsg } from '../src/net/wire/codec';
 import { NetSession, type NetSessionOptions } from '../src/net/lockstep/session';
 import type { SequencerOptions } from '../src/net/lockstep/sequencer';
-import { hostSequencer, LoopbackHub, type Transport } from '../src/net/transport';
+import { hostSequencer, LoopbackHub, type Transport } from '../src/net/transport/transport';
 import { Proxy } from '../src/proxy/proxy';
 import { DT, TICK_HZ } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';
@@ -235,7 +235,8 @@ describe('NetSession (#159)', () => {
     const net = nets[0];
     net.world.over = true; // as step() sets it when a team wins
     const t = net.world.tick;
-    expect(() => run(2000)).not.toThrow();
+    expect(t).toBeGreaterThan(0);
+    run(2000);
     expect(net.world.tick).toBe(t);
   });
 

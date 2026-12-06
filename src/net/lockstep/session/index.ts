@@ -9,9 +9,9 @@ import { step } from '../../../sim/step';
 import type { World } from '../../../sim/world';
 import { decodeMsg, encodeMsg } from '../../wire/codec';
 import { KEEP_TURNS } from '../sequencer';
-import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from '../../protocol';
-import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from '../../snapwire';
-import type { Transport } from '../../transport';
+import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from '../../wire/protocol';
+import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from '../../wire/snapwire';
+import type { Transport } from '../../transport/transport';
 import { Jitter } from './jitter';
 import { PendingOrders } from './pending';
 

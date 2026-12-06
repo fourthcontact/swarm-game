@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { encodeMsg } from '../src/net/wire/codec';
-import { netLog, netMsg, netNote } from '../src/net/netlog';
-import { PROTOCOL_VERSION } from '../src/net/protocol';
+import { netLog, netMsg, netNote } from '../src/net/lockstep/netlog';
+import { PROTOCOL_VERSION } from '../src/net/wire/protocol';
 import { play, room } from './rig';
 
 describe('the net log (#216)', () => {

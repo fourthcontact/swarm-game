@@ -3,8 +3,8 @@ import { HostLobby, type StartInfo } from '../src/net/lobby';
 import { epochFor, rankOf, roundOf, type NetMatch } from '../src/net/match';
 import { rebuildState } from '../src/net/lockstep/sequencer';
 import { encodeMsg, msgKind } from '../src/net/wire/codec';
-import { nudgeWorld, type DesyncReport } from '../src/net/desync';
-import { LOBBY_KINDS } from '../src/net/transport';
+import { nudgeWorld, type DesyncReport } from '../src/net/lockstep/desync';
+import { LOBBY_KINDS } from '../src/net/transport/transport';
 import { DT } from '../src/sim/constants';
 import { play, prefs, ROOM_KEY } from './rig';
 

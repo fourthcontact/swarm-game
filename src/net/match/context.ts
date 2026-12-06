@@ -4,13 +4,13 @@
 // `index.ts` owns one and coordinates; `election.ts`, `runner.ts`,
 // `desyncCollect.ts` and `snapServe.ts` work on it.
 import { encodeMsg } from '../wire/codec';
-import type { DesyncReport } from '../desync';
+import type { DesyncReport } from '../lockstep/desync';
 import type { NetSession } from '../lockstep/session';
-import { netNote, short } from '../netlog';
-import type { Msg } from '../protocol';
+import { netNote, short } from '../lockstep/netlog';
+import type { Msg } from '../wire/protocol';
 import type { Sequencer, SequencerOptions } from '../lockstep/sequencer';
-import { canGzip, SnapAssembler } from '../snapwire';
-import { HOST_SELF, type Transport } from '../transport';
+import { canGzip, SnapAssembler } from '../wire/snapwire';
+import { HOST_SELF, type Transport } from '../transport/transport';
 import { SILENCE_MS, START_SILENCE_MS } from './ranking';
 import type { MatchPeer, NetMatchEvents } from './types';
 

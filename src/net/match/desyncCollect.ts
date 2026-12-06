@@ -3,11 +3,11 @@
 // world when the host asks.
 import { decodeSnap, hashBytes, restoreWorld } from '../../sim/snapshot';
 import { encodeMsg } from '../wire/codec';
-import { analyzeDesync } from '../desync';
-import type { Msg } from '../protocol';
+import { analyzeDesync } from '../lockstep/desync';
+import type { Msg } from '../wire/protocol';
 import { oddOnes, type Sequencer } from '../lockstep/sequencer';
-import { chunkSnap, packSnap, settle, unpackSnap } from '../snapwire';
-import { HOST_SELF } from '../transport';
+import { chunkSnap, packSnap, settle, unpackSnap } from '../wire/snapwire';
+import { HOST_SELF } from '../transport/transport';
 import type { MatchCtx } from './context';
 
 /** a desync report with no agreed world to resync from */

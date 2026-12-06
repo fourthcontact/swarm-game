@@ -1,10 +1,10 @@
-import { Proxy } from '../proxy/proxy';
-import { limitsOf } from '../sim/sanitize';
-import type { MatchSetup } from '../sim/setup';
-import { fullHash } from '../sim/snapshot';
-import { FakeNetwork, VirtualClock, type LinkSpec } from './fakeTransport';
-import { NetSession, type NetSessionOptions } from './lockstep/session';
-import type { SequencerOptions } from './lockstep/sequencer';
+import { Proxy } from '../../proxy/proxy';
+import { limitsOf } from '../../sim/sanitize';
+import type { MatchSetup } from '../../sim/setup';
+import { fullHash } from '../../sim/snapshot';
+import { FakeNetwork, VirtualClock, type LinkSpec } from './fake';
+import { NetSession, type NetSessionOptions } from '../lockstep/session';
+import type { SequencerOptions } from '../lockstep/sequencer';
 import { hostSequencer } from './transport';
 
 /**

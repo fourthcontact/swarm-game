@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeMsg, encodeMsg, msgKind } from '../src/net/wire/codec';
-import { MAX_TURNS_PER_MSG, PROTOCOL_VERSION, SNAP_CHUNK, type Msg, type Turn } from '../src/net/protocol';
+import { MAX_TURNS_PER_MSG, PROTOCOL_VERSION, SNAP_CHUNK, type Msg, type Turn } from '../src/net/wire/protocol';
 import type { Command } from '../src/sim/commands';
 import { NEUTRAL, TICK_HZ } from '../src/sim/constants';
 import { Rng } from '../src/sim/rng';

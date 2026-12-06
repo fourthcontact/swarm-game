@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LobbyState } from '../src/net/lobby';
-import type { LinkInfo } from '../src/net/transport';
+import type { LinkInfo } from '../src/net/transport/transport';
 import { editable, netHtml, panelHtml, rosterHtml, seatHtml, slotsHtml, type SeatCtx } from '../src/ui/lobby/roster';
 import { settingsHtml, summaryLine } from '../src/ui/lobby/summary';
 import { prefs, room } from './rig';

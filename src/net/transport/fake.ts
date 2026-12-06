@@ -1,4 +1,4 @@
-import { Rng } from '../sim/rng';
+import { Rng } from '../../sim/rng';
 import type { Transport } from './transport';
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HostLobby } from '../src/net/lobby';
 import { LONELY_MS, NetMatch, type MatchResume } from '../src/net/match';
 import { canResume, keepNewest } from '../src/net/match/save';
-import { LOBBY_KINDS, MATCH_KINDS } from '../src/net/transport';
+import { LOBBY_KINDS, MATCH_KINDS } from '../src/net/transport/transport';
 import { fullHash } from '../src/sim/snapshot';
 import { play, prefs, ROOM_KEY } from './rig';
 

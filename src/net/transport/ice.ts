@@ -9,7 +9,7 @@
  * see your IP address.
  */
 
-import { readKey, removeKey, writeKey } from '../common/storage';
+import { readKey, removeKey, writeKey } from '../../common/storage';
 
 /** The Worker's URL, set at build time (`VITE_TURN_URL`); empty: no relay. */
 export const TURN_URL: string = (import.meta.env.VITE_TURN_URL as string | undefined) ?? '';

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyMode, buildSetup, LARGE_MAX_PLAYERS, MAX_KEYS, MAX_PLAYERS, maxPlayers, randomMap, prefsSizeProblem, skirmishKeys, SMALL_MAX_PLAYERS, prefsProblem, DOMINATION_SHARE, loadPrefs, modeProblem, quickSetup, skirmishSiege, STRONGHOLD_SHARE, type SetupPrefs } from '../src/game/matchSetup';
 import { buildNetSetup, roomProblem, type LobbyState } from '../src/net/lobby';
-import { MAX_SEATS } from '../src/net/protocol';
+import { MAX_SEATS } from '../src/net/wire/protocol';
 import { KEYS, TICK_HZ } from '../src/sim/constants';
 import { resolveDamage } from '../src/sim/combat';
 import { worldHash } from '../src/sim/hash';

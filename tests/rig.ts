@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { loadPrefs, SMALL_MAX_PLAYERS, type SetupPrefs } from '../src/game/matchSetup';
 import { COUNTDOWN_MS, GuestLobby, HostLobby, matchPeers, seatOf, type HostGo, type LobbyState, type RoomMode, type StartInfo } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
-import { LOBBY_KINDS, LoopbackHub, MATCH_KINDS, Router, type LinkState, type Transport } from '../src/net/transport';
+import { LOBBY_KINDS, LoopbackHub, MATCH_KINDS, Router, type LinkState, type Transport } from '../src/net/transport/transport';
 import { Proxy } from '../src/proxy/proxy';
 import { removeUnit, type World } from '../src/sim/world';
 import { decodeMsg, msgKind } from '../src/net/wire/codec';

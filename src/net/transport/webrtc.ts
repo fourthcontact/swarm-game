@@ -1,4 +1,4 @@
-import { netMsg, netNote } from './netlog';
+import { netMsg, netNote } from '../lockstep/netlog';
 import { PeerGrace, type Transport } from './transport';
 
 /**

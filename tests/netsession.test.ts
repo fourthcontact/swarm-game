@@ -3,7 +3,7 @@ import { LocalSession } from '../src/game/session';
 import { decodeMsg, encodeMsg } from '../src/net/wire/codec';
 import { NetSession, type NetSessionOptions } from '../src/net/lockstep/session';
 import type { SequencerOptions } from '../src/net/lockstep/sequencer';
-import { hostSequencer, LoopbackHub, type Transport } from '../src/net/transport';
+import { hostSequencer, LoopbackHub, type Transport } from '../src/net/transport/transport';
 import { Proxy } from '../src/proxy/proxy';
 import { DT, TICK_HZ } from '../src/sim/constants';
 import { worldHash } from '../src/sim/hash';

@@ -9,7 +9,7 @@ import { DOMINATION_SHARE, MAX_KEYS, STRONGHOLD_PER_SIDE, STRONGHOLD_PROD, STRON
 import { DIFFICULTY, PERSONALITIES, validDifficulty, type BotConfig } from '../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type MapLayout, type MapSize } from '../sim/mapgen';
 import { validateSetup, type MatchSetup, type PlayerSetup } from '../sim/setup';
-import { MAX_SEATS } from './protocol';
+import { MAX_SEATS } from './wire/protocol';
 
 const SIZES = Object.keys(MAP_SIZES) as MapSize[];
 const LAYOUTS: readonly (MapLayout | 'random')[] = ['random', ...MAP_LAYOUTS];

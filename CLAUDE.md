@@ -19,7 +19,7 @@ SWARM is a browser dot-swarm RTS: TypeScript, Vite, WebGL2, with a deterministic
 - `fx` events are render output and are never hashed. Don't add sim state that only the client sees.
 - Iteration order must be deterministic. Ties in sorts and searches need an explicit tiebreak, such as the index.
 - CI diffs `scripts/hashtrace.ts` output between Node and Bun. If you touch math in the sim, run it locally the way `.github/workflows/ci.yml` does.
-- Any wire format change bumps `PROTOCOL_VERSION` in `src/net/protocol.ts`.
+- Any wire format change bumps `PROTOCOL_VERSION` in `src/net/wire/protocol.ts`.
 
 ### Sim changes in a PR
 - If a change alters outcomes (bot behaviour, hashes, balance), the PR must say so and say what it affects: old replays stop reproducing, and peers on another build are refused.

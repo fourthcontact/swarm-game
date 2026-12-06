@@ -1,11 +1,11 @@
-import { BUILD } from '../game/replay/recording';
-import { replayLog } from '../game/replay/replay';
-import type { TimedCommand } from '../game/session';
-import { NEUTRAL } from '../sim/constants';
-import type { MatchSetup } from '../sim/setup';
-import type { World } from '../sim/world';
-import { decodeSnap, diffSnaps, hashBytes, serializeWorld, type SnapDiff } from '../sim/snapshot';
-import type { Ctrl, Turn } from './protocol';
+import { BUILD } from '../../game/replay/recording';
+import { replayLog } from '../../game/replay/replay';
+import type { TimedCommand } from '../../game/session';
+import { NEUTRAL } from '../../sim/constants';
+import type { MatchSetup } from '../../sim/setup';
+import type { World } from '../../sim/world';
+import { decodeSnap, diffSnaps, hashBytes, serializeWorld, type SnapDiff } from '../../sim/snapshot';
+import type { Ctrl, Turn } from '../wire/protocol';
 
 /**
  * Desyncs (#165): when players' worlds stop matching, find out where, and

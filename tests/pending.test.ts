@@ -3,7 +3,7 @@ import { rejectText } from '../src/game/view';
 import { PendingOrders } from '../src/game/pending';
 import { LocalSession, type OrderFail } from '../src/game/session';
 import { NetSession } from '../src/net/lockstep/session';
-import { hostSequencer, LoopbackHub } from '../src/net/transport';
+import { hostSequencer, LoopbackHub } from '../src/net/transport/transport';
 import { applyCommand, type Command } from '../src/sim/commands';
 import { DT, POWER } from '../src/sim/constants';
 import { limitsOf } from '../src/sim/sanitize';

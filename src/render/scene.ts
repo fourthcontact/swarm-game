@@ -5,6 +5,7 @@ import { SIEGE } from '../sim/modes/siege';
 import { WILD_HEART, type Drop, type World } from '../sim/world';
 import type { Renderer } from './renderer';
 import { domThrob } from './throb';
+import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 
@@ -23,6 +24,8 @@ export interface SceneOpts {
   bloom?: BloomView | null;
   /** factions on your team (1), in a team match; null otherwise (#74) */
   allies?: Uint8Array | null;
+  /** the camera's quarter turn (#98), so symbols on the map stay upright (#404) */
+  turn: number;
 }
 
 /** Nest outline echoes its unit: Hive hex, Forge block, Spire needle, Den arrowhead, Bastion octagon. */
@@ -35,8 +38,16 @@ export const FERAL: RGB = BLOOM_RGB;
 export const KEY_RGB: RGB = [242, 196, 92];
 export const DROP_RGB: RGB = [255, 226, 140];
 const SELECT_MIX = 0.5;
+/** A key nest's diamond, top, right, bottom, left, in units of its half-width (#232). */
+const DIA_X = [0, 1, 0, -1], DIA_Y = [-1.3, 0, 1.3, 0];
+/** its corners in world units, reused every frame */
+const DIAMOND: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]];
+
+/** The screen's axes in world space for this frame's turn (#404): "above" a nest means up the screen. */
+const up = uprightFor(0);
 
 export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
+  uprightFor(o.turn, up);
   r.useTerrain(w.terrain);
   drawCrystals(r, w, o);
   drawNests(r, w, o);
@@ -132,8 +143,13 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     // A key nest (#232): a gold diamond above it, so it reads as the goal by shape, not just its ring.
     if (key) {
       // Above the outermost ring (key nests reach R×2 with their seal arc).
-      const s = R * 0.6, cy = n.y - R * 2.2 - s * 1.3;
-      const pts: [number, number][] = [[n.x, cy - s * 1.3], [n.x + s, cy], [n.x, cy + s * 1.3], [n.x - s, cy]];
+      // Offsets are up the screen, not the map, so it sits above the nest on a turned view (#404).
+      const s = R * 0.6, oy = -R * 2.2 - s * 1.3;
+      const dia = DIAMOND;
+      for (let k = 0; k < 4; k++) {
+        dia[k][0] = upX(up, n.x, DIA_X[k] * s, oy + DIA_Y[k] * s);
+        dia[k][1] = upY(up, n.y, DIA_X[k] * s, oy + DIA_Y[k] * s);
+      }
       // #254: once held, its edge takes the holder's color, so the battlefield shows who holds what;
       // it beats while that side scores on it, and holds still while it doesn't (still taking, contested,
       // or another side holds more, #260).
@@ -143,23 +159,26 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
       const pulse = scoring ? 0.5 + 0.5 * Math.sin(o.time * 5) : held ? 0.3 : 0.5 + 0.5 * Math.sin(o.time * 2.4);
       const width = scoring ? 2.6 + 1.6 * pulse : 2.6;
       for (let k = 0; k < 4; k++) {
-        const [x0, y0] = pts[k], [x1, y1] = pts[(k + 1) % 4];
+        const [x0, y0] = dia[k], [x1, y1] = dia[(k + 1) % 4];
         r.beam(x0, y0, x1, y1, 20, 16, 8, 200, width + 2.4);
         r.beam(x0, y0, x1, y1, edge[0], edge[1], edge[2], Math.round((scoring ? 150 : 200) + (scoring ? 105 : 55) * pulse), width);
       }
       // its holder's color at the heart of it, once it's held
-      if (held) r.unit(n.x, cy, s * 0.9, c[0], c[1], c[2], 255);
+      if (held) r.unit(upX(up, n.x, 0, oy), upY(up, n.y, 0, oy), s * 0.9, c[0], c[1], c[2], 255);
     }
 
     // An ally's nest (#74): a chevron above it, so it reads as friendly by shape, not just colour.
     if (o.allies && n.owner >= 0 && o.allies[n.owner]) {
       // Above the outermost ring (domination reaches R×1.85), and above a key nest's diamond.
       const h = key ? R * 4.9 : R * 2.35, s = R * 0.48;
-      const tx = n.x, ty = n.y - h;
-      r.beam(tx - s, ty + s * 0.6, tx, ty, 255, 255, 255, 230, 3.4);
-      r.beam(tx, ty, tx + s, ty + s * 0.6, 255, 255, 255, 230, 3.4);
-      r.beam(tx - s, ty + s * 0.6, tx, ty, c[0], c[1], c[2], 255, 1.6);
-      r.beam(tx, ty, tx + s, ty + s * 0.6, c[0], c[1], c[2], 255, 1.6);
+      // Its tip and two arms, up the screen (#404).
+      const tx = upX(up, n.x, 0, -h), ty = upY(up, n.y, 0, -h);
+      const lx = upX(up, n.x, -s, s * 0.6 - h), ly = upY(up, n.y, -s, s * 0.6 - h);
+      const rx = upX(up, n.x, s, s * 0.6 - h), ry = upY(up, n.y, s, s * 0.6 - h);
+      r.beam(lx, ly, tx, ty, 255, 255, 255, 230, 3.4);
+      r.beam(tx, ty, rx, ry, 255, 255, 255, 230, 3.4);
+      r.beam(lx, ly, tx, ty, c[0], c[1], c[2], 255, 1.6);
+      r.beam(tx, ty, rx, ry, c[0], c[1], c[2], 255, 1.6);
     }
 
     // Capitals wear a second, slowly counter-rotating ring.
@@ -186,14 +205,15 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
         r.shape(true, n.x, n.y, R * (1.35 + 0.12 * beat), 0, 1, 0, 0.06, lc, Math.round(60 + 100 * beat));
       }
       if (citadel && n.owner !== o.human) r.shape(false, n.x, n.y, R * 1.55, 0, 0.9, o.time * 0.15, 0.05, lc, 150);
-      crownAt(r, n.x, n.y - R * (citadel ? 1.9 : 1.6), citadel ? 1.6 : 1.1, lc);
+      const ch = -R * (citadel ? 1.9 : 1.6);
+      crownAt(r, upX(up, n.x, 0, ch), upY(up, n.y, 0, ch), citadel ? 1.6 : 1.1, lc);
     }
 
-    // Level pips under the nest.
-    const pipY = n.y + R * (1.25 + 0.13 * lv) + 6;
+    // Level pips under the nest: a row across the screen, below it (#404).
+    const pipY = R * (1.25 + 0.13 * lv) + 6;
     for (let l = 0; l < n.level; l++) {
-      const px = n.x + (l - (n.level - 1) / 2) * 8;
-      r.unit(px, pipY, 4, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
+      const px = (l - (n.level - 1) / 2) * 8;
+      r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
     }
 
     // Feeding meter: solid for dots delivered, faint for dots on the way.
@@ -405,12 +425,12 @@ const STREAK_FULL_SP = 50;
 const STREAK_SECS = 0.28;
 const STREAK_MAX_LEN = 40;
 
-/** A crown above a warlord's capital: three points over a band. */
+/** A crown above a warlord's capital: three points over a band, laid out on the screen's axes (#404). */
 function crownAt(r: Renderer, x: number, y: number, s: number, c: RGB): void {
-  r.beam(x - 8 * s, y + 3 * s, x + 8 * s, y + 3 * s, c[0], c[1], c[2], 240, 3 * s);
-  r.shape(true, x - 6 * s, y, 4.5 * s, 3, 0, 0, 0.6, c, 240);
-  r.shape(true, x, y - 1.5 * s, 6 * s, 3, 0, 0, 0.6, c, 240);
-  r.shape(true, x + 6 * s, y, 4.5 * s, 3, 0, 0, 0.6, c, 240);
+  r.beam(upX(up, x, -8 * s, 3 * s), upY(up, y, -8 * s, 3 * s), upX(up, x, 8 * s, 3 * s), upY(up, y, 8 * s, 3 * s), c[0], c[1], c[2], 240, 3 * s);
+  r.shape(true, upX(up, x, -6 * s, 0), upY(up, y, -6 * s, 0), 4.5 * s, 3, 0, 0, 0.6, c, 240);
+  r.shape(true, upX(up, x, 0, -1.5 * s), upY(up, y, 0, -1.5 * s), 6 * s, 3, 0, 0, 0.6, c, 240);
+  r.shape(true, upX(up, x, 6 * s, 0), upY(up, y, 6 * s, 0), 4.5 * s, 3, 0, 0, 0.6, c, 240);
 }
 
 /** Supply drops (falling beacon, then a capture ring) and Colossus health rings. */
@@ -451,7 +471,9 @@ function drawDrop(r: Renderer, w: World, o: SceneOpts, d: Drop, telegraph: numbe
     // Incoming: a ring closing in, and a column of light.
     r.shape(true, d.x, d.y, R * (1 + left * 2.5), 0, 1, o.time, 0.03, c, Math.round(90 + 120 * (1 - left)));
     r.shape(false, d.x, d.y, R, 7, 1, 0, 0, c, Math.round(30 * (1 - left)));
-    r.beam(d.x, d.y - 260 * left - 20, d.x, d.y, c[0], c[1], c[2], Math.round(160 * (1 - left)), 3);
+    // The column falls from the top of the screen, whatever the turn (#404).
+    const top = -260 * left - 20;
+    r.beam(upX(up, d.x, 0, top), upY(up, d.y, 0, top), d.x, d.y, c[0], c[1], c[2], Math.round(160 * (1 - left)), 3);
     return;
   }
   const pulse = 0.5 + 0.5 * Math.sin(o.time * 4);
@@ -524,9 +546,12 @@ function drawBarrages(r: Renderer, w: World, o: SceneOpts): void {
     const R = b.r;
     const k = 1 - left;
     const dx = b.x - b.x0, dy = b.y - b.y0;
-    // Apex height grows with range; "up" is up the screen (top-down view).
+    // Apex height grows with range; "up" is up the screen (top-down view), on any turn (#404).
     const H = Math.min(240, 50 + Math.sqrt(dx * dx + dy * dy) * 0.45);
-    const at = (t: number): [number, number] => [b.x0 + dx * t, b.y0 + dy * t - 4 * t * (1 - t) * H];
+    const at = (t: number): [number, number] => {
+      const lift = -4 * t * (1 - t) * H;
+      return [upX(up, b.x0 + dx * t, 0, lift), upY(up, b.y0 + dy * t, 0, lift)];
+    };
     if (k < 0.15) r.shape(true, b.x0, b.y0, 14 + k * 160, 0, 1, 0, 0.12, c, Math.round(200 * (1 - k / 0.15)));
     r.shape(true, b.x0 + dx * k, b.y0 + dy * k, 6 + 5 * k, 7, 1, 0, 0, SHADOW, 130);
     for (let s = 8; s >= 1; s--) {

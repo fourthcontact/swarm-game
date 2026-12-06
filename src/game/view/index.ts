@@ -159,7 +159,7 @@ export class GameView {
   /** factions on your team, in a team match (#74); null in free-for-all */
   private allies: Uint8Array | null | undefined;
   // Per-frame scratch, reused so a frame allocates nothing for these (#313).
-  private readonly scene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
+  private readonly scene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null, turn: 0 };
   private readonly pendingOpts: Parameters<typeof drawPending>[3] = { alpha: 0, color: WHITE, time: 0, now: 0, zoom: 1 };
   /** Scratch point for per-frame camera transforms (#379); read it before the next call. */
   private readonly pt = new Float64Array(2);
@@ -431,6 +431,7 @@ export class GameView {
     o.warlord = this.warlord;
     o.bloom = this.bloom.view;
     o.allies = this.allyMask();
+    o.turn = this.s.camera.turn;
     drawWorld(this.s.renderer, this.world, o);
     if (this.pending.size) {
       const { renderer, camera } = this.s;

@@ -5,7 +5,7 @@ import { NetMatch } from '../src/net/match';
 import { LOBBY_KINDS, LoopbackHub, MATCH_KINDS, Router, type LinkState, type Transport } from '../src/net/transport';
 import { Proxy } from '../src/proxy/proxy';
 import { removeUnit, type World } from '../src/sim/world';
-import { decodeMsg, msgKind } from '../src/net/codec';
+import { decodeMsg, msgKind } from '../src/net/wire/codec';
 
 /**
  * A whole room in one process, for lobby and match tests (#162, #164): a

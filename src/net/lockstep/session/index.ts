@@ -1,17 +1,17 @@
-import { rejectedIn, type OrderFail, type Session, type TimedCommand } from '../game/session';
-import type { Command } from '../sim/commands';
-import { DT } from '../sim/constants';
-import { normalizeCommand } from '../sim/sanitize';
-import { applySeatCtrl, seatHasBot } from '../sim/seats';
-import { createWorld, type MatchSetup } from '../sim/setup';
-import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../sim/snapshot';
-import { step } from '../sim/step';
-import type { World } from '../sim/world';
-import { decodeMsg, encodeMsg } from './codec';
-import { KEEP_TURNS } from './sequencer';
-import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from './protocol';
-import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from './snapwire';
-import type { Transport } from './transport';
+import { rejectedIn, type OrderFail, type Session, type TimedCommand } from '../../../game/session';
+import type { Command } from '../../../sim/commands';
+import { DT } from '../../../sim/constants';
+import { normalizeCommand } from '../../../sim/sanitize';
+import { applySeatCtrl, seatHasBot } from '../../../sim/seats';
+import { createWorld, type MatchSetup } from '../../../sim/setup';
+import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../../../sim/snapshot';
+import { step } from '../../../sim/step';
+import type { World } from '../../../sim/world';
+import { decodeMsg, encodeMsg } from '../../wire/codec';
+import { KEEP_TURNS } from '../sequencer';
+import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from '../../protocol';
+import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from '../../snapwire';
+import type { Transport } from '../../transport';
 
 /**
  * A networked match on one client (#159). It sends its orders to the

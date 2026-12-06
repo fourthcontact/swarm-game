@@ -1,11 +1,11 @@
-import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../sim/ai/bot/config';
-import type { Command } from '../sim/commands';
-import { FACTION_UNIT_CAP, NEUTRAL } from '../sim/constants';
-import { QUANTUM } from '../sim/sanitize';
+import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../../sim/ai/bot/config';
+import type { Command } from '../../sim/commands';
+import { FACTION_UNIT_CAP, NEUTRAL } from '../../sim/constants';
+import { QUANTUM } from '../../sim/sanitize';
 import {
   MAX_BUILD, MAX_CTRL_PER_TURN, MAX_ENTRIES_PER_TURN, MAX_LOBBY, MAX_NAME, MAX_REASON, MAX_SEATS, MAX_HANDOFF, MAX_SETUP, MAX_SNAP_PARTS, MAX_TOKEN, MAX_TURNS_PER_MSG,
   SEAT_STATES, SNAP_CHUNK, type Ctrl, type Entry, type LatRow, type Msg, type MsgKind, type SeatInfo, type Turn,
-} from './protocol';
+} from '../protocol';
 
 /**
  * Binary codec for the wire messages (#157).

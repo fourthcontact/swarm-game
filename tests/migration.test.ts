@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HostLobby, type StartInfo } from '../src/net/lobby';
 import { epochFor, rankOf, roundOf, type NetMatch } from '../src/net/match';
-import { rebuildState } from '../src/net/sequencer';
-import { encodeMsg, msgKind } from '../src/net/codec';
+import { rebuildState } from '../src/net/lockstep/sequencer';
+import { encodeMsg, msgKind } from '../src/net/wire/codec';
 import { nudgeWorld, type DesyncReport } from '../src/net/desync';
 import { LOBBY_KINDS } from '../src/net/transport';
 import { DT } from '../src/sim/constants';

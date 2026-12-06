@@ -3,12 +3,12 @@
 // collection's, and the plumbing every part sends through. `NetMatch` in
 // `index.ts` owns one and coordinates; `election.ts`, `runner.ts`,
 // `desyncCollect.ts` and `snapServe.ts` work on it.
-import { encodeMsg } from '../codec';
+import { encodeMsg } from '../wire/codec';
 import type { DesyncReport } from '../desync';
-import type { NetSession } from '../netSession';
+import type { NetSession } from '../lockstep/session';
 import { netNote, short } from '../netlog';
 import type { Msg } from '../protocol';
-import type { Sequencer, SequencerOptions } from '../sequencer';
+import type { Sequencer, SequencerOptions } from '../lockstep/sequencer';
 import { canGzip, SnapAssembler } from '../snapwire';
 import { HOST_SELF, type Transport } from '../transport';
 import { SILENCE_MS, START_SILENCE_MS } from './ranking';

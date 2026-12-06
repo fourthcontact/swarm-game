@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeMsg } from '../src/net/codec';
+import { encodeMsg } from '../src/net/wire/codec';
 import { netLog, netMsg, netNote } from '../src/net/netlog';
 import { PROTOCOL_VERSION } from '../src/net/protocol';
 import { play, room } from './rig';

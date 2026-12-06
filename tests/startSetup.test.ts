@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildNetSetup, type StartInfo } from '../src/net/lobby';
-import { encodeMsg } from '../src/net/codec';
+import { encodeMsg } from '../src/net/wire/codec';
 import { parseStartSetup } from '../src/net/startSetup';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS } from '../src/sim/mapgen';
 import { room } from './rig';

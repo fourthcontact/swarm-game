@@ -1,7 +1,7 @@
 // A rejoining player (#164, #190): their new connection, told to whoever
 // runs the match, and the world they start from.
 import { serializeWorld } from '../../sim/snapshot';
-import { encodeMsg } from '../codec';
+import { encodeMsg } from '../wire/codec';
 import { chunkSnap, packSnap, settle, type SnapMeta } from '../snapwire';
 import type { MatchCtx } from './context';
 

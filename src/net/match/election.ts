@@ -2,9 +2,9 @@
 // they measure, suspecting the runner, claims and leads, handing the
 // sequencer on, and standing still when everyone is out of reach (#191).
 import { limitsOf } from '../../sim/sanitize';
-import { encodeMsg } from '../codec';
+import { encodeMsg } from '../wire/codec';
 import { MAX_TURNS_PER_MSG, type Msg } from '../protocol';
-import { rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerState } from '../sequencer';
+import { rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerState } from '../lockstep/sequencer';
 import { HOST_SELF } from '../transport';
 import { HOST_BUFFER, type MatchCtx } from './context';
 import { adoptSeq, askedResync, recollect } from './desyncCollect';

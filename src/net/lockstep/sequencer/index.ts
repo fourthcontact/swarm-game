@@ -1,7 +1,7 @@
-import type { Command } from '../sim/commands';
-import { DT } from '../sim/constants';
-import { normalizeCommand, sanitizeCommand, type CommandLimits } from '../sim/sanitize';
-import { MAX_ENTRIES_PER_TURN, MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type Entry, type LatRow, type Msg, type SeatBot, type SeatState, type Turn } from './protocol';
+import type { Command } from '../../../sim/commands';
+import { DT } from '../../../sim/constants';
+import { normalizeCommand, sanitizeCommand, type CommandLimits } from '../../../sim/sanitize';
+import { MAX_ENTRIES_PER_TURN, MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type Entry, type LatRow, type Msg, type SeatBot, type SeatState, type Turn } from '../../protocol';
 
 /**
  * The Sequencer (#158): the one place that decides which tick each command

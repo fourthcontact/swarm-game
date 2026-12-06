@@ -280,7 +280,8 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   ai/chokes.ts  tunnel-mouth map bots read: where chambers narrow, where to stage an attack
   mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
                 index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain/ (index.ts: generateTerrain and the order of its parts; context.ts: the state and checks they share; crystals.ts, forms.ts (walls), fields.ts (routes, spacing), nebula.ts, rift.ts), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)
-  terrain.ts    walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
+  terrain/      walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
+                index.ts (Terrain: collision, line of sight, tile lookups), geom.ts (capsule maths), spec.ts (TerrainSpec and its parts), tiles.ts (tile flags, rastering, nearest free tile), rock.ts (cave rock grids and their caches), flow.ts (flow fields: Dijkstra, steer, pathDist, trace), reach.ts (flood fills: reachableFrom, connected, cutOff, BlockMask)
   events.ts     living-map director: wild swarms, supply drops, the Colossus, garrison regrowth
   mathx.ts      table-based deterministic sin/cos
   modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)

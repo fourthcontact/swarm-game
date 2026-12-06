@@ -159,7 +159,8 @@ describe('fortress styles', () => {
   it('come in every style, and every capital and wave spawn can walk in', () => {
     const seen = new Set<string>();
     for (const size of ['small', 'medium', 'large'] as const)
-      for (let seed = 0; seed < 14; seed++) {
+      // The seed picks the style: seeds 0-6 give all five (#355).
+      for (let seed = 0; seed < 7; seed++) {
         const m = generateMap({ seed, size, players: 3, terrain: 'standard', events: 'calm', fortress: 1 });
         expect(FORTRESS_STYLES).toContain(m.fortress?.style);
         seen.add(m.fortress!.style);

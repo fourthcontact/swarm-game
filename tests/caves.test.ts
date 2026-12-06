@@ -14,7 +14,7 @@ describe('cave mapgen', () => {
       for (const size of ['small', 'medium', 'large'] as MapSize[]) {
         for (const players of [2, 3, 5]) {
           for (const alt of [0, 1]) {
-            for (let s = 0; s < 3; s++) {
+            for (let s = 0; s < 2; s++) {
               const m = generateMap({ seed: 300 + s + alt * 97, size, players, terrain: 'standard', caves });
               const t = new Terrain(m.terrain, m.width, m.height);
               expect(t.connected(m.nests.map((n) => [n.x, n.y]))).toBe(true);

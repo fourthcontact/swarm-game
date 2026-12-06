@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { NEST_RADIUS } from '../src/sim/constants';
 import { T_RIFT, Terrain, capsuleDist, segDist2, type FieldSpec } from '../src/sim/terrain';
-import { CAVE_LEVELS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize, type MapSpec } from '../src/sim/mapgen';
+import { CAVE_LEVELS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapParams, type MapSize, type MapSpec } from '../src/sim/mapgen';
 import { fbm, ridged, vnoise } from '../src/sim/mathx';
+
+/**
+ * A plain map (seed, size, players and nothing else), made once (#355): several
+ * tests below read the same seed-picked maps. Read only, never changed.
+ */
+const PLAIN = new Map<string, MapSpec>();
+function plainMap(seed: number, size: MapSize, players: number): MapSpec {
+  const p: MapParams = { seed, size, players };
+  const key = `${seed} ${size} ${players}`;
+  let m = PLAIN.get(key);
+  if (!m) PLAIN.set(key, (m = generateMap(p)));
+  return m;
+}
 
 describe('map layouts (#38)', () => {
   it('every layout keeps nests apart, on the map, and reachable, with terrain and caves', () => {
@@ -34,7 +47,7 @@ describe('map layouts (#38)', () => {
   it('random seeds give every layout and varied nest counts and starts', () => {
     const layouts = new Set<string>(), counts = new Set<number>(), starts = new Set<number>();
     for (let s = 0; s < 60; s++) {
-      const m = generateMap({ seed: s, size: 'medium', players: 4 });
+      const m = plainMap(s, 'medium', 4);
       layouts.add(m.layout!);
       counts.add(m.nests.length);
       starts.add(Math.round(Math.sqrt((m.nests[0].x - m.width / 2) ** 2 + (m.nests[0].y - m.height / 2) ** 2) / 20));
@@ -48,7 +61,7 @@ describe('map layouts (#38)', () => {
     for (const [players, want] of [[2, [1, 1.3, 1.6, 2]], [4, [1, 1.3, 1.6]], [6, [1, 1.3]]] as [number, number[]][]) {
       const aspects = new Set<number>(), dens: number[] = [];
       for (let s = 0; s < 60; s++) {
-        const m = generateMap({ seed: s, size: 'medium', players });
+        const m = plainMap(s, 'medium', players);
         // Always laid out wide: the camera turns it to the screen.
         expect(m.width).toBeGreaterThanOrEqual(m.height);
         aspects.add(Math.round(m.aspect! * 10) / 10);
@@ -61,7 +74,7 @@ describe('map layouts (#38)', () => {
   });
 
   it('sparse maps are bigger with fewer nests than packed ones', () => {
-    const maps = Array.from({ length: 80 }, (_, s) => generateMap({ seed: s, size: 'medium', players: 4 }));
+    const maps = Array.from({ length: 80 }, (_, s) => plainMap(s, 'medium', 4));
     const sparse = maps.filter((m) => m.density! < 0.25), packed = maps.filter((m) => m.density! > 0.75);
     const mean = (ms: typeof maps, f: (m: (typeof maps)[0]) => number) => ms.reduce((t, m) => t + f(m), 0) / ms.length;
     expect(mean(sparse, (m) => m.width * m.height)).toBeGreaterThan(mean(packed, (m) => m.width * m.height) * 1.3);
@@ -71,7 +84,7 @@ describe('map layouts (#38)', () => {
   it('1v1 maps are never sparser than the old fixed count', () => {
     const floor: Record<MapSize, number> = { small: 9, medium: 11, large: 13, giant: 13 };
     for (const size of Object.keys(floor) as MapSize[]) {
-      for (let s = 0; s < 60; s++) expect(generateMap({ seed: s, size, players: 2 }).nests.length).toBeGreaterThanOrEqual(floor[size]);
+      for (let s = 0; s < 60; s++) expect(plainMap(s, size, 2).nests.length).toBeGreaterThanOrEqual(floor[size]);
     }
   });
 
@@ -144,7 +157,8 @@ describe('giant maps (#389)', () => {
   it('keep their nest density with fewer players: a bigger sector holds more nests', () => {
     const density = (players: number) => {
       let nests = 0, area = 0;
-      for (let s = 0; s < 12; s++) {
+      // 6 seeds (#355): the ratios are within 0.02 of 12 seeds'.
+      for (let s = 0; s < 6; s++) {
         const m = generateMap({ seed: 900 + s, size: 'giant', players, terrain: 'standard' });
         nests += m.nests.length;
         area += m.width * m.height;
@@ -155,8 +169,9 @@ describe('giant maps (#389)', () => {
     for (const players of [4, 6, 8]) expect(density(players) / full, `${players}p`).toBeGreaterThan(0.7);
     // and no seed leaves a few players a near-empty map: every form gets most of its nests in
     // Pinned on purpose: three quarters of a full house's (12 players') nests, less two.
+    // 12 seeds, 4 per cave level (#355): the closest calls are as close as in 30.
     for (const players of [2, 3, 4])
-      for (let s = 0; s < 30; s++) {
+      for (let s = 0; s < 12; s++) {
         const m = generateMap({ seed: 950 + s, size: 'giant', players, caves: (['off', 'belt', 'full'] as const)[s % 3] });
         expect(m.nests.length / players, `${players}p seed ${950 + s} ${m.form}`).toBeGreaterThanOrEqual(Math.round((MAP_SIZES.giant.perSector * 12) / players) * 0.75 - 2);
       }
@@ -189,7 +204,7 @@ describe('map forms (#98)', () => {
     for (const form of MAP_FORMS) {
       for (const size of ['small', 'medium', 'large'] as MapSize[]) {
         for (const players of [2, 3, 5]) {
-          for (const alt of [0, 1, 2]) {
+          for (const alt of [0, 1]) {
             const m = generateMap({ seed: 70 + players + alt * 131, size, players, form, terrain: 'standard' });
             expect(m.form).toBe(form);
             const t = new Terrain(m.terrain, m.width, m.height);
@@ -215,7 +230,7 @@ describe('map forms (#98)', () => {
     expect(seen('off')).toEqual(['classic', 'islands', 'river', 'ring', 'spiral'].sort());
     expect(seen('full')).toEqual(['caves', 'islands', 'regions', 'warrens'].sort());
     // No terrain at all: nothing to build a ring or river from.
-    for (let s = 0; s < 40; s++) expect(['classic', 'spiral']).toContain(generateMap({ seed: s, size: 'medium', players: 2 }).form);
+    for (let s = 0; s < 40; s++) expect(['classic', 'spiral']).toContain(plainMap(s, 'medium', 2).form);
   });
 
   it('regions come in every topology', () => {

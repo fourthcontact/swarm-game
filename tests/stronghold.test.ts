@@ -123,8 +123,9 @@ describe('stronghold nodes', () => {
   // A sanity check, not tuning (#68): the human proxy can take a Normal
   // stronghold's citadel on some seed. Stops at the first win. (Seeds 0-5 held
   // one win, until #128's forward links moved that stronghold: hence 0-11.)
+  // Seed 1 is the first won now, so it goes first (#355): seed 0 alone took 5 s.
   it('can be taken', () => {
-    const won = Array.from({ length: 12 }, (_, k) => k).some((k) => {
+    const won = [1, 0, ...Array.from({ length: 10 }, (_, k) => k + 2)].some((k) => {
       const [run, id] = hold(k);
       run.nodes[id].difficulty = 1;
       for (const b of run.broods) b.size = 16;

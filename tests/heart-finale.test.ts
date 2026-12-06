@@ -20,6 +20,7 @@ describe('the finale', () => {
   });
 
   it('the heart can be beaten at strength 0', () => {
-    expect(heartBeatenOn(0)).toBeDefined();
+    // the seed it was beaten on
+    expect(heartBeatenOn(0)).toBeGreaterThanOrEqual(0);
   }, 90_000);
 });

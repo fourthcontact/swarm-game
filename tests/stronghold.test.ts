@@ -123,7 +123,7 @@ describe('stronghold nodes', () => {
   // stronghold's citadel on some seed. Stops at the first win. (Seeds 0-5 held
   // one win, until #128's forward links moved that stronghold: hence 0-11.)
   it('can be taken', () => {
-    const win = Array.from({ length: 12 }, (_, k) => k).find((k) => {
+    const won = Array.from({ length: 12 }, (_, k) => k).some((k) => {
       const [run, id] = hold(k);
       run.nodes[id].difficulty = 1;
       for (const b of run.broods) b.size = 16;
@@ -132,7 +132,7 @@ describe('stronghold nodes', () => {
       runTicks(w, 12 * 60 * TICK_HZ - w.tick, { think: (w) => proxy.think(w) });
       return w.over && w.winnerTeam === w.teamOf[run.color];
     });
-    expect(win).toBeDefined();
+    expect(won).toBe(true);
   });
 });
 
@@ -141,7 +141,10 @@ describe('playtests', () => {
     for (const p of PLAYTESTS) {
       const s = p.make(0);
       expect(s.run.id.startsWith(PLAYTEST)).toBe(true);
-      expect(s.run.nodes[s.run.at].links).toBeDefined();
+      // It stands on the map, with somewhere to go.
+      const links = s.run.nodes[s.run.at].links;
+      expect(links.length).toBeGreaterThan(0);
+      for (const l of links) expect(s.run.nodes[l].links).toContain(s.run.at);
       if (s.kind !== 'battle') continue;
       expect(s.run.nodes[s.run.at].links).toContain(s.node);
       const setup = nodeSetup(s.run, s.node);

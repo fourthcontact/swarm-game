@@ -67,7 +67,7 @@ describe('holding the line', () => {
     const first = sg.waves[0];
     runTicks(w, first.at + 2);
     const sw = w.events!.swarms.find((s) => s.hunt === 0)!;
-    expect(sw).toBeDefined();
+    expect(sw?.uids.length).toBeGreaterThan(0);
     expect([sw.tx, sw.ty]).toEqual([w.nests[sg.defenders[0].capital].x, w.nests[sg.defenders[0].capital].y]);
     const kinds = sw.uids.map((u) => w.kind[w.uidToSlot.get(u)!]);
     expect(kinds.filter((k) => k === Kind.Dot).length).toBeGreaterThan(kinds.filter((k) => k === Kind.Swift).length);
@@ -170,7 +170,7 @@ describe('fortress styles', () => {
     for (const size of ['small', 'medium', 'large'] as const)
       for (let seed = 0; seed < 14; seed++) {
         const m = generateMap({ seed, size, players: 3, terrain: 'standard', events: 'calm', fortress: 1 });
-        expect(m.fortress).toBeDefined();
+        expect(FORTRESS_STYLES).toContain(m.fortress?.style);
         seen.add(m.fortress!.style);
         const cap = m.nests.find((n) => n.player === 1 && n.capital !== false)!;
         const t = new Terrain(m.terrain, m.width, m.height);
@@ -192,7 +192,8 @@ describe('Hold the line in runs', () => {
         expect(n.checkpoint).toBeFalsy();
         expect(n.depth).toBeGreaterThanOrEqual(2);
         const s = nodeSetup(r, n.id);
-        expect(s.siege).toBeDefined();
+        // A clock longer than its quiet end, so waves do come.
+        expect(s.siege?.seconds).toBeGreaterThan(SIEGE.quiet);
         // Just you and the Bloom.
         expect(s.players).toHaveLength(1);
       }
@@ -268,7 +269,9 @@ describe('co-op Hold the line (#228)', () => {
     walls.filter((c) => Math.min((c.x1 - x) ** 2 + (c.y1 - y) ** 2, (c.x2 - x) ** 2 + (c.y2 - y) ** 2) < r * r).length;
 
   it('defenders share a team; a siege across teams is refused', () => {
-    expect(() => createWorld(coop(2))).not.toThrow();
+    const w = createWorld(coop(2));
+    expect(w.siege!.defenders.map((d) => d.f)).toEqual([0, 1]);
+    expect(w.teamOf[1]).toBe(w.teamOf[0]);
     const split = coop(2);
     split.players[1].team = 1;
     expect(() => createWorld(split)).toThrow(/siege/);
@@ -331,7 +334,7 @@ describe('co-op Hold the line (#228)', () => {
     const sg = w.siege!;
     runTicks(w, sg.waves[0].at + 2);
     const sw = w.events!.swarms.find((s) => s.hunt === 0)!;
-    expect(sw).toBeDefined();
+    expect(sw?.uids.length).toBeGreaterThan(0);
     let cx = 0, cy = 0;
     for (const u of sw.uids) (cx += w.x[w.uidToSlot.get(u)!]), (cy += w.y[w.uidToSlot.get(u)!]);
     cx /= sw.uids.length;

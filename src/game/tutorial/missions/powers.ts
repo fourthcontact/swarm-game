@@ -1,5 +1,5 @@
 import { NestType, POWER } from '../../../sim/constants';
-import { nestIcon } from '../../../ui/nesticon';
+import { nestIcon } from '../../../ui/common/nesticon';
 import type { Mission } from '../types';
 import { nest, wall, map, solo, versus } from '../maps';
 import { unowned, won, orderedSince, nestSpot, headingAny, notMine, energyFor, fortified, lockedLeft, onTheWay, same, waitTake, feedStatus, selectArmy, at, sendTo, SWARM_LEAD, swarmStatus } from '../helpers';

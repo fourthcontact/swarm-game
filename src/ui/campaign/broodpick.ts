@@ -1,13 +1,13 @@
-import type { AudioEngine } from '../audio/engine';
-import { mountCreatures } from '../art/creature';
-import { rivals } from '../campaign/battle';
-import { fit, KIND_NAME, MILITIA, veteran, type Brood } from '../campaign/broods';
-import { broodCreature } from '../campaign/character';
-import { REWARD, STRAIN_SLOTS } from '../campaign/rewards';
-import { heal, maxFielded, type RunNode, type RunState } from '../campaign/run';
+import type { AudioEngine } from '../../audio/engine';
+import { mountCreatures } from '../../art/creature';
+import { rivals } from '../../campaign/battle';
+import { fit, KIND_NAME, MILITIA, veteran, type Brood } from '../../campaign/broods';
+import { broodCreature } from '../../campaign/character';
+import { REWARD, STRAIN_SLOTS } from '../../campaign/rewards';
+import { heal, maxFielded, type RunNode, type RunState } from '../../campaign/run';
 import { onRival, rivalStrip, showRival } from './battlepeek';
-import { KIND_GLYPH } from './campaign/text';
-import { esc } from './common/dom';
+import { KIND_GLYPH } from './text';
+import { esc } from '../common/dom';
 import { armyMeter, fieldRules, fightLabel, healHere, retryLine, tile, togglePick } from './fielding';
 
 /**

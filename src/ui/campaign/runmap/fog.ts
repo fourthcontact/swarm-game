@@ -8,7 +8,7 @@
  */
 
 import type { RunState } from '../../../campaign/run';
-import type { View } from '../../mapcam';
+import type { View } from '../mapcam';
 
 /** The fog's resolution, as a share of the map canvas's: it is all soft gradients, so a quarter is plenty (#130). */
 export const FOG_RES = 0.25;

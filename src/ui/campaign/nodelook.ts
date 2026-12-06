@@ -2,8 +2,8 @@
  * How a run map node looks in each state (#287): one table that the map (drawMap in ui/campaign/runmap/draw.ts)
  * and the key in the `?` card both draw from, so the key can't drift from the map.
  */
-import { moves, reachable, reopenable, retriesLeft, type RunState } from '../campaign/run';
-import { BLOOM, glyph } from './campaign/fx';
+import { moves, reachable, reopenable, retriesLeft, type RunState } from '../../campaign/run';
+import { BLOOM, glyph } from './fx';
 
 export type NodeState = 'here' | 'open' | 'taken' | 'plain' | 'missed' | 'reopen' | 'sealed' | 'swallowed' | 'heart';
 

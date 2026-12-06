@@ -8,7 +8,7 @@ import {
   nodeCtx,
   nodeLook,
   nodeState,
-} from '../../nodelook';
+} from '../nodelook';
 import {
   BLOOM,
   BloomField,
@@ -22,12 +22,12 @@ import {
 } from '../fx';
 import { renderScale } from '../../../render/resolution';
 import { MAP_H, MAP_W, canStep, revealed, type RunState } from '../../../campaign/run';
-import { VIEW_SPAN, camView, homePoint, type Cam, type View } from '../../mapcam';
+import { VIEW_SPAN, camView, homePoint, type Cam, type View } from '../mapcam';
 import { FACTION_HEX } from '../../../content/factions';
 import { KIND_GLYPH } from '../text';
 import { FogLayer } from './fog';
 import { CAMP_AT } from './camera';
-import { DotBuckets } from '../../dotbuckets';
+import { DotBuckets } from '../dotbuckets';
 
 /** The Bloom edge's glow: [line width, alpha] from the outside in, a close match for `shadowBlur = 14`. */
 const EDGE_GLOW: readonly (readonly [number, number])[] = [

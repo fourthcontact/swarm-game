@@ -3,19 +3,19 @@
  * one line at a time, each with its sound, and the biomass gained counts up. A tap or a key shows the
  * rest at once; with reduced motion everything shows at once. A lost run gets the defeat screen instead.
  */
-import type { AudioEngine } from '../audio/engine';
-import { mountCreatures } from '../art/creature';
-import { rivals } from '../campaign/battle';
-import { debriefLines, debriefTitle, revealSounds, type DebriefLine, type DebriefSound } from '../campaign/debrief';
-import type { RunNode, RunState, TurnResult } from '../campaign/run';
+import type { AudioEngine } from '../../audio/engine';
+import { mountCreatures } from '../../art/creature';
+import { rivals } from '../../campaign/battle';
+import { debriefLines, debriefTitle, revealSounds, type DebriefLine, type DebriefSound } from '../../campaign/debrief';
+import type { RunNode, RunState, TurnResult } from '../../campaign/run';
 import { rivalStrip } from './battlepeek';
-import { KIND_GLYPH, broods, lordItem } from './campaign/text';
-import { EVENT_TEXT } from '../campaign/text';
+import { KIND_GLYPH, broods, lordItem } from './text';
+import { EVENT_TEXT } from '../../campaign/text';
 import { retryNote } from './costs';
-import { countUp } from './common/countUp';
-import { RUN_SCREEN } from './cover';
-import { el, esc } from './common/dom';
-import { stillMotion } from './common/motion';
+import { countUp } from '../common/countUp';
+import { RUN_SCREEN } from '../common/cover';
+import { el, esc } from '../common/dom';
+import { stillMotion } from '../common/motion';
 
 /** When the first line shows, and the gap between lines, in ms. */
 const FIRST = 350;

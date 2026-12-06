@@ -41,7 +41,7 @@ export interface AppState {
   endShown: boolean;
   /** a room's end screen while it's up, for its buttons to follow hosting (#233) */
   endEl: HTMLElement | null;
-  /** an opaque modal (the run map #130, the room, the run's screens #270; see ui/cover.ts) hides the menu and the demo: both pause under it */
+  /** an opaque modal (the run map #130, the room, the run's screens #270; see ui/common/cover.ts) hides the menu and the demo: both pause under it */
   covered: boolean;
   /** The campaign's fades between map, battle and debrief (#299): a veil over the whole page. */
   readonly fader: Fader;

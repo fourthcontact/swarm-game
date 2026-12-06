@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleReport } from '../src/campaign/broods';
 import { moves, needsBattle, newRun, reachable, resolveTurn, type RunState } from '../src/campaign/run';
-import { whyNot } from '../src/ui/whynot';
+import { whyNot } from '../src/ui/campaign/whynot';
 
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
 

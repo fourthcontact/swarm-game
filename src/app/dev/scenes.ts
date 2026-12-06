@@ -10,7 +10,7 @@ import { Kind, MAX_UNITS, NEUTRAL, TICK_HZ } from '../../sim/constants';
 import { FORTIFY } from '../../sim/modes/fortify';
 import type { MatchSetup } from '../../sim/setup';
 import { spawnUnit } from '../../sim/world';
-import { playtestMenu } from '../../ui/playtest';
+import { playtestMenu } from '../../ui/dev/playtest';
 import { loadPrefs } from '../../game/matchSetup';
 import type { AppContext } from '../context';
 import type { PerfOverlay } from './overlay';

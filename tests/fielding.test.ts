@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BROOD_PROD, LONE_WOLF } from '../src/campaign/battle';
 import { COST, MAX_FIELDED, MILITIA, MIN_SIZE, VETERAN_WINS, type BattleReport } from '../src/campaign/broods';
 import { moves, needsBattle, newRun, resolveTurn, retryCost, RUN_DIFFICULTY, type RunDifficulty, type RunState } from '../src/campaign/run';
-import { armyMeter, fieldRules, fightLabel, healHere, METER_FULL, retryLine, tile, togglePick } from '../src/ui/fielding';
+import { armyMeter, fieldRules, fightLabel, healHere, METER_FULL, retryLine, tile, togglePick } from '../src/ui/campaign/fielding';
 
 const LOSS: BattleReport = { won: false, survivors: [0, 0, 0, 0], nests: 0, seconds: 120 };
 

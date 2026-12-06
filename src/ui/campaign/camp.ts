@@ -1,6 +1,6 @@
 /** The camp (#76): broods, unlocks and the run's rewards, in a tabbed modal over the run map. */
 
-import { growPreview, healable, unlockFor, waitsOn, woundedCount } from '../campcosts';
+import { growPreview, healable, unlockFor, waitsOn, woundedCount } from './campcosts';
 import type { AudioEngine } from '../../audio/engine';
 import { mountCreatures } from '../../art/creature';
 import { trophyOf } from '../../campaign/warlords';

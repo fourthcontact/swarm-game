@@ -5,7 +5,7 @@
 
 import { revealed, type RunState } from '../../../campaign/run';
 import type { TourMark } from '../../../campaign/tour';
-import type { Cam, View } from '../../mapcam';
+import type { Cam, View } from '../mapcam';
 import type { Flight } from './camera';
 
 export interface MapIntro {

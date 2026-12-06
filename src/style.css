@@ -1849,7 +1849,7 @@ body.land .end .row { grid-column: 1 / -1; }
 
 /* ---- campaign transitions (#299) ------------------------------------------- */
 
-/* The veil the campaign fades through between map, battle and debrief (ui/fade.ts sets opacity and taps). */
+/* The veil the campaign fades through between map, battle and debrief (ui/common/fade.ts sets opacity and taps). */
 .fade-veil { position: fixed; inset: 0; z-index: 100; background: #04050c; opacity: 0; visibility: hidden; pointer-events: none; }
 /* The node card and the camp come in instead of cutting in: a card rises, a phone's sheet slides up. */
 .node-veil:not([hidden]) { animation: veil-in 0.18s ease-out; }

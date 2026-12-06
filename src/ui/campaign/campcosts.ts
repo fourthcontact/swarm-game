@@ -1,6 +1,6 @@
-import { COST, fit, KIND_NEST, type Brood, type Unlock } from '../campaign/broods';
-import { Kind } from '../sim/constants';
-import { unlocked, wayOn, type RunState } from '../campaign/run';
+import { COST, fit, KIND_NEST, type Brood, type Unlock } from '../../campaign/broods';
+import { Kind } from '../../sim/constants';
+import { unlocked, wayOn, type RunState } from '../../campaign/run';
 
 /**
  * The camp (#296): what each cost buys, shown on the thing it buys rather than said in a

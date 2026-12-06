@@ -5,15 +5,15 @@
  * place of its contents, with a Back button: tooltips alone did nothing on touch.
  */
 
-import { mountCreatures } from '../art/creature';
-import { nodeSetup, warlordOf, type Rival } from '../campaign/battle';
-import type { RunNode, RunState } from '../campaign/run';
-import { TRAITS } from '../campaign/warlords';
-import { FACTION_HEX, FACTION_NAMES } from '../content/factions';
-import { DIFFICULTY_NAMES, type Personality } from '../sim/ai/bot';
-import { battleMapCanvas, battleMarks, cardMap, homeOf } from './campaign/fx';
-import { esc } from './common/dom';
-import { PERSONALITY_LABEL } from './common/labels';
+import { mountCreatures } from '../../art/creature';
+import { nodeSetup, warlordOf, type Rival } from '../../campaign/battle';
+import type { RunNode, RunState } from '../../campaign/run';
+import { TRAITS } from '../../campaign/warlords';
+import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { DIFFICULTY_NAMES, type Personality } from '../../sim/ai/bot';
+import { battleMapCanvas, battleMarks, cardMap, homeOf } from './fx';
+import { esc } from '../common/dom';
+import { PERSONALITY_LABEL } from '../common/labels';
 
 export const TEMPER_HINT: Record<Personality, string> = {
   rusher: 'attacks early and often',

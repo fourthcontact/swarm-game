@@ -1,4 +1,4 @@
-import { PLAYTESTS, type Playtest } from '../campaign/playtest';
+import { PLAYTESTS, type Playtest } from '../../campaign/playtest';
 
 /**
  * The playtest menu (`?playtest`): jump straight into one feature, on a

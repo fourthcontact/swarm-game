@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COST, KIND_NEST } from '../src/campaign/broods';
 import { moves, newRun, retryCost, unlocked, wayOn, type RunState } from '../src/campaign/run';
 import { Kind, NestType } from '../src/sim/constants';
-import { growPreview, healable, unlockFor, waitsOn, woundedCount } from '../src/ui/campcosts';
+import { growPreview, healable, unlockFor, waitsOn, woundedCount } from '../src/ui/campaign/campcosts';
 
 const fresh = (): RunState => newRun('camp-costs', 0, 'wall', 0);
 

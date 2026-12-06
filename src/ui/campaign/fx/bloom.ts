@@ -1,7 +1,7 @@
 /** The Bloom on the run map (#73): its shape, traced edge, shed spores and tendrils. */
 
 import { MAP_H, bloomGapWith, type Bloom } from '../../../campaign/run';
-import { DotBuckets } from '../../dotbuckets';
+import { DotBuckets } from '../dotbuckets';
 
 export const BLOOM = '#c04a9a';
 

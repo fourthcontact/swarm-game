@@ -17,10 +17,10 @@ import type { GameView } from '../game/view';
 import { MissionRun } from '../game/tutorial';
 import { runHub, runMap, starterPick, type MapIntro } from '../ui/campaign';
 import { FADE } from '../ui/common/fade';
-import { runDebrief } from '../ui/debrief';
-import { defeatScreen } from '../ui/defeat';
-import { recruitPick, rewardPick } from '../ui/rewardpick';
-import { runHowTo } from '../ui/runtour';
+import { runDebrief } from '../ui/campaign/debrief';
+import { defeatScreen } from '../ui/campaign/defeat';
+import { recruitPick, rewardPick } from '../ui/campaign/rewardpick';
+import { runHowTo } from '../ui/campaign/runtour';
 import { loadPrefs, randomSeed } from '../game/matchSetup';
 import type { AppContext } from './context';
 

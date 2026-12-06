@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRun, revealed } from '../src/campaign/run';
-import { camView, homeCam, homePoint, type Cam, type View } from '../src/ui/mapcam';
+import { camView, homeCam, homePoint, type Cam, type View } from '../src/ui/campaign/mapcam';
 import { CAMP_AT, FLY, flyStep, pickNode, zoomAbout, type Flight } from '../src/ui/campaign/runmap/camera';
 import { ANIM, introFrame, mapState } from '../src/ui/campaign/runmap/state';
 

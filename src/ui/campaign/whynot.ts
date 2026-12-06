@@ -2,7 +2,7 @@
 // node that's really just behind you: an open battle, linked to where you stand,
 // not ahead of it. Other closed nodes (your camp, swallowed, sealed, taken) have
 // their own lines on the card, which checks them first.
-import { ahead, needsBattle, reachable, type RunState } from '../campaign/run';
+import { ahead, needsBattle, reachable, type RunState } from '../../campaign/run';
 
 export function whyNot(run: RunState, id: number): string {
   const behind =

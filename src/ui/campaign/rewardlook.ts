@@ -1,6 +1,6 @@
-import type { Brood } from '../campaign/broods';
-import { POWER_LABEL, REWARD, type Power, type Reward } from '../campaign/rewards';
-import { strainHomes, type RunState } from '../campaign/run';
+import type { Brood } from '../../campaign/broods';
+import { POWER_LABEL, REWARD, type Power, type Reward } from '../../campaign/rewards';
+import { strainHomes, type RunState } from '../../campaign/run';
 
 /**
  * How a reward or recruit pick reads (#297): a reward's effect as chips, where it goes, and

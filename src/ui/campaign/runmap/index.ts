@@ -1,7 +1,7 @@
 /** The run map (#62): move, preview a node, watch the Bloom advance. */
 
-import { broodPick } from '../../broodpick';
-import { nodeActions, nodeStatus } from '../../nodestatus';
+import { broodPick } from '../broodpick';
+import { nodeActions, nodeStatus } from '../nodestatus';
 import type { AudioEngine } from '../../../audio/engine';
 import { mountCreatures } from '../../../art/creature';
 import { MapFx, battleMapCanvas, cardMap, sigilCanvas } from '../fx';
@@ -35,12 +35,12 @@ import {
 import { MAX_ROSTER } from '../../../campaign/broods';
 import { KEYS, TICK_HZ } from '../../../sim/constants';
 import { stepsFor, type TourCamp, type TourKind, type TourFocus } from '../../../campaign/tour';
-import { mountTour, runHowTo, type Tour } from '../../runtour';
-import { onRival, rivalStrip, showBigMap, showRival } from '../../battlepeek';
+import { mountTour, runHowTo, type Tour } from '../runtour';
+import { onRival, rivalStrip, showBigMap, showRival } from '../battlepeek';
 import { el, esc, onDispose } from '../../common/dom';
 import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from '../../common/labels';
-import { mapSheet } from '../../mapsheet';
-import { camView, homeCam, homePoint, spanZoom, type Cam } from '../../mapcam';
+import { mapSheet } from '../mapsheet';
+import { camView, homeCam, homePoint, spanZoom, type Cam } from '../mapcam';
 import { FACTION_HEX } from '../../../content/factions';
 import { DIFFICULTY_NAMES } from '../../../sim/ai/bot';
 import { isMobile } from '../../common/mobile';

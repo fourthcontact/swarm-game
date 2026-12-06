@@ -4,7 +4,7 @@
  */
 
 import type { RunState } from '../../../campaign/run';
-import type { Cam, View } from '../../mapcam';
+import type { Cam, View } from '../mapcam';
 
 /** Where the camp symbol sits from the current node, in node radii (both axes). */
 export const CAMP_AT = 1.75;

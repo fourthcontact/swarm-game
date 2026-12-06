@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Kind } from '../src/sim/constants';
 import { POWER_LABEL, REWARD, REWARDS, STRAIN_SLOTS } from '../src/campaign/rewards';
 import { newRun, type RunState } from '../src/campaign/run';
-import { effectParts, recruitLoss, rewardWhere } from '../src/ui/rewardlook';
+import { effectParts, recruitLoss, rewardWhere } from '../src/ui/campaign/rewardlook';
 
 const fresh = (): RunState => newRun('reward-look', 0, 'wall', 0);
 

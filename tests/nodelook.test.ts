@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleReport } from '../src/campaign/broods';
 import { moves, needsBattle, newRun, reopenable, resolveTurn, RUN_DIFFICULTY, type RunState } from '../src/campaign/run';
-import { NODE_KEY, NODE_STATES, RESCUE, SEALED, SEALED_SHUT, nodeCtx, nodeLook, nodeState, type NodeLook, type NodeState } from '../src/ui/nodelook';
+import { NODE_KEY, NODE_STATES, RESCUE, SEALED, SEALED_SHUT, nodeCtx, nodeLook, nodeState, type NodeLook, type NodeState } from '../src/ui/campaign/nodelook';
 
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
 const LOSS: BattleReport = { won: false, survivors: [0, 0, 0, 0], nests: 0, seconds: 120 };

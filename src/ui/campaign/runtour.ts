@@ -4,10 +4,10 @@
  * The map does the looking (`TourControl`); this only drives it.
  */
 
-import { GLOSSARY, stepText, type TourCamp, type TourFocus, type TourMark, type TourStep } from '../campaign/tour';
-import type { RunState } from '../campaign/run';
-import { el, esc } from './common/dom';
-import { FACTION_HEX } from '../content/factions';
+import { GLOSSARY, stepText, type TourCamp, type TourFocus, type TourMark, type TourStep } from '../../campaign/tour';
+import type { RunState } from '../../campaign/run';
+import { el, esc } from '../common/dom';
+import { FACTION_HEX } from '../../content/factions';
 import { NODE_KEY, NODE_STATES, keyCanvas } from './nodelook';
 
 /** What the map lets the tour do. */

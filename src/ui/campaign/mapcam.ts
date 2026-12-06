@@ -2,7 +2,7 @@
  * The run map's camera: where it looks and how far it zooms. Pure maths, no DOM,
  * so tests can check it headlessly (#304).
  */
-import { MAP_H, MAP_W, type RunState } from '../campaign/run';
+import { MAP_H, MAP_W, type RunState } from '../../campaign/run';
 
 /** Map space to canvas pixels: scale, then offset. */
 export interface View {

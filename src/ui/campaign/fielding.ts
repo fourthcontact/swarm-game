@@ -1,6 +1,6 @@
-import { armyFor, BROOD_PROD, broodProd, LONE_WOLF } from '../campaign/battle';
-import { COST, fit, MIN_SIZE, VETERAN_WINS, veteran, WIN_GROWTH, type Brood } from '../campaign/broods';
-import { difficultyOf, maxFielded, retriesLeft, retryCost, RUN_DIFFICULTY, type RunState } from '../campaign/run';
+import { armyFor, BROOD_PROD, broodProd, LONE_WOLF } from '../../campaign/battle';
+import { COST, fit, MIN_SIZE, VETERAN_WINS, veteran, WIN_GROWTH, type Brood } from '../../campaign/broods';
+import { difficultyOf, maxFielded, retriesLeft, retryCost, RUN_DIFFICULTY, type RunState } from '../../campaign/run';
 
 /**
  * The brood pick (#295): what's at stake, shown on the broods themselves rather than

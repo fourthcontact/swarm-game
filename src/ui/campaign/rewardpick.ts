@@ -6,16 +6,16 @@
  * leave the run. Moved here from campaign.ts.
  */
 
-import type { AudioEngine } from '../audio/engine';
-import { mountCreatures } from '../art/creature';
-import { KIND_NAME, KIND_ONE, MAX_ROSTER, type Brood } from '../campaign/broods';
-import { broodCreature } from '../campaign/character';
-import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, type Family, type Reward } from '../campaign/rewards';
-import { rerollCost, rerollOffer, skipRecruit, skipReward, strainHomes, takeRecruit, takeReward, type RunState } from '../campaign/run';
-import { KIND_GLYPH, strainText } from './campaign/text';
-import { RUN_SCREEN } from './cover';
-import { el, esc } from './common/dom';
-import { stillMotion } from './common/motion';
+import type { AudioEngine } from '../../audio/engine';
+import { mountCreatures } from '../../art/creature';
+import { KIND_NAME, KIND_ONE, MAX_ROSTER, type Brood } from '../../campaign/broods';
+import { broodCreature } from '../../campaign/character';
+import { FAMILY_LABEL, POWER_LABEL, REWARD, STRAIN_SLOTS, type Family, type Reward } from '../../campaign/rewards';
+import { rerollCost, rerollOffer, skipRecruit, skipReward, strainHomes, takeRecruit, takeReward, type RunState } from '../../campaign/run';
+import { KIND_GLYPH, strainText } from './text';
+import { RUN_SCREEN } from '../common/cover';
+import { el, esc } from '../common/dom';
+import { stillMotion } from '../common/motion';
 import { effectParts, recruitLoss, rewardWhere, type EffectParts } from './rewardlook';
 
 // ---- shared bits ------------------------------------------------------------

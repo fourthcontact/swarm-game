@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type BattleReport } from '../src/campaign/broods';
 import { moves, needsBattle, newRun, payRetry, resolveTurn, retryCost, RUN_DIFFICULTY, type RunDifficulty, type RunState } from '../src/campaign/run';
-import { lossNote, lossShort } from '../src/ui/costs';
+import { lossNote, lossShort } from '../src/ui/campaign/costs';
 
 const LOSS: BattleReport = { won: false, survivors: [0, 0, 0, 0], nests: 0, seconds: 120 };
 

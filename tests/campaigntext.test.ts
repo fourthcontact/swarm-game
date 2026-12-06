@@ -11,9 +11,9 @@ import { DIFFICULTIES, RUN_DIFFICULTY, newRun, type RunState } from '../src/camp
 import * as T from '../src/campaign/text';
 import { CAMP_HINT, GLOSSARY, TOUR, stepText } from '../src/campaign/tour';
 import { TRAITS } from '../src/campaign/warlords';
-import { lossNote, lossShort, retryNote } from '../src/ui/costs';
-import { NODE_KEY } from '../src/ui/nodelook';
-import { nodeStatus } from '../src/ui/nodestatus';
+import { lossNote, lossShort, retryNote } from '../src/ui/campaign/costs';
+import { NODE_KEY } from '../src/ui/campaign/nodelook';
+import { nodeStatus } from '../src/ui/campaign/nodestatus';
 import { createWorld } from '../src/sim/setup';
 
 /**

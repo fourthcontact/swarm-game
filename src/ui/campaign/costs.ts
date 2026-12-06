@@ -1,4 +1,4 @@
-import { difficultyOf, retriesLeft, retryCost, RUN_DIFFICULTY, type RunState } from '../campaign/run';
+import { difficultyOf, retriesLeft, retryCost, RUN_DIFFICULTY, type RunState } from '../../campaign/run';
 
 /**
  * What a choice costs, said where you make it (#272). Plain text helpers, so tests can check

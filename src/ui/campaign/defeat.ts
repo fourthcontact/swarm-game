@@ -3,17 +3,17 @@
  * the Bloom closing over your camp as your swarm dims out; why the run ended; the run in numbers;
  * and the way back in: a new run on the same difficulty, the same seed again, or the campaign.
  */
-import { defeatChoices, defeatStats, lossCause } from '../campaign/defeat';
-import type { RunDifficulty, RunState, TurnResult } from '../campaign/run';
-import { randomSeed } from '../game/matchSetup';
-import { RUN_SCREEN } from './cover';
-import { drawMap } from './campaign/runmap/draw';
-import { KIND_GLYPH, lordText } from './campaign/text';
+import { defeatChoices, defeatStats, lossCause } from '../../campaign/defeat';
+import type { RunDifficulty, RunState, TurnResult } from '../../campaign/run';
+import { randomSeed } from '../../game/matchSetup';
+import { RUN_SCREEN } from '../common/cover';
+import { drawMap } from './runmap/draw';
+import { KIND_GLYPH, lordText } from './text';
 import { homeCam, type Cam } from './mapcam';
-import { EVENT_TEXT } from '../campaign/text';
-import { MapFx, bloomGapView } from './campaign/fx';
-import { el, esc } from './common/dom';
-import { stillMotion } from './common/motion';
+import { EVENT_TEXT } from '../../campaign/text';
+import { MapFx, bloomGapView } from './fx';
+import { el, esc } from '../common/dom';
+import { stillMotion } from '../common/motion';
 
 /** The animation's beats, in seconds: a held breath, the Bloom rolling in, the swarm going out. */
 const HOLD = 0.6;

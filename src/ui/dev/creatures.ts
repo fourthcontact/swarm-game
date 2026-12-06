@@ -4,10 +4,10 @@
  * and toggles for tier, plating, wounds and marks, to judge variety.
  */
 
-import { MARKS, creature, creatureCanvas, type CreatureTraits } from '../art/creature';
-import { FACTION_NAMES } from '../content/factions';
-import { PERSONALITIES, type Personality } from '../sim/ai/bot';
-import { Kind, NEUTRAL } from '../sim/constants';
+import { MARKS, creature, creatureCanvas, type CreatureTraits } from '../../art/creature';
+import { FACTION_NAMES } from '../../content/factions';
+import { PERSONALITIES, type Personality } from '../../sim/ai/bot';
+import { Kind, NEUTRAL } from '../../sim/constants';
 
 const FOCI: { label: string; focus?: number }[] = [
   { label: 'any' },

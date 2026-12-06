@@ -3,7 +3,7 @@ import { newRun, revealed } from '../src/campaign/run';
 import { FOG_HZ, FogLayer, fogDue, type FogKey } from '../src/ui/campaign/runmap/fog';
 import { FramePace } from '../src/ui/campaign/pace';
 import { disposeNode, onDispose } from '../src/ui/common/dom';
-import { DotBuckets } from '../src/ui/dotbuckets';
+import { DotBuckets } from '../src/ui/campaign/dotbuckets';
 
 /** A 2D context that counts what it's asked to do. */
 function fakeContext() {

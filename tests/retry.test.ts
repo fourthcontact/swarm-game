@@ -118,8 +118,8 @@ describe('fighting a lost battle again (#253)', () => {
       const nx = moves(r)[0];
       return r.nodes[r.at].links.some((l) => l !== nx && !r.nodes[nx].links.includes(l) && l !== r.heart);
     };
-    const seed = Array.from({ length: 50 }, (_, k) => k).find(fits)!;
-    expect(seed).toBeDefined();
+    const seed = Array.from({ length: 50 }, (_, k) => k).find(fits);
+    if (seed === undefined) throw new Error('no such map in 50 seeds');
     const run = newRun(`retry-back-${seed}`, 0, 'swarm', 0);
     run.biomass = 1000;
     const start = run.at;

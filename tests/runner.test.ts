@@ -216,11 +216,12 @@ describe('the host keeps the controls (#190)', () => {
     expect(common).toBeGreaterThan(3);
     expect(bad).toBe(0);
     // a second click once it's done: nothing happens
-    expect(() => {
-      h.requestResync();
-      run(2000);
-    }).not.toThrow();
+    const ticks = [...matches.values()].map((m) => m.session.world.tick);
+    expect(h.requestResync()).toBe(false);
+    run(2000);
     for (const m of matches.values()) expect(m.session.halted).toBe(-1);
+    // and the match plays on
+    [...matches.values()].forEach((m, i) => expect(m.session.world.tick).toBeGreaterThan(ticks[i]));
   });
 
   it('when the host leaves, the runner becomes host', () => {
@@ -274,9 +275,9 @@ describe('the host keeps the controls (#190)', () => {
     r.kill('H');
     r.matches.delete('H');
     r.run(10_000);
-    const next = ['A', 'B'].map((id) => r.matches.get(id)!).find((m) => m.runner)!;
-    expect(next).toBeDefined();
-    expect(next.host).toBe(true);
+    const next = ['A', 'B'].map((id) => r.matches.get(id)!).filter((m) => m.runner);
+    expect(next).toHaveLength(1);
+    expect(next[0].host).toBe(true);
   });
 
   it('a host who resyncs before the report is in: done once it is', () => {

@@ -52,7 +52,7 @@ If you skipped a step or couldn't do it, say so in the PR's Testing section.
 ## Code
 - Strict TypeScript. Follow the style of the surrounding code: dense, typed arrays in the sim, small exported functions.
 - Comments explain *why* and cite the issue they came from, e.g. `// The opening (#235): …`.
-- Don't keep growing the giant files (`main.ts`, `game/view/index.ts`, `mapgen/terrain.ts`, `campaign.ts`, `match.ts`, `lobby.ts`). Put new features in a new module and wire them in.
+- Don't keep growing the giant files (`main.ts`, `game/view/index.ts`, `campaign.ts`, `match.ts`, `lobby.ts`). Put new features in a new module and wire them in.
 - **Ask before adding any npm dependency.** The game makes no network requests and must stay workable offline.
 - The UI has two modes, desktop and `body.mobile` (touch layout and touch wording). New UI must work in both.
 

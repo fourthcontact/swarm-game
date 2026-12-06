@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY_GOAL, campLines, campVisit, fieldedCap, growPlan, pickBroods, spend, wishCost, wishCostOld } from '../scripts/balance/camp';
-import { BROOD_PROD } from '../src/campaign/battle';
+import { BROOD_PROD, broodProd } from '../src/campaign/battle';
 import { COST } from '../src/campaign/broods';
 import { newRun } from '../src/campaign/run';
 
 describe('balance harness camp policy (#96, #276)', () => {
   it('aims for the army where the production bonus tops out', () => {
-    expect(BROOD_PROD.ref + (BROOD_PROD.max - 1) / BROOD_PROD.per).toBeCloseTo(ARMY_GOAL);
+    const run = newRun('camp-goal', 0, 'swarm', 0);
+    const prodAt = (army: number) => {
+      run.broods[0].size = army;
+      return broodProd(run, [run.broods[0].id]);
+    };
+    expect(prodAt(ARMY_GOAL)).toBe(BROOD_PROD.max);
+    expect(prodAt(ARMY_GOAL - 1)).toBeLessThan(BROOD_PROD.max);
   });
 
   it('plans grows on the smallest fielded cap first, up to the goal', () => {

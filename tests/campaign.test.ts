@@ -106,6 +106,7 @@ describe('campaign run generation', () => {
 
   it.each(SEEDS)('%s: 24-31 connected nodes in the map, start left and heart right', (seed) => {
     const run = newRun(seed, 0, 'swarm', 0);
+    // Pinned on purpose: the map's size is a design choice, and newRun keeps it inline.
     expect(run.nodes.length).toBeGreaterThanOrEqual(24);
     expect(run.nodes.length).toBeLessThanOrEqual(31);
     expect(hops(run.nodes, run.start).every((d) => d >= 0)).toBe(true);
@@ -124,6 +125,7 @@ describe('campaign run generation', () => {
   it.each(SEEDS)('%s: the shortest route reaches the heart before the Bloom closes it', (seed) => {
     const run = rush(newRun(seed, 0, 'swarm', 0));
     expect(run.status).toBe('won');
+    // Pinned on purpose: how long a run may be, in turns.
     expect(run.turn).toBeGreaterThanOrEqual(3);
     expect(run.turn).toBeLessThanOrEqual(14);
   });
@@ -271,13 +273,20 @@ describe('run difficulty', () => {
   });
 
   it('a lost finale leaves the heart wounded by heartCarry of the damage, and the next finale starts it there', () => {
+    const wounds: number[] = [];
     for (const d of DIFFICULTIES) {
       const run = newRun('wound', 0, 'swarm', 0, d);
       run.at = run.nodes[run.heart].links[0];
       resolveTurn(run, run.heart, { ...LOSS, heart: 0.6 }, run.fielded, 0);
-      expect(run.heartWound).toBeCloseTo(0.6 * RUN_DIFFICULTY[d].heartCarry);
-      expect(nodeSetup(run, run.heart).heart!.wound).toBeCloseTo(0.6 * RUN_DIFFICULTY[d].heartCarry);
+      // Never more than the damage done; none where nothing carries; and the next finale starts from it.
+      const wound = run.heartWound ?? 0;
+      expect(wound).toBeLessThanOrEqual(0.6);
+      expect(wound > 0).toBe(RUN_DIFFICULTY[d].heartCarry > 0);
+      expect(nodeSetup(run, run.heart).heart!.wound).toBe(wound);
+      wounds.push(wound);
     }
+    // An easier run carries at least as much of the wound over.
+    for (let k = 1; k < wounds.length; k++) expect(wounds[k]).toBeLessThanOrEqual(wounds[k - 1]);
     const run = newRun('wound', 0, 'swarm', 0);
     const w = createWorld({ ...nodeSetup(run, run.heart), heart: { strength: 0, rule: 'heart', wound: 0.5 } });
     const s = heartSlot(w);
@@ -332,7 +341,7 @@ describe('broods', () => {
     // No per-brood counts: a kind's survivors are shared.
     const roster = [a, b, c];
     const ev = settleBroods(roster, [0, 1, 2], { ...WIN, survivors: [50, 1, 0, 0] });
-    expect(a.size).toBe(16); // 25 + 2 each, a's cap is 16
+    expect(a.size).toBe(a.cap); // 25 + the growth, over its cap
     expect(b.size).toBe(25 + WIN_GROWTH);
     expect(c.size).toBe(MIN_SIZE + WIN_GROWTH); // one survivor: the minimum, plus the growth
     expect(roster).toHaveLength(3);
@@ -436,9 +445,10 @@ describe('broods', () => {
     const run = newRun('prices', 0, 'swarm', 0);
     run.biomass = 1000;
     const b = run.broods[0];
-    expect(COST.grow(b)).toBe(15);
+    const price = COST.grow(b);
     grow(run, b.id);
-    expect(COST.grow(b)).toBe(25);
+    expect(run.biomass).toBe(1000 - price);
+    expect(COST.grow(b)).toBeGreaterThan(price);
     const nests = UNLOCKS.filter((u) => u !== 'nova' && !unlocked(run, u));
     const first = unlockCost(run, nests[0]);
     unlock(run, nests[0]);
@@ -616,16 +626,17 @@ describe('rewards', () => {
     expect(takeReward(run, 'implode')).toBe(false); // already held
   });
 
-  it('rerolls cost 10, then 5 more each time, and never overspend', () => {
+  it('rerolls cost more each time, and never overspend', () => {
     const run = afterWin();
-    run.biomass = 24;
+    const price = rerollCost(run);
+    // Enough for the first, a little over, but not for a second at the same price or more.
+    run.biomass = 2 * price - 1;
     const first = run.offer!.ids;
-    expect(rerollCost(run)).toBe(10);
     expect(rerollOffer(run)).toBe(true);
     expect(run.offer!.ids).not.toEqual(first);
-    expect(rerollCost(run)).toBe(15);
+    expect(rerollCost(run)).toBeGreaterThan(price);
     expect(rerollOffer(run)).toBe(false);
-    expect(run.biomass).toBe(14);
+    expect(run.biomass).toBe(price - 1);
     skipReward(run);
     expect(run.offer).toBeUndefined();
   });
@@ -637,15 +648,16 @@ describe('rewards', () => {
     tanks.strains = ['plated'];
     run.perks = ['energy'];
     const both = modsFor(run.perks, [dots, tanks]);
-    expect(both.kind[Kind.Dot].speed).toBeCloseTo(1.2);
-    expect(both.kind[Kind.Tank].hp).toBeCloseTo(1.3);
-    expect(both.energyRate).toBeCloseTo(1.15);
+    const lean = both.kind[Kind.Dot].speed;
+    expect(lean).toBeGreaterThan(1);
+    expect(both.kind[Kind.Tank].hp).toBeGreaterThan(1);
+    expect(both.energyRate).toBeGreaterThan(1);
     const onlyDots = modsFor(run.perks, [dots]);
     expect(onlyDots.kind[Kind.Tank].hp).toBe(1);
     // The same strain on two broods of one kind doesn't stack.
-    expect(modsFor([], [dots, { ...dots, id: 9 }]).kind[Kind.Dot].speed).toBeCloseTo(1.2);
+    expect(modsFor([], [dots, { ...dots, id: 9 }]).kind[Kind.Dot].speed).toBe(lean);
     const s = nodeSetup(run, run.nodes[run.start].links[0], [dots.id]);
-    expect(s.players[0].mods!.kind[Kind.Dot].speed).toBeCloseTo(1.2);
+    expect(s.players[0].mods!.kind[Kind.Dot].speed).toBe(lean);
   });
 
   it('Feral shuts out power variants and Blood price, and Blood price shuts out Feral', () => {

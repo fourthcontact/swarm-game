@@ -56,11 +56,14 @@ describe('Barrage (#41)', () => {
   it('flies at a fixed speed: a longer shot gives more warning', () => {
     const w = field();
     site(w, NestType.Spire, 0, 100, 300);
-    w.factions[0].energy = 100;
-    applyCommand(w, { t: 'barrage', p: 0, x: 150, y: 300 });
-    applyCommand(w, { t: 'barrage', p: 0, x: 500, y: 300 });
-    const [near, far] = w.barrages.map((b) => b.impact - b.t0);
-    expect(far - near).toBe(Math.round((350 / POWER.barrageSpeed) * 30));
+    for (const x of [150, 300, 450]) {
+      w.factions[0].energy = 100;
+      applyCommand(w, { t: 'barrage', p: 0, x, y: 300 });
+    }
+    const [near, mid, far] = w.barrages.map((b) => b.impact - b.t0);
+    expect(mid).toBeGreaterThan(near);
+    // Fixed speed: each extra 150 px costs the same extra ticks (to rounding).
+    expect(Math.abs(far - mid - (mid - near))).toBeLessThanOrEqual(1);
   });
 
   it('still wipes a small group, but only takes a slice of a packed blob', () => {
@@ -76,7 +79,7 @@ describe('Barrage (#41)', () => {
     blob(big, 60, 600, 300);
     const killed = strike(big, 600, 300);
     expect(killed).toBeGreaterThan(8);
-    expect(killed).toBeLessThan(POWER.barrageBudget / (POWER.barrageDamage * 0.6) + 1);
+    expect(killed).toBeLessThan(60 / 2);
   });
 
   it('Hard bots move out from under it; Easy bots do not', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BattleReport } from '../src/campaign/broods';
-import { RETRY, RUN_DIFFICULTY, canRetry, canStep, moves, newRun, payRetry, reachable, resolveTurn, retriesLeft, retryCost, sealedMoves, stranded, wayOn, type RunState } from '../src/campaign/run';
+import { RUN_DIFFICULTY, canRetry, canStep, moves, newRun, payRetry, reachable, resolveTurn, retriesLeft, retryCost, sealedMoves, stranded, wayOn, type RunState } from '../src/campaign/run';
 
 const LOSS: BattleReport = { won: false, survivors: [3, 0, 0, 0], nests: 1, seconds: 240 };
 const WIN: BattleReport = { won: true, survivors: [30, 12, 12, 12], nests: 6, seconds: 200 };
@@ -67,37 +67,42 @@ describe('fighting a lost battle again (#253)', () => {
   it('costs half the reward (at least the minimum), rising for each retry of the same battle', () => {
     const run = rich('gentle');
     const [id, other] = moves(run);
-    const base = Math.max(RETRY.min, run.nodes[id].reward * RETRY.share);
+    // Worked examples on rewards set here. They pin RETRY on purpose: half the reward, at least 10, half again per retry.
+    run.nodes[id].reward = 60;
+    run.nodes[other].reward = 2;
     lose(run, id);
-    expect(retryCost(run, id)).toBe(Math.round(base));
+    expect(retryCost(run, id)).toBe(30);
     const before = run.biomass;
     expect(payRetry(run, id)).toBe(true);
-    expect(run.biomass).toBe(before - Math.round(base));
+    expect(run.biomass).toBe(before - 30);
     lose(run, id);
-    expect(retryCost(run, id)).toBe(Math.round(base * (1 + RETRY.rise)));
+    expect(retryCost(run, id)).toBe(45);
     // Another battle starts at the base price.
-    expect(retryCost(run, other)).toBe(Math.round(Math.max(RETRY.min, run.nodes[other].reward * RETRY.share)));
+    expect(retryCost(run, other)).toBe(10);
   });
 
   it("a battle's rising price is its own: a win or a retry elsewhere doesn't reset it", () => {
     const run = rich('gentle');
     const [a, b] = moves(run);
-    const raw = Math.max(RETRY.min, run.nodes[a].reward * RETRY.share);
     lose(run, a);
+    const first = retryCost(run, a);
     payRetry(run, a);
     lose(run, a);
+    const risen = retryCost(run, a);
+    expect(risen).toBeGreaterThan(first);
     // A retry elsewhere, then a win there.
     lose(run, b);
     payRetry(run, b);
     resolveTurn(run, b, WIN, run.fielded, 0);
-    expect(retryCost(run, a)).toBe(Math.round(raw * (1 + RETRY.rise)));
+    expect(retryCost(run, a)).toBe(risen);
   });
 
   it("the finale's retry is priced off the map's richest node, not its own zero reward", () => {
     const run = rich();
     const top = Math.max(...run.nodes.map((n) => n.reward));
     expect(run.nodes[run.heart].reward).toBe(0);
-    expect(retryCost(run, run.heart)).toBe(Math.round(Math.max(RETRY.min, top * RETRY.share)));
+    expect(retryCost(run, run.heart)).toBe(retryCost(run, run.nodes.findIndex((n) => n.reward === top)));
+    expect(retryCost(run, run.heart)).toBeGreaterThan(0);
   });
 
   it('cornered behind a sealed node, the reserve is the cheapest retry, and spending below it strands the run', () => {

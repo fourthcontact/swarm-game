@@ -1,5 +1,5 @@
-import type { BotConfig } from '../sim/ai/bot/config';
-import type { Command } from '../sim/commands';
+import type { BotConfig } from '../../sim/ai/bot/config';
+import type { Command } from '../../sim/commands';
 
 /**
  * Multiplayer wire messages (#157), as objects. `codec.ts` turns them into

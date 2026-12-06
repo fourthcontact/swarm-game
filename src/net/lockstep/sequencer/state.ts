@@ -1,4 +1,4 @@
-import type { Ctrl, Entry, LatRow, SeatBot, SeatState, Turn } from '../../protocol';
+import type { Ctrl, Entry, LatRow, SeatBot, SeatState, Turn } from '../../wire/protocol';
 
 /**
  * A Sequencer's options and its state as it hands over (#166), split out of

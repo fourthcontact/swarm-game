@@ -5,8 +5,8 @@ import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type
 import { OPENING_TICKS } from '../../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../../sim/setup';
 import type { MatchPeer } from '../match';
-import { MAX_SEATS } from '../protocol';
-import { isSeal } from '../seal';
+import { MAX_SEATS } from '../wire/protocol';
+import { isSeal } from '../wire/seal';
 
 /**
  * The multiplayer lobby (#162): who sits where, the map, and the start. No

@@ -1,7 +1,7 @@
 import type { AudioEngine, VolumeKind } from '../../audio/engine';
 import { THEMES } from '../../audio/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../../game/recordStore';
-import { relayOnly, setRelayOnly, TURN_URL } from '../../net/ice';
+import { relayOnly, setRelayOnly, TURN_URL } from '../../net/transport/ice';
 import { setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';

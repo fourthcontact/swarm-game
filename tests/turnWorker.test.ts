@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchTurn } from '../src/net/ice';
+import { fetchTurn } from '../src/net/transport/ice';
 import { Budget, CHECK_MS, GRAPHQL_URL, monthRange, STALE_MS } from '../workers/turn/src/budget';
 import { cleanServers, handle as handleWith, TTL_SECONDS, type Env } from '../workers/turn/src/index';
 

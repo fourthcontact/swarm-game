@@ -1,7 +1,7 @@
 // What the runner does besides closing turns (#190): take over as host when
 // the host left, publish the ranking, and early on hand the match to a
 // better-placed player.
-import { netNote, short } from '../netlog';
+import { netNote, short } from '../lockstep/netlog';
 import type { MatchCtx } from './context';
 import { handOff, rttTo } from './election';
 import { BEAT_MS, BYE_WAIT_MS, LINKS_MS, OWNER_QUIET_AFTER_END_MS, OWNER_QUIET_MS, RANK_MS, rankByLinks, runnerScore, SETTLE_MS, SETTLE_TRY_MS, SETTLE_WAIT_MS, worthMoving, type RttOf } from './ranking';

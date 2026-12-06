@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SEATS } from '../src/net/protocol';
+import { MAX_SEATS } from '../src/net/wire/protocol';
 import { epochFor, OWNER_QUIET_AFTER_END_MS, rankByLinks, rankOf, runnerScore, worthMoving, type MatchPeer, type NetMatch, type RttOf } from '../src/net/match';
-import { nudgeWorld } from '../src/net/desync';
+import { nudgeWorld } from '../src/net/lockstep/desync';
 import { play, wipe } from './rig';
 
 /**

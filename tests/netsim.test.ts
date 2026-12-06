@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FakeNetwork, VirtualClock } from '../src/net/fakeTransport';
-import { runNetMatch, type NetMatchReport } from '../src/net/harness';
+import { FakeNetwork, VirtualClock } from '../src/net/transport/fake';
+import { runNetMatch, type NetMatchReport } from '../src/net/transport/harness';
 import { DT, TICK_HZ } from '../src/sim/constants';
 import type { MatchSetup } from '../src/sim/setup';
 

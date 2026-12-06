@@ -2,9 +2,9 @@
 // needs the fake network, so the app loads it only when the flag is set.
 import { limitsOf } from '../../sim/sanitize';
 import type { MatchSetup } from '../../sim/setup';
-import { FakeNetwork, VirtualClock, type LinkSpec } from '../fakeTransport';
+import { FakeNetwork, VirtualClock, type LinkSpec } from '../transport/fake';
 import { NetSession } from '../lockstep/session';
-import { hostSequencer } from '../transport';
+import { hostSequencer } from '../transport/transport';
 import { NetMatch } from '.';
 
 /**

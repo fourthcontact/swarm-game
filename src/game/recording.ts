@@ -3,7 +3,7 @@ import { TICK_HZ } from '../sim/constants';
 import { worldHash } from '../sim/hash';
 import { supplyCap } from '../sim/nests';
 import type { MatchSetup } from '../sim/setup';
-import type { Ctrl } from '../net/protocol';
+import type { Ctrl } from '../net/wire/protocol';
 import type { World } from '../sim/world';
 import type { TimedCommand } from './session';
 

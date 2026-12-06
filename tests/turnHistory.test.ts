@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { replayLog } from '../src/game/replay';
-import { analyzeBundle, buildBundle, recordTurns } from '../src/net/desync';
+import { analyzeBundle, buildBundle, recordTurns } from '../src/net/lockstep/desync';
 import { NetSession } from '../src/net/lockstep/session';
-import { hostSequencer, LoopbackHub, Router, MATCH_KINDS } from '../src/net/transport';
+import { hostSequencer, LoopbackHub, Router, MATCH_KINDS } from '../src/net/transport/transport';
 import { limitsOf } from '../src/sim/sanitize';
 import { seatHasBot } from '../src/sim/seats';
 import { createWorld, type MatchSetup } from '../src/sim/setup';

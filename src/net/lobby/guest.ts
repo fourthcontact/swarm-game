@@ -1,8 +1,8 @@
 import { decodeMsg, encodeMsg } from '../wire/codec';
-import { netNote, short } from '../netlog';
-import { PROTOCOL_VERSION, type Msg } from '../protocol';
+import { netNote, short } from '../lockstep/netlog';
+import { PROTOCOL_VERSION, type Msg } from '../wire/protocol';
 import { parseStartSetup } from '../startSetup';
-import type { Transport } from '../transport';
+import type { Transport } from '../transport/transport';
 import { parseLobby, seatOf, type LobbyState, type StartInfo } from './state';
 
 // ---- guest ------------------------------------------------------------------

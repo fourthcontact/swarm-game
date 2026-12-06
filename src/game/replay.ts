@@ -4,7 +4,7 @@ import { applySeatCtrl } from '../sim/seats';
 import { createWorld, type MatchSetup } from '../sim/setup';
 import { step } from '../sim/step';
 import type { World } from '../sim/world';
-import type { Ctrl } from '../net/protocol';
+import type { Ctrl } from '../net/wire/protocol';
 import type { Recording } from './recording';
 import type { TimedCommand } from './session';
 

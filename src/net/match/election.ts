@@ -3,9 +3,9 @@
 // sequencer on, and standing still when everyone is out of reach (#191).
 import { limitsOf } from '../../sim/sanitize';
 import { encodeMsg } from '../wire/codec';
-import { MAX_TURNS_PER_MSG, type Msg } from '../protocol';
+import { MAX_TURNS_PER_MSG, type Msg } from '../wire/protocol';
 import { rebuildState, Sequencer, SEQUENCER_DEFAULTS, type SequencerState } from '../lockstep/sequencer';
-import { HOST_SELF } from '../transport';
+import { HOST_SELF } from '../transport/transport';
 import { HOST_BUFFER, type MatchCtx } from './context';
 import { adoptSeq, askedResync, recollect } from './desyncCollect';
 import { ALIVE_MS, BEAT_MS, BYE_WAIT_MS, COLLECT_MS, epochFor, LEAD_WAIT_MS, LINKS_MS, LONELY_MS, rankOf, roundOf, SAMPLES, SILENCE_MS, THROTTLE_WINDOW_MS, THROTTLED_MS } from './ranking';

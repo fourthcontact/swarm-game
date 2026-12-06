@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as match from '../src/net/match';
 import { MatchCtx } from '../src/net/match/context';
-import type { Transport } from '../src/net/transport';
+import type { Transport } from '../src/net/transport/transport';
 
 const sources = import.meta.glob<string>('../src/net/match/*.ts', { query: '?raw', import: 'default', eager: true });
 const importsOf = (src: string) => [...src.matchAll(/^import (type )?.*from '([^']+)';$/gm)].map((m) => ({ type: !!m[1], from: m[2] }));
@@ -10,7 +10,7 @@ const importsOf = (src: string) => [...src.matchAll(/^import (type )?.*from '([^
 describe('net/match split (#346)', () => {
   it('only local.ts pulls in the fake network, so net/mp loads without it', () => {
     const users = Object.entries(sources)
-      .filter(([, src]) => importsOf(src).some((i) => !i.type && i.from.endsWith('/fakeTransport')))
+      .filter(([, src]) => importsOf(src).some((i) => !i.type && i.from.endsWith('/transport/fake')))
       .map(([path]) => path.split('/').pop());
     expect(users).toEqual(['local.ts']);
   });

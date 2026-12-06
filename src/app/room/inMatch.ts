@@ -9,7 +9,7 @@ import type { GameView } from '../../game/view';
 import { downloadJson } from '../../game/recordStore';
 import { ordinal } from '../../game/standing';
 import { FACTION_HEX } from '../../content/factions';
-import type { DesyncReport } from '../../net/desync';
+import type { DesyncReport } from '../../net/lockstep/desync';
 import type { HostLobby } from '../../net/lobby';
 import { TICK_HZ } from '../../sim/constants';
 import { formatTime } from '../../ui/common/format';

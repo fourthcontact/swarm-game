@@ -6,7 +6,7 @@
 // The host's bundle holds the whole match; a guest's only what that guest saw.
 // Exit code 1 when any seat diverged.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { analyzeBundle, unb64, type DesyncBundle } from '../../src/net/desync';
+import { analyzeBundle, unb64, type DesyncBundle } from '../../src/net/lockstep/desync';
 import { currentBuild } from '../replay/recordings';
 
 const [file, flag, seatArg, out] = process.argv.slice(2);

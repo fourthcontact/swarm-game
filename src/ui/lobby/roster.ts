@@ -10,7 +10,7 @@ import { creatureCanvas } from '../../art/creature';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { characterCreature, playerCharacter, type Character } from '../../game/character';
 import { holderSeat, rosterOrder, seatCount, seated, teamsOf, type LobbyState, type SeatRow } from '../../net/lobby';
-import type { LinkInfo } from '../../net/transport';
+import type { LinkInfo } from '../../net/transport/transport';
 import { DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES } from '../../sim/ai/bot/config';
 
 import { esc } from '../common/dom';

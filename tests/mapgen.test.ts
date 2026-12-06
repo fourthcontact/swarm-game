@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEST_RADIUS } from '../src/sim/constants';
 import { T_RIFT, Terrain, capsuleDist, segDist2, type FieldSpec } from '../src/sim/terrain';
-import { expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type MapForm, type MapSize, type MapSpec } from '../src/sim/mapgen';
+import { CAVE_LEVELS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize, type MapSpec } from '../src/sim/mapgen';
 import { fbm, ridged, vnoise } from '../src/sim/mathx';
 
 describe('map layouts (#38)', () => {
@@ -83,6 +83,17 @@ describe('map layouts (#38)', () => {
     }
   });
 
+  it('open-center maps put a crystal in the middle when the map has crystals', () => {
+    const m = generateMap({ seed: 3, size: 'medium', players: 4, layout: 'open', terrain: 'standard', form: 'classic' });
+    expect(m.nests.some((n) => n.x === m.width / 2 && n.y === m.height / 2)).toBe(false);
+    expect(m.terrain.crystals.some((c) => c.x === m.width / 2 && c.y === m.height / 2)).toBe(true);
+  });
+});
+
+// Map fairness (#355): how even the starts are, kept together.
+describe('fair starts', () => {
+  const CAVES = CAVE_LEVELS.filter((c) => c !== 'off') as CaveLevel[];
+
   it('keeps starts fair: nearest expansions are about as close for everyone', () => {
     for (const players of [3, 4, 6]) {
       for (let s = 0; s < 30; s++) {
@@ -92,10 +103,43 @@ describe('map layouts (#38)', () => {
     }
   });
 
-  it('open-center maps put a crystal in the middle when the map has crystals', () => {
-    const m = generateMap({ seed: 3, size: 'medium', players: 4, layout: 'open', terrain: 'standard', form: 'classic' });
-    expect(m.nests.some((n) => n.x === m.width / 2 && n.y === m.height / 2)).toBe(false);
-    expect(m.terrain.crystals.some((c) => c.x === m.width / 2 && c.y === m.height / 2)).toBe(true);
+  it("every start's walk to its nearest crystal is about as long", () => {
+    const spreads: number[] = [];
+    for (const players of [2, 3, 4]) {
+      for (const size of ['small', 'medium', 'large'] as MapSize[]) {
+        for (let s = 0; s < 12; s++) {
+          const m = generateMap({ seed: 900 + s, size, players, terrain: 'standard' });
+          // The middle one is everyone's, as far as the shape puts it.
+          const own = m.terrain.crystals.filter((c) => c.x !== m.width / 2 || c.y !== m.height / 2);
+          expect(own.length, `${s} ${size} ${players}p`).toBeGreaterThanOrEqual(players);
+          const t = new Terrain({ ...m.terrain, fields: [] }, m.width, m.height);
+          const d = m.nests.slice(0, players).map((n) => Math.min(...own.map((c) => t.pathDist(c.x, c.y, n.x, n.y, 0))));
+          spreads.push(Math.max(...d) / Math.min(...d));
+        }
+      }
+    }
+    spreads.sort((a, b) => a - b);
+    expect(spreads[Math.floor(spreads.length / 2)]).toBeLessThan(1.1);
+    expect(spreads[Math.floor(spreads.length * 0.9)]).toBeLessThan(1.25);
+    expect(spreads[spreads.length - 1]).toBeLessThan(1.7);
+  });
+
+  // The map is an ellipse, so starts differ in straight-line distance to the
+  // center on every map. Caves must not add to that: compare each start's
+  // detour (walking over straight-line distance).
+  it('caves add no detour: every start walks about as far, over straight-line distance, to the center', () => {
+    for (const caves of CAVES) {
+      for (const players of [2, 3, 4, 6]) {
+        for (const size of ['small', 'medium', 'large'] as MapSize[]) {
+          const m = generateMap({ seed: 11 + players, size, players, caves });
+          const t = new Terrain(m.terrain, m.width, m.height);
+          // The middle of the map (a center nest, or open ground on crystal-center layouts).
+          const c = { x: m.width / 2, y: m.height / 2 };
+          const d = m.nests.slice(0, players).map((n) => t.pathDist(n.x, n.y, c.x, c.y, 0) / Math.hypot(n.x - c.x, n.y - c.y));
+          expect(Math.max(...d) / Math.min(...d)).toBeLessThan(1.25);
+        }
+      }
+    }
   });
 });
 
@@ -340,27 +384,6 @@ function routes(m: MapSpec): number[][] {
 }
 
 describe('feature placement (#114)', () => {
-  it("every start's walk to its nearest crystal is about as long", () => {
-    const spreads: number[] = [];
-    for (const players of [2, 3, 4]) {
-      for (const size of ['small', 'medium', 'large'] as MapSize[]) {
-        for (let s = 0; s < 12; s++) {
-          const m = generateMap({ seed: 900 + s, size, players, terrain: 'standard' });
-          // The middle one is everyone's, as far as the shape puts it.
-          const own = m.terrain.crystals.filter((c) => c.x !== m.width / 2 || c.y !== m.height / 2);
-          expect(own.length, `${s} ${size} ${players}p`).toBeGreaterThanOrEqual(players);
-          const t = new Terrain({ ...m.terrain, fields: [] }, m.width, m.height);
-          const d = m.nests.slice(0, players).map((n) => Math.min(...own.map((c) => t.pathDist(c.x, c.y, n.x, n.y, 0))));
-          spreads.push(Math.max(...d) / Math.min(...d));
-        }
-      }
-    }
-    spreads.sort((a, b) => a - b);
-    expect(spreads[Math.floor(spreads.length / 2)]).toBeLessThan(1.1);
-    expect(spreads[Math.floor(spreads.length * 0.9)]).toBeLessThan(1.25);
-    expect(spreads[spreads.length - 1]).toBeLessThan(1.7);
-  });
-
   it('sparse maps have fewer, richer crystals; dense ones a contested and a safe one each', () => {
     let sparse = 0, dense = 0;
     for (let s = 0; s < 40; s++) {

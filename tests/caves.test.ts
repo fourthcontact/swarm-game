@@ -43,24 +43,6 @@ describe('cave mapgen', () => {
     expect(share('belt')).toBeLessThan(share('full'));
   });
 
-  // The map is an ellipse, so starts differ in straight-line distance to the
-  // center on every map. Caves must not add to that: compare each start's
-  // detour (walking over straight-line distance).
-  it('is fair: every start detours about as much to reach the center', () => {
-    for (const caves of CAVES) {
-      for (const players of [2, 3, 4, 6]) {
-        for (const size of ['small', 'medium', 'large'] as MapSize[]) {
-          const m = generateMap({ seed: 11 + players, size, players, caves });
-          const t = new Terrain(m.terrain, m.width, m.height);
-          // The middle of the map (a center nest, or open ground on crystal-center layouts).
-          const c = { x: m.width / 2, y: m.height / 2 };
-          const d = m.nests.slice(0, players).map((n) => t.pathDist(n.x, n.y, c.x, c.y, 0) / Math.hypot(n.x - c.x, n.y - c.y));
-          expect(Math.max(...d) / Math.min(...d)).toBeLessThan(1.25);
-        }
-      }
-    }
-  });
-
   it('caves do not reshuffle the nests', () => {
     // Cave forms never move nests; open forms like ring and river can, so
     // compare with classic. (Islands and warrens place their own nests.)

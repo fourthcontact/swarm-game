@@ -31,7 +31,8 @@ it('bot FFA plays out', () => {
 });
 
 // #28: Hard bots open like the recorded human, taking a 2nd nest within ~30 s
-// on small 1v1 maps instead of splitting dots off to hold crystals.
+// on small 1v1 maps instead of splitting dots off to hold crystals. The human
+// proxy's opening is held to the same recordings in proxy.test.ts.
 it('Hard bots expand early in a 1v1', () => {
   const second: number[] = [];
   for (const seed of [11, 12, 13, 14]) {

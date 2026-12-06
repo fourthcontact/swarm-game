@@ -7,7 +7,7 @@
  */
 
 import { creature, type Creature } from '../art/creature';
-import { PERSONALITIES, type Personality } from '../sim/ai/bot';
+import { PERSONALITIES, type Personality } from '../sim/ai/bot/config';
 import { Rng, hashString } from '../sim/rng';
 import { veteran, type Brood } from './broods';
 import type { RunState } from './run';

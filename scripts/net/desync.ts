@@ -6,7 +6,7 @@
 // The host's bundle holds the whole match; a guest's only what that guest saw.
 // Exit code 1 when any seat diverged.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { analyzeBundle, unb64, type DesyncBundle } from '../../src/net/desync';
+import { analyzeBundle, unb64, type DesyncBundle } from '../../src/net/lockstep/desync';
 import { currentBuild } from '../replay/recordings';
 
 const [file, flag, seatArg, out] = process.argv.slice(2);
@@ -42,7 +42,7 @@ for (const [seat, diffs] of Object.entries(b.diffs)) {
 
 const r = analyzeBundle(b);
 if (r.partial) {
-  console.log(`\nThis is a guest's report: it holds the turns from ${b.turns.first} on, not the whole match, so it can't be replayed. Use the host's.`);
+  console.log(`\nThis report holds the turns from ${b.turns.first} on, not the whole match (its player rejoined from a snapshot), so it can't be replayed. Use another player's.`);
   process.exit(0);
 }
 console.log(`\nreplayed ${b.turns.list.length} turns:`);

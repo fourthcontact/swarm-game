@@ -311,6 +311,21 @@ export const UNIT_FEEDING = 1;
 /** Skirmish (#60): falling back to a nest to heal */
 export const UNIT_RETREAT = 2;
 
+/** Most samples a faction's `history` keeps: when full, every other one goes and sampling slows by half (#317). */
+export const HISTORY_MAX = 1024;
+
+/**
+ * Seconds between history samples at match second `sec` (from 1): 1 up to
+ * HISTORY_MAX, then doubling each time the history fills. A function of the
+ * tick, not a World field: snapshots get no new field, and a match under
+ * HISTORY_MAX seconds snapshots and hashes as before (#317).
+ */
+export function historyEvery(sec: number): number {
+  let e = 1;
+  while (sec > HISTORY_MAX * e) e *= 2;
+  return e;
+}
+
 /**
  * Entire game state. Units live in structure-of-arrays typed arrays indexed
  * by slot; dead slots are recycled through `free`. `uid` is a stable id used
@@ -440,7 +455,11 @@ export class World {
   winReason: '' | 'elimination' | 'domination' | 'heart' | 'citadel' | 'held' | 'fallen' | 'resign' = '';
   /** consecutive ticks each team has held the domination share; with key nests, the team past KEYS.threat (its score) */
   readonly domTicks = new Int32Array(NEUTRAL_TEAM + 1);
-  /** per-faction unit counts sampled once a second */
+  /**
+   * per-faction unit counts for the end screen's chart, sampled every
+   * `historyEvery(second)` seconds. Capped at HISTORY_MAX samples (#317):
+   * an endless tutorial map would grow it forever.
+   */
   readonly history: number[][] = [];
 
   constructor(seed: number, width: number, height: number, terrain: TerrainSpec = emptyTerrain()) {

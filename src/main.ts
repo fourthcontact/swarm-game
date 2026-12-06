@@ -1,94 +1,43 @@
 import './style.css';
-import { teamLayout, teamsList } from './ui/teams';
+import { teamLayout, teamsList } from './ui/hud/teams';
 import { AudioEngine } from './audio/engine';
-import { FACTION_HEX, FACTION_RGB } from './content/factions';
-import { GameView, type Services } from './game/gameView';
-import type { EndReason, Recording } from './game/recording';
-import { allMatches, deleteMatch, downloadJson, loadMatch, recordingEnabled, saveMatch, saveRecording } from './game/recordStore';
-import type { MatchSave } from './net/matchSave';
-import type { Character } from './game/character';
+import { FACTION_HEX, FACTION_NAMES, FACTION_RGB } from './content/factions';
+import { GameView, type Services } from './game/view';
+import type { EndReason, Recording } from './game/replay/recording';
+import { recordingEnabled, saveRecording } from './game/replay/store';
 import { LocalSession } from './game/session';
-import { ordinal } from './game/standing';
-import { loadProgress, MISSIONS, MissionRun, nextMission, saveProgress } from './game/tutorial';
+import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
+import { MISSION_LIST } from './game/tutorial/catalog';
+import { MissionRun } from './game/tutorial/run';
+import type { TutorialFlow } from './app/tutorial';
+import type { RoomLifecycle } from './app/room/lifecycle';
+import { parseRoom } from './app/room/storage';
+import type { CampaignFlow } from './app/campaign';
 import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
-import { drawWorld } from './render/scene';
-import { PERSONALITIES } from './sim/ai/bot';
-import { TICK_HZ } from './sim/constants';
+import { drawWorld, type SceneOpts } from './render/scene';
+import { PERSONALITIES } from './sim/ai/bot/config';
+import { NEUTRAL, TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
-import { endRun, mapBloom, needsBattle, newRun, payRetry, resolveTurn, stranded, type RunDifficulty, type RunNode, type RunState, type TurnResult } from './campaign/run';
-import { defeatScreen } from './ui/defeat';
-import { battleType, briefingFor, briefsSeen, markBriefSeen, resetBriefs, type BriefLord } from './campaign/briefings';
-import type { BattleReport } from './campaign/broods';
-import { battleReport, nodeSetup, warlordOf } from './campaign/battle';
-import { PLAYTEST } from './campaign/playtest';
-import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from './campaign/store';
-import { abandoned, noteBattle, settleAbandoned, settledElsewhere, startBattle } from './campaign/inBattle';
-import { runDebrief } from './ui/debrief';
-import { runHub, runMap, starterPick, type MapIntro } from './ui/campaign';
-import { recruitPick, rewardPick } from './ui/rewardpick';
-import { runHowTo } from './ui/runtour';
-import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from './campaign/tour';
-import { DemoOverlay } from './ui/demo';
+import { battleType, briefingFor, briefsSeen, markBriefSeen } from './campaign/briefings';
 import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
-import { initUiMode, isMobile, markMobileNoticeSeen, onCellData, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
-import { canResign, resign, resignCard, resignText, RESIGN_LABEL } from './ui/resign';
-import { endNetSpec, leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from './ui/roomExit';
-import { buildSetup, campaignMenu, randomSetup, skirmishMenu, endButtons, endScreen, howToPlay, loadPrefs, mainMenu, menuCard, missionBriefing, missionDebrief, mobileNotice, NEXT_STEP_TEXT, pauseMenu, quickSetup, randomSeed, settingsScreen, skirmishSetup, tutorialMenu, type SuggestedMatch } from './ui/screens';
-import { BUILD } from './game/recording';
-import type { DesyncReport } from './net/desync';
-import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from './net/lobby';
-import type { Router, Transport } from './net/transport';
-import { DELAY_BAD_MS, DELAY_WARN_MS } from './ui/hud';
-import { formatTime } from './ui/common/format';
-import { esc } from './ui/common/dom';
-import type { LobbyView } from './ui/lobby';
-import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './app/room/storage';
-import { FACTION_NAMES } from './content/factions';
-import { relayOnly } from './net/ice';
-import { coversDemo } from './ui/cover';
-import { FADE, Fader } from './ui/common/fade';
+import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
+import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
+import { campaignMenu, randomSetup, skirmishMenu, endScreen, howToPlay, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen, skirmishSetup } from './ui/menu';
+import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
+import { disposeNode, esc } from './ui/common/dom';
+import { coversDemo } from './ui/common/cover';
+import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
-import { devStart, exposeApp, lagLink, netLog, PerfOverlay, showPlaytests, StepTimer, type DevContext } from './app/dev';
-
-/** the multiplayer code, loaded on first use */
-type Mp = typeof import('./net/mp');
-let mpModule: Promise<Mp> | null = null;
-const loadMp = (): Promise<Mp> => (mpModule ??= import('./net/mp'));
-
-/** A multiplayer room this tab is in (#162): its lobby, and the screen showing it. */
-interface Room {
-  id: string;
-  secret: string;
-  /** we run the room: from the start, or since hosting passed to us (#166) */
-  host: boolean;
-  link: string;
-  /** the characters on offer to us, for the room's screen */
-  choices: Character[];
-  /** this room's match as we saved it when everyone lost touch (#191): ours to pick up if nobody hosts it */
-  save: MatchSave | null;
-  /**
-   * our seat token here (#164), read once: every hello, take-over and save
-   * uses this one, so a save matches our seat's seal even with no
-   * sessionStorage (#191)
-   */
-  token: string;
-  view: LobbyView;
-  router: Router | null;
-  lobby: HostLobby | GuestLobby | null;
-  /** the lobby state the screen last showed, for join and leave notices (#184) */
-  seen: LobbyState | null;
-  /** measures our links to the others every few seconds, for the roster (#184) */
-  linkPoll: ReturnType<typeof setInterval> | null;
-}
-
+import { exposeApp, lagLink, netLog, PerfOverlay, StepTimer, wantsDevScene, type DevContext } from './app/dev';
+import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
 
 class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
-  private ui = document.getElementById('ui') as HTMLDivElement;
+  readonly ui = document.getElementById('ui') as HTMLDivElement;
   readonly renderer: Renderer;
   readonly camera = new Camera();
   private particles = new Particles();
@@ -124,50 +73,47 @@ class App implements DevContext {
   private set endEl(v) { this.state.endEl = v; }
   private get covered() { return this.state.covered; }
   private set covered(v) { this.state.covered = v; }
-  private get fader() { return this.state.fader; }
   private services: Services;
+  // The flows below load on first use (#197), each its own chunk: the menu's demo battle needs none of them.
+  /** the procedural campaign: run hub, map, battles and debrief (app/campaign.ts) */
+  private readonly campaignPart = new Lazy(() =>
+    import('./app/campaign').then((m) => new m.CampaignFlow(this, { showCampaign: () => this.showCampaign(), playtests: () => this.withPart(this.devPart, (d) => d.showPlaytests(this)) })),
+  );
+  /** the tutorial's menu, missions and ghost cursor (app/tutorial.ts) */
+  private readonly tutorialPart = new Lazy(() =>
+    import('./app/tutorial').then((m) => new m.TutorialFlow(this, { showCampaign: () => this.showCampaign(), playSuggested: (kind) => this.playSuggested(kind) })),
+  );
+  /** the dev scenes the URL flags open (app/dev/start.ts) */
+  private readonly devPart = new Lazy(() => import('./app/dev/start'));
+  /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
+  get campaign(): CampaignFlow | null { return this.campaignPart.value; }
+  private get tutorial(): TutorialFlow | null { return this.tutorialPart.value; }
+  /** bumped on each screen change, so a load that finishes after the player moved on is dropped */
+  private nav = 0;
+  /**
+   * the multiplayer room this tab is in, and its lobby (app/room/lifecycle.ts). The room does nothing
+   * without the multiplayer code (net/mp), so both load together, on first use: no prefetch.
+   */
+  private readonly netPart = new Lazy(() =>
+    Promise.all([import('./app/room/lifecycle'), import('./net/mp')]).then(([m]) => new m.RoomLifecycle(this, { startDemo: () => this.startDemo(), syncAwake: () => this.syncAwake() })),
+  );
+  private get net(): RoomLifecycle | null { return this.netPart.value; }
 
-  /** the room the networked match came from (#162) */
-  private room: Room | null = null;
-  /** the multiplayer module, once loaded (a room or a match implies it is) */
-  private mp: Mp | null = null;
-  /** the pause menu in a networked match: opened by us, or because the host paused */
-  private netMenu: 'user' | 'pause' | null = null;
-  private netNote: HTMLElement | null = null;
-  /** the pause menu's player table, and the latency report it last showed (#161) */
-  private netPlayers: HTMLElement | null = null;
-  private shownLat: unknown = null;
   /** background battle behind the menus */
   private demo: LocalSession | null = null;
   private screen: HTMLElement | null = null;
   private modal: HTMLElement | null = null;
-  /** an Easy bot had our seat (#164): its return is worth a word */
-  private ownBot = false;
-  /** the resume countdown's last second shown, for its tick (#198) */
-  private resumeShown = -1;
-  /** no word from the host; the match waits while a new one is found (#166) */
-  private stalled = false;
-  /** we lost touch with every other player (#191): the match stands still, saved (`saveFailed`: or not, storage refused) */
-  private lostTouch = false;
-  private saveFailed = false;
-  /** we picked the room's match up from our save, and nobody is back yet (#191): saved again now and then, until someone is */
-  private resumeKeep: ReturnType<typeof setInterval> | null = null;
-  /** the desync card (#165), while the match is halted for one */
-  private desyncView: { el: HTMLDivElement; detail: (text: string) => void; canResync: (on: boolean) => void } | null = null;
-  /** the host's word on the last desync, which may come before the halt does */
-  private desyncNote: { tick: number; text: string } | null = null;
   /** the current match's recording was saved at its end */
   private recSaved = false;
   /** a phone's screen stays on through a room match (#193) */
   private readonly awake = new ScreenAwake();
   /** difficulty of the current quick match, so "New map" rolls another one */
   private quick: number | null = null;
-  /** ghost cursor acting out the current tutorial step */
-  private demoOverlay: DemoOverlay | null = null;
-  private demoKey = '';
   private last = 0;
   private time = 0;
   private frame = 0;
+  /** the menu demo's draw options, reused each frame (#313) */
+  private readonly demoScene: SceneOpts = { alpha: 0, time: 0, frame: 0, selected: null, selectedNests: new Set(), hoverNest: -1, human: -1, warlord: null, bloom: null, allies: null };
 
   constructor() {
     this.renderer = new Renderer(this.canvas);
@@ -196,7 +142,7 @@ class App implements DevContext {
       const hidden = document.visibilityState === 'hidden';
       if (hidden) this.saveRec('unload', false);
       // A phone may never come back (#266): a run battle left now counts as a retreat, with the heart damage dealt.
-      if (hidden && !this.game?.result) this.noteRunBattle(false);
+      if (hidden) this.campaign?.pageHidden();
       // Hidden, the music can't keep time: sleep, and wake (or recover from an interruption) on return.
       this.sfx.setHidden(hidden);
       // In a room match, a hidden page's seat is away at once (#164); back, it's ours again. A phone that runs
@@ -206,15 +152,11 @@ class App implements DevContext {
       if (!hidden) this.awake.shown();
     });
     // The browser is about to freeze the page (Page Lifecycle, #193): whoever ranks next runs the match from here.
-    document.addEventListener('freeze', () => {
-      if (this.match?.runner && !this.game?.world.over) this.match.handOffNow();
-    });
+    document.addEventListener('freeze', () => this.net?.freeze());
     // Closing the page while hosting: hand hosting to the next player first (#166).
     window.addEventListener('pagehide', (e) => {
       if (e.persisted) return;
-      if (this.match?.runner && !this.game?.world.over) this.match.handOff();
-      // in the room before a match: the next player runs it (#184); with nobody to take it, a reload runs it again
-      else if (!this.match && this.room?.host && this.mp && this.room.lobby instanceof this.mp.HostLobby && this.room.lobby.handOff()) saveHosted(this.room.id, null);
+      this.net?.pageHide();
     });
     window.addEventListener('keydown', (e) => {
       this.sfx.unlock();
@@ -237,10 +179,13 @@ class App implements DevContext {
       this.steps.on = true;
     }
     // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
-    if (!devStart(this, q)) {
+    if (wantsDevScene(q)) this.withPart(this.devPart, (d) => d.devStart(this, q));
+    else {
       this.showMenu();
       // a room link: straight into that room
       this.joinFromHash();
+      // The campaign and the tutorial are a click away from the menu: load them once it's up (#197).
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -249,15 +194,41 @@ class App implements DevContext {
 
   // ---- screens -----------------------------------------------------------
 
+  /** A room link (#162): into that room, loading the room's code first. */
+  private joinFromHash(): void {
+    if (parseRoom(location.hash)) this.withPart(this.netPart, (n) => n.joinFromHash());
+  }
+
+  /** Use a flow that loads on first use (#197), once it has; a failed load offers a reload. */
+  private withPart<T>(part: Lazy<T>, use: (v: T) => void): void {
+    const nav = this.nav;
+    const failed = (err: unknown) => {
+      console.error('load failed', err);
+      this.setModal(loadFailedCard(() => this.showMenu()));
+    };
+    withPart(part, use, this.ui, failed, () => this.nav !== nav);
+  }
+
+  /** The dev playtests (app/dev/scenes.ts) jump into the campaign. */
+  withCampaign(use: (c: CampaignFlow) => void): void {
+    this.withPart(this.campaignPart, use);
+  }
+
   setScreen(s: HTMLElement | null): void {
+    this.nav++;
+    // Let the old screen go first (#386): its observers and key listeners.
+    if (this.screen && this.screen !== s) disposeNode(this.screen);
     this.screen?.remove();
     this.screen = s;
     if (s) this.ui.appendChild(s);
   }
 
   setModal(m: HTMLElement | null): void {
+    this.nav++;
     // Only the run map darkens the score (showRunMap sets it again).
     this.sfx.setBloom(0);
+    // Setting the same one again (the end screen does) keeps it alive.
+    if (this.modal && this.modal !== m) disposeNode(this.modal);
     this.modal?.remove();
     this.modal = m;
     if (m) this.ui.appendChild(m);
@@ -268,13 +239,13 @@ class App implements DevContext {
 
   showMenu(): void {
     this.endGame();
-    this.closeRoom();
+    this.net?.closeRoom();
     this.startDemo();
     this.sfx.useTheme(null);
     this.setModal(null);
     const menu = mainMenu({
       skirmish: () => this.showSkirmish(),
-      multiplayer: () => void this.showMultiplayer(),
+      multiplayer: () => this.withPart(this.netPart, (n) => void n.showMultiplayer()),
       campaign: () => this.showCampaign(),
       howto: () => this.setModal(howToPlay(() => this.setModal(null))),
       settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
@@ -314,7 +285,7 @@ class App implements DevContext {
           on: () => {
             saveProgress({ ...p, offered: true });
             c.remove();
-            this.briefMission(0);
+            this.withPart(this.tutorialPart, (t) => t.briefMission(0));
           },
         },
         { label: 'Not now', on: dismiss({ offered: true }) },
@@ -323,8 +294,8 @@ class App implements DevContext {
     }
     if (!p.graduated && p.done.length > 0) {
       const i = nextMission(p);
-      const c = menuCard(`<b>Continue the tutorial:</b> mission ${i + 1} of ${MISSIONS.length}, ${MISSIONS[i].title}.`, [
-        { label: 'Continue', primary: true, on: () => this.briefMission(i) },
+      const c = menuCard(`<b>Continue the tutorial:</b> mission ${i + 1} of ${MISSION_LIST.length}, ${MISSION_LIST[i].title}.`, [
+        { label: 'Continue', primary: true, on: () => this.withPart(this.tutorialPart, (t) => t.briefMission(i)) },
         { label: 'Not now', on: () => c.remove() },
       ]);
       return c;
@@ -336,11 +307,11 @@ class App implements DevContext {
           : p.next === 'rematch'
             ? [
                 // The Normal 1v1 is the tutorial's last mission (#147): replay it there, tracked.
-                { label: 'Rematch Normal', primary: true, on: () => this.briefMission(MISSIONS.length - 1) },
+                { label: 'Rematch Normal', primary: true, on: () => this.withPart(this.tutorialPart, (t) => t.briefMission(MISSION_LIST.length - 1)) },
                 { label: '1v1 vs Beginner', on: () => this.playSuggested('beginner1v1') },
                 { label: '1v1 vs Easy', on: () => this.playSuggested('easy1v1') },
               ]
-            : [{ label: 'Play the 1v1', primary: true, on: () => this.briefMission(MISSIONS.length - 1) }];
+            : [{ label: 'Play the 1v1', primary: true, on: () => this.withPart(this.tutorialPart, (t) => t.briefMission(MISSION_LIST.length - 1)) }];
       buttons.push({ label: 'Dismiss', on: dismiss({ next: undefined }) });
       return menuCard(NEXT_STEP_TEXT[p.next], buttons);
     }
@@ -353,353 +324,15 @@ class App implements DevContext {
   }
 
   private showCampaign(): void {
-    this.setModal(
-      campaignMenu(loadProgress(), listRuns().length, {
-        tutorial: () => this.showTutorial(),
-        run: () => this.showRunHub(),
-        back: () => this.setModal(null),
-      }),
-    );
-  }
-
-  // ---- procedural campaign (#18) --------------------------------------------
-
-  private showRunHub(): void {
-    if (this.game) this.showMenu();
-    this.setModal(
-      runHub(listRuns(), loadHistory(), randomSeed(), this.sfx, {
-        resume: (run) => this.fader.through(() => this.showRunMap(run)),
-        start: (seed) => this.startRun(seed),
-        remove: (run) => {
-          deleteRun(run.id);
-          this.showRunHub();
-        },
-        replayBriefs: resetBriefs,
-        back: () => this.showCampaign(),
-        howto: () => this.showRunHowTo(),
-      }),
-    );
-  }
-
-  /** Pick a swarm and start a run on `seed`. `difficulty`: preselected, as from the defeat screen (#271). */
-  private startRun(seed: string, difficulty?: RunDifficulty): void {
-    this.setModal(
-      starterPick(
-        seed,
-        {
-          pick: (pack, d) => {
-            const run = newRun(seed, loadPrefs().color, pack, Date.now(), d);
-            saveRun(run);
-            this.sfx.runStart();
-            this.fader.through(() => this.showRunMap(run));
-          },
-          back: () => this.showRunHub(),
-        },
-        difficulty,
+    this.withPart(this.campaignPart, (c) =>
+      this.setModal(
+        campaignMenu(loadProgress(), c.runCount(), {
+          tutorial: () => this.withPart(this.tutorialPart, (t) => t.showTutorial()),
+          run: () => c.showRunHub(),
+          back: () => this.setModal(null),
+        }),
       ),
     );
-  }
-
-  /** The procedural campaign's How to play (#217): its terms, and the map tour on your latest run. */
-  private showRunHowTo(): void {
-    const latest = listRuns()[0];
-    this.setModal(
-      runHowTo({
-        color: latest ? FACTION_HEX[latest.color] : undefined,
-        back: () => this.showRunHub(),
-        replay: latest ? () => this.showRunMap(latest, null, 'map') : undefined,
-        replayLabel: latest ? `Tour the map (${latest.seedText})` : undefined,
-        note: latest ? undefined : 'Your first run opens with a tour of the map. Tap ? on a run\'s map to see it again.',
-      }),
-    );
-  }
-
-  showRunMap(run: RunState, intro: MapIntro | null = null, tour: TourKind | null = null): void {
-    if (this.game) this.showMenu();
-    // The page closed on a battle (#266): it counts as a retreat (or as it ended, if decided), so a reload is no free retry.
-    const from = run.bloom.time;
-    const fight = abandoned(run);
-    const left = settleAbandoned(run);
-    if (fight && left) {
-      this.saveRunState(run);
-      const won = !!fight.report?.won;
-      return this.showTurnDebrief(run, fight.node, won, from, left, !won);
-    }
-    // Out of ways on (#253): the camp can spend the last retry's price, so check here as well as after a turn.
-    if (stranded(run)) {
-      const restored = endRun(run, 'bloom');
-      this.saveRunState(run);
-      if (!restored) return this.showRunLost(run);
-      this.sfx.checkpointRestart();
-      // The rewind moved the Bloom back: the caller's turn animation no longer fits.
-      intro = null;
-    }
-    // A rescued brood waiting for a place, then a reward waiting to be picked, come first (also when resuming a run).
-    if (run.recruit && run.status === 'active') {
-      this.setModal(recruitPick(run, this.sfx, { save: () => saveRun(run), done: () => this.fader.through(() => this.showRunMap(run, this.arriving(intro), tour)) }));
-      return;
-    }
-    if (run.offer && run.status === 'active') {
-      this.setModal(rewardPick(run, this.sfx, { save: () => saveRun(run), done: () => this.fader.through(() => this.showRunMap(run, this.arriving(intro), tour)) }));
-      return;
-    }
-    this.setModal(
-      runMap(
-        run,
-        this.sfx,
-        {
-          go: (id, fielded) => this.runMove(run, id, fielded),
-          leave: () => this.leaveRun(run),
-          save: () => saveRun(run),
-          toured: (kind) => saveGuide({ ...loadGuide(), ...(kind === 'map' ? { toured: true } : { campHinted: true }) }),
-          checked: () => this.showRunMap(run),
-        },
-        intro,
-        // A run's first turn opens with the map tour, once (#217); the first return with biomass, with the camp reminder (#251). Playtests never.
-        tour ?? (run.id.startsWith(PLAYTEST) ? null : wantsTour(run) ? 'map' : wantsCampHint(run) ? 'camp' : null),
-      ),
-    );
-    this.sfx.setBloom(mapBloom(run));
-  }
-
-  /** Out of a run: back to the run list, or to the playtests a playtest run came from. */
-  private leaveRun(run: RunState): void {
-    this.fader.through(() => {
-      if (run.id.startsWith(PLAYTEST)) showPlaytests(this);
-      else this.showRunHub();
-    });
-  }
-
-  /** Move to a node: fight for it, or march through a node already taken. A sealed node (#253) is paid for first. */
-  runMove(run: RunState, id: number, fielded: number[]): void {
-    if (run.sealed?.includes(id)) {
-      if (!payRetry(run, id)) return this.showRunMap(run);
-      this.saveRunState(run);
-      this.sfx.biomassSpent();
-    }
-    if (!needsBattle(run, id)) {
-      const from = run.bloom.time;
-      const res = resolveTurn(run, id, null);
-      this.saveRunState(run);
-      this.runSounds(res);
-      this.showRunMap(run, this.runIntro(from, res));
-      return;
-    }
-    // An ordinary battle gets its sound as it fades in (#299); a warlord's ground has its sting.
-    const enter = () => !warlordOf(run, id) && this.sfx.battleEnter();
-    this.fader.through(() => {
-      try {
-        this.fightRunBattle(run, id, fielded);
-      } catch (err) {
-        // The map's own catch can't see a swap that runs after the fade (#299): never strand the run mid-march.
-        console.error('run move failed', err);
-        this.showRunMap(run);
-      }
-    }, FADE.battle, enter);
-  }
-
-  /**
-   * Start a run battle: the setup comes from the node seed and the run, so a retry (#253) is the same battle.
-   * On top of the match: campaign locks, the warlord, the first-time briefing.
-   */
-  private fightRunBattle(run: RunState, id: number, fielded: number[]): void {
-    const node = run.nodes[id];
-    // Saved before the battle starts (#266): leaving the page now settles it as a retreat on resume.
-    startBattle(run, id, fielded);
-    this.saveRunState(run);
-    this.startGame(nodeSetup(run, id, fielded), { scenario: `campaign: ${node.kind}`, goal: false });
-    this.run = { state: run, node: id, fielded };
-    if (!run.unlocks.nova) this.game!.lock('nova', 'Unlock Nova at the camp');
-    // A warlord's ground (#66): its sting, and its trait announced and kept on screen.
-    const lord = warlordOf(run, id);
-    if (lord) {
-      this.game!.warlord = { faction: lord.faction, trait: lord.traitId };
-      this.hud?.setWarlord(lord);
-      this.hud?.toast(lord.citadel ? `♛ ${lord.name}'s stronghold: take the citadel to win` : `♛ ${lord.name}: ${lord.text}`, FACTION_HEX[lord.faction]);
-      this.sfx.warlordSting(lord.faction);
-    }
-    this.briefBattle(run, node.kind, lord);
-  }
-
-  /**
-   * The first battle of each kind (#218): hold at the start and show what's
-   * different about it. Once per kind, finished or skipped; never in playtests.
-   */
-  private briefBattle(run: RunState, kind: RunNode['kind'], lord: BriefLord | null): void {
-    const g = this.game;
-    if (!g || run.id.startsWith(PLAYTEST)) return;
-    const type = battleType(g.world);
-    if (!type || briefsSeen().includes(type)) return;
-    const m = briefingFor(g.world, kind, lord ?? undefined);
-    if (!m) return;
-    g.briefing = new MissionRun(m, 0);
-    g.onGuideEnd = () => markBriefSeen(type);
-  }
-
-  /** How the battle ended for the run: survivors by kind, nests held, time. */
-  private battleReport(won: boolean): BattleReport {
-    const g = this.game;
-    return g ? battleReport(g.world, g.human, won) : { won, survivors: [0, 0, 0, 0], nests: 0, seconds: 0 };
-  }
-
-  /** The map's Bloom animation for a turn; none after a checkpoint restore, which rewinds the Bloom. */
-  private runIntro(from: number, res: TurnResult): MapIntro | null {
-    return res.checkpoint === 'restored' ? null : { from, fresh: res.fresh };
-  }
-
-  /** A turn's map animation, held back until the fade in has finished (#299), so the Bloom's advance is seen. */
-  private arriving(intro: MapIntro | null): MapIntro | null {
-    return intro && { ...intro, delay: this.fader.arrival() / 1000 };
-  }
-
-  private runSounds(res: TurnResult): void {
-    const s = this.sfx;
-    for (const e of res.events) {
-      if (e.what === 'died') s.broodLost();
-      else if (e.what === 'wounded') s.broodWounded();
-      else if (e.what === 'rescued') s.broodRescued();
-      else if (e.what === 'veteran') s.broodVeteran();
-    }
-    if (res.warlords.some((w) => w.what === 'broken')) s.domainBroken();
-    if (res.checkpoint === 'reached') s.checkpointReached();
-    if (res.checkpoint === 'restored') s.checkpointRestart();
-  }
-
-  /** The battle is over (or abandoned): update the run and show the debrief. */
-  private finishRunBattle(report: BattleReport): void {
-    const r = this.run;
-    if (!r) return;
-    this.run = null;
-    // Another tab settled this battle meanwhile (#266): keep its result, not this one.
-    const saved = r.state.id.startsWith(PLAYTEST) ? null : loadRun(r.state.id);
-    if (settledElsewhere(saved, r.state)) return this.showRunMap(saved!);
-    this.resolveRunBattle(r, report);
-  }
-
-  /** Keep how a run battle stands on the saved run (#266), for a page closed before its debrief. */
-  private noteRunBattle(won: boolean): void {
-    const r = this.run;
-    if (!r || r.noted) return;
-    noteBattle(r.state, this.battleReport(won));
-    this.saveRunState(r.state);
-    r.noted = won || !!this.game?.result;
-  }
-
-  /** The run ended on the map (#253): no way on, so the Bloom takes it. */
-  private showRunLost(run: RunState): void {
-    this.showDefeat(run, { fresh: [], events: [], biomass: 0, warlords: [] });
-  }
-
-  /** A lost run's defeat screen (#271), with the music darkened under it (after setModal, which clears it). */
-  private showDefeat(run: RunState, res: TurnResult, left = false): void {
-    this.setModal(defeatScreen(run, res, { start: (seed, d) => this.startRun(seed, d), hub: () => this.leaveRun(run), burst: () => this.sfx.swallow(0) }, left));
-    this.sfx.defeat();
-    this.sfx.setBloom(1);
-  }
-
-  /** Settle a run battle: resolve the turn, save, and show the debrief. */
-  private resolveRunBattle(r: { state: RunState; node: number; fielded: number[] }, report: BattleReport): void {
-    const from = r.state.bloom.time;
-    const res = resolveTurn(r.state, r.node, report, r.fielded);
-    this.saveRunState(r.state);
-    this.showTurnDebrief(r.state, r.node, report.won, from, res);
-  }
-
-  /** A battle's turn is settled: the debrief, which plays each line's sound as it shows (#272). `left`: the page closed mid-battle (#266). */
-  private showTurnDebrief(run: RunState, node: number, won: boolean, from: number, res: TurnResult, left = false): void {
-    if (run.status === 'lost') {
-      this.runSounds(res);
-      return this.showDefeat(run, res, left);
-    }
-    // The battle played its victory; the run's end gets its own (#299).
-    if (run.status === 'won') this.sfx.runWon();
-    // A restore has no lines to carry its sound.
-    if (res.checkpoint === 'restored') this.sfx.checkpointRestart();
-    this.setModal(
-      runDebrief(run, run.nodes[node], won, res, {
-        next: () => this.fader.through(() => this.showRunMap(run, this.arriving(this.runIntro(from, res)))),
-        hub: () => this.leaveRun(run),
-      }, this.sfx, left),
-    );
-  }
-
-  private saveRunState(run: RunState): void {
-    if (run.status === 'active') saveRun(run);
-    else finishRun(run);
-  }
-
-  private showTutorial(): void {
-    // Back from a mission's briefing returns here, and from here to the Campaign menu.
-    this.setModal(tutorialMenu(loadProgress(), { play: (i) => this.briefMission(i, () => this.showTutorial()), back: () => this.showCampaign() }));
-  }
-
-  private briefMission(i: number, back: () => void = () => this.setModal(null)): void {
-    if (this.game) this.showMenu();
-    this.setModal(missionBriefing(MISSIONS[i], i, { start: () => this.playMission(i), back }));
-  }
-
-  private playMission(i: number, prevEnd: EndReason = 'quit'): void {
-    const m = MISSIONS[i];
-    this.startGame(m.setup(), { scenario: `tutorial: ${m.title}`, goal: false }, prevEnd);
-    const g = this.game!;
-    g.mission = new MissionRun(m, i);
-    g.locked = new Set(m.locked);
-    this.demoOverlay = new DemoOverlay(this.ui, this.camera, () => this.renderer.dpr, isMobile);
-    // Tutorial maps are small: show all of it.
-    this.camera.fit();
-  }
-
-  /** Restart the ghost-cursor demo whenever the tutorial step changes. */
-  private updateDemo(g: GameView, dt: number): void {
-    const d = this.demoOverlay;
-    const m = g.mission;
-    if (!d || !m) return;
-    // Once you've done your part and the step waits on the world, the demo stops (#115):
-    // replaying the action then reads as the next thing to do.
-    const waiting = !!g.waitHint;
-    const key = `${m.step}:${waiting}`;
-    if (key !== this.demoKey) {
-      this.demoKey = key;
-      const step = m.current;
-      d.play(step?.demo && !waiting ? () => step.demo!(m.ctx({ w: g.world, human: g.human, log: g.session.log })) : null);
-    }
-    // The demo is decoration: if it ever breaks, drop it rather than the game loop.
-    try {
-      d.update(dt, !g.result && !g.session.paused && !this.input.busy);
-    } catch (err) {
-      console.error('tutorial demo stopped', err);
-      d.destroy();
-      this.demoOverlay = null;
-    }
-  }
-
-  /** Record a finished (or skipped) mission and move on. */
-  private completeMission(i: number): void {
-    const p = loadProgress();
-    const first = !p.done.includes(MISSIONS[i].id);
-    if (first) p.done.push(MISSIONS[i].id);
-    // Winning the graduation 1v1 (#147) the first time: graduated, and the menu suggests a
-    // free-for-all. A replay later doesn't bring that suggestion back.
-    if (MISSIONS[i].real && first) {
-      p.graduated = true;
-      p.next = 'ffa';
-    }
-    saveProgress(p);
-  }
-
-  /** Straight into the next mission: the debrief already said what's next, and the coach names it. */
-  private afterMission(i: number): void {
-    if (i < MISSIONS.length - 1) this.playMission(i + 1);
-  }
-
-  private skipMission(): void {
-    const m = this.game?.mission;
-    // A battle briefing (#218): skipping it just lets the battle go on.
-    if (this.game?.briefing) return this.game.endGuide();
-    // The graduation match can't be skipped (#147).
-    if (!m || m.mission.real) return;
-    this.completeMission(m.index);
-    this.afterMission(m.index);
   }
 
   private showSkirmish(): void {
@@ -707,7 +340,7 @@ class App implements DevContext {
       skirmishMenu({
         quick: (difficulty) => {
           const setup = randomSetup(difficulty);
-          if (lagLink()) return void this.startLagged(setup);
+          if (lagLink()) return this.withPart(this.netPart, (n) => void n.startLagged(setup));
           this.startGame(setup);
           this.quick = difficulty;
         },
@@ -718,901 +351,7 @@ class App implements DevContext {
   }
 
   private showSetup(): void {
-    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? void this.startLagged(setup, scenario) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
-  }
-
-  /** with `?lag=`, a skirmish runs over a NetSession behind a simulated link */
-  private async startLagged(setup: MatchSetup, scenario?: string): Promise<void> {
-    const mp = (this.mp = await loadMp());
-    const seat = setup.players.find((p) => p.human)?.faction ?? 0;
-    this.startGame(setup, { scenario, match: mp.NetMatch.local(setup, seat, lagLink()!) });
-  }
-
-  // ---- multiplayer (#162) ---------------------------------------------------
-
-  private async showMultiplayer(): Promise<void> {
-    const mp = (this.mp = await loadMp());
-    this.setModal(
-      mp.multiplayerMenu({
-        saved: (await allMatches()).map((m) => ({
-          label: `Room ${m.room.slice(0, 4)} · ${formatTime(m.tick)} in · saved ${new Date(m.savedAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`,
-          open: () => void this.openRoom(m.room, m.secret, false),
-          del: () => void deleteMatch(m.room).then(() => this.showMultiplayer()),
-        })),
-        host: () => void this.openRoom(roomCode(10), roomCode(16), true),
-        join: (link) => {
-          const r = parseRoom(link);
-          if (r) void this.openRoom(r.id, r.secret, false);
-        },
-        back: () => this.setModal(null),
-      }),
-    );
-  }
-
-  /** Join the room in the URL's hash, unless already in it. */
-  private joinFromHash(): void {
-    const r = parseRoom(location.hash);
-    if (!r || this.room?.id === r.id) return;
-    if (this.game) {
-      this.endGame();
-      this.startDemo();
-      this.setScreen(null);
-    }
-    void this.openRoom(r.id, r.secret, false);
-  }
-
-  /**
-   * The room's transport. Over WebRTC, ask our Worker for relay (TURN)
-   * credentials first (#163); without them only direct connections work.
-   */
-  private async openTransport(mp: Mp, id: string, secret: string, view: LobbyView): Promise<Transport> {
-    if (new URLSearchParams(location.search).get('net') === 'local') return mp.broadcastTransport(id);
-    const relay = relayOnly();
-    const turn = await mp.fetchTurn(id);
-    if (relay && !turn) throw new Error('Hide my IP is on, but the relay can’t be reached right now, so you can’t connect. Turn it off in Settings, or try again later.');
-    return mp.webrtcTransport({
-      room: id,
-      secret,
-      ice: { turn: turn ?? undefined, relayOnly: relay },
-      onError: () =>
-        view.status(
-          turn ? 'A player was found but couldn’t connect, even through the relay. Check your connection and try again.' : 'A player was found but couldn’t connect directly, and the relay isn’t available. One of your networks may be blocking it.',
-          true,
-        ),
-    });
-  }
-
-  /** Host a room, or join one: the lobby screen, then the transport, then the lobby on it. */
-  private async openRoom(id: string, secret: string, host: boolean): Promise<void> {
-    this.closeRoom();
-    const raw = host ? null : loadHosted(id);
-    // a match from this room we saved when everyone lost touch (#191): our seat by its token, from any tab.
-    // Not when we'll host it (a reload of a room we ran), and alongside loading the multiplayer code
-    const hosting = host || hostsAgain(raw);
-    const [mp, found] = await Promise.all([loadMp(), hosting ? null : loadMatch(id)]);
-    this.mp = mp;
-    // this tab ran this room before a reload, and nobody took it over: run it again (#184)
-    const hosted = raw ? mp.parseLobby(raw) : null;
-    if (hosted?.phase === 'lobby' || hosted?.phase === 'starting') host = true;
-    const save = host ? null : found;
-    if (save) setSeatToken(id, save.token);
-    const token = save?.token || seatToken(id);
-    const hash = `#room=${id}.${secret}`;
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
-    const link = `${location.origin}${location.pathname}${location.search}${hash}`;
-    const last = mp.loadCharacter();
-    const choices = mp.characterChoices(last ? 3 : 4, last ? [last.name] : []);
-    if (last) choices.unshift(last);
-    const room: Room = { id, secret, host, link, choices, save, token, view: null as unknown as LobbyView, router: null, lobby: null, seen: null, linkPoll: null };
-    const view = (room.view = this.roomView(mp, room));
-    this.room = room;
-    this.setModal(view.el);
-    view.render(null, '', false);
-    view.status(host ? 'Opening the room…' : 'Connecting to the room…');
-    let t: Transport;
-    try {
-      t = await this.openTransport(mp, id, secret, view);
-    } catch (e) {
-      view.fail('Couldn’t connect', e instanceof Error && e.message.startsWith('Hide my IP') ? e.message : 'Couldn’t open the room. Check your connection and try again.', true);
-      return;
-    }
-    if (this.room !== room) return t.close(); // left while it opened
-    const router = new mp.Router(t);
-    room.router = router;
-    mp.netNote(`== room ${id} as ${mp.short(t.self)}${host ? ' (host)' : ''}${hosted ? ' (reclaimed after a reload)' : ''}, told before: ${loadTold(id).map(mp.short).join(' ') || 'none'}`);
-    const clock = () => performance.now();
-    if (host) {
-      room.lobby = this.wireHostLobby(
-        new mp.HostLobby(router.view(mp.LOBBY_KINDS), {
-          build: BUILD,
-          char: choices[0].seed,
-          prefs: loadPrefs(),
-          seed: hosted?.seed ?? randomSeed(),
-          clock,
-          mobile: isMobile(),
-          cell: onCellData(),
-          ownToken: token,
-          roomKey: `${id}.${secret}`,
-          takeOver: hosted ? { state: hosted, connected: [], reclaim: true } : undefined,
-        }),
-      );
-      if (hosted) room.lobby.announce();
-      room.seen = structuredClone(room.lobby.state);
-      view.status('Send the link to your friends. They appear here as they join.');
-    } else {
-      room.lobby = this.wireGuestLobby(new mp.GuestLobby(router.view(mp.LOBBY_KINDS), { build: BUILD, char: choices[0].seed, mobile: isMobile(), cell: onCellData(), token, told: loadTold(id), clock }));
-      view.status('Looking for the host…');
-    }
-    room.linkPoll = setInterval(() => this.pollLinks(room), 3000);
-    this.renderRoom();
-  }
-
-  /** How our link to each player in the room is doing (#184): ping, and whether it's through the relay. */
-  private pollLinks(room: Room): void {
-    const t = room.router?.transport;
-    const s = room.lobby?.state;
-    if (this.room !== room || this.game || !t?.linkInfo || !s) return;
-    const peers = s.rows.flatMap((r) => (r.k === 'human' && r.peer !== t.self ? [r.peer] : []));
-    void Promise.all(peers.map(async (p) => [p, await t.linkInfo!(p).catch(() => ({}))] as const)).then((got) => {
-      if (this.room === room) room.view.links(new Map(got));
-    });
-  }
-
-  /** Who came and went since the screen last looked (#184): a note and a sound for each. */
-  private rosterNews(st: LobbyState): void {
-    const r = this.room, mp = this.mp;
-    if (!r || !mp) return;
-    const prev = r.seen;
-    r.seen = structuredClone(st);
-    if (this.game) return; // mid-match, the match says who's away
-    const self = r.router?.transport.self;
-    const { joined, left } = mp.rosterChanges(prev, st);
-    for (const seat of joined) {
-      const row = st.rows[seat];
-      if (row.k !== 'human' || row.peer === self) continue;
-      r.view.notice(`${mp.playerCharacter(row.char).name} joined`, FACTION_HEX[seat]);
-      this.sfx.joined();
-    }
-    for (const l of left) {
-      r.view.notice(`${mp.playerCharacter(l.char).name} left`, FACTION_HEX[l.seat]);
-      this.sfx.left();
-    }
-  }
-
-  /** The room's screen: with the host's controls when we run the room. */
-  private roomView(mp: Mp, room: Room): LobbyView {
-    const hostLobby = () => (room.lobby instanceof mp.HostLobby ? room.lobby : null);
-    return mp.lobbyScreen(room.link, room.choices, {
-      leave: () => this.leaveRoom(),
-      retry: () => void this.openRoom(room.id, room.secret, room.host),
-      tick: (n) => this.sfx.countTick(n),
-      ready: (on) => (room.lobby instanceof mp.GuestLobby ? room.lobby.mark(on) : undefined),
-      pick: (seat, team, char) => {
-        mp.saveCharacter(mp.playerCharacter(char));
-        const l = room.lobby;
-        if (l instanceof mp.HostLobby) l.pickOwn(seat, team, char);
-        else l?.pick(seat, team, char);
-      },
-      host: room.host
-        ? {
-            map: (patch) => hostLobby()?.setMap(patch),
-            teams: (on) => hostLobby()?.setTeams(on),
-            mode: (mode) => hostLobby()?.setMode(mode),
-            holder: (seat) => hostLobby()?.setHolder(seat),
-            waves: (level) => hostLobby()?.setWaves(level),
-            botSecs: (secs) => hostLobby()?.setBotSecs(secs),
-            seed: (text) => hostLobby()?.setSeed(text),
-            row: (seat, row) => hostLobby()?.setRow(seat, row),
-            kick: (seat) => hostLobby()?.kick(seat),
-            start: () => hostLobby()?.start(),
-            cancel: () => hostLobby()?.cancelStart(),
-            lock: (on) => hostLobby()?.setLocked(on),
-            fillBots: () => hostLobby()?.fillBots(),
-            randomMap: (on) => hostLobby()?.setRandomMap(on),
-            runner: (peer) => hostLobby()?.setRunner(peer),
-          }
-        : undefined,
-    });
-  }
-
-  private wireHostLobby(lobby: HostLobby): HostLobby {
-    lobby.onChange = (st) => {
-      this.rosterNews(st);
-      this.renderRoom();
-      this.peersChanged();
-      // kept for a reload (#184); a match moves hosting its own way
-      if (this.room) saveHosted(this.room.id, st.phase === 'playing' ? null : st);
-    };
-    lobby.onGo = (go) => this.hostGo(go);
-    // a guest reloaded mid-match and proved their seat: it answers to their new connection (#164)
-    lobby.onRejoin = (seat, peer) => this.match?.rebind(seat, peer);
-    // a rejoining player talks to whoever runs the match (#190)
-    lobby.runnerOf = () => this.match?.runnerPeer ?? null;
-    // two of us picked the match up from our saves at once (#191): one keeps it
-    lobby.onRival = (_peer, yieldToIt) => {
-      if (yieldToIt) this.yieldRoom();
-    };
-    return lobby;
-  }
-
-  private wireGuestLobby(lobby: GuestLobby): GuestLobby {
-    const status = (text: string, error = false) => this.room?.view.status(text, error);
-    lobby.onChange = (st) => {
-      this.peersChanged();
-      // in: say so, once (#184)
-      const self = this.room?.router?.transport.self;
-      const wasIn = !!this.room?.seen?.rows.some((r) => r.k === 'human' && r.peer === self);
-      if (!wasIn && st.rows.some((r) => r.k === 'human' && r.peer === self)) this.sfx.joined();
-      this.rosterNews(st);
-      // back in the lobby while the match was still on: the host ended it (#183)
-      const ended = st.phase === 'lobby' && !!this.match && !this.game?.world.over;
-      status(ended ? 'The host ended the match.' : st.phase === 'playing' ? 'The match is starting…' : '');
-      this.renderRoom();
-      // the host brought everyone back after a match
-      if (st.phase === 'lobby' && this.match) this.backToRoom();
-    };
-    lobby.onRefused = (why) => {
-      // mid-match: this tab's seat moved to another tab (#164), or the host removed us
-      if (this.match && this.mp) {
-        this.input.enabled = false;
-        this.setModal(this.mp.messageCard('You left this match', why, [{ label: 'Menu', primary: true, on: () => this.leaveRoom() }]));
-        return;
-      }
-      // a version mismatch won't go away by trying again
-      this.room?.view.fail(/removed you/.test(why) ? 'Removed from the room' : 'Couldn’t join', why, !/different version|removed you/.test(why));
-    };
-    // in a match, the match itself watches the host (and finds a new one, #166)
-    lobby.onNoHost = (why) => {
-      this.mp?.netNote(`!! no host (${why}): ${lobby.debug()}`);
-      if (this.match) return;
-      // nobody runs the match we saved (#191): ours to pick up
-      if (this.room?.save) return this.offerResume();
-      this.roomLost(why);
-    };
-    lobby.onHostLink = (state) => {
-      if (this.match) return;
-      if (state === 'lost') status('Lost connection to the host. Reconnecting…', true);
-      else status(lobby.state?.phase === 'playing' ? 'The match is starting…' : '');
-    };
-    lobby.onStart = (st) => this.guestGo(st);
-    // who has our token (#202), for a reload to go straight to them
-    lobby.onTold = (peer) => {
-      if (this.room) addTold(this.room.id, peer);
-    };
-    // the host left the room before a match, and passed it on (#184)
-    lobby.onPass = (to, mine, tokens) => {
-      if (mine) return this.becomeLobbyHost(tokens);
-      const row = lobby.state?.rows.find((r) => r.k === 'human' && r.peer === to);
-      if (row?.k === 'human' && this.mp) this.room?.view.notice(`${this.mp.playerCharacter(row.char).name} is hosting the room now`);
-    };
-    return lobby;
-  }
-
-  /** The host left the room before a match, and it's ours to run now (#184): its state, everyone still in it, its seat tokens. */
-  private becomeLobbyHost(tokens: string[]): void {
-    const r = this.room, mp = this.mp;
-    if (!r?.router || !mp || r.host || !(r.lobby instanceof mp.GuestLobby) || !r.lobby.state) return;
-    const old = r.lobby;
-    const st = old.state!;
-    old.close();
-    const self = r.router.transport.self;
-    const connected = st.rows.flatMap((row) => (row.k === 'human' && row.peer !== self && row.peer !== st.host ? [row.peer] : []));
-    const lobby = this.takeOverRoom(r, mp, { char: this.ownChar(st), seed: st.seed, takeOver: { state: st, connected, tokens } });
-    r.seen = structuredClone(lobby.state);
-    if (!this.game) this.setModal(r.view.el);
-    lobby.announce();
-    r.view.notice('You’re hosting the room now');
-    r.view.status('The host left, so the room is yours to run.');
-    this.renderRoom();
-  }
-
-  /**
-   * We hosted the room, and another player hosts the match now (#166): we
-   * were cut off and it moved on without us. The room goes with the match:
-   * follow the new host's lobby, so there's never two.
-   */
-  private becomeRoomGuest(leader: string): void {
-    const r = this.room, mp = this.mp;
-    if (!r?.router || !mp || !r.host || !(r.lobby instanceof mp.HostLobby)) return;
-    const old = r.lobby;
-    old.close();
-    r.host = false;
-    r.view = this.roomView(mp, r);
-    const lobby = this.wireGuestLobby(new mp.GuestLobby(r.router.view(mp.LOBBY_KINDS), { build: BUILD, char: this.ownChar(old.state), mobile: isMobile(), cell: onCellData(), token: r.token, told: loadTold(r.id), clock: () => performance.now() }));
-    lobby.follow(leader);
-    lobby.state = { ...old.state, host: leader };
-    r.lobby = lobby;
-  }
-
-  /** The character we play in this room: our row's, else the one we came in with. */
-  private ownChar(s: LobbyState | null): number {
-    const self = this.room?.router?.transport.self;
-    const row = s?.rows.find((r) => r.k === 'human' && r.peer === self);
-    return row?.k === 'human' ? row.char : (this.room?.choices[0].seed ?? 0);
-  }
-
-  /** Nobody hosts the match we saved (#191): pick it up from our save, or go. */
-  private offerResume(): void {
-    const save = this.room?.save, mp = this.mp;
-    if (!save || !mp) return;
-    const ago = Math.max(1, Math.round((Date.now() - save.savedAt) / 60_000));
-    const when = ago < 60 ? `${ago} min ago` : new Date(save.savedAt).toLocaleString();
-    this.setModal(
-      mp.messageCard(
-        'Nobody’s hosting this match',
-        `You saved it ${when}, ${formatTime(save.tick)} in. Pick it up from your save and you host it: the others get their seats back by opening the same link.`,
-        [
-          { label: 'Back to menu', on: () => this.leaveRoom() },
-          { label: 'Resume the match', primary: true, on: () => this.resumeSaved() },
-        ],
-      ),
-    );
-  }
-
-  /**
-   * Run the room's match again from our save (#191): the room as we last saw
-   * it, the match from where it stood. Checked first, so a save that can't
-   * be picked up never leaves the room half torn down. The save stays until
-   * someone is back: if this page goes too, it can be picked up again.
-   */
-  private resumeSaved(): void {
-    const r = this.room, mp = this.mp, save = r?.save;
-    if (!r?.router || !mp || !save || !(r.lobby instanceof mp.GuestLobby)) return;
-    // a host turned up meanwhile (another player picked it up): theirs it is, we rejoin it
-    if (r.lobby.host) return;
-    if (!mp.canResume(save, `${r.id}.${r.secret}`)) return this.cantResume(r.id);
-    r.lobby.close();
-    r.save = null;
-    try {
-      const own = save.lobby.rows[save.seat];
-      const lobby = this.takeOverRoom(r, mp, { char: own?.k === 'human' ? own.char : r.choices[0].seed, seed: save.lobby.seed, takeOver: { state: save.lobby, connected: [], setup: save.setup, resume: true } });
-      lobby.announce();
-      r.seen = structuredClone(lobby.state);
-      const match = mp.NetMatch.resume(r.router.view(mp.MATCH_KINDS), save);
-      this.startGame(save.setup, { seat: save.seat, match, record: false });
-    } catch (e) {
-      console.warn('couldn’t resume the match', e);
-      return this.cantResume(r.id);
-    }
-    // saved again now and then while we wait, so a crash loses little; the first player back ends it
-    this.resumeKeep = setInterval(() => this.saveRoomMatch(), 30_000);
-  }
-
-  /** The save can't be picked up (#191): say so, and offer to forget it. */
-  private cantResume(room: string): void {
-    const mp = this.mp;
-    this.closeRoom();
-    if (!mp) return this.showMenu();
-    this.setModal(
-      mp.messageCard('This save can’t be picked up', 'It doesn’t match your seat in that room, so the others couldn’t rejoin you. This happens when the browser wouldn’t keep your seat for the room.', [
-        { label: 'Back to menu', on: () => this.showMenu() },
-        { label: 'Delete it', primary: true, on: () => void deleteMatch(room).then(() => this.showMenu()) },
-      ]),
-    );
-  }
-
-  /** A player is back in the match we picked up (#191): no need for the save any more. */
-  private resumeDone(): void {
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
-    if (this.room) void deleteMatch(this.room.id);
-  }
-
-  /** Two of us picked this match up at once (#191): the other keeps it; we rejoin theirs, from our save, by our token. */
-  private yieldRoom(): void {
-    const r = this.room;
-    if (!r) return;
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
-    const { id, secret } = r;
-    // save where we stand first, so the rejoin finds a save and our token
-    void this.saveRoomMatch().then(() => {
-      this.endGame();
-      this.closeRoom();
-      void this.openRoom(id, secret, false);
-    });
-  }
-
-  /** The room's match, saved as it stands (#191). False when storage refused it. */
-  private async saveRoomMatch(): Promise<boolean> {
-    const r = this.room, m = this.match;
-    const lobby = r?.lobby?.state;
-    if (!r || !m || !lobby) return false;
-    return saveMatch({ ...m.exportSave(), room: r.id, secret: r.secret, savedAt: Date.now(), token: r.token, lobby: structuredClone(lobby) });
-  }
-
-  /** We lost touch with everyone (#191): save the match where it stands; someone's back: the save goes. */
-  private lostAll(on: boolean): void {
-    this.lostTouch = on;
-    this.saveFailed = false;
-    const r = this.room;
-    if (!r || !this.match) return;
-    if (!on) return void deleteMatch(r.id);
-    void this.saveRoomMatch().then((ok) => (this.saveFailed = !ok));
-  }
-
-  /** The room's rows changed mid-match (a rejoin under a new peer id): the match's list of who could host follows (#166). */
-  private peersChanged(): void {
-    const s = this.room?.lobby?.state;
-    if (this.match && this.game && s?.phase === 'playing') this.match.updatePeers(this.mp!.matchPeers(s, this.game.setup));
-  }
-
-  /**
-   * Hosting passed to us mid-match (#166): the room comes too. Its state as
-   * we last saw it, run from here; its rows carry every seat's seal, so a
-   * player who reloads gets their seat back from us (#192).
-   */
-  private becomeRoomHost(): void {
-    const r = this.room, mp = this.mp, m = this.match;
-    if (!r?.router || !mp || !m || r.host || !(r.lobby instanceof mp.GuestLobby) || !r.lobby.state) return;
-    const old = r.lobby;
-    old.close();
-    const lobby = this.takeOverRoom(r, mp, { char: this.ownChar(old.state), seed: old.state!.seed, takeOver: { state: old.state!, connected: m.livePeers(), setup: m.session.setup } });
-    lobby.announce();
-  }
-
-  /**
-   * We run the room from here on (#184, #166, #191): a host lobby taken over
-   * from `takeOver`, with our token and the room's key, and a host's screen.
-   * The caller has closed the lobby before it, and announces this one.
-   */
-  private takeOverRoom(r: Room, mp: Mp, o: { char: number; seed: string; takeOver: NonNullable<HostLobbyOptions['takeOver']> }): HostLobby {
-    r.host = true;
-    r.view = this.roomView(mp, r);
-    const lobby = new mp.HostLobby(r.router!.view(mp.LOBBY_KINDS), {
-      build: BUILD,
-      char: o.char,
-      prefs: loadPrefs(),
-      seed: o.seed,
-      clock: () => performance.now(),
-      mobile: isMobile(),
-      cell: onCellData(),
-      ownToken: r.token,
-      roomKey: `${r.id}.${r.secret}`,
-      takeOver: o.takeOver,
-    });
-    r.lobby = this.wireHostLobby(lobby);
-    return lobby;
-  }
-
-  private renderRoom(): void {
-    const r = this.room;
-    if (!r?.lobby || !r.router) return;
-    const l = r.lobby;
-    r.view.render(l.state, r.router.transport.self, r.host && (l as HostLobby).canStart());
-  }
-
-  /** The host's lobby says go: every guest is ready. */
-  private hostGo(go: HostGo): void {
-    const r = this.room;
-    if (!r?.router || !this.mp) return;
-    this.startGame(go.setup, { seat: go.hostSeat, match: this.mp.NetMatch.host(r.router.view(this.mp.MATCH_KINDS), go), record: false });
-  }
-
-  private guestGo(s: StartInfo): void {
-    const r = this.room;
-    const mp = this.mp;
-    if (!r?.router || r.host || !mp) return;
-    // back after a reload (#164): the match is under way, a snapshot of it is on its way
-    const resume = s.tick > 0;
-    try {
-      const st = (r.lobby as GuestLobby).state;
-      // every human seat, to take over hosting if it comes to that (#166)
-      const peers = st ? mp.matchPeers(st, s.setup) : [];
-      // the host may not be who runs the match (#190)
-      const owner = st ? mp.seatOf(st, st.host) : undefined;
-      // the host's "Runs the match" choice (#190): whoever runs it later honours it too
-      const pinned = st?.runner ? mp.seatOf(st, st.runner) : -1;
-      const match = mp.NetMatch.guest(r.router.view(mp.MATCH_KINDS), s.setup, s.seat, s.runner ?? s.host, {
-        resume,
-        peers,
-        botMs: (st?.botSecs ?? 60) * 1000,
-        owner,
-        // no lobby yet: the host by peer, found once the list of players has them
-        ownerPeer: owner === undefined ? s.host : undefined,
-        runnerSeat: pinned >= 0 ? pinned : undefined,
-      });
-      // back in a match we'd saved (#191): once its world is ours, the save is done with
-      if (resume && r.save) {
-        const id = r.id;
-        match.session.onAdopt = () => {
-          r.save = null;
-          void deleteMatch(id);
-        };
-      }
-      this.startGame(s.setup, { seat: s.seat, match, record: false });
-    } catch {
-      r.view.status('The host sent a match this version can’t play.', true);
-      return;
-    }
-    if (!resume) (r.lobby as GuestLobby).ready();
-  }
-
-  /** After a match: back to the room's lobby (the host brings everyone). */
-  private backToRoom(sameMap = false): void {
-    const r = this.room;
-    if (!r) return this.showMenu();
-    if (!r.host) this.mp?.netNote('== back in the room: the host brought us');
-    if (r.host) (r.lobby as HostLobby | null)?.backToLobby({ sameMap });
-    this.endGame();
-    // nothing runs behind the room (#184): the menu starts the demo again when we leave it
-    this.setScreen(null);
-    this.setModal(r.view.el);
-    this.renderRoom();
-  }
-
-  /**
-   * A room's end-screen buttons: Back to lobby is the host's (#233: it moves
-   * with hosting). A guest waits, and leaving asks first (#292).
-   */
-  private endNet(room: Room): { buttons: { label: string; primary?: boolean; on: () => void }[]; note?: string; wait?: boolean } {
-    const spec = endNetSpec(room.host);
-    const leave = () => this.confirmNet(leaveConfirm('end'), () => this.leaveRoom(), () => this.endEl && this.setModal(this.endEl));
-    return { ...spec, buttons: spec.buttons.map((b) => ({ ...b, on: b.id === 'lobby' ? () => this.backToRoom() : leave })) };
-  }
-
-  /** Who sits in a seat: their character's name in a room, else the colour's. */
-  private seatName(seat: number): string {
-    const row = this.room?.lobby?.state?.rows[seat];
-    return row?.k === 'human' && this.mp ? this.mp.playerCharacter(row.char).name : FACTION_NAMES[seat];
-  }
-
-  /** The host left, never answered, or its link dropped for good. */
-  private roomLost(why: 'none' | 'left' | 'lost'): void {
-    const r = this.room;
-    if (!r) return;
-    if (this.game && this.match) {
-      this.input.enabled = false;
-      this.netMenu = null;
-      this.setModal(
-        this.mp!.messageCard(
-          why === 'left' ? 'The host left' : 'Lost the host',
-          `${why === 'lost' ? 'The connection to the host dropped and didn’t come back. ' : ''}The match can’t go on without the host, who runs it for everyone.`,
-          [{ label: 'Menu', primary: true, on: () => this.leaveRoom() }],
-        ),
-      );
-      return;
-    }
-    if (why === 'left') r.view.fail('The host left', 'The host closed the room. Ask them to open a new one and send you the link.');
-    else if (why === 'lost') r.view.fail('Lost the host', 'The connection to the host dropped and didn’t come back. Check your connection and try again.', true);
-    else r.view.fail('No one is hosting', 'Nobody answered on this link. Check that it’s the latest one, or ask the host to open the room again.', true);
-  }
-
-  /** Leave the room for good, and go back to the menu. */
-  private leaveRoom(): void {
-    const r = this.room, mp = this.mp;
-    let linger = 0;
-    if (r) {
-      saveHosted(r.id, null); // leaving on purpose: a reload doesn't bring the room back
-      // the host leaving before a match: the next player runs the room (#184); give the word a moment to get out
-      if (!this.match && r.host && mp && r.lobby instanceof mp.HostLobby && r.lobby.handOff()) linger = 150;
-    }
-    this.closeRoom(linger);
-    this.showMenu();
-  }
-
-  private closeRoom(linger = 0): void {
-    const r = this.room;
-    if (!r) return;
-    this.mp?.netNote(`== left room ${r.id}${r.lobby && 'debug' in r.lobby ? `: ${r.lobby.debug()}` : ''}`);
-    this.room = null;
-    if (r.linkPoll) clearInterval(r.linkPoll);
-    this.match?.close();
-    this.match = null;
-    this.syncAwake();
-    if (linger > 0) {
-      setTimeout(() => {
-        r.lobby?.close();
-        r.router?.close();
-      }, linger);
-    } else {
-      r.lobby?.close();
-      r.router?.close();
-    }
-    if (parseRoom(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
-  }
-
-  // ---- networked pause menu (#162): only the host stops the match --------
-
-  private toggleNetMenu(): void {
-    const g = this.game;
-    const m = this.match;
-    if (!g || !m) return;
-    // only the host stops the match, and not once out of it (#183)
-    const pauses = m.host && !g.spectating;
-    if (this.netMenu) {
-      if (pauses) g.session.setPaused(false);
-      this.closeNetMenu();
-      return;
-    }
-    if (pauses) g.session.setPaused(true);
-    this.openNetMenu('user');
-  }
-
-  /** Players' games stopped matching (#165): the match halted for everyone; say so, and what can be done. */
-  private showDesync(tick: number): void {
-    const mp = this.mp, m = this.match, g = this.game;
-    if (!mp || !m || !g) return;
-    this.netMenu = null;
-    this.netNote = null;
-    this.netPlayers = null;
-    this.input.enabled = false;
-    this.input.reset();
-    const card = mp.desyncCard({
-      when: formatTime(tick),
-      host: m.host,
-      download: () => this.downloadDesync(tick),
-      // done here when we run the match; else asked of whoever does, and the card goes once turns flow (#190)
-      resync: () => {
-        if (m.requestResync()) this.closeDesync();
-      },
-      resume: () => {
-        g.session.setPaused(false);
-        this.closeDesync();
-      },
-      leave: () => this.leaveMatch(),
-    });
-    this.desyncView = card;
-    this.setModal(card.el);
-    const r = m.desyncReport;
-    if (r?.tick === tick) this.desyncDetail(r);
-    if (this.desyncNote?.tick === tick) card.detail(`First difference: ${this.desyncNote.text}`);
-  }
-
-  /** The host's findings, on its desync card. */
-  private desyncDetail(r: DesyncReport): void {
-    const v = this.desyncView;
-    if (!v) return;
-    const who = r.odd.length < Object.keys(r.hashes).length ? ` Out of step: ${r.odd.map((s) => this.seatName(s)).join(', ')}.` : ' No majority to tell who is out of step.';
-    v.detail(r.first ? `First difference: ${r.first}.${who}` : r.ref < 0 ? `No game to compare with came in.${who}` : `No field differs, only the hash.${who}`);
-    v.canResync(r.ref >= 0);
-  }
-
-  private closeDesync(): void {
-    if (!this.desyncView) return;
-    this.desyncView = null;
-    this.setModal(null);
-    this.input.enabled = true;
-  }
-
-  /** Everything needed to see this desync again, as a file (#165). The host's has the whole match. */
-  private downloadDesync(tick: number): void {
-    const mp = this.mp, m = this.match, g = this.game;
-    if (!mp || !m || !g) return;
-    const s = m.session;
-    const r = m.desyncReport;
-    const own = s.keptSnap(tick);
-    const ownHash = s.hashLog.find(([t]) => t === tick)?.[1];
-    const report =
-      r && r.tick === tick
-        ? r
-        : { tick, hashes: ownHash === undefined ? {} : { [g.human]: ownHash }, odd: [], snaps: new Map(own ? [[g.human, own]] : []), diffs: {} };
-    // the whole match's record is with whoever runs it (#190), not the host
-    const reported = m.runner ? m.reportedHashes() : { [g.human]: s.hashLog.slice() };
-    const turns = m.runner && m.seq ? m.seq.closedTurns() : s.closedTurns();
-    downloadJson(`swarm-desync-${tick}.json`, mp.buildBundle({ setup: g.setup, seat: g.human, host: m.runner, report, reported, turns }));
-  }
-
-  /**
-   * A networked match is paused (not halted by a desync) and no menu shows
-   * it: the resume's countdown for everyone, with a tick each second, or who
-   * paused it. Null when it isn't paused.
-   */
-  private pauseLine(g: GameView): string | null {
-    const m = this.match;
-    const st = m?.session.status;
-    if (!m || !g.session.paused || this.netMenu || this.desyncView || (st?.paused && st.by < 0)) {
-      this.resumeShown = -1;
-      return null;
-    }
-    if (st?.paused && st.resumeIn >= 0) {
-      const n = Math.max(1, Math.ceil((st.resumeIn - (performance.now() - st.at)) / 1000));
-      if (n !== this.resumeShown) this.sfx.countTick(n);
-      this.resumeShown = n;
-      return `Resuming in ${n}…`;
-    }
-    this.resumeShown = -1;
-    return m.host ? 'Resuming…' : 'The host paused the match.';
-  }
-
-  /** The line that stays on screen while you watch after your defeat (#183). */
-  private updateBanner(g: GameView): void {
-    const h = this.hud;
-    if (!h) return;
-    // first: nobody at all, the match saved (#191); then no host to be had, rejoining or not; there's a way out
-    if (this.lostTouch && !g.result) {
-      const text = this.saveFailed ? 'Lost touch with everyone. Reconnecting… (couldn’t save this match)' : 'Lost touch with everyone. Reconnecting… Your match is saved: open the room link again to pick it up.';
-      return h.banner(text, [{ label: LEAVE_ROOM, on: () => this.leaveRoom() }]);
-    }
-    if (this.stalled && !g.result) return h.banner('Lost touch with the host. Finding a new one…', [{ label: LEAVE_ROOM, on: () => this.leaveRoom() }]);
-    // paused with the menu closed: say so, and count down a resume, so it never looks like a hang (#198)
-    const pause = this.pauseLine(g);
-    if (pause) return h.banner(pause);
-    if (g.session.syncing) return h.banner('Rejoining the match…');
-    if (g.session.seatBot) this.ownBot = true; // back from a reload with a bot in our seat: no control entry said so
-    if (g.session.seatBot && !g.spectating && !g.result) return h.banner('An Easy bot is playing for you. Taking your seat back…');
-    if (!g.spectating || g.result) return h.banner(null);
-    const p = g.placing;
-    h.banner(`You've been defeated${p ? ` · ${ordinal(p.place)} of ${p.of}` : ''}. Watching the rest of the match.`, [{ label: LEAVE_ROOM, on: () => this.askLeave('watching') }]);
-  }
-
-  /**
-   * Leave a room match. Whoever runs it hands that on to the next player
-   * first (#166), so the match goes on without them; the handoff gets a
-   * moment to go out before the connection closes. A host who doesn't run
-   * it just goes: whoever does becomes host (#190).
-   */
-  private leaveMatch(): void {
-    const m = this.match;
-    if (!m?.runner || this.game?.world.over) return this.leaveRoom();
-    if (m.handOff()) {
-      this.input.enabled = false;
-      setTimeout(() => this.leaveRoom(), 150);
-      return;
-    }
-    // nobody can take over right now (the others are hidden, or still rejoining): say what leaving does
-    if (m.livePeers().length === 0) return this.leaveRoom();
-    this.confirmNet({ title: 'Leave the match?', text: 'Nobody can take over hosting right now, so leaving ends the match for everyone else. To stop it and keep the room, use End match instead.', yes: 'Leave and end it' }, () => this.leaveRoom());
-  }
-
-  /**
-   * Ask before leaving a room mid-match (#292): from the pause menu, or the
-   * banner while watching after a defeat; no goes back to where it came from.
-   */
-  private askLeave(where: 'match' | 'watching'): void {
-    const m = this.match;
-    // running it with nobody able to take over: leaveMatch asks its own question ("Leave and end it"), so don't ask twice
-    if (m?.runner && !this.game?.world.over && m.livePeers().length > 0 && m.successorSeat() < 0) return this.leaveMatch();
-    const next = m?.host ? this.nextHostSeat() : -1;
-    const back = where === 'match' ? undefined : () => this.closeNetMenu();
-    this.confirmNet(leaveConfirm(where, next >= 0 ? this.seatName(next) : undefined), () => this.leaveMatch(), back);
-  }
-
-  /** Who'd be host if we left now (#190): whoever runs the match, or if that's us, who'd run it next. */
-  private nextHostSeat(): number {
-    const m = this.match;
-    if (!m) return -1;
-    return m.runner ? m.successorSeat() : m.leaderSeat;
-  }
-
-  /** Host (#183): stop the match for everyone and bring them back to the room, to change settings or let someone in. */
-  private endMatch(): void {
-    this.confirmNet({ title: 'End the match for everyone?', text: 'Everyone goes back to the room, where you can change the settings or let someone new join, then start again.', yes: 'End match' }, () => this.backToRoom());
-  }
-
-  /** Host (#183): the same room and settings, from the start. */
-  private restartMatch(): void {
-    this.confirmNet({ title: 'Restart the match for everyone?', text: 'Same room, same settings, from the start.', yes: 'Restart' }, () => {
-      this.backToRoom(true);
-      (this.room?.lobby as HostLobby | null)?.start();
-    });
-  }
-
-  /** A yes/no card over the match; no goes `back` (by default, to the menu it came from). */
-  private confirmNet(c: { title: string; text: string; yes: string; no?: string }, on: () => void, back?: () => void): void {
-    if (!this.mp || !this.game) return;
-    // back to the same kind of menu: a guest's 'pause' menu still closes itself when the host resumes (#292)
-    const kind = this.netMenu ?? 'user';
-    back ??= () => this.openNetMenu(kind === 'pause' && this.game?.session.paused ? 'pause' : 'user');
-    // over the end screen there's no menu to go back to (#292): nothing to mark as open
-    if (!this.endShown) this.netMenu = 'user';
-    this.netNote = null;
-    this.netPlayers = null;
-    this.input.enabled = false;
-    this.setModal(
-      this.mp.messageCard(c.title, c.text, [
-        { label: c.yes, primary: true, on },
-        { label: c.no ?? 'Back', on: back },
-      ]),
-    );
-  }
-
-  private openNetMenu(kind: 'user' | 'pause'): void {
-    const g = this.game!;
-    const host = !!this.match?.host;
-    const pauses = host && !g.spectating;
-    this.netMenu = kind;
-    this.input.enabled = false;
-    this.input.reset();
-    const on: Record<NetMenuId, () => void> = {
-      // Resignation (#291): out now, then watch; the last human out ends the match.
-      resign: () => this.confirmNet({ title: 'Resign?', text: resignText(true), yes: RESIGN_LABEL }, () => {
-        this.toggleNetMenu();
-        resign(g);
-      }),
-      // it's the room you leave, not just the match (#292): say so, and ask
-      leave: () => this.askLeave('match'),
-      // the host can stop or restart the match without leaving the room (#183)
-      restart: () => this.restartMatch(),
-      end: () => this.endMatch(),
-    };
-    // playing buttons for everyone, then the host's in a group of their own (#292)
-    const spec = netMenuSpec(host, canResign(g), RESIGN_LABEL);
-    const buttons = (bs: typeof spec.main) => bs.map((b) => ({ label: b.label, on: on[b.id] }));
-    const m = pauseMenu({
-      title: pauses || g.session.paused ? 'Paused' : 'Menu',
-      note: ' ',
-      resume: () => this.toggleNetMenu(),
-      resumeLabel: pauses ? 'Resume' : 'Back to the match',
-      more: buttons(spec.main),
-      hosting: buttons(spec.hosting),
-      audio: this.sfx,
-      teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human) : undefined,
-      players: '<div class="players"></div>',
-    });
-    this.netNote = m.querySelector('.note');
-    this.netPlayers = m.querySelector('.players');
-    this.shownLat = null;
-    this.setModal(m);
-    this.updateNetNote();
-  }
-
-  private closeNetMenu(): void {
-    this.netMenu = null;
-    this.netNote = null;
-    this.netPlayers = null;
-    this.setModal(null);
-    this.input.enabled = true;
-  }
-
-  /** The host paused or resumed: guests' menus follow. */
-  private netPaused(paused: boolean): void {
-    if (!this.game || this.match?.host) return;
-    if (paused && !this.netMenu) this.openNetMenu('pause');
-    else if (!paused && this.netMenu === 'pause') this.closeNetMenu();
-  }
-
-  private updateNetNote(): void {
-    const n = this.netNote;
-    const g = this.game;
-    if (!n || !g) return;
-    const host = !!this.match?.host;
-    const st = this.match?.session.status ?? null;
-    const since = st ? performance.now() - st.at : 0;
-    const secs = (ms: number) => formatTime(Math.max(0, Math.ceil((ms - since) / 1000)) * TICK_HZ);
-    let text: string;
-    if (g.session.paused) {
-      if (st?.paused && st.by < 0) text = 'Stopped: players’ games stopped matching.';
-      else if (st?.paused && st.resumeIn >= 0) text = `Resuming in ${Math.max(1, Math.ceil((st.resumeIn - since) / 1000))}…`;
-      else if (st?.paused) text = `${host ? 'The match is paused for everyone' : 'The host paused the match'}. It resumes by itself in ${secs(st.auto)}.`;
-      else text = host ? 'The match is paused for everyone.' : 'The host paused the match.';
-    } else if (g.spectating) text = 'You’re out. The match keeps going while this menu is open.';
-    else text = host ? 'Pausing…' : 'The match keeps going while this menu is open.';
-    if (n.textContent !== text) n.textContent = text;
-    n.hidden = false;
-    const lat = this.match?.session.lat;
-    if (this.netPlayers && lat && lat !== this.shownLat) {
-      this.shownLat = lat;
-      this.netPlayers.innerHTML = this.playersHtml();
-    }
-  }
-
-  /** Everyone in the match: who, connected or not, round trip and how long their orders take (#161). */
-  private playersHtml(): string {
-    const lat = this.match?.session.lat ?? [];
-    if (!lat.length) return '<p class="hint">Measuring…</p>';
-    const me = this.game?.human;
-    // the host, and who runs the match when that's someone else (#190): round trips are to them
-    const owner = this.match?.ownerSeat ?? -1;
-    const runs = this.match?.leaderSeat ?? -1;
-    const role = (seat: number) =>
-      (seat === owner ? ' <small class="role">host</small>' : '') + (seat === runs && runs !== owner ? ' <small class="role" title="Their browser keeps the match’s clock: they’re best placed to keep everyone’s delay down.">runs the match</small>' : '');
-    const rows = lat.map((r) => {
-      const tag = r.state === 'away' ? ' <small>away</small>' : r.state === 'bot' ? ' <small>bot playing</small>' : r.state === 'spectating' ? ' <small>watching</small>' : '';
-      const cls = r.delay >= DELAY_BAD_MS ? 'bad' : r.delay >= DELAY_WARN_MS ? 'warn' : '';
-      // what the delay is made of (#198): the network, the turn it's scheduled for, evening out PvP, smoothing out jitter
-      const tick = 1000 / TICK_HZ;
-      const ms = (ticks: number) => Math.round(ticks * tick);
-      const parts = `${r.rtt} ms network + ${ms(r.d - r.hold)} ms scheduling + ${ms(r.buffer)} ms smoothing${r.hold ? ` + ${ms(r.hold)} ms evening out (PvP)` : ''}`;
-      return `<tr><td><i style="background:${FACTION_HEX[r.seat]}"></i>${esc(this.seatName(r.seat))}${r.seat === me ? ' (you)' : ''}${role(r.seat)}${tag}</td><td>${r.rtt} ms</td><td class="${cls}" title="${parts}">${r.delay} ms</td></tr>`;
-    });
-    // phones can't hover: say what our own delay is made of under the table
-    const mine = lat.find((r) => r.seat === me);
-    const tick = 1000 / TICK_HZ;
-    const why = mine
-      ? `<p class="hint lat-why">Your orders: ${mine.rtt} ms network, ${Math.round((mine.d - mine.hold) * tick)} ms scheduling, ${Math.round(mine.buffer * tick)} ms smoothing${mine.hold ? `, ${Math.round(mine.hold * tick)} ms evening out with a slower rival` : ''}.</p>`
-      : '';
-    return `<table class="lat"><thead><tr><th></th><th title="To whoever runs the match">Round trip</th><th>Order delay</th></tr></thead><tbody>${rows.join('')}</tbody></table>${why}`;
+    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? this.withPart(this.netPart, (n) => void n.startLagged(setup, scenario)) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
   }
 
   private startDemo(): void {
@@ -1624,7 +363,7 @@ class App implements DevContext {
       terrain: 'standard',
       events: 'normal',
       players: Array.from({ length: n }, (_, i) => ({
-        faction: [0, 1, 2, 3, 4, 5][(i + seed) % 6],
+        faction: (i + seed) % NEUTRAL,
         team: i,
         human: false,
         bot: { difficulty: 2, personality: PERSONALITIES[(i + seed) % 4] },
@@ -1633,7 +372,7 @@ class App implements DevContext {
     // Unique colors
     const used = new Set<number>();
     for (const p of setup.players) {
-      while (used.has(p.faction)) p.faction = (p.faction + 1) % 6;
+      while (used.has(p.faction)) p.faction = (p.faction + 1) % NEUTRAL;
       used.add(p.faction);
     }
     this.demo = new LocalSession(setup);
@@ -1663,57 +402,8 @@ class App implements DevContext {
     this.quick = null;
     this.run = null;
     const record = opts.record !== false && recordingEnabled();
-    this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.room) });
-    if (this.match) {
-      this.match.events = {
-        onSeat: (seat, state) => {
-          if (seat === this.game?.human) {
-            if (state === 'human' && this.ownBot) this.hud?.toast('You’re back in control', '#8aa0b8');
-            this.ownBot = state === 'bot';
-            return;
-          }
-          // a player back in a match we picked up from our save (#191)
-          if (state === 'human' && this.resumeKeep) this.resumeDone();
-          const who = this.seatName(seat);
-          if (state === 'away') this.hud?.toast(`${who} lost connection`, '#8aa0b8');
-          else if (state === 'bot') this.hud?.toast(`${who} dropped: an Easy bot took over`, '#ffb627');
-          else this.hud?.toast(`${who} is back`, '#8aa0b8');
-        },
-        onPause: (p) => this.netPaused(p),
-        // another player runs the match now (#166, #190): a performance detail, the Players table shows it
-        onLeader: () => {
-          if (this.netPlayers) this.netPlayers.innerHTML = this.playersHtml();
-        },
-        // the host left: someone new is host (#190), and the room goes with them
-        onOwner: (seat, peer) => {
-          const me = peer === this.room?.router?.transport.self;
-          this.hud?.toast(me ? 'You’re hosting now' : `${this.seatName(seat)} is now hosting`, '#8aa0b8');
-          if (me) this.becomeRoomHost();
-          else if (this.room?.host) this.becomeRoomGuest(peer);
-          else (this.room?.lobby as GuestLobby | null)?.follow(peer);
-          // on the end screen (#233): "Back to lobby" goes with hosting; only its buttons change, whatever is open over it stays
-          if (this.endEl && this.room) endButtons(this.endEl, this.endNet(this.room));
-          // halted by a desync: the card's host buttons (resync, resume) go with hosting
-          const halted = this.match?.session.halted ?? -1;
-          if (this.desyncView && halted >= 0) this.showDesync(halted);
-        },
-        onStall: (stalled) => (this.stalled = stalled),
-        onLost: (on) => this.lostAll(on),
-        onDesync: (t) => this.showDesync(t),
-        onDesyncReport: (r) => this.desyncDetail(r),
-        // the host's word can come before our halt turn does: keep it for the card
-        onDesyncNote: (t, text) => {
-          this.desyncNote = { tick: t, text };
-          this.desyncView?.detail(`First difference: ${text}`);
-        },
-      };
-    }
-    // dev (#165): `?desync=<tick>` nudges this tab's world at that tick, to see a desync end to end
-    const nudgeAt = Number(new URLSearchParams(location.search).get('desync'));
-    if (this.match && this.mp && nudgeAt > 0) {
-      const nudge = this.mp.nudgeWorld;
-      this.match.session.beforeStep = (t, w) => void (t === nudgeAt && nudge(w));
-    }
+    this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.net?.room) });
+    this.net?.matchStarted();
     this.sfx.useTheme(setup.seed);
     this.input.game = this.game;
     this.input.enabled = true;
@@ -1731,12 +421,13 @@ class App implements DevContext {
       barrage: () => this.game?.startAim('barrage'),
       blink: () => this.game?.startAim('blink'),
       lockdown: () => this.game?.startAim('lockdown'),
-      skip: () => this.skipMission(),
+      skip: () => this.tutorial?.skipMission(),
       go: () => this.game?.skipRead(),
       next: () => this.game?.nextStep(),
     });
     this.hud.setMuted(this.sfx.muted);
-    if (this.room) this.hud.names = (f) => this.seatName(f);
+    const net = this.net;
+    if (net?.room) this.hud.names = (f) => net.seatName(f);
     this.applyInsets();
     if (record) this.hud.toast(opts.scenario ? `Recording: ${opts.scenario}` : 'Recording this match', '#8aa0b8');
     // Open on the player's home, zoomed in a little.
@@ -1766,7 +457,7 @@ class App implements DevContext {
       type === 'domination'
         ? `Domination: hold the ${w.keys.length} gold-marked key nests to score`
         : type === 'stronghold'
-          ? `♛ Stronghold: take ${this.seatName(holder)}'s citadel to win`
+          ? `♛ Stronghold: take ${this.net?.seatName(holder) ?? FACTION_NAMES[holder]}'s citadel to win`
           : (w.siege?.defenders.length ?? 1) > 1
             ? 'Hold the line together: keep every capital until the clock runs out'
             : 'Hold the line: keep your capital until the clock runs out';
@@ -1786,19 +477,9 @@ class App implements DevContext {
     this.match = null;
     this.endEl = null;
     this.syncAwake();
-    this.ownBot = false;
-    this.stalled = false;
-    this.lostTouch = false;
-    if (this.resumeKeep) clearInterval(this.resumeKeep);
-    this.resumeKeep = null;
-    this.desyncView = null;
-    this.desyncNote = null;
-    this.netMenu = null;
-    this.netNote = null;
-    this.netPlayers = null;
-    this.demoOverlay?.destroy();
-    this.demoOverlay = null;
-    this.demoKey = '';
+    this.net?.endGame();
+    this.net?.ui.endGame();
+    this.tutorial?.endGame();
     this.hud?.destroy();
     this.hud = null;
     this.camera.setInsets(0, 0);
@@ -1817,7 +498,7 @@ class App implements DevContext {
   private togglePause(): void {
     const g = this.game;
     if (!g || g.result) return;
-    if (this.match && this.room) return this.toggleNetMenu();
+    if (this.match && this.net?.room) return this.net.ui.toggleNetMenu();
     g.rec?.pause(g.world, !g.session.paused, performance.now() / 1000);
     if (g.session.paused) {
       g.session.setPaused(false);
@@ -1832,20 +513,12 @@ class App implements DevContext {
           resume: () => this.togglePause(),
           // No Restart in a campaign battle (#253): retreat, and the loss seals the node until you pay to reopen it.
           restart: this.run ? undefined : () => {
-            if (g.mission) this.playMission(g.mission.index, 'restart');
+            if (g.mission && this.tutorial) this.tutorial.playMission(g.mission.index, 'restart');
             else this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, goal: true }, 'restart');
           },
           // Leaving a campaign battle is a retreat: it counts as a loss.
           quit: () => {
-            if (!this.run) return this.showMenu();
-            const report = this.battleReport(false);
-            const r = this.run;
-            this.fader.through(() => {
-              // A second retreat (Esc, then Retreat again mid-fade) must not close the debrief the first one opened (#299).
-              if (this.run !== r) return;
-              this.showMenu();
-              this.finishRunBattle(report);
-            }, FADE.debrief);
+            if (!this.campaign?.retreat()) this.showMenu();
           },
           quitLabel: this.run ? 'Retreat (counts as a loss)' : undefined,
           // Resignation (#291): skirmish only; a campaign battle retreats, a tutorial mission restarts.
@@ -1879,7 +552,7 @@ class App implements DevContext {
    * the host stands now. In the console: `copy(swarm.netLog())`.
    */
   netLog(): string {
-    return netLog(this.room, this.mp);
+    return this.net?.netLog() ?? netLog(null, null);
   }
 
   /** Dev, or `?debug` (#193): the longest and 95th-percentile gaps between world steps since the last call, ms. */
@@ -1892,44 +565,13 @@ class App implements DevContext {
     this.endShown = true;
     this.syncAwake();
     // the match is over: nothing left to pick up (#191)
-    if (this.room && this.match) void deleteMatch(this.room.id);
+    this.net?.matchOver();
     this.input.enabled = false;
     this.input.reset();
     const won = g.result === 'victory';
-    if (this.run) {
-      const report = this.battleReport(won);
-      const r = this.run;
-      this.fader.through(() => {
-        if (this.run !== r) return; // settled already, e.g. by a retreat mid-fade (#299)
-        this.showMenu();
-        this.finishRunBattle(report);
-      }, FADE.debrief);
-      return;
-    }
-    if (g.mission) {
-      const i = g.mission.index;
-      const real = !!g.mission.mission.real;
-      if (won) this.completeMission(i);
-      // Lost the graduation 1v1 before ever winning it: the menu suggests a rematch, or a warm-up.
-      else if (real && !loadProgress().done.includes(g.mission.mission.id)) saveProgress({ ...loadProgress(), next: 'rematch' });
-      this.setModal(
-        missionDebrief(g.mission.mission, i, won, {
-          next: () => (won ? this.afterMission(i) : this.skipMission()),
-          retry: () => this.playMission(i, 'restart'),
-          menu: () => this.showMenu(),
-          warmUp: () => this.playSuggested('beginner1v1'),
-        }),
-      );
-      return;
-    }
-    if (this.match && this.room) {
-      const room = this.room;
-      const names: Record<number, string> = {};
-      room.lobby?.state?.rows.forEach((_, i) => (names[i] = this.seatName(i)));
-      this.endEl = endScreen(g.world, g.human, won, { rematch: () => undefined, newMap: () => undefined, quit: () => this.leaveRoom() }, { names, ...this.endNet(room) });
-      this.setModal(this.endEl);
-      return;
-    }
+    if (this.campaign?.showEnd(won)) return;
+    if (this.tutorial?.showEnd(g, won)) return;
+    if (this.net?.showEnd(g, won)) return;
     this.setModal(
       endScreen(g.world, g.human, g.result === 'victory', {
         rematch: () => {
@@ -1979,30 +621,26 @@ class App implements DevContext {
     r.beginFrame();
     this.frame++;
 
-    this.room?.lobby?.update();
+    this.net?.update();
     if (this.game) {
       const g = this.game;
       this.input.update(dt);
       this.match?.update();
       g.update(dt, this.time);
       this.steps.record(g.world.tick);
-      // the host resumed: guests' pause menus give way to the countdown over the map (#198)
-      if (this.netMenu === 'pause' && (this.match?.session.status?.resumeIn ?? -1) >= 0) this.closeNetMenu();
-      if (this.netMenu) this.updateNetNote();
+      this.net?.ui.updateMenu();
       if (g.result) this.saveRec(g.result, true);
       // Decided (#266): saved now, as the debrief waits out the victory pause.
-      if (g.result && this.run && !this.run.noted) this.noteRunBattle(g.result === 'victory');
+      this.campaign?.frame(g);
       this.hud?.update(g, dt);
       this.hud?.syncPending(g);
-      this.updateBanner(g);
-      // resynced or resumed: turns flow again, so the card goes (#165)
-      if (this.desyncView && !g.session.paused) this.closeDesync();
+      this.net?.ui.frame(g);
       this.applyInsets();
-      this.updateDemo(g, dt);
+      this.tutorial?.updateDemo(g, dt);
       g.render(this.time);
       if (g.result && !this.endShown && this.time - g.resultTime > 1.6) this.showEnd();
     } else if (this.demo && this.covered) {
-      // Hidden under a covering modal (ui/cover.ts): keep the score going, but don't step or draw the battle.
+      // Hidden under a covering modal (ui/common/cover.ts): keep the score going, but don't step or draw the battle.
       this.sfx.update(dt, this.demo.world, -1, 'menu');
     } else if (this.demo) {
       const d = this.demo;
@@ -2012,23 +650,20 @@ class App implements DevContext {
         this.particles.burst(w.deaths[k], w.deaths[k + 1], FACTION_RGB[w.deaths[k + 2]], 3, 45, 2, 0.45);
         this.sfx.death(w.deaths[k], w.deaths[k + 1], w.deaths[k + 2]);
       }
-      w.deaths = [];
+      w.deaths.length = 0;
       this.sfx.update(dt, w, -1, 'menu');
-      w.fx = [];
+      w.fx.length = 0;
       if (w.over || w.tick > 30 * 60 * 6) this.startDemo();
       // slow cinematic drift
       this.camera.zoom = this.camera.fitZoom * 1.12;
       this.camera.cx = w.width / 2 + Math.sin(this.time * 0.05) * w.width * 0.05;
       this.camera.cy = w.height / 2 + Math.cos(this.time * 0.04) * w.height * 0.04;
-      drawWorld(r, w, {
-        alpha: d.alpha,
-        time: this.time,
-        frame: this.frame,
-        selected: null,
-        selectedNests: new Set(),
-        hoverNest: -1,
-        human: -1,
-      });
+      // One opts object for every demo frame (#313).
+      const o = this.demoScene;
+      o.alpha = d.alpha;
+      o.time = this.time;
+      o.frame = this.frame;
+      drawWorld(r, w, o);
     }
 
     // Under a covering modal the canvas keeps its last frame: nothing new to show.
@@ -2056,6 +691,7 @@ try {
   app.start();
 } catch (err) {
   const ui = document.getElementById('ui')!;
-  ui.innerHTML = `<div class="screen modal"><div class="card"><h2>Can't start SWARM</h2><p>${(err as Error).message}</p><p>This game needs a browser with WebGL2.</p></div></div>`;
+  // escaped (#317): an error's message can carry markup
+  ui.innerHTML = `<div class="screen modal"><div class="card"><h2>Can't start SWARM</h2><p>${esc(String((err as Error)?.message ?? err))}</p><p>This game needs a browser with WebGL2.</p></div></div>`;
   console.error(err);
 }

@@ -1,0 +1,132 @@
+// Bot players (#344): the Bot class and the order of a think's steps. The
+// steps live beside it (assess, staging, targeting, objectives, feeding,
+// powers, gentle); the tables and knobs are in config.ts.
+import { POWER } from '../../constants';
+import { applyCommand, type Command } from '../../commands';
+import { Rng } from '../../rng';
+import type { World } from '../../world';
+import { assess, defend } from './assess';
+import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
+import { facesPlayer, playerMask } from './gentle';
+import { feed } from './feeding';
+import { guardCitadel, keepHolders, takeObjective } from './objectives';
+import { dodge, usePowers } from './powers';
+import { advanceStaged, type Staged } from './staging';
+import { attack } from './targeting';
+
+export {
+  BEGINNER,
+  CHOKE_BOT,
+  CROWD,
+  DIFFICULTY,
+  DIFFICULTY_BLURBS,
+  DIFFICULTY_NAMES,
+  DIFFICULTY_ORDER,
+  PERSONALITIES,
+  PERSONALITY,
+  validDifficulty,
+  type BotConfig,
+  type Personality,
+} from './config';
+export { turnOwner } from './gentle';
+export { crowdPressure } from './targeting';
+
+/** A bot's mutable state (see `Bot.exportState`). */
+export interface BotState {
+  rng: number;
+  focus: number;
+  staged: Staged[];
+  seen: number[];
+}
+
+/**
+ * A bot player. Runs inside the sim step (deterministic, own seeded RNG)
+ * and acts only by issuing the same Commands a human would.
+ *
+ * The fields past `cfg` are for the think steps in this folder; nothing
+ * outside it should read or change them.
+ */
+export class Bot {
+  readonly faction: number;
+  readonly cfg: BotConfig;
+  readonly rng: Rng;
+  readonly d: DifficultyKnobs;
+  readonly p: PersonalityKnobs;
+  /** nest id currently being pushed */
+  focus = -1;
+  /** odds a decision plays chokepoints */
+  readonly choke: number;
+  /** attacks gathering outside a mouth */
+  staged: Staged[] = [];
+  /** Barrages already reacted to (by landing tick and spot). */
+  seen = new Set<number>();
+
+  constructor(faction: number, cfg: BotConfig, seed: number) {
+    this.faction = faction;
+    this.cfg = cfg;
+    this.rng = new Rng((seed ^ Math.imul(faction + 1, 0x9e3779b1)) >>> 0);
+    const d = DIFFICULTY[cfg.difficulty] ?? DIFFICULTY[1];
+    this.d = cfg.powers === false ? { ...d, powers: false } : d;
+    this.p = this.d.gentle ? tame(PERSONALITY[cfg.personality]) : PERSONALITY[cfg.personality];
+    this.choke = cfg.choke ?? this.d.choke;
+  }
+
+  /** Everything that changes as the bot plays, for World snapshots (#155). */
+  exportState(): BotState {
+    return {
+      rng: this.rng.s,
+      focus: this.focus,
+      staged: this.staged.map((s) => ({ ...s, uids: s.uids.slice() })),
+      seen: [...this.seen],
+    };
+  }
+
+  /** Restore what `exportState` saved (the bot must have been built with the same faction and cfg). */
+  importState(s: BotState): void {
+    this.rng.s = s.rng;
+    this.focus = s.focus;
+    this.staged = s.staged.map((st) => ({ ...st, uids: st.uids.slice() }));
+    this.seen = new Set(s.seen);
+  }
+
+  /** Roll for choke play. Certain odds draw nothing, so bots that never roll keep their rng stream. */
+  chokeRoll(): boolean {
+    return this.choke >= 1 || (this.choke > 0 && this.rng.next() < this.choke);
+  }
+
+  update(w: World): void {
+    const fa = w.factions[this.faction];
+    if (fa.eliminated) return;
+    // Incoming Barrages get a look every tick: the warning is shorter than a think.
+    if (w.barrages.length) dodge(this, w);
+    else this.seen.clear();
+    if ((w.tick + this.faction * 7) % this.d.think !== 0) return;
+    this.think(w);
+  }
+
+  /** Is this a gentle bot with a player to fight (one that takes turns)? */
+  gentleFacing(w: World, players = playerMask(w)): boolean {
+    return !!this.d.gentle && facesPlayer(this, w, players);
+  }
+
+  issue(w: World, c: Command): void {
+    applyCommand(w, c);
+  }
+
+  /** One decision. The steps run in this order: each draws from the rng and issues commands in turn. */
+  private think(w: World): void {
+    const t = assess(this, w);
+    defend(this, w, t);
+    // Staged attacks: push once gathered; until then their dots stay out of other plans.
+    if (this.staged.length) advanceStaged(this, w, t.used);
+    keepHolders(w, t);
+    attack(this, w, t);
+    takeObjective(this, w, t);
+    guardCitadel(w, t);
+    // No front rally: new spawns gather at home and join the next attack as a
+    // group. Streaming them to the front fed fights one dot at a time (#28).
+    feed(this, w, t);
+    // 4) Powers at the biggest fight.
+    if (this.d.powers && w.factions[this.faction].energy >= POWER.surgeCost) usePowers(this, w);
+  }
+}

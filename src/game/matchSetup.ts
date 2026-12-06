@@ -4,10 +4,10 @@
  * random seed name, and the ready-made quick matches the menu suggests.
  */
 
-import { BEGINNER, DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot';
+import { BEGINNER, DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '../sim/mapgen';
 import { hashString } from '../sim/rng';
-import { OPENING_TICKS } from '../sim/constants';
+import { NEUTRAL, OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
 import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { readJson, writeJson } from '../common/storage';
@@ -77,10 +77,10 @@ function weighted<T>(opts: [T, number][], rnd: () => number): T {
 /**
  * A random map for `sides` players and bots (Quick match, and multiplayer's
  * random map, #184): bigger maps for more of them, never a small one for five
- * or more.
+ * or more, and a giant one for seven or more (#389).
  */
 export function randomMap(sides: number, rnd: () => number = Math.random): { size: MapSize; terrain: TerrainLevel; caves: CaveLevel; layout: MapLayout | 'random'; events: EventLevel } {
-  const size: MapSize = sides <= 2 ? 'small' : sides <= 4 ? weighted<MapSize>([['small', 1], ['medium', 3]], rnd) : weighted<MapSize>([['medium', 1], ['large', 3]], rnd);
+  const size: MapSize = sides <= 2 ? 'small' : sides <= 4 ? weighted<MapSize>([['small', 1], ['medium', 3]], rnd) : sides <= LARGE_MAX_PLAYERS ? weighted<MapSize>([['medium', 1], ['large', 3]], rnd) : 'giant';
   return {
     size,
     terrain: weighted<TerrainLevel>([['light', 2], ['standard', 5], ['heavy', 2]], rnd),
@@ -193,12 +193,27 @@ export function settleTeams(p: SetupPrefs): void {
   if (p.teams && p.bots.length && p.bots.every((b) => b.team === 0)) p.bots[p.bots.length - 1].team = 1;
 }
 
+/** Every player color (faction id), 0..11 (#389). Any of them can play on any map size. */
+export const PLAYER_COLORS: readonly number[] = Array.from({ length: NEUTRAL }, (_, i) => i);
+
 /** The most players a small map takes (#232), as the random map never picks one for more. */
 export const SMALL_MAX_PLAYERS = 4;
+/** The most players a medium or large map takes: 7 to 12 need a giant one (#389). */
+export const LARGE_MAX_PLAYERS = 6;
+/** The most players any match takes: a giant map's (#389). One per player color. */
+export const MAX_PLAYERS = NEUTRAL;
+
+/** The most players and bots a map of this size takes (#232, #389). */
+export function maxPlayers(size: MapSize): number {
+  return size === 'small' ? SMALL_MAX_PLAYERS : size === 'giant' ? MAX_PLAYERS : LARGE_MAX_PLAYERS;
+}
 
 /** Why a map size can't hold `players` players and bots, or null. */
 export function sizeProblem(size: MapSize, players: number): string | null {
-  return size === 'small' && players > SMALL_MAX_PLAYERS ? `A small map takes at most ${SMALL_MAX_PLAYERS} players: pick Medium or Large` : null;
+  if (players <= maxPlayers(size)) return null;
+  return size === 'small' && players <= LARGE_MAX_PLAYERS
+    ? `A small map takes at most ${SMALL_MAX_PLAYERS} players: pick Medium, Large or Giant`
+    : `A ${size} map takes at most ${maxPlayers(size)} players: pick Giant`;
 }
 
 /** Why the skirmish screen's map size can't hold its players (#232), or null. */
@@ -264,7 +279,7 @@ export type SuggestedMatch = 'normal1v1' | 'easy1v1' | 'beginner1v1' | 'ffa';
 /** Build a suggested match: the graduation 1v1, the Beginner and Easy warm-ups (#117), or the FFA that comes after. */
 export function quickSetup(kind: SuggestedMatch): MatchSetup {
   const p = loadPrefs();
-  const others = [0, 1, 2, 3, 4, 5].filter((c) => c !== p.color);
+  const others = PLAYER_COLORS.filter((c) => c !== p.color);
   const bots = kind === 'ffa' ? 3 : 1;
   const difficulty = kind === 'beginner1v1' ? BEGINNER : kind === 'easy1v1' ? 0 : 1;
   return buildSetup(

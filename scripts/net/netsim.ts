@@ -5,7 +5,7 @@
 //   npx vite-node scripts/net/netsim.ts [secs=120]
 //   npx vite-node scripts/net/netsim.ts --only=300 [secs]   (just the 300 ms rows)
 //   npx vite-node scripts/net/netsim.ts --seq='{"dMin":2}' --net='{"marginMs":33}'   (other settings, #198)
-import { runNetMatch, type NetMatchReport } from '../../src/net/harness';
+import { runNetMatch, type NetMatchReport } from '../../src/net/transport/harness';
 import type { MatchSetup } from '../../src/sim/setup';
 
 const args = process.argv.slice(2);

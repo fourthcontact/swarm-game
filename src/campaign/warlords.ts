@@ -10,7 +10,7 @@
 
 import { Kind } from '../sim/constants';
 import type { FactionMods } from '../sim/mods';
-import { PERSONALITIES, type Personality } from '../sim/ai/bot';
+import { PERSONALITIES, type Personality } from '../sim/ai/bot/config';
 import { Rng, hashString } from '../sim/rng';
 
 export type TraitId = 'ironhide' | 'swarmlord' | 'raider-king' | 'longspine' | 'stormcaller' | 'broodmother';

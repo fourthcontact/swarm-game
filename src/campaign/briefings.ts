@@ -1,7 +1,9 @@
 import { DOMINATION, KEYS, SURGE, TICK_HZ } from '../sim/constants';
 import { SIEGE } from '../sim/modes/siege';
 import type { World } from '../sim/world';
-import { same, type Hint, type Mission, type Step, type StepCtx } from '../game/tutorial';
+// Not the tutorial's index (#197): that loads the mission scripts too.
+import { same } from '../game/tutorial/helpers';
+import type { Hint, Mission, Step, StepCtx } from '../game/tutorial/types';
 import { KIND_TEXT } from './kinds';
 import type { RunNode } from './run';
 import { readJson, removeKey, writeJson } from '../common/storage';

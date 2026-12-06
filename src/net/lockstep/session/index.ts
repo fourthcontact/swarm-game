@@ -1,0 +1,908 @@
+import { rejectedIn, type OrderFail, type Session, type TimedCommand } from '../../../game/session';
+import type { Command } from '../../../sim/commands';
+import { DT } from '../../../sim/constants';
+import { normalizeCommand } from '../../../sim/sanitize';
+import { applySeatCtrl, seatHasBot } from '../../../sim/seats';
+import { createWorld, type MatchSetup } from '../../../sim/setup';
+import { decodeSnap, hashBytes, restoreWorld, serializeWorld } from '../../../sim/snapshot';
+import { step } from '../../../sim/step';
+import type { World } from '../../../sim/world';
+import { decodeMsg, encodeMsg } from '../../wire/codec';
+import { KEEP_TURNS } from '../sequencer';
+import { MAX_TURNS_PER_MSG, type Ctrl, type CtrlSeatState, type LatRow, type Msg, type Turn } from '../../wire/protocol';
+import { chunkSnap, packSnap, settle, SnapAssembler, unpackSnap, type SnapMeta } from '../../wire/snapwire';
+import type { Transport } from '../../transport/transport';
+import { Jitter } from './jitter';
+import { PendingOrders } from './pending';
+
+/**
+ * A networked match on one client (#159). It sends its orders to the
+ * sequencer and steps tick T only once turn T has arrived, so every client
+ * runs the same commands on the same ticks.
+ *
+ * - **Jitter buffer.** It runs a few turns behind the newest it holds:
+ *   `target = clamp(ceil((p95 jitter + marginMs) / tick), minBuffer, maxBuffer)`
+ *   (#198: a small margin, not a whole tick). The host's own session gets its
+ *   turns in-process, with no network in between: a fixed target instead.
+ * - **Time dilation.** The sim runs at `1 + 0.05·(buffered − target)`
+ *   (0.9–1.25×), so the buffer drifts back to its target without a jump.
+ * - **Catch-up.** Far behind (after a freeze or a background tab), it steps
+ *   back to back within a frame budget instead of dropping the backlog.
+ * - Lost turns are asked for again (`ack.want`); orders that never show up
+ *   in a turn are resent with the same seq (the sequencer drops dupes).
+ * - It pings, acks, and reports `fullHash` every `hashTicks`.
+ */
+
+const DT_MS = DT * 1000;
+
+/** Drop a tick-ordered log's entries after `tick`, in place. */
+function keepUntil(log: { tick: number }[], tick: number): void {
+  let n = log.length;
+  while (n > 0 && log[n - 1].tick > tick) n--;
+  log.length = n;
+}
+
+export interface NetSessionOptions {
+  minBuffer: number;
+  maxBuffer: number;
+  /** headroom over the p95 arrival jitter, ms (#198) */
+  marginMs: number;
+  /** a buffer target that never moves (the host's own session, #198); unset: measured from jitter */
+  fixedBuffer?: number;
+  /** ms per frame for catching up */
+  catchupMs: number;
+  /** ticks past the target before catching up */
+  catchupLag: number;
+  /** a fixed step cost for the catch-up budget (a virtual clock); default: measured */
+  stepCostMs?: number;
+  pingMs: number;
+  ackMs: number;
+  hashTicks: number;
+  /** jitter samples kept: ten seconds of turns */
+  jitterWindow: number;
+  /** ms between lowering the buffer target by one */
+  lowerMs: number;
+  /** an order unseen this long past 2·RTT is resent; after maxResends it's given up */
+  resendMs: number;
+  maxResends: number;
+  /** world snapshots kept, one per hash tick, to show the host after a desync (#165) */
+  keepSnaps: number;
+  /** gzip snapshots this client sends (off in the headless rig, which can't wait on streams) */
+  gzipSnaps: boolean;
+  /** closed turns held for a successor, at least (#316); up to twice this between trims */
+  keepTurns: number;
+}
+
+export const NET_SESSION_DEFAULTS: NetSessionOptions = {
+  minBuffer: 1,
+  maxBuffer: 8,
+  marginMs: 12,
+  catchupMs: 8,
+  catchupLag: 15,
+  pingMs: 1000,
+  ackMs: 333,
+  hashTicks: 30,
+  jitterWindow: 300,
+  lowerMs: 3000,
+  resendMs: 750,
+  maxResends: 8,
+  keepSnaps: 6,
+  gzipSnaps: true,
+  keepTurns: KEEP_TURNS,
+};
+
+export interface NetSessionConfig {
+  setup: MatchSetup;
+  seat: number;
+  transport: Transport;
+  /** the sequencer's peer id */
+  host: string;
+  /** ms */
+  clock: () => number;
+  opts?: Partial<NetSessionOptions>;
+  /**
+   * Rejoining a match already under way (#164): ask the host for a snapshot
+   * and step nothing until it comes, then catch up from the turns after it.
+   */
+  resume?: boolean;
+}
+
+/** A session as saved when its match lost everyone (#191): what `restore` picks up from. */
+export interface SessionSave {
+  /** the last tick our world stepped */
+  tick: number;
+  /** the world then (`serializeWorld`), and its fullHash */
+  snap: Uint8Array;
+  hash: number;
+  /** the closed turns up to `tick`: the recent ones (#316) */
+  history: { first: number; turns: Turn[] };
+  /** the first tick `log` and `ctrlLog` cover (#316); saves from before it kept every turn, from `history.first` */
+  logFrom?: number;
+  log: TimedCommand[];
+  ctrlLog: { tick: number; ctrl: Ctrl }[];
+  /** our last order's number: orders after a resume number on above it */
+  seq: number;
+  pausedBy: number;
+}
+
+export class NetSession implements Session {
+  private world_: World;
+  readonly setup: MatchSetup;
+  readonly localSeat: number;
+  readonly net = true;
+  /** every order run, from `logFrom` on: with `ctrlLog`, the match's record (#316) */
+  readonly log: TimedCommand[] = [];
+  /** control entries, by the tick they applied before */
+  readonly ctrlLog: { tick: number; ctrl: Ctrl }[] = [];
+  /** the first tick `log` and `ctrlLog` cover: 1, or the one after the snapshot we started from (#164) */
+  logFrom = 1;
+  readonly opts: NetSessionOptions;
+  /** networked play runs at the sequencer's pace, and only it pauses */
+  speed = 1;
+  held = false;
+  alpha = 0;
+  lastStepMs = 0;
+  issued = 0;
+  onIssue: ((cmd: Command) => void) | null = null;
+  /** one of our orders got its tick (as soon as its turn arrives, before it runs) */
+  onLand: ((seq: number, tick: number) => void) | null = null;
+  /** one of our orders ran: ms from issue to the step that ran it */
+  onEffect: ((seq: number, ms: number) => void) | null = null;
+  /** one of our orders did nothing: the sim refused it, or it never reached a turn */
+  onReject: ((seq: number, why: OrderFail) => void) | null = null;
+  /** each fullHash this client reports, as it reports it */
+  onHash: ((tick: number, hash: number) => void) | null = null;
+  /**
+   * Called just before tick `tick` steps, after its control entries: tests
+   * (and dev flags) change every peer's world the same way at the same tick,
+   * or one peer's to force a desync.
+   */
+  beforeStep: ((tick: number, w: World) => void) | null = null;
+  /** a control entry applied (a pause, a resume, a seat going away or to a bot), as the step before `tick` runs */
+  onCtrl: ((tick: number, ctrl: Ctrl) => void) | null = null;
+  /**
+   * After the end (#233): the last turn taken without stepping, its ctrls
+   * read and the turn moved to `history`. -1 while the match goes on.
+   */
+  private endRead = -1;
+  /** a snapshot became this session's world (#164): the world at `tick`, with the turns after it to come */
+  onAdopt: ((tick: number) => void) | null = null;
+  /** the host's word on a desync (#165): the first field that differs, as far as it could tell */
+  onDesyncNote: ((tick: number, text: string) => void) | null = null;
+  /** halted after a desync at this tick (#165), until turns flow again; -1: not halted */
+  halted = -1;
+  /** the turn the halt came on */
+  private haltTurn = -1;
+  /** the last desync announced, so a resync's re-stepping doesn't announce it again */
+  private lastDesync = -1;
+  /** every hash this client reported lately, [tick, hash] (#165): for its report bundle */
+  readonly hashLog: [number, number][] = [];
+  /** the last few hash ticks' worlds, as bytes (#165): what the host asks for after a desync */
+  private readonly kept = new Map<number, Uint8Array>();
+
+  /** rejoining: no world to play yet, a snapshot is on its way (#164) */
+  syncing = false;
+  /** the page is hidden (#164): the seat is away; no pings, acks or resends until it's back */
+  hidden = false;
+  /** who drives our seat, from the control entries (#164) */
+  private own: CtrlSeatState = 'human';
+  private reclaimAt = -Infinity;
+  private snapReqAt = -Infinity;
+  /**
+   * while resyncing after a fork (#166): the last tick the new host's turns
+   * replace from. Our world is still the forked one, past it, but its turns
+   * from here on are the ones to keep for when the snapshot comes.
+   */
+  private forkFloor = -1;
+  private readonly snaps: SnapAssembler;
+  /**
+   * closed turns stepped, from `historyFrom` on: the recent ones, for a
+   * successor's sequencer (#164). Trimmed to `keepTurns` (#316).
+   */
+  private history: Turn[] = [];
+  private historyFrom = 1;
+  private readonly onMessage: (peer: string, bytes: Uint8Array) => void;
+
+  /** paused by a control entry (someone pressed pause), and the sequencer's latest word on it */
+  private pausedBy = -1;
+  /** every human seat's latency, as the sequencer last reported it (#161) */
+  lat: LatRow[] = [];
+  /** the sequencer's last word while paused; `at` is when it came (this session's clock), to count down from */
+  status: { paused: boolean; by: number; resumeIn: number; auto: number; at: number } | null = null;
+  /**
+   * per seat that paused, the sequencer's last word while it counted that
+   * seat's allowance down (`auto`: what's left plus the resume countdown),
+   * and when it came (#166): a successor carries the allowance on from it
+   */
+  readonly pauseSeen = new Map<number, { auto: number; at: number }>();
+
+  /** round-trip estimate to the sequencer, ms */
+  rtt = 0;
+  private rttSeen = false;
+  /** stats: ms spent wanting a turn that hadn't come; turns stepped by catch-up; bad messages */
+  stallMs = 0;
+  caughtUp = 0;
+  badMessages = 0;
+
+  private readonly transport: Transport;
+  /** the peer running the sequencer: changes when hosting passes to another player (#166) */
+  private host: string;
+  private readonly clock: () => number;
+  private epoch = 0;
+  /** our orders that ran lately, by seq: a fork past them (#166) sends them again. `at`: when it ran (kept 30 s) */
+  private landed = new Map<number, { cmd: Command; tick: number; at: number; issuedAt: number }>();
+  private turns = new Map<number, Turn>();
+  /** highest tick held with no gap from the world's tick */
+  private held_ = 0;
+  private maxSeen = 0;
+  private gapSince = -1;
+  private wantAt = -Infinity;
+  /** when the last new turn came in */
+  private turnAt = -1;
+  private seq = 0;
+  private readonly pending = new PendingOrders();
+  private lastLanded = 0;
+  private acc = 0;
+  private started = false;
+  private pingAt = -Infinity;
+  private ackAt = -Infinity;
+  private readonly jitter: Jitter;
+  private stepCost = 1;
+  private landMs = 0;
+
+  constructor(cfg: NetSessionConfig) {
+    this.opts = { ...NET_SESSION_DEFAULTS, ...cfg.opts };
+    this.setup = cfg.setup;
+    this.world_ = createWorld(cfg.setup);
+    this.syncing = !!cfg.resume;
+    this.snaps = new SnapAssembler(cfg.clock);
+    this.localSeat = cfg.seat;
+    this.transport = cfg.transport;
+    this.host = cfg.host;
+    this.clock = cfg.clock;
+    this.jitter = new Jitter(this.opts);
+    this.held_ = this.world_.tick;
+    if (this.opts.stepCostMs !== undefined) this.stepCost = this.opts.stepCostMs;
+    this.onMessage = (peer, bytes) => {
+      if (peer !== this.host) return;
+      const m = decodeMsg(bytes);
+      if (m) this.receive(m);
+      else this.badMessages++;
+    };
+    this.transport.onMessage = this.onMessage;
+  }
+
+  /** Stop listening to the transport (#316), unless someone else took it over since. */
+  dispose(): void {
+    if (this.transport.onMessage === this.onMessage) this.transport.onMessage = null;
+  }
+
+  get world(): World {
+    return this.world_;
+  }
+
+  get paused(): boolean {
+    return this.pausedBy >= 0 || this.halted >= 0;
+  }
+
+  /** This client's world at a recent hash tick, as bytes, if still kept (#165). */
+  keptSnap(tick: number): Uint8Array | undefined {
+    return this.kept.get(tick);
+  }
+
+  /** who has the match paused (-1: nobody) */
+  get pausedSeat(): number {
+    return this.pausedBy;
+  }
+
+  /** an Easy bot drives our seat for now: our orders would be refused until we take it back (#164) */
+  get seatBot(): boolean {
+    return this.own === 'bot';
+  }
+
+  /**
+   * The page was hidden or shown again (#164). Hidden, the seat goes away at
+   * once (an explicit `away`) and this client goes quiet; shown, an ack goes
+   * out at once and the seat is ours again.
+   */
+  setHidden(on: boolean): void {
+    if (on === this.hidden) return;
+    this.hidden = on;
+    if (on) this.send({ k: 'away' });
+    else this.ackAt = -Infinity;
+  }
+
+  /**
+   * The recent closed turns this client holds, stepped or buffered, from
+   * `historyFrom` (#316: at most `keepTurns` back, plus as many again).
+   * After a fork (#166), the turns we stepped past the new host's first
+   * were never confirmed by anyone: they're left out.
+   */
+  closedTurns(): { first: number; turns: Turn[] } {
+    const upto = this.forkFloor >= 0 ? Math.min(this.forkFloor, this.taken) : this.taken;
+    const turns = this.history.slice(0, Math.max(0, upto + 1 - this.historyFrom));
+    for (let t = upto + 1; t <= this.held_; t++) turns.push(this.turns.get(t)!);
+    return { first: this.historyFrom, turns };
+  }
+
+  /**
+   * Every control entry from `logFrom` up to the last turn `closedTurns`
+   * gives, buffered ones included: with them, a sequencer rebuilt from
+   * recent turns knows every seat's state and pauses (#316).
+   */
+  closedCtrl(): { tick: number; ctrl: Ctrl }[] {
+    const upto = this.forkFloor >= 0 ? Math.min(this.forkFloor, this.taken) : this.taken;
+    const out = this.ctrlLog.filter((c) => c.tick <= upto);
+    for (let t = upto + 1; t <= this.held_; t++) for (const c of this.turns.get(t)!.ctrl ?? []) out.push({ tick: t, ctrl: c });
+    return out;
+  }
+
+  /** A turn taken: into `history`, trimmed in batches so a step copies nothing (#316). */
+  private keep(turn: Turn): void {
+    this.history.push(turn);
+    const n = this.history.length - this.opts.keepTurns;
+    if (n >= this.opts.keepTurns) {
+      this.history = this.history.slice(n);
+      this.historyFrom += n;
+    }
+  }
+
+  /** Drop the turns after `tick` from `history`. If it held none up to `tick`, it starts after it. */
+  private cutHistory(tick: number): void {
+    if (tick < this.historyFrom) {
+      this.history = [];
+      this.historyFrom = tick + 1;
+    } else this.history.length = Math.min(this.history.length, tick + 1 - this.historyFrom);
+  }
+
+  setPaused(on: boolean): void {
+    this.send({ k: 'pause', on });
+  }
+
+  /** take our seat back from the bot that took it while we were gone */
+  reclaim(): void {
+    this.send({ k: 'reclaim' });
+  }
+
+  /** the jitter buffer target in ticks */
+  get target(): number {
+    return this.jitter.target;
+  }
+
+  /** buffered-turn counts seen at each update, 0..maxBuffer*4 (the last bucket is "more") */
+  get bufferHist(): readonly number[] {
+    return this.jitter.hist;
+  }
+
+  /** orders sent that haven't run yet */
+  get queued(): number {
+    return this.pending.size;
+  }
+
+  /** When our order `seq` was issued, while it's still on record as run lately (#166). Read-only, for tests (#356). */
+  issuedAt(seq: number): number | undefined {
+    return this.landed.get(seq)?.issuedAt;
+  }
+
+  /** the highest tick held with no gap */
+  get heldTick(): number {
+    return this.held_;
+  }
+
+  /** the sequencer's epoch this client follows (#166) */
+  get currentEpoch(): number {
+    return this.epoch;
+  }
+
+  /** whose turns this client takes */
+  get leader(): string {
+    return this.host;
+  }
+
+  /**
+   * Closed turns another player forwards while a new sequencer takes over
+   * (#166): the old one closed them, whatever its epoch now.
+   */
+  absorb(first: number, list: Turn[]): void {
+    const now = this.clock();
+    for (let i = 0; i < list.length; i++) this.turnIn(first + i, list[i], now);
+  }
+
+  /**
+   * Hosting passed to `leader` (#166): its turns, from `next` on, under
+   * `epoch`. Turns we hold from `next` on came from the old sequencer and
+   * were never confirmed: drop them. Our orders that hadn't landed before
+   * `next` go to the new one at once. If our world already ran past `next`
+   * (we stepped turns the new sequencer never had), resync from its world.
+   */
+  follow(leader: string, epoch: number, next: number): void {
+    const now = this.clock();
+    this.host = leader;
+    this.epoch = epoch;
+    for (const t of [...this.turns.keys()]) if (t >= next) this.turns.delete(t);
+    this.pending.unland(next);
+    this.jitter.clear();
+    this.gapSince = -1;
+    this.wantAt = -Infinity;
+    this.turnAt = now;
+    this.ackAt = -Infinity;
+    if (this.endRead >= next && this.world_.tick < next) {
+      // after the end (#233): turns we read past `next` were never confirmed. Take them back; their replacements are read again
+      this.cutHistory(next - 1);
+      keepUntil(this.ctrlLog, next - 1);
+      this.endRead = next - 1;
+    }
+    if (this.world_.tick >= next) {
+      // forked: the orders that ran in the lost stretch go again, with the agreed world
+      for (const [s, l] of this.landed) {
+        if (l.tick >= next && !this.pending.has(s)) this.pending.requeue(s, l.cmd, l.issuedAt);
+      }
+      this.syncing = true;
+      this.snapReqAt = -Infinity;
+      this.forkFloor = next - 1;
+      this.maxSeen = this.held_ = next - 1;
+      return;
+    }
+    this.held_ = Math.min(this.held_, next - 1);
+    while (this.turns.has(this.held_ + 1)) this.held_++;
+    this.maxSeen = Math.min(this.maxSeen, next - 1);
+  }
+
+  /** turns held beyond the last one taken */
+  get buffered(): number {
+    return this.held_ - this.taken;
+  }
+
+  /** the last turn taken: stepped, or after the end (#233) read without stepping */
+  private get taken(): number {
+    return Math.max(this.world_.tick, this.endRead);
+  }
+
+  /**
+   * What an order issued now should take to run, ms: the recent issue-to-turn
+   * time plus the buffer. Before any order has landed: a round trip plus the
+   * minimum hold.
+   */
+  expectedDelayMs(): number {
+    return (this.landMs || this.rtt + 2 * DT_MS) + this.target * DT_MS;
+  }
+
+  issue(order: Command): number {
+    const cmd = normalizeCommand(order);
+    const s = ++this.seq;
+    const now = this.clock();
+    this.pending.add(s, cmd, now);
+    this.issued++;
+    this.onIssue?.(cmd);
+    this.send({ k: 'cmd', seq: s, cmd });
+    return s;
+  }
+
+  private send(m: Msg): void {
+    this.transport.send(this.host, encodeMsg(m));
+  }
+
+  // ---- receiving -------------------------------------------------------------
+
+  private receive(m: Msg): void {
+    const now = this.clock();
+    switch (m.k) {
+      case 'turns':
+        if (m.epoch < this.epoch) return; // a deposed host (#166)
+        this.epoch = m.epoch;
+        for (let i = 0; i < m.list.length; i++) this.turnIn(m.first + i, m.list[i], now);
+        return;
+      case 'pong': {
+        const sample = Math.max(0, now - m.t);
+        this.rtt = this.rttSeen ? this.rtt * 0.8 + sample * 0.2 : sample;
+        this.rttSeen = true;
+        return;
+      }
+      case 'lat':
+        this.lat = m.rows;
+        return;
+      case 'status':
+        this.status = { paused: m.paused, by: m.by, resumeIn: m.resumeIn, auto: m.auto, at: now };
+        if (m.paused && m.by >= 0 && m.resumeIn < 0) this.pauseSeen.set(m.by, { auto: m.auto, at: now });
+        return;
+      case 'snapreq': {
+        // the host wants our world at a desync's tick (#165)
+        const bytes = m.tick > 0 ? this.kept.get(m.tick) : undefined;
+        if (!bytes) return;
+        settle(
+          packSnap({ tick: m.tick, pausedBy: this.pausedBy, seqBase: 0 }, bytes, this.opts.gzipSnaps),
+          (packed) => {
+            for (const c of chunkSnap(m.tick, packed)) this.send(c);
+          },
+          () => undefined,
+        );
+        return;
+      }
+      case 'desync':
+        this.onDesyncNote?.(m.tick, m.text);
+        return;
+      case 'snap': {
+        const packed = this.snaps.add(this.host, m);
+        if (!packed) return;
+        try {
+          settle(unpackSnap(packed), (s) => this.fromSnap(s.meta, s.world), () => this.badMessages++);
+        } catch {
+          this.badMessages++;
+        }
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  private fromSnap(meta: SnapMeta, bytes: Uint8Array): void {
+    // a rejoin's snapshot only while waiting for one; a resync's any time (#165)
+    if (!this.syncing && !meta.resync) return;
+    let w: World;
+    try {
+      w = restoreWorld(this.setup, decodeSnap(bytes));
+    } catch {
+      this.badMessages++;
+      return;
+    }
+    if (w.tick !== meta.tick) return void this.badMessages++;
+    this.adopt(w, meta, { restep: !!meta.resync && !this.syncing });
+  }
+
+  /**
+   * Everything a match picks up from (#191): our world at the last tick we
+   * stepped, as bytes and its hash, and the log up to it. Buffered turns
+   * past it are left out: the world never ran them.
+   */
+  saveState(): SessionSave {
+    const w = this.world_;
+    const tick = w.tick;
+    const h = this.closedTurns();
+    const snap = serializeWorld(w);
+    return {
+      tick,
+      snap,
+      hash: hashBytes(snap),
+      history: { first: h.first, turns: h.turns.slice(0, Math.max(0, tick + 1 - h.first)) },
+      logFrom: this.logFrom,
+      log: this.log.filter((c) => c.tick <= tick),
+      ctrlLog: this.ctrlLog.filter((c) => c.tick <= tick),
+      seq: this.seq,
+      pausedBy: this.pausedBy,
+    };
+  }
+
+  /**
+   * Become a saved match (#191): its world, and its log, so a sequencer
+   * rebuilt from our history knows every seat's orders and state. Like
+   * `adopt`, but the history comes too.
+   */
+  restore(save: SessionSave): void {
+    this.world_ = restoreWorld(this.setup, decodeSnap(save.snap));
+    this.endRead = -1;
+    const tick = this.world_.tick;
+    this.turns.clear();
+    this.held_ = tick;
+    this.maxSeen = tick;
+    this.history = save.history.turns.slice(-this.opts.keepTurns);
+    this.historyFrom = save.history.first + save.history.turns.length - this.history.length;
+    this.logFrom = save.logFrom ?? save.history.first;
+    this.log.length = 0;
+    this.log.push(...save.log);
+    this.ctrlLog.length = 0;
+    this.ctrlLog.push(...save.ctrlLog);
+    this.seq = Math.max(this.seq, save.seq);
+    this.pausedBy = save.pausedBy;
+    this.own = this.localSeat >= 0 && seatHasBot(this.world_, this.localSeat) ? 'bot' : 'human';
+    this.forkFloor = -1;
+    this.syncing = false;
+    this.started = false;
+    this.acc = 0;
+    this.gapSince = -1;
+    this.jitter.clear();
+  }
+
+  /**
+   * Take a snapshot's world as ours (#164): the turns after it, buffered while
+   * it came, play on from here. Our next orders are numbered above any of
+   * this seat's the sequencer has seen, so none is taken for a duplicate.
+   */
+  adopt(w: World, meta: SnapMeta, o: { restep?: boolean } = {}): void {
+    const tick = w.tick;
+    if (!o.restep) this.recordUpTo(tick);
+    this.forkFloor = -1;
+    if (o.restep) {
+      // a resync (#165): the turns we stepped past `tick` run again on the agreed world
+      const from = this.historyFrom;
+      for (let t = tick + 1; t <= this.taken; t++) {
+        const turn = this.history[t - from];
+        if (turn && !this.turns.has(t)) this.turns.set(t, turn);
+      }
+      this.cutHistory(tick);
+      keepUntil(this.log, tick);
+      keepUntil(this.ctrlLog, tick);
+      for (const k of [...this.kept.keys()]) if (k > tick) this.kept.delete(k);
+    }
+    this.world_ = w;
+    this.endRead = -1;
+    // a finished world (#316): the turns up to `next` are gone from the window, and nothing would step them
+    const skip = !o.restep && w.over && meta.next !== undefined && meta.next > tick + 1 ? meta.next - 1 : tick;
+    for (const t of [...this.turns.keys()]) if (t <= skip) this.turns.delete(t);
+    this.held_ = skip;
+    while (this.turns.has(this.held_ + 1)) this.held_++;
+    this.maxSeen = Math.max(this.maxSeen, this.held_);
+    this.pausedBy = meta.pausedBy;
+    this.seq = Math.max(this.seq, meta.seqBase);
+    this.own = this.localSeat >= 0 && seatHasBot(w, this.localSeat) ? 'bot' : 'human';
+    if (!o.restep) {
+      this.history = [];
+      this.historyFrom = skip + 1;
+      // read up to `next` without stepping: the turns after it are read as after any end (#233)
+      if (skip > tick) this.endRead = skip;
+    }
+    this.syncing = false;
+    this.started = false;
+    this.acc = 0;
+    this.gapSince = -1;
+    this.wantAt = -Infinity;
+    this.ackAt = -Infinity;
+    // the turns that came while syncing came in a burst: their timing says nothing about the link
+    this.jitter.clear();
+    this.onAdopt?.(tick);
+  }
+
+  /**
+   * A snapshot at `tick` replaces our world (#316): keep the record whole up
+   * to it if we can. Ours holds up to the last turn agreed (a fork's floor,
+   * #166, or what we ran); the turns from there to `tick` come from the new
+   * host's, buffered. With any missing (a rejoin, #164), the record starts
+   * after the snapshot.
+   */
+  private recordUpTo(tick: number): void {
+    const agreed = Math.min(tick, this.forkFloor >= 0 ? Math.min(this.forkFloor, this.taken) : this.taken);
+    keepUntil(this.log, agreed);
+    keepUntil(this.ctrlLog, agreed);
+    let t = agreed + 1;
+    for (; t <= tick && this.turns.has(t); t++) {
+      const turn = this.turns.get(t)!;
+      for (const c of turn.ctrl ?? []) this.ctrlLog.push({ tick: t, ctrl: c });
+      for (const e of turn.entries) this.log.push({ tick: t, cmd: e.cmd });
+    }
+    if (t > tick) return;
+    this.log.length = 0;
+    this.ctrlLog.length = 0;
+    this.logFrom = tick + 1;
+  }
+
+  private turnIn(tick: number, turn: Turn, now: number): void {
+    const floor = this.forkFloor >= 0 ? this.forkFloor : this.taken;
+    if (tick <= floor || this.turns.has(tick)) return;
+    this.turns.set(tick, turn);
+    this.turnAt = now;
+    this.jitter.arrived(tick, now, !!turn.ctrl?.some((c) => c.k === 'resume'));
+    if (tick > this.maxSeen) this.maxSeen = tick;
+    while (this.turns.has(this.held_ + 1)) this.held_++;
+    for (const e of turn.entries) {
+      if (e.seat !== this.localSeat) continue;
+      const p = this.pending.land(e.seq, tick);
+      if (!p) continue;
+      this.landMs = this.landMs ? this.landMs * 0.8 + (now - p.issuedAt) * 0.2 : now - p.issuedAt;
+      if (e.seq > this.lastLanded) this.lastLanded = e.seq;
+      this.onLand?.(e.seq, tick);
+    }
+  }
+
+  // ---- stepping --------------------------------------------------------------
+
+  update(dt: number): number {
+    const now = this.clock();
+    if (this.syncing) {
+      // no world yet: ask for one (again, if the last ask got nowhere), and keep the line warm
+      if (now - this.snapReqAt >= 3000) {
+        this.snapReqAt = now;
+        this.send({ k: 'snapreq', tick: 0 });
+      }
+      if (now - this.pingAt >= this.opts.pingMs) {
+        this.pingAt = now;
+        this.send({ k: 'ping', t: now });
+      }
+      this.alpha = 1;
+      return 0;
+    }
+    this.timers(now);
+    this.jitter.retarget(now);
+    this.reclaimSeat(now);
+    for (const [s, l] of this.landed) {
+      if (now - l.at <= 30_000) break; // in the order they landed
+      this.landed.delete(s);
+    }
+    if (this.world_.over) {
+      // the match is decided: step() no longer advances, so neither do we. The turns still say who hosts (#233)
+      this.readAfterEnd();
+      this.alpha = 1;
+      return 0;
+    }
+    const buffered = this.buffered;
+    this.jitter.record(buffered);
+    if (!this.started) {
+      if (buffered < this.target) {
+        this.alpha = 1;
+        return 0;
+      }
+      this.started = true;
+    }
+    let steps = 0;
+    if (buffered > this.target + this.opts.catchupLag) {
+      // far behind: as many steps as the budget allows, down to the target
+      const most = Math.max(1, Math.floor(this.opts.catchupMs / Math.max(0.05, this.stepCost)));
+      while (steps < most && this.buffered > this.target && !this.world_.over) {
+        this.stepOne();
+        steps++;
+      }
+      this.caughtUp += steps;
+      this.acc = 0;
+    } else {
+      const rate = Math.min(1.25, Math.max(0.9, 1 + 0.05 * (buffered - this.target)));
+      this.acc += dt * rate;
+      while (this.acc >= DT && steps < 6 && this.turns.has(this.world_.tick + 1) && !this.world_.over) {
+        this.stepOne();
+        this.acc -= DT;
+        steps++;
+      }
+      if (this.acc >= DT && !this.turns.has(this.world_.tick + 1)) {
+        // starved: wait for the turn, but don't bank time to burn through later (a pause isn't a stall)
+        if (!this.paused) this.stallMs += (this.acc - DT) * 1000;
+        this.acc = DT;
+      }
+    }
+    this.alpha = Math.min(1, this.acc / DT);
+    return steps;
+  }
+
+  /** Back and caught up while a bot plays for us: take the seat back (#164), at most every 2 s until it's ours. */
+  private reclaimSeat(now: number): void {
+    if (this.own !== 'bot' || this.hidden || now - this.reclaimAt < 2000) return;
+    if (this.world_.factions[this.localSeat]?.eliminated || this.buffered > this.target + 2) return;
+    this.reclaimAt = now;
+    this.reclaim();
+  }
+
+  /**
+   * The match is decided, but turns still close (#233): who hosts the room
+   * changes in them, and every page has to hear it, not just the one that
+   * runs the match. Each turn is taken in order as it comes: its ctrls are
+   * applied and logged, and it goes to `history` like a stepped one, so the
+   * log stays whole for a sequencer rebuilt from it. The world stays as it
+   * ended: nothing steps, nothing is hashed, and no desync can be called.
+   */
+  private readAfterEnd(): void {
+    if (this.endRead < this.world_.tick) this.endRead = this.world_.tick;
+    while (this.turns.has(this.endRead + 1)) {
+      const t = this.endRead + 1;
+      const turn = this.turns.get(t)!;
+      this.turns.delete(t);
+      this.keep(turn);
+      this.endRead = t;
+      // a halt isn't applied, but it is logged: ctrlLog is the record a rebuilt sequencer reads (#316)
+      for (const c of turn.ctrl ?? []) {
+        if (c.k !== 'desync') this.applyCtrl(t, c);
+        else this.ctrlLog.push({ tick: t, ctrl: c });
+      }
+    }
+  }
+
+  private stepOne(): void {
+    const t = this.world_.tick + 1;
+    const turn = this.turns.get(t)!;
+    this.turns.delete(t);
+    this.keep(turn);
+    // turns flow again after a halt: resumed, or resynced (#165)
+    if (this.halted >= 0 && t > this.haltTurn) this.halted = -1;
+    const w = this.world_;
+    for (const c of turn.ctrl ?? []) this.applyCtrl(t, c);
+    const cmds: Command[] = [];
+    for (const e of turn.entries) {
+      cmds.push(e.cmd);
+      this.log.push({ tick: t, cmd: e.cmd });
+    }
+    this.beforeStep?.(t, w);
+    const fx = w.fx.length;
+    const t0 = performance.now();
+    step(w, cmds);
+    this.lastStepMs = performance.now() - t0;
+    if (this.opts.stepCostMs === undefined) this.stepCost = this.stepCost * 0.9 + this.lastStepMs * 0.1;
+    const now = this.clock();
+    let failed: Map<number, OrderFail> | null = null;
+    turn.entries.forEach((e, i) => {
+      if (e.seat !== this.localSeat) return;
+      const p = this.pending.take(e.seq);
+      if (!p) return;
+      this.landed.set(e.seq, { cmd: p.cmd, tick: t, at: now, issuedAt: p.issuedAt });
+      failed ??= rejectedIn(w, fx);
+      const why = failed.get(i);
+      if (why) this.onReject?.(e.seq, why);
+      else this.onEffect?.(e.seq, now - p.issuedAt);
+    });
+    if (t % this.opts.hashTicks === 0) {
+      // fullHash is the hash of these bytes: keep them, for a desync report (#165)
+      const bytes = serializeWorld(w);
+      const hash = hashBytes(bytes);
+      this.kept.set(t, bytes);
+      if (this.kept.size > this.opts.keepSnaps) this.kept.delete(this.kept.keys().next().value!);
+      this.hashLog.push([t, hash]);
+      if (this.hashLog.length > 600) this.hashLog.shift();
+      this.onHash?.(t, hash);
+      this.send({ k: 'hash', tick: t, hash });
+    }
+  }
+
+  private applyCtrl(tick: number, c: Ctrl): void {
+    this.ctrlLog.push({ tick, ctrl: c });
+    if (c.k === 'pause') this.pausedBy = c.seat;
+    else if (c.k === 'resume') this.pausedBy = -1;
+    else if (c.k === 'desync') {
+      this.halted = c.tick;
+      this.haltTurn = tick;
+      // stepped again after a resync: already announced
+      if (c.tick === this.lastDesync) return;
+      this.lastDesync = c.tick;
+    } else if (c.k === 'seat') {
+      applySeatCtrl(this.world, c);
+      if (c.seat === this.localSeat) this.own = c.state;
+    }
+    // rank and owner (#190) are for the match around us
+    this.onCtrl?.(tick, c);
+  }
+
+  // ---- upkeep ----------------------------------------------------------------
+
+  private timers(now: number): void {
+    // hidden: quiet, so the seat stays away (any message would bring it back)
+    if (this.hidden) return;
+    if (now - this.pingAt >= this.opts.pingMs) {
+      this.pingAt = now;
+      this.send({ k: 'ping', t: now });
+    }
+    // a gap: turns past it have come, the missing ones haven't
+    let want: [number, number] | undefined;
+    if (this.maxSeen > this.held_) {
+      if (this.gapSince < 0) this.gapSince = now;
+      const wait = Math.max(200, 2 * this.rtt);
+      if (now - this.gapSince >= wait && now - this.wantAt >= wait) {
+        let to = this.held_ + 1;
+        while (to + 1 <= this.maxSeen && !this.turns.has(to + 1)) to++;
+        want = [this.held_ + 1, to];
+        this.wantAt = now;
+      }
+    } else {
+      this.gapSince = -1;
+      // No gap, but nothing new for a while either, and not paused: the last
+      // turns may be lost with nothing behind them to show it. Ask for
+      // whatever comes next; if nothing has closed, the sequencer sends nothing.
+      const quiet = Math.max(200, 2 * this.rtt) + this.opts.resendMs;
+      if (this.started && !this.paused && this.turnAt >= 0 && now - this.turnAt >= quiet && now - this.wantAt >= quiet) {
+        want = [this.held_ + 1, this.held_ + MAX_TURNS_PER_MSG];
+        this.wantAt = now;
+      }
+    }
+    if (want || now - this.ackAt >= this.opts.ackMs) {
+      this.ackAt = now;
+      this.send({ k: 'ack', tick: this.held_, seq: this.lastLanded, rtt: Math.round(this.rtt), buffer: this.target, ...(want ? { want } : {}) });
+    }
+    // orders that never showed up in a turn. Paused, no turn closes: an order
+    // can't show up yet, and the sequencer holds it for the resume
+    if (this.paused) return;
+    const late = 2 * this.rtt + this.opts.resendMs;
+    this.pending.resend(now, late, this.opts.maxResends, (seq, cmd) => this.send({ k: 'cmd', seq, cmd }), (seq) => this.onReject?.(seq, 'lost'));
+  }
+
+  /**
+   * Hosting moved to or from this client (#166, #198): its own turns come
+   * in-process (a fixed buffer, `ticks`), or over the network again (`null`:
+   * measured from jitter, starting afresh).
+   */
+  setFixedBuffer(ticks: number | null): void {
+    this.jitter.setFixed(ticks);
+  }
+}

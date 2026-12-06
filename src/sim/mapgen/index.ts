@@ -1,0 +1,194 @@
+// Map generation (#342): generateMap and the public API. The parts are
+// params (types and presets), layout (nests), terrain, caves, grids/ and events.
+import { fortify } from '../modes/fortify';
+import { PI, TAU, datan2, dcos, dsin } from '../mathx';
+import { Rng } from '../rng';
+import { generateEvents } from './events';
+import type { Frame } from './frame';
+import { fieldGrid } from './grids/field';
+import { ASPECTS, LAYOUTS, attempt, expansionSpread, markKeys, pickForm, pickLayout, type AttemptCtx, type LayoutCtx } from './layout';
+import { CAVE_FORMS, CAVE_PRESETS, DEFAULT_TYPE_WEIGHTS, MAP_SIZES, basePerSector, bigMap, caveParams, eventParams, terrainParams, type CaveTopology, type MapFill, type MapParams, type MapSpec } from './params';
+import { generateTerrain } from './terrain';
+
+export {
+  CAVE_LEVELS,
+  CAVE_PRESETS,
+  DEFAULT_TYPE_WEIGHTS,
+  EVENT_LEVELS,
+  EVENT_PRESETS,
+  MAP_FORMS,
+  MAP_LAYOUTS,
+  MAP_SIZES,
+  TERRAIN_LEVELS,
+  TERRAIN_PRESETS,
+  caveParams,
+  eventParams,
+  terrainParams,
+  type CaveLevel,
+  type CaveParams,
+  type CaveTopology,
+  type EventLevel,
+  type EventParams,
+  type EventSpec,
+  type MapFill,
+  type MapForm,
+  type MapLayout,
+  type MapParams,
+  type MapSize,
+  type MapSpec,
+  type NestSpec,
+  type TerrainLevel,
+  type TerrainParams,
+} from './params';
+export { expansionSpread } from './layout';
+export { groundHeight } from './terrain';
+
+/**
+ * Rotationally symmetric map: nests and terrain are generated in player 0's
+ * sector (in polar coordinates on the map's ellipse) and copied into every
+ * other sector, so each start has the same options. The layout, nest count,
+ * spacing and start placement vary by seed (#38).
+ */
+export function generateMap(p: MapParams): MapSpec {
+  const rng = new Rng(p.seed ^ 0xa5a5a5);
+  const dims = MAP_SIZES[p.size];
+  const layout = !p.layout || p.layout === 'random' ? pickLayout(rng) : p.layout;
+  const L = LAYOUTS[layout];
+  const weights = p.typeWeights ?? DEFAULT_TYPE_WEIGHTS;
+  const players = p.players;
+  const P = Math.max(2, players);
+  const sector = TAU / P;
+
+  // The map's shape and density come from the seed alone, never the screen
+  // (#98): every player sees the same map, and the camera turns it to fit.
+  // On its own stream, so the nest draws don't shift with it.
+  const shape = new Rng(p.seed ^ 0x5a9e01);
+  const aspect = shape.pick(ASPECTS[Math.min(P, 6)]);
+  const density = shape.next();
+  // Sparse maps spread the same nests over more ground: long crossings.
+  const area = dims.w * dims.h * (1.35 - 0.5 * density) * shape.range(0.95, 1.05);
+  const w = Math.round(Math.sqrt(area * aspect)), h = Math.round(area / Math.sqrt(area * aspect));
+  // The form suits the terrain: cave forms need full caves, ring and river need something to build with.
+  const tp = terrainParams(p.terrain);
+  let cp = caveParams(p.caves);
+  const form = p.form && p.form !== 'random' ? p.form : pickForm(shape, cp, tp);
+  // Islands are a cave form on a caves map; elsewhere they sit in a rift sea.
+  const sea = form === 'islands' && cp?.mode !== 'full';
+  if (sea) cp = null;
+  else if (CAVE_FORMS.includes(form)) {
+    const full = cp?.mode === 'full' ? cp : CAVE_PRESETS.full!;
+    const topology: CaveTopology = form === 'regions' ? shape.pick(['tree', 'hub', 'ring', 'chain'] as const) : form === 'islands' ? shape.pick(['chain', 'tree'] as const) : 'tree';
+    if (form === 'regions') cp = { ...full, chamber: full.chamber * 1.9, tunnel: [22, 28], wide: [46, 62], choke: 0.5, loops: 0.6, topology };
+    else if (form === 'islands') cp = { ...full, chamber: full.chamber * 0.85, tunnel: [22, 26], loops: 0.3, topology };
+    else if (form === 'warrens') cp = { mode: 'ca', chamber: full.chamber * 0.9, tunnel: [24, 30], loops: 0.6 };
+    else cp = full;
+  }
+  // Open forms on a walled map: scattered rocks, or (about a third) rock masses from warped noise.
+  // Asked for, a fill applies to any open form (noise rock replaces a cave belt).
+  const fill: MapFill | undefined = CAVE_FORMS.includes(form)
+    ? undefined
+    : p.fill && p.fill !== 'random'
+      ? p.fill
+      : cp
+        ? undefined
+        : tp.walls > 0 && shape.next() < 0.35
+          ? 'noise'
+          : 'sprinkle';
+  if (fill === 'noise') {
+    const kind = shape.next() < 0.6 ? 'fbm' : 'ridged';
+    cp = { mode: 'noise', chamber: 36, tunnel: [26, 34], loops: 0.7, field: { kind, threshold: kind === 'fbm' ? shape.range(0.6, 0.66) : shape.range(0.84, 0.9), scale: shape.range(3, 5), warp: shape.range(0, 0.6) } };
+  }
+  const ring = form === 'ring', spiral = form === 'spiral';
+  const cx = w / 2, cy = h / 2;
+
+  // Per-map variety: nests per sector and spacing follow the density (dense:
+  // more nests, packed; sparse: fewer, far apart), starts a little in or out
+  // and turned, and a slightly squashed or stretched ellipse.
+  const roll = Math.max(-1, Math.min(2, Math.round(-1 + 3 * density + rng.range(-0.5, 0.5))));
+  const base0 = basePerSector(p.size, P);
+  let perSector = p.nestsPerSector ?? Math.max(2, base0 + (L.extra ?? 0) + roll);
+  // A 1v1 has only two sectors to fill: never sparser than the size's
+  // default (one more each when there's no center nest), and only varies upward.
+  if (!p.nestsPerSector && P === 2) perSector = Math.max(perSector, base0 + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
+  const spacing = L.spacing * (1.35 - 0.6 * density) * rng.range(0.92, 1.08);
+  const capR = rng.range(0.76, 0.9);
+  // Spiral: each sector's nests follow one arm, curling `twist` (radians) from the middle out.
+  const arm = spiral ? { dir: rng.next() < 0.5 ? -1 : 1, twist: rng.range(0.55, 0.9) * sector } : null;
+  const base = PI + rng.range(-0.15, 0.15) * sector; // player 0 starts on the left
+  const ax = w * 0.5 * 0.88 * rng.range(0.96, 1.04), ay = h * 0.5 * 0.84 * rng.range(0.96, 1.04);
+  const pos = (r: number, a: number): [number, number] => [cx + dcos(a) * r * ax, cy + dsin(a) * r * ay];
+  /** pos's inverse: polar radius and angle from `base`, in [-PI, PI) */
+  const polarOf = (x: number, y: number): [number, number] => {
+    const u = (x - cx) / ax, v = (y - cy) / ay;
+    let a = datan2(v, u) - base;
+    a -= TAU * Math.floor((a + PI) / TAU);
+    return [Math.sqrt(u * u + v * v), a];
+  };
+  const ctx: LayoutCtx = { sector, capR, unit: Math.min(w * 0.44, h * 0.42), river: form === 'river' };
+  const minDist = (p.size === 'small' ? 100 : 110) * spacing;
+  const islands = form === 'islands';
+  // Warrens: grow the caverns first, so nests can spread through them out to the edges.
+  const caverns = cp?.mode === 'ca' ? fieldGrid(new Rng(p.seed ^ 0x2c4a77), cp, { sector, pos, w, h }) : null;
+  const hollows: number[] = [];
+  if (caverns) {
+    // Cells well inside a cavern: open, with most of their neighbors open too.
+    const { rows, cols, rock } = caverns;
+    for (let i = 1; i < rows - 1; i++) {
+      for (let j = 0; j < cols; j++) {
+        if (rock[i * cols + j]) continue;
+        let n = 0;
+        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) n += rock[(i + di) * cols + ((j + dj + cols) % cols)] ? 0 : 1;
+        if (n >= 8) hollows.push(i * cols + j);
+      }
+    }
+  }
+  // Gulfs: on some maps, empty ground in every sector that nests stay out of
+  // (a packed core with an empty rim, or pockets with gulfs between).
+  const gulfs: [number, number, number][] = [];
+  if (rng.next() < 0.35 && !islands && !caverns) {
+    const n = 1 + rng.int(2);
+    for (let tries = 0; tries < 20 && gulfs.length < n; tries++) {
+      const r = rng.range(0.35, 0.85), da = rng.range(-0.45, 0.45) * sector, R = rng.range(90, 160) * (bigMap(p.size) ? 1.15 : 1);
+      const [gx, gy] = pos(r, base + da), [kx, ky] = pos(capR, base);
+      // Never over the start, the middle, or its natural expansion.
+      if ((gx - kx) ** 2 + (gy - ky) ** 2 < (R + 140) ** 2 || (gx - cx) ** 2 + (gy - cy) ** 2 < (R + 60) ** 2) continue;
+      gulfs.push([gx, gy, R]);
+    }
+  }
+  const inGulf = (x: number, y: number) => gulfs.some(([gx, gy, R]) => (gx - x) ** 2 + (gy - y) ** 2 < R * R);
+
+  const ac: AttemptCtx = { P, players, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size: p.size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf };
+
+  // The ellipse stretches each sector differently, so with 3+ players one
+  // start can end up with nearer expansions. Try a few and keep the fairest.
+  let best = attempt(rng, ac), bestSpread = expansionSpread(best.nests, P);
+  for (let k = 0; k < 6 && bestSpread > 1.08; k++) {
+    const next = attempt(new Rng(rng.int(0x7fffffff)), ac);
+    const spread = expansionSpread(next.nests, P);
+    if (spread < bestSpread) {
+      best = next;
+      bestSpread = spread;
+    }
+  }
+  const { nests, polar, isl } = best;
+
+  // Terrain gets its own stream so tuning it never reshuffles the nests.
+  const frame: Frame = { w, h, P, sector, base, pos, polarOf, nests, polar, size: p.size, centerCrystal: L.center === 'crystal' && !ring, form, arm, unit: ctx.unit, islands: isl, caverns, density };
+  const terrain = generateTerrain(new Rng(p.seed ^ 0x7e4a1c), tp, cp, frame);
+  const events = generateEvents(new Rng(p.seed ^ 0x3c9d17), eventParams(p.events), terrain, frame);
+  const spec: MapSpec = { width: w, height: h, nests, terrain, events, layout, aspect: w / h, density, form, topology: cp?.topology, fill };
+  // A fortress goes up last, on its own stream: the rest is the same map.
+  // Every wild-swarm spawn must reach it too (Hold the line's waves come from them).
+  // Co-op Hold the line (#228) walls in every defender, each on a stream of its own.
+  const forts = p.fortress === undefined ? [] : typeof p.fortress === 'number' ? [p.fortress] : p.fortress;
+  // Earlier fortresses' walls are kept when a later one clears its ground.
+  const built = new Set<object>();
+  forts.forEach((f, i) => {
+    const before = new Set<object>(spec.terrain.walls);
+    const info = fortify(spec, f, p.size, new Rng((p.seed ^ 0x51f0a7) + i * 7919), events.swarmSpawns, built) ?? undefined;
+    for (const c of spec.terrain.walls) if (!before.has(c)) built.add(c);
+    if (i === 0) spec.fortress = info;
+  });
+  if (p.keys) markKeys(spec, P, p.keys);
+  return spec;
+}

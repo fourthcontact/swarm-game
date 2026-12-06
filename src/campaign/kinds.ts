@@ -1,7 +1,14 @@
 import { DOMINATION, KEYS, SURGE, TICK_HZ } from '../sim/constants';
 import { SIEGE } from '../sim/modes/siege';
-import { CONQUEST_SHARE } from './battle';
 import type { RunNode } from './run';
+
+/**
+ * Conquest is won by wiping out every rival, or by holding this share of the
+ * nests for the usual 30 s: without it, two rivals can turtle and stall the
+ * battle (the run probe saw 11-15% of Normal × 2 battles hit its 15-minute cap).
+ * Here, not in battle.ts, so the briefings in the main chunk don't load the battle code (#197).
+ */
+export const CONQUEST_SHARE = 0.8;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const HOLD_S = DOMINATION.ticks / TICK_HZ;

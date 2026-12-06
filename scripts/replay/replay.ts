@@ -1,7 +1,7 @@
 // Re-run recorded matches headlessly and check each lands on its recorded hash.
 // Usage: npx vite-node scripts/replay/replay.ts swarm-recordings-2026-10-25.json [...]
 // Replays only reproduce on the build that recorded them; others are reported, not failed.
-import { replay } from '../../src/game/replay';
+import { replay } from '../../src/game/replay/replay';
 import { TICK_HZ } from '../../src/sim/constants';
 import { currentBuild, label, loadRecordings } from './recordings';
 

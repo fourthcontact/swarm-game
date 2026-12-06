@@ -3,29 +3,16 @@
  * and the console handle. See README > Development for the flags.
  */
 
-import { creatureGrid } from '../../ui/creatures';
-import { fortressGrid } from '../../ui/fortressGrid';
-import { mapGrid } from '../../ui/mapGrid';
-import { showPlaytests, startBench, startEventDemo, startHeartDemo, type DevContext } from './scenes';
-
+// The scenes themselves (scenes.ts, start.ts) are their own chunk (#197): only this file is in the main one.
 export { lagLink } from './lag';
 export { PerfOverlay } from './overlay';
 export { netLog, StepTimer } from './netdebug';
-export { showPlaytests, type DevContext } from './scenes';
+export type { DevContext } from './scenes';
 
-/** Open the scene a dev flag asks for. False: no dev flag, so the app shows the menu. */
-export function devStart(app: DevContext, q: URLSearchParams): boolean {
-  const bench = Number(q.get('bench'));
-  if (bench > 0) startBench(app, bench);
-  else if (q.has('eventdemo')) startEventDemo(app);
-  else if (q.has('creatures')) app.setScreen(creatureGrid());
-  else if (q.has('fortress')) app.setScreen(fortressGrid());
-  else if (q.has('maps')) app.setScreen(mapGrid((setup) => app.startGame(setup, { scenario: 'maps (dev)' })));
-  else if (q.has('heart')) startHeartDemo(app, Number(q.get('heart')) || 0);
-  else if (q.has('playtest')) showPlaytests(app);
-  else return false;
-  return true;
-}
+const SCENE_FLAGS = ['bench', 'eventdemo', 'creatures', 'fortress', 'maps', 'heart', 'playtest'];
+
+/** Does the URL ask for a dev scene (start.ts) instead of the menu? */
+export const wantsDevScene = (q: URLSearchParams): boolean => SCENE_FLAGS.some((f) => q.has(f));
 
 /**
  * `window.swarm` (dev builds and `?debug`): the whole app, for poking at state

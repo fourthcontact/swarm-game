@@ -141,7 +141,7 @@ const [room, secret] = ROOM_KEY.split('.');
 const save = { ...p.matches.get('A')!.exportSave(), room, secret, savedAt: T0, token: p.tokenOf('A'), lobby: structuredClone(p.gs[0].lobby.state!) };
 out.push({
   kind: 'match-save',
-  about: "Guest A's match saved 10 s in after everyone lost touch (recordStore.ts saveMatch; IndexedDB, so `snap` is base64).",
+  about: "Guest A's match saved 10 s in after everyone lost touch (game/replay/store.ts saveMatch; IndexedDB, so `snap` is base64).",
   captured,
   storage: 'indexedDB',
   key: `swarm/matches/${room}`,

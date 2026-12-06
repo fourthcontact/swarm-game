@@ -1,7 +1,7 @@
 /**
  * What the debrief after a run battle says, and in what order (#272): what matters most first,
  * so a wiped-out brood never sits below "held at 40". Pure, so tests can read it without a DOM;
- * the card itself is ui/debrief.ts.
+ * the card itself is ui/campaign/debrief.ts.
  */
 import type { BroodEvent } from './broods';
 import { lossCause } from './defeat';

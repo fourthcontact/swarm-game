@@ -28,5 +28,8 @@ export default defineConfig({
     // covers every sync test on CI (the slowest takes about 15 s there), in
     // case a later Vitest checks them; the heart matches set their own (#321).
     testTimeout: 30_000,
+    // botInternals.test.ts loads the TypeScript compiler (#344). Run it from
+    // node_modules as is: transformed, it warns about a missing source map.
+    server: { deps: { external: ['typescript'] } },
   },
 });

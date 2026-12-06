@@ -1,6 +1,6 @@
 # Save fixtures (#319)
 
-Real entries the game wrote to browser storage, kept exactly as an older build left them. `tests/saves.test.ts` loads every file here through today's loaders and checks that the save still works: a run is still playable, a room still runs again, a saved match still resumes to the same world hash.
+Real entries the game wrote to browser storage, kept exactly as an older build left them. `tests/net/saves.test.ts` loads every file here through today's loaders and checks that the save still works: a run is still playable, a room still runs again, a saved match still resumes to the same world hash.
 
 The tests built "old" saves from today's code before this, so a change to a save format went unnoticed. These files don't change with the code, so they catch it.
 
@@ -13,12 +13,12 @@ One file per kind of save, named `<kind>.<build>.json`:
 | `campaign-history` | localStorage `swarm.runHistory` | `campaign/store.ts` `finishRun` |
 | `run-guide` | localStorage `swarm.runGuide` | `campaign/tour.ts` `saveGuide` |
 | `battle-briefs` | localStorage `swarm.battleBriefs` | `campaign/briefings.ts` `markBriefSeen` |
-| `tutorial-progress` | localStorage `swarm.tutorial` | `game/tutorial.ts` `saveProgress` |
+| `tutorial-progress` | localStorage `swarm.tutorial` | `game/tutorial/progress.ts` `saveProgress` |
 | `setup-prefs` | localStorage `swarm.setup` | `game/matchSetup.ts` `savePrefs` |
 | `seat-token` | sessionStorage `swarm-seat:<room>` | `app/room/storage.ts` `seatToken` |
 | `told` | sessionStorage `swarm-told:<room>` | `app/room/storage.ts` `addTold` |
 | `hosted-room` | sessionStorage `swarm-hosted:<room>` | `app/room/storage.ts` `saveHosted` |
-| `match-save` | IndexedDB `swarm` / `matches` | `game/recordStore.ts` `saveMatch` |
+| `match-save` | IndexedDB `swarm` / `matches` | `game/replay/store.ts` `saveMatch` |
 
 Each file holds the storage, the key and the entry: `value` when it's a JSON object or array, `raw` when it's plain text. In `match-save`, the world snapshot (a `Uint8Array` in IndexedDB) is `{ "$bytes": "<base64>" }`.
 
@@ -33,7 +33,7 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 
 - It writes one file per kind, tagged with the short commit (`--tag <name>` to choose). It refuses to run with uncommitted changes outside this folder, since the tag would name the wrong build, and it never overwrites a file that exists.
 - Commit the new files. Keep the old ones: every build's saves should keep loading.
-- A new kind of save: add it to `scripts/capture-saves/capture.ts` and give it a check in `CHECKS` in `tests/saves.test.ts`. The suite fails on a fixture with no check, or a check with no fixture.
+- A new kind of save: add it to `scripts/capture-saves/capture.ts` and give it a check in `CHECKS` in `tests/net/saves.test.ts`. The suite fails on a fixture with no check, or a check with no fixture.
 
 ## When one fails
 A failing fixture means saves from that build no longer load as they did. Fix the loader so they do, with a migration where needed, as `loadRun` does for older runs. Don't edit or delete the fixture.

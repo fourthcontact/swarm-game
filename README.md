@@ -23,28 +23,30 @@ npm ci             # exact versions from package-lock.json
 | `npm run dev -- --host` | Same, also reachable from a phone on the same network (use the printed LAN address) |
 | `npm test` | All tests once (`vitest run`): determinism, sim, mapgen, caves, bots, tutorial and more |
 | `npx vitest` | Tests in watch mode |
-| `npx vitest run tests/chokes.test.ts` | One test file |
+| `npx vitest run tests/sim/chokes.test.ts` | One test file |
 | `npm run typecheck` | `tsc --noEmit` for `src` and `tests`, then `tsc -p scripts` for `scripts/`. Scripts get no `@types/node`: the Node APIs they use are declared in `scripts/node.d.ts` |
-| `npm run check` | Typecheck, then tests: what CI runs before building |
+| `npm run check` | Typecheck, then tests: the same checks CI runs, in one go |
 | `npm run build` | Typecheck and build the static site into `dist/` (host anywhere) |
 | `npm run preview` | Serve the built `dist/` at http://localhost:4173 |
+| `npx vite-node scripts/bundle.ts` | Build, list each chunk's minified and gzipped size, and fail if the main chunk is over its gzipped budget (`BUDGET_KB`). CI runs it. Add `top 30` to list each chunk's 30 biggest modules |
 
 Dev URL flags:
 - `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking: `swarm.netLog()` gives the room traffic this page saw, `swarm.turnGaps()` the longest gaps between world steps since the last call.
 - `?bench=5000` runs a stress battle with about 5,000 units.
 - `?eventdemo` starts a small match where the wild swarm, a supply drop and the Colossus all arrive in the first seconds.
-- `?theme=<id>` forces one music theme everywhere, to audition it (ids in `src/audio/themes.ts`, e.g. `f-lydian`). Settings > Sound > Theme does the same without the URL, and with `?debug` you can call `swarm.sfx.setTheme(id)`.
+- `?theme=<id>` forces one music theme everywhere, to audition it (ids in `src/audio/music/themes.ts`, e.g. `f-lydian`). Settings > Sound > Theme does the same without the URL, and with `?debug` you can call `swarm.sfx.setTheme(id)`.
 - `?lag=400[&jitter=80&loss=0.02]` runs skirmishes on a networked session behind a simulated link (round trip in ms), to feel and tune multiplayer latency alone.
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
 
 ### Multiplayer
-Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts.
+Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.
+- **The lobby** (#392): the player list, in the order people joined (a colour change moves nobody), beside the settings (Game, Map, Room); on a phone they are two tabs, Players first. Tap your colour or portrait to change it. The host picks the teams: free-for-all, or 2, 3, 4 or 6 teams, which deals everyone out in join order. Players join a team from its header; the host can move anyone (or drag them, on desktop), add a bot to a team, or shuffle. Teammates start side by side on the map: the match lists players by team, then join order, and spawns go round the ring in that order.
 - **No server of ours.** Peers find each other through public Nostr relays ([Trystero](https://github.com/dmotz/trystero)) and then talk directly over WebRTC. The secret in the link encrypts that signaling, so only people with the link can join.
 - **The host runs the match** (the Sequencer) for everyone, and only the host can pause it. The host's pause menu has a Hosting group: Restart match, End match (back to lobby: everyone back to the room, to change settings or let someone in), and Leave room (stop hosting). If the host leaves (or closes the tab), hosting passes to the next player and the match goes on; if the host just vanishes, the players notice within a couple of seconds and elect a new one (desktop before phone, then seat order). The room moves with it, so the new host can end the match and start the next.
 - **Drops and rejoins:** a player whose page is hidden or whose connection drops is shown as away, and after the room's timeout (30 s, 1 min or 2 min, a lobby setting) an Easy bot plays their colour. Back on the same tab, even after a reload, they rejoin from a snapshot of the match and get their colour back. The seat token that proves it lives in that tab's sessionStorage and only the host sees it.
 - **Defeated players watch** the rest of the match; everyone gets the end screen together. There the host brings everyone back to the lobby, and guests wait for that. Leave room (end screen, pause menu, or the banner while watching) goes back to the main menu, and asks first.
-- **Desyncs** stop the match for everyone at the first hash mismatch. The host compares everyone's world at that tick and shows the first field that differs; anyone can download a report, and the host can resync everyone to the majority's world or play on. `npx vite-node scripts/net/desync.ts <report.json>` replays the host's report and says whose world left the true course, when, and where.
+- **Desyncs** stop the match for everyone at the first hash mismatch. The host compares everyone's world at that tick and shows the first field that differs; anyone can download a report, and the host can resync everyone to the majority's world or play on. `npx vite-node scripts/net/desync.ts <report.json>` replays a report and says whose world left the true course, when, and where. Any player's report replays, unless they rejoined from a snapshot.
 - The room link must open the same build: a player on another version is asked to refresh.
 - **Hide my IP** (Settings, or the Multiplayer card): connect only through the relay, so other players never see your address.
 
@@ -99,7 +101,7 @@ While offline, keep the usual one-branch-per-issue flow and commit locally. Thes
 If you need a new dependency on the plane, there's no way to get it: note it and add it when you land.
 
 ### Deploys and CI
-`.github/workflows/ci.yml` runs typecheck, tests and build on every push and PR. Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
+`.github/workflows/ci.yml` runs three jobs at once on every push and PR: typecheck and build; the tests, split in two halves; and the golden outputs under Node and Bun. Vitest splits the suite by file, so a long match goes in a file of its own (`tests/sim/heart-finale*.test.ts`). Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
 
 ## Tools: headless bot matches and probes
 The sim runs in Node, so balance questions are answered by running many bot-vs-bot games. Each script's header comment documents its arguments.
@@ -181,7 +183,7 @@ npx vite-node scripts/maps/bastion-probe.ts                   # stress test: eve
 ```bash
 npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capture.ts   # this build's saves into tests/fixtures/saves/
 ```
-`tests/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
+`tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
 Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
@@ -192,11 +194,12 @@ For sim timing without vite-node overhead:
 npx esbuild scripts/probes/bench.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/bench.mjs
 TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ```
+`node $TMPDIR/bench.mjs --bots [minutes]` times bot thinking per match minute, for four Hard bots and for an idle player against three Beginners (#315).
 
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:
-- `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, forced map forms and a campaign heart. CI checks it.
-- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress. `npm test` checks every 7th map. CI checks all of them, under Node and Bun.
+- `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, a 12-player Giant map, forced map forms and a campaign heart. CI checks it.
+- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress, plus Giant maps at 6, 9 and 12 players. `npm test` checks every 7th map, except on CI, which checks all of them under Node and Bun. `mapdump.ts 2/4` prints part 2 of 4 (every 4th map from the 2nd); CI runs parts at once and joins them with `paste -d '\n'`.
 - `rundump.txt`: `scripts/rundump.ts`, a hash of `newRun` and of every node's battle setup, for 12 seeds × 4 difficulties. `npm test` checks it.
 
 A change meant to alter outcomes regenerates them, so the change shows in the PR diff:
@@ -205,7 +208,7 @@ npx vite-node scripts/hashtrace.ts 60 --full > tests/fixtures/golden/hashtrace.t
 npx vite-node scripts/mapdump.ts > tests/fixtures/golden/mapdump.txt   # about a minute
 npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
 ```
-`tests/determinism.test.ts` also lints `src/sim/`. It bans engine-dependent `Math`, `Math.random`, clock reads (`Date`, `performance.now`), browser globals (`document`, `window`, …), and imports from outside `src/sim/`.
+`tests/sim/determinism.test.ts` also lints `src/sim/`. It bans engine-dependent `Math`, `Math.random`, clock reads (`Date`, `performance.now`), browser globals (`document`, `window`, …), and imports from outside `src/sim/`.
 
 ### Recording your own games (#29)
 1. Turn on Settings → Recording → "Record my games".
@@ -251,10 +254,11 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 - **Anti-snowball:** each extra nest adds less production (nests^0.9), dots near their own nests take less damage, factions that are behind charge energy faster, starting nests are defended capitals, and bots gang up on a runaway leader.
 - **Selecting by type:** 1–4 keep Swarmers / Shields / Spears / Raiders from your group (or grab that type on screen), and Shift+1–4 drops a type. Double-click a unit to grab all of its type on screen. The type chips and counter wheel icons work the same way, and Tab cycles. Control groups are Ctrl+5–9 / 5–9.
 - **Escalation:** from minute 5, those comeback rules fade out over 3 minutes so every match reaches an endgame.
-- **Win** by eliminating every rival, or by holding 70% of the nests (60% on large maps) for 30 seconds.
+- **Map size** (skirmish setup and rooms: Small / Medium / Large / Giant): Small takes up to 4 players, Medium and Large up to 6. **Giant** has twice Large's area and takes up to 12 players, in twelve colours; 7 or more players need it. A room offers seats 7 to 12 only on a Giant map.
+- **Win** by eliminating every rival, or by holding 70% of the nests (60% on Large and Giant maps) for 30 seconds.
 - **Resign** from the pause menu, in a skirmish or a room match (#291). In a skirmish the match ends as a defeat. In a room your dots die, your nests go unowned, and you watch the rest. When the last human still playing resigns, the match ends: the live team with the most nests wins (then the most dots), and a team with a resigned player can't win this way.
 - **Domination** (skirmish mode, and campaign Domination battles) swaps the nest share for gold-ringed key nests, sealed for the first minute. Only the side holding the most key nests uncontested scores, a point a tick for each; on a tie at the top nobody scores (#255). The first side to the target wins: 45 seconds' worth per key nest, counting at most four.
-- **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial.ts`; `tests/tutorial.test.ts` plays each one headlessly.
+- **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial/missions/`, progress in `progress.ts`; `tests/tutorial/tutorial.test.ts` plays each one headlessly.
 - **Bots** have four difficulties (Easy to Brutal; only Brutal gets a production bonus) and four personalities. Every bot expands for the first 90 seconds, then:
   - **Rusher** attacks nearby players, commits hard, and Surges as soon as a fight starts.
   - **Turtler** upgrades nests, builds Bastions and keeps a big home guard.
@@ -272,36 +276,59 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   movement.ts   steering + capped separation, feeding nests
   nests.ts      capture/control, spawning, Bastion turrets
   commands.ts   the only way to change the world: move / rally / upgrade / surge / nova
-  ai/bot.ts     bot players — run inside the sim and issue the same Commands as humans
+  ai/bot/       bot players — run inside the sim and issue the same Commands as humans
+                index.ts (Bot and the order of a think's steps), config.ts (names, difficulty and personality tables, knobs; no imports, so net and UI load it alone), context.ts (one think's shared state, the scratch buffer), assess.ts (idle units, nest strength, defense), targeting.ts (scoring and launching an attack, crowd pressure), staging.ts (choke play), objectives.ts (crystals, drops, the Colossus, the citadel guard), feeding.ts (repairs and upgrades), powers.ts (dodging Barrages, casting powers), gentle.ts (Beginner bots' turns with players)
   ai/chokes.ts  tunnel-mouth map bots read: where chambers narrow, where to stage an attack
-  mapgen.ts     MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
-  terrain.ts    walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
+  mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
+                index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain/ (index.ts: generateTerrain and the order of its parts; context.ts: the state and checks they share; crystals.ts, forms.ts (walls), fields.ts (routes, spacing), nebula.ts, rift.ts), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)
+  terrain/      walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
+                index.ts (Terrain: collision, line of sight, tile lookups), geom.ts (capsule maths), spec.ts (TerrainSpec and its parts), tiles.ts (tile flags, rastering, nearest free tile), rock.ts (cave rock grids and their caches), flow.ts (flow fields: Dijkstra, steer, pathDist, trace), reach.ts (flood fills: reachableFrom, connected, cutOff, BlockMask)
   events.ts     living-map director: wild swarms, supply drops, the Colossus, garrison regrowth
   mathx.ts      table-based deterministic sin/cos
   modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
   hash.ts       state checksum
-src/main.ts   the app shell: screens, the frame loop, and the flows not yet moved to src/app/
-src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts)
-  room/         room links and what a tab keeps about its rooms (sessionStorage)
-  dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
-src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
-src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
+src/main.ts   the app shell: the menu and skirmish screens, a match's start and end, the pause menu, and the frame loop
+src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts). The campaign, tutorial, room and dev scenes each load on first use (#197, lazy.ts): main.ts imports them by type only, and prefetches the campaign and tutorial once the menu is up. A failed load (offline, or an old tab after a deploy) offers a reload
+  tutorial.ts   the tutorial's menu, mission briefing, play and debrief, and the ghost cursor
+  campaign.ts   the procedural campaign's run hub, map, battles, debrief and saves
+  room/         lifecycle.ts (the multiplayer menu, a room's lobby, hosting handoffs, save and resume, leaving; loads net/mp), inMatch.ts (a room match's pause menu, players table, desync card, banner and leaving), storage.ts (room links, what a tab keeps about its rooms)
+  dev/          dev URL flags (?bench, ?maps, ?playtest…; the scenes are start.ts and scenes.ts), the perf/audio overlay, window.swarm, netLog/turnGaps
+src/game/     Session: LocalSession (fixed-timestep driver + command log); nova.ts (who a Nova would hit, shared with the tutorial)
+  replay/       recording.ts (Recorder: a match's setup, command log, client trace and periodic stats), replay.ts (re-runs a recording or a command log to its hash), store.ts (recordings and saved room matches in IndexedDB, the JSON download)
+  view/         the match on screen: index.ts (GameView: session, selection, orders and powers, the opening), coach.ts (steps a mission or briefing, the reading pause), markers.ts (edge arrows, key-nest arrows), selection.ts (pure pickers: nest and dots under a point, kind counts, centroids), feedback.ts (rings, sounds and toasts for fx events), bloom.ts (the Bloom's nest growth), aim.ts (a power's aim)
+  tutorial/     missions/ (the mission scripts: basics.ts, powers.ts, endgame.ts), types.ts (Mission, Step), maps.ts (map and setup builders, brisk), helpers.ts (step checks, coach lines, demos), run.ts (MissionRun), progress.ts (what's done, in localStorage), catalog.ts (mission ids and titles, for the menu and HUD without the mission scripts)
+src/net/      multiplayer (#152): wire codec, lockstep (Sequencer, NetSession), lobby, match, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used
+  wire/         codec.ts (the binary codec for wire messages, #157: each kind's encoder beside its decoder), bytes.ts (Writer and Reader: the only varint code), protocol.ts (the wire messages as objects, `PROTOCOL_VERSION`), snapwire.ts (world snapshots on the wire, #164), seal.ts (seat seals, #192)
+  lockstep/     sequencer/ (index.ts: the Sequencer, the host's turn clock; state.ts: its options, the state a successor takes over, rebuildState, oddOnes), session/ (index.ts: NetSession, one client's lockstep driver and catch-up; jitter.ts: arrival offsets, the buffer target and its histogram; pending.ts: orders not yet run, and resends), desync.ts (desync reports and their replay), netlog.ts (the room traffic log, #216)
+  transport/    transport.ts (the `Transport` seam, LoopbackHub, Router), webrtc.ts (WebRTC via Trystero), broadcast.ts (BroadcastChannel, `?net=local`), ice.ts (TURN relay credentials, #163), fake.ts (FakeNetwork on a virtual clock, #160), harness.ts (whole net matches on the fake network)
+  lobby/        the room's lobby (#162): state.ts (the lobby types, parseLobby, roomProblem, buildNetSetup, join and play order: pure, no transport), host.ts (HostLobby), guest.ts (GuestLobby)
+  match/        one networked match from this peer's side (#162, #166, #190): index.ts (NetMatch: the app's handle, transport dispatch, the tick), context.ts (MatchCtx: the state its parts share), election.ts (beats and round trips, claims and leads, handing over, losing touch), runner.ts (the runner's chores: taking over as host, publishing the ranking, moving to a better-placed player), ranking.ts (pure ranking and the timing constants), desyncCollect.ts (a desync's worlds and report), snapServe.ts (rejoiners' snapshots), types.ts, save.ts (saved matches), local.ts (the `?lag=` match, loaded on its own)
 src/render/   WebGL2: instanced units, beams, SDF nest shapes, terrain baked to a distance texture; particles; camera
 src/input/    mouse / touch / keyboard → actions; client-only selection
 src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: touch layout + wording)
-  common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock
-  campaign/     campaign screens: index.ts (hub, run map, camp, starter pick), text.ts (unit glyphs, brood chips, warlord fates)
-src/audio/    procedural WebAudio sound effects
+  common/       shared helpers: dom (el, esc), format (m:ss), labels, fade, motion, mobile mode, countUp, wakeLock, cover (which modals pause the menu's demo), nesticon (nest shapes in text)
+  menu/         the menus and the screens around a match: menu.ts (main, skirmish and campaign menus, menu cards), setup.ts (custom skirmish setup, map fields), tutorial.ts (mission list, briefing, debrief), settings.ts (settings and the relay field), controls.ts (controls lists, How to play), pause.ts (pause menu), end.ts (end screen and its chart), demo.ts (the tutorial's ghost cursor)
+  hud/          the in-match HUD: index.ts (Hud: the top bar, energy and powers, toasts, layout), siege.ts (Hold the line's waves and boons), coach.ts (the tutorial coach and its spotlight), cards.ts (selection line, type chips, counter wheel, nest card), banner.ts (key-nest strip and the domination countdown); teams.ts (who's on your team, in text), resign.ts (resigning)
+  campaign/     campaign screens: hub.ts (runs and past runs), camp.ts (the camp modal), starter.ts (starter pick), text.ts (unit glyphs, brood chips, warlord fates), march.ts, pace.ts; after a battle: debrief.ts, defeat.ts, rewardpick.ts (reward and recruit picks, worded by rewardlook.ts); before one: broodpick.ts (numbers from fielding.ts), battlepeek.ts (the map and rivals up close); the node card: nodestatus.ts, nodelook.ts, whynot.ts, costs.ts, campcosts.ts; the map: mapcam.ts (camera math), mapsheet.ts (the phone sheet), runtour.ts (first-run tour), dotbuckets.ts (batched dot fills)
+    runmap/       the run map: index.ts (the screen), state.ts (what it keeps between frames, the Bloom's advance), camera.ts (drag, pinch, zoom, flights, hit tests), draw.ts (drawMap), fog.ts
+    fx/           the run map's effects and art: bloom.ts (the Bloom's edge, spores, tendrils), icons.ts (node icon styles), battleMap.ts (battle-map pictures for cards), art.ts (their caches), swarm.ts (your swarm's dots), index.ts (MapFx)
+  dev/          dev-flag scenes: playtest.ts (?playtest), creatures.ts (?creatures), fortressGrid.ts (?fortress), mapGrid.ts (?maps)
+  lobby/        multiplayer screens, loaded with net/mp: screen.ts (a room's lobby), roster.ts (its player list, team groups and the panel that edits a row), summary.ts (what the room plays, in a line and as a guest's list), cards.ts (the Multiplayer menu, desync and message cards); roomExit.ts (Leave room labels and the card before leaving) is in the main chunk
+src/audio/    procedural WebAudio: engine.ts (AudioEngine: what the game calls; settings, the theme, the per-frame update, one method per effect), ambience.ts (the drone), quality.ts (High and Low, voice caps, ?audiooff=), synth.ts (hz, white noise)
+  sfx/          the sound effects: core.ts (SfxCore: the context and buses, placing a sound for the camera, voice caps, tone and noise), then one module per part of the game: ui.ts, world.ts (deaths, captures, powers), living.ts (living-map events), bloom.ts, domination.ts (and the match's end), runmap.ts (the campaign outside battles)
+  music/        the score: index.ts (Music: the graph and the layer levels), sequencer.ts (the step clock, chords and moods, what plays on a step), instruments.ts (pad, arp, bass, drums, lead as functions of ctx, dest and time), themes.ts (keys, modes, progressions), styles.ts (meters, grooves, melody rhythms)
+src/campaign/ the procedural campaign's rules, pure and seeded (docs/campaign.md): broods, rewards, warlords, a node's battle, saves
+  run/          a run: index.ts (newRun: the map and its battles), types.ts (RunState, RunNode, the difficulty rules), graph.ts (scatter, links, walks), bloom.ts (the Bloom's edge and pace), turns.ts (steps, resolveTurn, the checkpoint), camp.ts (spending, retries), rewards.ts (picks), warlords.ts
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)
-tests/        vitest suites, all headless
+tests/        vitest suites, all headless, in folders named for the src/ area they test (sim/, net/, campaign/, ui/, …; tools/ for scripts/); helpers.ts, rig.ts, storage.ts and fixtures/ are shared
 ```
 
-**Why deterministic:** the same seed and command log always produce the same match, and `tests/sim.test.ts` checks this. That gives us:
-- **Sequenced-lockstep multiplayer** (#152): clients send Commands to one Sequencer, which stamps each with an execution tick and broadcasts a closed turn every tick without waiting for anyone. Each client steps tick T once turn T arrives, behind a small jitter buffer, and reports `fullHash` to catch desyncs. A laggy player's own orders take longer; nobody else stalls.
+**Why deterministic:** the same seed and command log always produce the same match, and `tests/sim/sim.test.ts` checks this. That gives us:
+- **Sequenced-lockstep multiplayer** (#152): clients send Commands to one Sequencer, which stamps each with an execution tick and broadcasts a closed turn every tick without waiting for anyone. Each client steps tick T once turn T arrives, behind a small jitter buffer, and reports `fullHash` to catch desyncs. A laggy player's own orders take longer; nobody else stalls. Sequencer and clients keep only the last few minutes of turns; each client's order and control logs are the match's record ([docs/net-history.md](docs/net-history.md), #316).
 - **Replays**: `LocalSession.log` already records every command.
 - **Headless bot-vs-bot tests**.
 

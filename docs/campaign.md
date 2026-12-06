@@ -14,7 +14,7 @@ Inspiration: *Bad North*. Its runs are about 2–3 hours of 2–3 minute island 
 **Target length:** 8–10 battles of 4–7 minutes each, about 45–60 minutes, with a mid-run checkpoint and save/resume.
 
 ## Words
-Player-facing text uses one name for each thing (#298). The code and this doc still say *node* for a territory. Text helpers live in `src/campaign/` (`text.ts` for the run screens), and `tests/campaigntext.test.ts` checks them for retired words and length.
+Player-facing text uses one name for each thing (#298). The code and this doc still say *node* for a territory. Text helpers live in `src/campaign/` (`text.ts` for the run screens), and `tests/ui/campaigntext.test.ts` checks them for retired words and length.
 
 | Thing | Say | Don't say |
 |---|---|---|
@@ -206,19 +206,19 @@ Persistent named squads, each of one unit kind: Swarmers, Shields, Spears or Rai
 - **Fighting a lost battle again** (#253): a lost battle is a whole turn (wounds, salvage, the Bloom), and it seals its node: a padlock on the map, amber with its shackle lifted while a retry could reopen it, grey and shut once it can't (#287). Only biomass opens it again, from the node's card while you stand next to it. A run has a few retries by difficulty (Gentle 3, Standard 2, Hard 1, Brutal 0). A retry costs half the node's reward (at least 10), and half again for each retry of the same battle, however long ago. The finale pays no reward, so its retry is priced off the map's richest node. A campaign battle has no Restart in the pause menu: retreating is a loss like any other. Closing or reloading the page mid-battle is a retreat too (#266): the run saves the battle as it starts, and resuming the run settles it as a loss before the map opens. The page keeps the finale's heart damage on the save whenever it is hidden, so a closed finale wounds the heart as Retreat would. A battle already decided when the page closed (during the pause before the debrief) counts as it ended. With the run open in two tabs, the first tab to settle a battle wins; the other's result is dropped. A checkpoint restore doesn't give retries back.
 - **New broods** come from rescue rewards, often in warlord domains.
 - **The run ends** when you have no broods left to field, or no way on: the heart is out of reach, and no sealed node in reach can be reopened, with the biomass you have or could still earn in a battle in reach (#253). The map checks this too, and so does closing the camp, since spending can leave you short of a retry's price. The camp warns you first. The checkpoint saves you once.
-- **The debrief** (#272): after a battle the run goes on from, a card says what changed (`src/ui/debrief.ts`).
+- **The debrief** (#272): after a battle the run goes on from, a card says what changed (`src/ui/campaign/debrief.ts`).
   - Lines come in order of importance (`src/campaign/debrief.ts`): warlords broken or eaten, broods wiped out, wounded, rescued, made veteran, then the biomass gained or salvaged, a sealed node's retry note and a checkpoint reached. Broods that grew, shrank, held or recovered come last, in a quieter list.
   - The lines show one at a time, each with its sound, and the biomass counts up. A tap or a key shows the rest at once. With reduced motion, everything shows at once, with only the top line's sound.
 - **Transitions** (#299): the campaign fades through black between the run map, a battle, the debrief, the picks and the hub (`src/ui/common/fade.ts`). The veil takes taps while it shows, so a button can't fire twice. A turn's Bloom advance waits for the map to fade in. The node card and the camp rise in; on an upright phone the card slides up as a sheet. With reduced motion there are no fades, and the run map skips the march, camera flights and the Bloom's advance, showing where they end.
-- **The node card** (#272): first what the node means for you (what losing costs, or why you can't go there), then the battle's details, then the buttons, always in view. Its text comes from `src/ui/nodestatus.ts`. On an upright phone the card is a sheet over the lower part of the map, and the map glides the chosen node into view above it.
-- **The brood pick** (#295): Fight on the node card opens it (`src/ui/broodpick.ts`, numbers from `src/ui/fielding.ts`). It shows the stakes on the broods rather than explaining rules above them:
+- **The node card** (#272): first what the node means for you (what losing costs, or why you can't go there), then the battle's details, then the buttons, always in view. Its text comes from `src/ui/campaign/nodestatus.ts`. On an upright phone the card is a sheet over the lower part of the map, and the map glides the chosen node into view above it.
+- **The brood pick** (#295): Fight on the node card opens it (`src/ui/campaign/broodpick.ts`, numbers from `src/ui/campaign/fielding.ts`). It shows the stakes on the broods rather than explaining rules above them:
   - **Army meter:** the dots the pick starts with, and the spawn bonus they give (#276). A mark shows where the bonus starts, so picking more broods visibly fills it.
   - **Brood tiles:** portrait, size bar, strains, and an "if lost" chip with the size a loss would leave, or ☠ when it would die. "★ next win" marks a brood one win from veteran. A win's size isn't shown, because it depends on survivors.
   - **Picking:** tap to toggle. When the pick is full, tapping another brood swaps out the latest pick. Under Lone wolf it works like a radio button, and each tile shows the size it fights at.
   - **Wounded broods** sit in a short list below, with the battles they rest and a Heal button when you can pay. Healing never spends what a sealed node's retry needs.
   - With every brood wounded, a Militia tile takes the place of the broods. The rules are three short lines behind ⓘ. One line under the buttons gives what a loss costs, in amber only when retries are nearly gone.
 - **The camp** opens from ⛺ in the top bar, which also shows your biomass, or by tapping your swarm.
-- **The defeat screen** (#271): a lost run gets a full screen (`src/ui/defeat.ts`), not a debrief card.
+- **The defeat screen** (#271): a lost run gets a full screen (`src/ui/campaign/defeat.ts`), not a debrief card.
   - The run map fills it: the Bloom rolls over your camp and your swarm dims out. With reduced motion, only the last frame.
   - It says why the run ended (your last brood, or the Bloom closing the way on), what the last battle did to your broods and warlords, and any biomass it salvaged.
   - The run in numbers (`src/campaign/defeat.ts`): difficulty, seed, turns, battles won and lost, biomass gathered, the broods lost by name, warlords broken, and how many hops from the heart you got.
@@ -272,7 +272,7 @@ After every won node, **pick 1 of 3** offers.
 - **Warlords:** any still alive whose domain borders the heart join as rivals. They suffer the Bloom too.
 
 ## Sound and music
-Every new sound is procedural WebAudio in `src/audio/engine.ts`, on the score's scale so nothing clashes, and gathered into one named catalog so each can be tuned by hand. Each build phase adds the sounds for what it ships.
+Every new sound is procedural WebAudio in `src/audio/sfx/` (the run map's in `runmap.ts`, the Bloom's in `bloom.ts`), called through `AudioEngine`, on the score's scale so nothing clashes, and gathered into one named catalog so each can be tuned by hand. Each build phase adds the sounds for what it ships.
 
 | Where | Sounds |
 |---|---|
@@ -302,14 +302,14 @@ Every new sound is procedural WebAudio in `src/audio/engine.ts`, on the score's 
   - how often warlords get fought, avoided, or eaten by the Bloom;
   - whether any reward is a must-pick.
 - **Reward-impact probe:** an A/B for each item, which sets the rarity tiers.
-- **Beatable tests:** every battle type gets one, the same pattern as `tests/tutorial.test.ts`.
+- **Beatable tests:** every battle type gets one, the same pattern as `tests/tutorial/tutorial.test.ts`.
 - **Map tests:** every generated run map is connected, every node can be reached from the start, and the heart is reachable before the Bloom closes the route.
 
 ## Build phases
 Each phase ships something playable and includes its own sounds.
 
 1. **Run skeleton:**
-   - run-map generation (`src/campaign/run.ts`, pure and seeded) and the run-map screen;
+   - run-map generation (`src/campaign/run/`, pure and seeded) and the run-map screen;
    - the Bloom front advancing and swallowing nodes;
    - Conquest and Domination nodes scaled by distance;
    - a plain finale battle, with a fixed starting army;

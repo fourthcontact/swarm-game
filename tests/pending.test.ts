@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rejectText } from '../src/game/gameView';
+import { rejectText } from '../src/game/view';
 import { PendingOrders } from '../src/game/pending';
 import { LocalSession, type OrderFail } from '../src/game/session';
 import { NetSession } from '../src/net/netSession';

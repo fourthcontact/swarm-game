@@ -4,7 +4,7 @@
  * each step. The menu's own suggestion card stays in the shell.
  */
 
-import type { GameView } from '../game/gameView';
+import type { GameView } from '../game/view';
 import type { EndReason } from '../game/recording';
 import { loadProgress, MISSIONS, MissionRun, saveProgress } from '../game/tutorial';
 import { DemoOverlay } from '../ui/menu/demo';

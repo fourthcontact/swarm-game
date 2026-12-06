@@ -3,7 +3,7 @@
  * counter wheel, and the card for a hovered (or, on touch, selected) nest.
  * Split out of hud.ts in #336.
  */
-import { hex, type GameView } from '../../game/gameView';
+import { hex, type GameView } from '../../game/view';
 import { MAX_LEVEL, NEST_BLURB, NEST_NAMES, UPGRADE_COST } from '../../sim/index';
 import type { Nest, World } from '../../sim/world';
 import { esc } from '../common/dom';

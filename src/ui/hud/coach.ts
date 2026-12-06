@@ -3,7 +3,7 @@
  * spotlight that lifts an element to the middle of the screen (#115). Split
  * out of hud.ts in #336.
  */
-import type { GameView } from '../../game/gameView';
+import type { GameView } from '../../game/view';
 import { MISSIONS, type StepCtx } from '../../game/tutorial';
 import { setHtml, setStyle } from '../common/patch';
 

@@ -290,7 +290,8 @@ src/app/      the app's flows (#308): context.ts (the state and calls they share
   campaign.ts   the procedural campaign's run hub, map, battles, debrief and saves
   room/         lifecycle.ts (the multiplayer menu, a room's lobby, hosting handoffs, save and resume, leaving; loads net/mp), inMatch.ts (a room match's pause menu, players table, desync card, banner and leaving), storage.ts (room links, what a tab keeps about its rooms)
   dev/          dev URL flags (?bench, ?maps, ?playtest…), the perf/audio overlay, window.swarm, netLog/turnGaps
-src/game/     Session: LocalSession (fixed-timestep driver + command log); GameView (match + feedback)
+src/game/     Session: LocalSession (fixed-timestep driver + command log); nova.ts (who a Nova would hit, shared with the tutorial)
+  view/         the match on screen: index.ts (GameView: session, selection, orders and powers, the opening), coach.ts (steps a mission or briefing, the reading pause), markers.ts (edge arrows, key-nest arrows), selection.ts (pure pickers: nest and dots under a point, kind counts, centroids), feedback.ts (rings, sounds and toasts for fx events), bloom.ts (the Bloom's nest growth), aim.ts (a power's aim)
   tutorial/     missions.ts (the missions and their coach, MissionRun), progress.ts (what's done, in localStorage)
 src/net/      multiplayer (#152): wire codec, Sequencer (host turn clock), NetSession (jitter buffer, catch-up), lobby, transports
               (WebRTC via Trystero, BroadcastChannel for local tests, a fake network for the net-sim); loaded only when used

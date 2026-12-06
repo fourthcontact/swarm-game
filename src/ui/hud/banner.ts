@@ -3,7 +3,7 @@
  * the big countdown panel for a side about to win (#254). Split out of hud.ts
  * in #336.
  */
-import { hex, type GameView } from '../../game/gameView';
+import { hex, type GameView } from '../../game/view';
 import { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, KEYS, TICK_HZ } from '../../sim/index';
 import type { DominationStatus } from '../../sim/modes/keys';
 import { formatSecs } from '../common/format';

@@ -4,9 +4,10 @@ import type { MatchSetup } from '../../sim/setup';
 import type { CrystalSpec, FieldSpec, Capsule } from '../../sim/terrain';
 import type { World } from '../../sim/world';
 import type { DemoAction } from '../../ui/menu/demo';
-import { feedNeed, novaRadius, type Command } from '../../sim/commands';
+import { feedNeed, type Command } from '../../sim/commands';
 import { nestIcon } from '../../ui/nesticon';
 import { quickSetup } from '../matchSetup';
+import { inNova } from '../nova';
 import { inArmy, UNIT_FEEDING, WILD_SWARM } from '../../sim/world';
 import { queryRadius } from '../../sim/spatial';
 import { defaultMods } from '../../sim/mods';
@@ -286,15 +287,7 @@ function inNovaReach(c: StepCtx, home: { x: number; y: number }, wild: boolean):
     cy += w.y[i];
     n++;
   }
-  if (n < 4) return false;
-  cx /= n;
-  cy /= n;
-  const r = novaRadius(n);
-  for (let i = 0; i < w.n; i++) {
-    if (!w.alive[i] || (wild ? w.wild[i] !== WILD_SWARM : !w.hostile(w.owner[i], human))) continue;
-    if ((w.x[i] - cx) ** 2 + (w.y[i] - cy) ** 2 < r * r) return true;
-  }
-  return false;
+  return n >= 4 && inNova(w, human, cx / n, cy / n, n, 1, wild);
 }
 
 /** A countdown, then "wait for it", then "now": Nova only hits around your dots. */

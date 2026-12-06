@@ -1,5 +1,5 @@
 import { snapNest } from './snap';
-import type { GameView } from '../game/gameView';
+import type { GameView } from '../game/view';
 import type { Camera } from '../render/camera';
 import type { Renderer } from '../render/renderer';
 

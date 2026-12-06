@@ -10,7 +10,7 @@
 
 import { BUILD } from '../../game/recording';
 import type { Character } from '../../game/character';
-import type { GameView } from '../../game/gameView';
+import type { GameView } from '../../game/view';
 import { allMatches, deleteMatch, loadMatch, saveMatch } from '../../game/recordStore';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import type { DesyncReport } from '../../net/desync';

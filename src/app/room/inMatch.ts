@@ -5,7 +5,7 @@
  * ending or restarting the match. The room itself is `RoomLifecycle`'s.
  */
 
-import type { GameView } from '../../game/gameView';
+import type { GameView } from '../../game/view';
 import { downloadJson } from '../../game/recordStore';
 import { ordinal } from '../../game/standing';
 import { FACTION_HEX } from '../../content/factions';

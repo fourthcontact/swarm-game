@@ -78,6 +78,20 @@ describe('the citadel', () => {
     expect(w.winnerTeam).toBe(w.teamOf[0]);
   });
 
+  it("wins for the taker's side: a bot ally taking it wins for you", () => {
+    const s = holdSetup();
+    s.players[2].team = 0; // the rival is your ally
+    const w = createWorld(s);
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 1) w.dmg[i] = 1e9;
+    resolveDamage(w);
+    w.nests[w.citadel].owner = 2;
+    w.nests[w.citadel].control = 1;
+    for (let t = 0; t < TICK_HZ && !w.over; t++) step(w, []);
+    expect(w.over).toBe(true);
+    expect(w.winReason).toBe('citadel');
+    expect(w.winnerTeam).toBe(w.teamOf[0]);
+  });
+
   it('a rival taking it wins nothing', () => {
     const w = createWorld(holdSetup());
     w.nests[w.citadel].owner = 2;

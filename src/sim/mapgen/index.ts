@@ -1,9 +1,9 @@
-import { fortify, type FortressInfo } from './modes/fortify';
-import { KEYS, NEST_RADIUS, NestType, TERRAIN } from './constants';
-import { PI, TAU, datan2, dcos, dsin, fbm, ridged } from './mathx';
-import { Rng } from './rng';
-import { UnionFind, floodMask, pushSectorCopies, weightedIndex } from './util';
-import { BlockMask, T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from './terrain';
+import { fortify, type FortressInfo } from '../modes/fortify';
+import { KEYS, NEST_RADIUS, NestType, TERRAIN } from '../constants';
+import { PI, TAU, datan2, dcos, dsin, fbm, ridged } from '../mathx';
+import { Rng } from '../rng';
+import { UnionFind, floodMask, pushSectorCopies, weightedIndex } from '../util';
+import { BlockMask, T_RIFT, TILE, Terrain, capsuleDist, emptyTerrain, type Capsule, type CaveSpec, type FieldSpec, type TerrainSpec } from '../terrain';
 
 export type MapSize = 'small' | 'medium' | 'large' | 'giant';
 
@@ -477,159 +477,13 @@ export function generateMap(p: MapParams): MapSpec {
   }
   const inGulf = (x: number, y: number) => gulfs.some(([gx, gy, R]) => (gx - x) ** 2 + (gy - y) ** 2 < R * R);
 
-  /** One placement attempt: all nests, in polar terms too. */
-  const attempt = (rng: Rng) => {
-    const nests: NestSpec[] = [];
-    /** where each nest sits in polar terms: radius, angle from `base`, sector */
-    const polar: Polar[] = [];
-    for (let k = 0; k < P; k++) {
-      const [x, y] = pos(capR, base + k * sector);
-      nests.push({ x, y, type: NestType.Hive, level: 1, player: k < players ? k : -1, garrison: k < players ? 0 : 8 });
-      polar.push({ r: capR, a: k * sector, sec: k });
-    }
-    if (L.center !== 'crystal' && !ring) {
-      const big = L.center === 'hive2';
-      nests.push({ x: cx, y: cy, type: NestType.Hive, level: big ? 2 : 1, player: -1, garrison: big ? 14 + P * 2 : 8 + P });
-      polar.push({ r: 0, a: 0, sec: 0 });
-    }
-
-    // Islands: the home island round the start, one in the middle if there's
-    // a center nest, and more spread through the sector with sea between.
-    const isl: Island[] | null = islands ? [{ r: capR, a: 0, R: rng.range(0.22, 0.27) }] : null;
-    if (isl) {
-      if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
-      const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
-      const gap = (70 * (bigMap(p.size) ? 1.15 : 1)) / ctx.unit;
-      for (let tries = 0; tries < 80 && isl.length < want; tries++) {
-        const R = rng.range(0.19, 0.26), r = rng.range(0.32, 1.0), a = rng.range(-0.42, 0.42) * sector;
-        // Clear of the others (and of its own copies next door), with sea between.
-        if (isl.some((o) => islandDist(o, r, a, sector) < o.R + R + gap)) continue;
-        if (r * Math.min(1, sector) < R + gap / 2) continue;
-        isl.push({ r, a, R });
-      }
-    }
-
-    /** `tight` < 1 lets a crowded sector squeeze its last nests in. */
-    const fits = (r: number, da: number, tight = 1) => {
-      // A ring keeps its middle clear for the void; warrens reach out into the caverns.
-      if (r < (ring ? 0.42 : 0.12) || r > (caverns ? 1.16 : 1.02)) return false;
-      // A river keeps its banks clear: nests stay off the sector borders.
-      if (form === 'river' && 0.5 * sector - Math.abs(da) < 75 / (r * ctx.unit)) return false;
-      // Islands pack their nests close, but never closer than 70 px.
-      const md = isl ? Math.max(70, minDist * tight * 0.72) : minDist * tight;
-      for (let k = 0; k < P; k++) {
-        const [x, y] = pos(r, base + da + k * sector);
-        if (x < 60 || x > w - 60 || y < 60 || y > h - 60) return false;
-        for (const n of nests) {
-          if ((n.x - x) ** 2 + (n.y - y) ** 2 < md * md) return false;
-        }
-      }
-      // Clear of the open middle, kept for its crystal.
-      if (L.center === 'crystal' && !ring && (pos(r, base + da)[0] - cx) ** 2 + (pos(r, base + da)[1] - cy) ** 2 < 90 * 90) return false;
-      return true;
-    };
-    const place = (r: number, da: number, type: number, level: number, garrison: number) => {
-      for (let k = 0; k < P; k++) {
-        const [x, y] = pos(r, base + da + k * sector);
-        nests.push({ x, y, type, level, player: -1, garrison });
-        polar.push({ r, a: da + k * sector, sec: k });
-      }
-    };
-
-    // Keep the mix varied: at most one Bastion and two of any other type per
-    // sector, so a seed can't produce a map that is mostly turrets.
-    const typeCount = new Map<number, number>();
-    const allowed = (t: number) => (typeCount.get(t) ?? 0) < (t === NestType.Bastion ? 1 : 2);
-
-    let placed = 0;
-    if (isl || caverns) {
-      // Islands and warrens place every nest with their own sampler below.
-    } else if (L.naturals === 'one') {
-      // A cheap "natural expansion" right next to each start: Hive, Forge or Spire.
-      const naturalType = rng.pick([NestType.Hive, NestType.Forge, NestType.Spire]);
-      for (let tries = 0; tries < 40; tries++) {
-        const da = (rng.next() < 0.5 ? -1 : 1) * rng.range(0.12, 0.28) * sector;
-        const r = capR - rng.range(0.18, 0.31);
-        if (fits(r, da)) {
-          place(r, da, naturalType, 1, naturalType === NestType.Forge ? 6 : 4);
-          typeCount.set(naturalType, 1);
-          placed++;
-          break;
-        }
-      }
-    } else if (rng.next() < 0.5) {
-      // Two small Hives flanking the start, or none at all.
-      for (const side of [-1, 1]) {
-        for (let tries = 0; tries < 30; tries++) {
-          const da = side * rng.range(0.14, 0.26) * sector;
-          const r = capR - rng.range(0.16, 0.28);
-          if (fits(r, da)) {
-            place(r, da, NestType.Hive, 1, 3);
-            typeCount.set(NestType.Hive, (typeCount.get(NestType.Hive) ?? 0) + 1);
-            placed++;
-            break;
-          }
-        }
-      }
-    }
-
-    const sample = isl
-      ? () => {
-          // Anywhere on one of the islands.
-          const o = isl[rng.int(isl.length)];
-          const rr = Math.sqrt(rng.next()) * o.R * 0.8, t = rng.range(-PI, PI);
-          if (o.r === 0) return [Math.max(0.13, rr), rng.range(-0.5, 0.5) * sector] as [number, number];
-          return [o.r + rr * dcos(t), o.a + (rr * dsin(t)) / Math.max(o.r, 0.25)] as [number, number];
-        }
-      : caverns && hollows.length
-      ? () => {
-          // Deep in a cavern, weighted by area (outer cells are bigger).
-          for (;;) {
-            const k = hollows[rng.int(hollows.length)];
-            const r = caverns.rAt(Math.floor(k / caverns.cols));
-            if (rng.next() * 1.2 < r) return [r, caverns.aAt(k % caverns.cols)] as [number, number];
-          }
-        }
-      : arm
-      ? () => {
-          // Along the arm, a little either side of it.
-          const t = rng.next();
-          return [0.24 + 0.76 * t + rng.range(-0.04, 0.04), arm.dir * arm.twist * (0.5 - t) + rng.range(-0.06, 0.06) * sector] as [number, number];
-        }
-      : L.sampler(rng, ctx);
-    const put = (r: number, da: number) => {
-      let type = pickType(rng, weights);
-      for (let k = 0; k < 6 && !allowed(type); k++) type = pickType(rng, weights);
-      if (!allowed(type)) type = [NestType.Forge, NestType.Spire, NestType.Swift, NestType.Hive].find(allowed) ?? NestType.Hive;
-      typeCount.set(type, (typeCount.get(type) ?? 0) + 1);
-      const level = rng.next() < 0.15 ? 2 : 1;
-      let g = Math.round(4 + (1 - Math.min(1, r)) * 9 + rng.int(4) + (level - 1) * 6);
-      if (type === NestType.Bastion) g = Math.round(g * 0.6);
-      if (type === NestType.Forge) g += 2;
-      place(r, da, type, level, g);
-      placed++;
-    };
-    for (let tries = 0; tries < 400 && placed < perSector; tries++) {
-      const [r, da] = sample();
-      // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.
-      if (!fits(r, da, tries < 300 ? 1 : 0.8) || (tries < 300 && inGulf(...pos(r, base + da)))) continue;
-      put(r, da);
-    }
-    // A Giant sector the layout's sampler left short (#389: its narrow bands
-    // and arms can't fill a big sector) takes the rest from anywhere in it.
-    const floor = isl || caverns ? 0 : minPerSector(p.size, perSector);
-    for (let tries = 0; tries < 600 && placed < floor; tries++) {
-      const r = rng.range(0.22, 1.0), da = rng.range(-0.46, 0.46) * sector;
-      if (fits(r, da, 0.8)) put(r, da);
-    }
-    return { nests, polar, isl };
-  };
+  const ac: AttemptCtx = { P, players, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size: p.size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf };
 
   // The ellipse stretches each sector differently, so with 3+ players one
   // start can end up with nearer expansions. Try a few and keep the fairest.
-  let best = attempt(rng), bestSpread = expansionSpread(best.nests, P);
+  let best = attempt(rng, ac), bestSpread = expansionSpread(best.nests, P);
   for (let k = 0; k < 6 && bestSpread > 1.08; k++) {
-    const next = attempt(new Rng(rng.int(0x7fffffff)));
+    const next = attempt(new Rng(rng.int(0x7fffffff)), ac);
     const spread = expansionSpread(next.nests, P);
     if (spread < bestSpread) {
       best = next;
@@ -659,6 +513,181 @@ export function generateMap(p: MapParams): MapSpec {
   return spec;
 }
 
+/** What one placement attempt reads from generateMap: the map's frame, its layout and the nest rules. */
+interface AttemptCtx {
+  P: number;
+  players: number;
+  sector: number;
+  base: number;
+  capR: number;
+  pos: (r: number, a: number) => [number, number];
+  L: LayoutSpec;
+  ring: boolean;
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  islands: boolean;
+  form: MapForm;
+  size: MapSize;
+  ctx: LayoutCtx;
+  perSector: number;
+  minDist: number;
+  caverns: FieldGrid | null;
+  hollows: number[];
+  arm: { dir: number; twist: number } | null;
+  weights: readonly number[];
+  inGulf: (x: number, y: number) => boolean;
+}
+
+/** One placement attempt: all nests, in polar terms too. */
+function attempt(rng: Rng, c: AttemptCtx) {
+  const { P, players, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf } = c;
+  const nests: NestSpec[] = [];
+  /** where each nest sits in polar terms: radius, angle from `base`, sector */
+  const polar: Polar[] = [];
+  for (let k = 0; k < P; k++) {
+    const [x, y] = pos(capR, base + k * sector);
+    nests.push({ x, y, type: NestType.Hive, level: 1, player: k < players ? k : -1, garrison: k < players ? 0 : 8 });
+    polar.push({ r: capR, a: k * sector, sec: k });
+  }
+  if (L.center !== 'crystal' && !ring) {
+    const big = L.center === 'hive2';
+    nests.push({ x: cx, y: cy, type: NestType.Hive, level: big ? 2 : 1, player: -1, garrison: big ? 14 + P * 2 : 8 + P });
+    polar.push({ r: 0, a: 0, sec: 0 });
+  }
+
+  // Islands: the home island round the start, one in the middle if there's
+  // a center nest, and more spread through the sector with sea between.
+  const isl: Island[] | null = islands ? [{ r: capR, a: 0, R: rng.range(0.22, 0.27) }] : null;
+  if (isl) {
+    if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
+    const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
+    const gap = (70 * (bigMap(size) ? 1.15 : 1)) / ctx.unit;
+    for (let tries = 0; tries < 80 && isl.length < want; tries++) {
+      const R = rng.range(0.19, 0.26), r = rng.range(0.32, 1.0), a = rng.range(-0.42, 0.42) * sector;
+      // Clear of the others (and of its own copies next door), with sea between.
+      if (isl.some((o) => islandDist(o, r, a, sector) < o.R + R + gap)) continue;
+      if (r * Math.min(1, sector) < R + gap / 2) continue;
+      isl.push({ r, a, R });
+    }
+  }
+
+  /** `tight` < 1 lets a crowded sector squeeze its last nests in. */
+  const fits = (r: number, da: number, tight = 1) => {
+    // A ring keeps its middle clear for the void; warrens reach out into the caverns.
+    if (r < (ring ? 0.42 : 0.12) || r > (caverns ? 1.16 : 1.02)) return false;
+    // A river keeps its banks clear: nests stay off the sector borders.
+    if (form === 'river' && 0.5 * sector - Math.abs(da) < 75 / (r * ctx.unit)) return false;
+    // Islands pack their nests close, but never closer than 70 px.
+    const md = isl ? Math.max(70, minDist * tight * 0.72) : minDist * tight;
+    for (let k = 0; k < P; k++) {
+      const [x, y] = pos(r, base + da + k * sector);
+      if (x < 60 || x > w - 60 || y < 60 || y > h - 60) return false;
+      for (const n of nests) {
+        if ((n.x - x) ** 2 + (n.y - y) ** 2 < md * md) return false;
+      }
+    }
+    // Clear of the open middle, kept for its crystal.
+    if (L.center === 'crystal' && !ring && (pos(r, base + da)[0] - cx) ** 2 + (pos(r, base + da)[1] - cy) ** 2 < 90 * 90) return false;
+    return true;
+  };
+  const place = (r: number, da: number, type: number, level: number, garrison: number) => {
+    for (let k = 0; k < P; k++) {
+      const [x, y] = pos(r, base + da + k * sector);
+      nests.push({ x, y, type, level, player: -1, garrison });
+      polar.push({ r, a: da + k * sector, sec: k });
+    }
+  };
+
+  // Keep the mix varied: at most one Bastion and two of any other type per
+  // sector, so a seed can't produce a map that is mostly turrets.
+  const typeCount = new Map<number, number>();
+  const allowed = (t: number) => (typeCount.get(t) ?? 0) < (t === NestType.Bastion ? 1 : 2);
+
+  let placed = 0;
+  if (isl || caverns) {
+    // Islands and warrens place every nest with their own sampler below.
+  } else if (L.naturals === 'one') {
+    // A cheap "natural expansion" right next to each start: Hive, Forge or Spire.
+    const naturalType = rng.pick([NestType.Hive, NestType.Forge, NestType.Spire]);
+    for (let tries = 0; tries < 40; tries++) {
+      const da = (rng.next() < 0.5 ? -1 : 1) * rng.range(0.12, 0.28) * sector;
+      const r = capR - rng.range(0.18, 0.31);
+      if (fits(r, da)) {
+        place(r, da, naturalType, 1, naturalType === NestType.Forge ? 6 : 4);
+        typeCount.set(naturalType, 1);
+        placed++;
+        break;
+      }
+    }
+  } else if (rng.next() < 0.5) {
+    // Two small Hives flanking the start, or none at all.
+    for (const side of [-1, 1]) {
+      for (let tries = 0; tries < 30; tries++) {
+        const da = side * rng.range(0.14, 0.26) * sector;
+        const r = capR - rng.range(0.16, 0.28);
+        if (fits(r, da)) {
+          place(r, da, NestType.Hive, 1, 3);
+          typeCount.set(NestType.Hive, (typeCount.get(NestType.Hive) ?? 0) + 1);
+          placed++;
+          break;
+        }
+      }
+    }
+  }
+
+  const sample = isl
+    ? () => {
+        // Anywhere on one of the islands.
+        const o = isl[rng.int(isl.length)];
+        const rr = Math.sqrt(rng.next()) * o.R * 0.8, t = rng.range(-PI, PI);
+        if (o.r === 0) return [Math.max(0.13, rr), rng.range(-0.5, 0.5) * sector] as [number, number];
+        return [o.r + rr * dcos(t), o.a + (rr * dsin(t)) / Math.max(o.r, 0.25)] as [number, number];
+      }
+    : caverns && hollows.length
+    ? () => {
+        // Deep in a cavern, weighted by area (outer cells are bigger).
+        for (;;) {
+          const k = hollows[rng.int(hollows.length)];
+          const r = caverns.rAt(Math.floor(k / caverns.cols));
+          if (rng.next() * 1.2 < r) return [r, caverns.aAt(k % caverns.cols)] as [number, number];
+        }
+      }
+    : arm
+    ? () => {
+        // Along the arm, a little either side of it.
+        const t = rng.next();
+        return [0.24 + 0.76 * t + rng.range(-0.04, 0.04), arm.dir * arm.twist * (0.5 - t) + rng.range(-0.06, 0.06) * sector] as [number, number];
+      }
+    : L.sampler(rng, ctx);
+  const put = (r: number, da: number) => {
+    let type = pickType(rng, weights);
+    for (let k = 0; k < 6 && !allowed(type); k++) type = pickType(rng, weights);
+    if (!allowed(type)) type = [NestType.Forge, NestType.Spire, NestType.Swift, NestType.Hive].find(allowed) ?? NestType.Hive;
+    typeCount.set(type, (typeCount.get(type) ?? 0) + 1);
+    const level = rng.next() < 0.15 ? 2 : 1;
+    let g = Math.round(4 + (1 - Math.min(1, r)) * 9 + rng.int(4) + (level - 1) * 6);
+    if (type === NestType.Bastion) g = Math.round(g * 0.6);
+    if (type === NestType.Forge) g += 2;
+    place(r, da, type, level, g);
+    placed++;
+  };
+  for (let tries = 0; tries < 400 && placed < perSector; tries++) {
+    const [r, da] = sample();
+    // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.
+    if (!fits(r, da, tries < 300 ? 1 : 0.8) || (tries < 300 && inGulf(...pos(r, base + da)))) continue;
+    put(r, da);
+  }
+  // A Giant sector the layout's sampler left short (#389: its narrow bands
+  // and arms can't fill a big sector) takes the rest from anywhere in it.
+  const floor = isl || caverns ? 0 : minPerSector(size, perSector);
+  for (let tries = 0; tries < 600 && placed < floor; tries++) {
+    const r = rng.range(0.22, 1.0), da = rng.range(-0.46, 0.46) * sector;
+    if (fits(r, da, 0.8)) put(r, da);
+  }
+  return { nests, polar, isl };
+}
 /**
  * Key nests (#87): `count` neutral nests, each as far as it can be from the
  * nearest start (so nobody's natural expansion is one), at least KEYS.apart

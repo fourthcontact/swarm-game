@@ -4,7 +4,7 @@
  * random seed name, and the ready-made quick matches the menu suggests.
  */
 
-import { BEGINNER, DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot';
+import { BEGINNER, DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '../sim/mapgen';
 import { hashString } from '../sim/rng';
 import { NEUTRAL, OPENING_TICKS } from '../sim/constants';

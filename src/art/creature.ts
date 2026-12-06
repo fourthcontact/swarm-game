@@ -33,7 +33,7 @@
  */
 
 import { FACTION_HEX, FACTION_RGB } from '../content/factions';
-import type { Personality } from '../sim/ai/bot';
+import type { Personality } from '../sim/ai/bot/config';
 import { Kind } from '../sim/constants';
 import { Rng, hashString } from '../sim/rng';
 

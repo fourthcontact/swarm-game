@@ -1,5 +1,5 @@
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
-import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, type Personality } from '../../sim/ai/bot';
+import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapSize, type TerrainLevel } from '../../sim/mapgen';
 import type { MatchSetup } from '../../sim/setup';
 import { NEUTRAL } from '../../sim/constants';

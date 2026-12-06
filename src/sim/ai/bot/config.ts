@@ -1,0 +1,231 @@
+// A bot's configuration (#344): names, the difficulty and personality tables,
+// and the knobs the think steps read. No sim imports, so net, UI and the codec
+// can load these without loading Bot. scripts/env.ts patches DIFFICULTY,
+// PERSONALITY, CROWD and CHOKE_BOT in place, so they stay the same objects.
+
+export type Personality = 'rusher' | 'turtler' | 'expander' | 'opportunist';
+export const PERSONALITIES: readonly Personality[] = ['rusher', 'turtler', 'expander', 'opportunist'];
+/**
+ * Names by difficulty index. Beginner (#117) came last, so it's index 4: the
+ * indices stored in settings, recordings, campaign nodes and the wire keep
+ * their meaning. Pickers list them easiest first, in `DIFFICULTY_ORDER`.
+ */
+export const DIFFICULTY_NAMES = ['Easy', 'Normal', 'Hard', 'Brutal', 'Beginner'] as const;
+/** The Beginner bot's index (#117). */
+export const BEGINNER = 4;
+/** Difficulty indices easiest first, for pickers. */
+export const DIFFICULTY_ORDER: readonly number[] = [BEGINNER, 0, 1, 2, 3];
+/** One line on who each difficulty is for, by index. */
+export const DIFFICULTY_BLURBS: readonly string[] = [
+  'For players who know the basics.',
+  'A fair fight once you\'re comfortable.',
+  'Fast, grouped attacks and well-timed powers.',
+  'Hard, with 1.5× production. Expect to lose.',
+  'For your first matches: slow, gentle attacks you can recover from.',
+];
+/** Is `d` a known difficulty index? Bound by the knobs it indexes into (a test keeps the names, blurbs and knobs the same length). */
+export const validDifficulty = (d: unknown): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) < DIFFICULTY.length;
+
+export interface BotConfig {
+  difficulty: number; // an index into DIFFICULTY (BEGINNER is 4)
+  personality: Personality;
+  /** tutorial opponent: defends and expands on its own half, never attacks players */
+  passive?: boolean;
+  /** override the difficulty's choke odds (A/B probes) */
+  choke?: number;
+  /** false: never casts powers, whatever the difficulty (campaign Swarmlord) */
+  powers?: false;
+  /** a warlord holding the match's citadel (#100): it keeps it garrisoned and defends it first */
+  citadel?: boolean;
+}
+
+export interface DifficultyKnobs {
+  /** ticks between decisions */
+  think: number;
+  /** extra force a bot wants over the defenders before attacking */
+  margin: number;
+  powers: boolean;
+  upgradeSkill: number;
+  /** randomness in target scoring */
+  noise: number;
+  /** production multiplier (only Brutal cheats) */
+  prod: number;
+  /** share of the home reserve kept during the opening (humans keep none) */
+  openReserve: number;
+  /** fight size (own and hostile units) worth a Surge */
+  surgeAt: number;
+  /** energy at which a bot stops saving and spends on any real fight (income is wasted at the max) */
+  dumpAt: number;
+  /** odds of moving dots out from under an incoming Barrage */
+  dodge: number;
+  /** odds a decision plays the map's chokepoints: stage outside a mouth before pushing in, meet attackers at it (#25) */
+  choke: number;
+  /** energy kept back on top of a Surge's cost before surging */
+  surgeSave: number;
+  /** attack group size, as a multiple of what the target needs */
+  push: number;
+  /** a gentle bot (#117): players' nests are worth `players` as much, never before `grace` ticks, only in turns, and personalities are toned down */
+  gentle?: Gentle;
+}
+
+/** How a gentle bot (Beginner, #117) treats players (human seats). */
+export interface Gentle {
+  /** ticks before it first attacks a player's nest */
+  grace: number;
+  /** after the grace: ticks in each turn of attacking players. Gentle bots take turns, so only one at a time goes after players */
+  turn: number;
+  /** ticks of rest after each turn */
+  rest: number;
+  /** value of a player's nest, relative to a bot's */
+  players: number;
+}
+
+export const DIFFICULTY: readonly DifficultyKnobs[] = [
+  { think: 80, margin: 1.9, powers: false, upgradeSkill: 0.35, noise: 0.6, prod: 1, openReserve: 1, surgeAt: 10, dumpAt: 101, dodge: 0, choke: 0, surgeSave: 0, push: 1.6 },
+  { think: 45, margin: 1.45, powers: true, upgradeSkill: 0.7, noise: 0.3, prod: 1, openReserve: 0.5, surgeAt: 8, dumpAt: 95, dodge: 0.5, choke: 0.35, surgeSave: 0, push: 1.6 },
+  { think: 24, margin: 1.25, powers: true, upgradeSkill: 1, noise: 0.12, prod: 1, openReserve: 0, surgeAt: 6, dumpAt: 85, dodge: 0.85, choke: 1, surgeSave: 25, push: 1.6 },
+  { think: 14, margin: 1.15, powers: true, upgradeSkill: 1, noise: 0.06, prod: 1.5, openReserve: 0, surgeAt: 6, dumpAt: 85, dodge: 1, choke: 1, surgeSave: 25, push: 1.6 },
+  // Beginner (#117): slow, wary, no powers, a little less production, and gentle with players.
+  {
+    think: 110, margin: 2.6, powers: false, upgradeSkill: 0.1, noise: 0.7, prod: 0.85, openReserve: 1, surgeAt: 10, dumpAt: 101, dodge: 0, choke: 0, surgeSave: 0, push: 1.15,
+    gentle: { grace: 90 * 30, turn: 20 * 30, rest: 40 * 30, players: 0.6 },
+  },
+];
+
+/** Distance from a player's nest within which a gentle bot's dots count as arrived, not marching (#117). */
+export const RECALL_NEAR = 90;
+
+/** A gentle bot's personality: aggression toned down, the rest kept for variety. */
+export const tame = (p: PersonalityKnobs): PersonalityKnobs => ({ ...p, enemy: Math.min(p.enemy, 1), reach: Math.min(p.reach, 1), reserve: Math.max(p.reserve, 0.25), eagerSurge: false });
+
+export interface PersonalityKnobs {
+  neutral: number;
+  enemy: number;
+  margin: number;
+  upgrade: number;
+  /** fraction of the army kept home */
+  reserve: number;
+  /** bonus for hitting the weakest rival */
+  weakest: number;
+  bastion: number;
+  /** bonus for enemy nests someone else is already fighting over */
+  vulture: number;
+  /** surge in any real fight instead of saving energy for Nova */
+  eagerSurge: boolean;
+  /** distance penalty multiplier: higher keeps fights closer to home */
+  reach: number;
+  /** appetite for holding energy crystals */
+  crystal: number;
+  /** appetite for finishing a Colossus */
+  colossus: number;
+}
+
+export const PERSONALITY: Record<Personality, PersonalityKnobs> = {
+  rusher: { neutral: 1.3, enemy: 1.5, margin: 1.0, upgrade: 0.9, reserve: 0.15, weakest: 1, bastion: 0.6, vulture: 1, eagerSurge: true, reach: 1.3, crystal: 0.6, colossus: 1.2 },
+  turtler: { neutral: 1.0, enemy: 0.8, margin: 1.3, upgrade: 1.3, reserve: 0.28, weakest: 1, bastion: 1.8, vulture: 1, eagerSurge: false, reach: 1, crystal: 1.2, colossus: 0.7 },
+  expander: { neutral: 1.5, enemy: 0.9, margin: 1.0, upgrade: 0.9, reserve: 0.18, weakest: 1, bastion: 0.9, vulture: 1, eagerSurge: false, reach: 1, crystal: 1, colossus: 0.9 },
+  opportunist: { neutral: 1.0, enemy: 1.2, margin: 1.0, upgrade: 1.0, reserve: 0.2, weakest: 1.8, bastion: 1, vulture: 2.2, eagerSurge: false, reach: 1, crystal: 0.8, colossus: 1.6 },
+};
+
+/** ticks before a bot reacts to an announced Barrage */
+export const DODGE_REACT = 8;
+
+/**
+ * Opening phase: all bots favor neutral nests and mostly leave players alone,
+ * so aggressive personalities don't bleed out before they have an economy.
+ */
+export const OPENING = { ticks: 90 * 30, neutral: 1.6, enemy: 0.35,
+  /** nests held before crystals are worth a squad during the opening */
+  crystalNests: 3 };
+
+/** Energy bots keep banked for a Nova once their army is this big. */
+export const NOVA_RESERVE = { minArmy: 30, energy: 25 };
+
+/** Breaking a rival's domination. */
+export const DOM_BOT = { value: 3, margin: 1.05 };
+/** Key nests (#87): worth this much more once open; while sealed, only worth staging near. */
+export const KEY_BOT = { value: 2.5, sealed: 0.6 };
+/** A warlord's citadel (#100): the share of its army kept there, how close counts as there, how hard and from how far it's defended. */
+export const CITADEL_BOT = {
+  reserve: 0.15,
+  near: 150,
+  defend: 1.2,
+  reach: 700,
+  /** it turtles: nests further than `home` from the citadel are worth this share */
+  home: 520,
+  far: 0.35,
+};
+
+/** At (near) the supply cap: reserve share, attack margin and nest value multipliers. */
+export const SUPPLY_BOT = { near: 0.92, reserve: 0.4, margin: 0.85, value: 1.3 };
+
+/** Feeding nests. */
+export const UPGRADE_BOT = {
+  /** repair an owned nest below this control once nobody threatens it */
+  repairBelow: 0.75,
+  /** idle dots nearby, as a multiple of the cost, before levelling up */
+  slack: 1.3,
+  /** stop levelling up this far into escalation: it won't pay back */
+  lateRamp: 0.5,
+};
+
+/** Supply drops and the Colossus. */
+export const EVENT_BOT = {
+  /** start walking this many ticks before a drop lands */
+  dropLead: 10 * 30,
+  dropValue: 2.5,
+  dropTrip: 900,
+  leaderDropValue: 0.6,
+  leaderDropTrip: 450,
+  dropSquad: 8,
+  /** go for a Colossus below this hp fraction (times personality appetite) */
+  colossusFinish: 0.35,
+  colossusValue: 3,
+  colossusTrip: 700,
+};
+
+/** Crystal squads: how many units hold one, and how far bots will walk for it. */
+export const CRYSTAL = { guard: 5, maxTrip: 650 };
+
+/** Playing chokepoints (#25). The switches are for A/B probes. */
+export const CHOKE_BOT = {
+  /** meet attackers of a threatened nest at its mouth */
+  defend: true,
+  stage: true,
+  flank: true,
+  /** an attack pushes in once this share of the group is at the staging point */
+  gather: 0.75,
+  gatherRadius: 70,
+  /** ...or after this long */
+  stageTicks: 12 * 30,
+  /** give up on a staged attack below this share of the group */
+  minLeft: 0.4,
+  /** extra walking px a defended mouth is worth avoiding, per defender */
+  flankCost: 35,
+};
+
+/**
+ * FFA pile-ons: a rival other players are already attacking is worth less to
+ * us. Without this every bot sees the same undefended nests and jumps the same
+ * player at once, which reads as scripted (#28).
+ */
+export const CROWD = {
+  /** value falls to 1 / (1 + k * others' attackers / our army) */
+  k: 1,
+  /** px around a nest where an order point counts as attacking it */
+  near: 40,
+  /** our army never counts as smaller than this */
+  minArmy: 20,
+  /** before the runaway rule can kick in, rivals farther than the nearest one are worth up to this much less */
+  neighbor: 0.5,
+};
+
+/** When bots start ganging up on the leader. */
+export const RUNAWAY = {
+  afterTicks: 100 * 30,
+  minUnits: 70,
+  /** leader's share of all units where the bonus starts */
+  share: 0.4,
+  /** leader size relative to this bot where the bonus starts */
+  vsMe: 1.4,
+};

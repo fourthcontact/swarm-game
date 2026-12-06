@@ -1,5 +1,5 @@
 import { FACTION_HEX } from '../../content/factions';
-import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, validDifficulty } from '../../sim/ai/bot';
+import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, validDifficulty } from '../../sim/ai/bot/config';
 import type { MatchSetup } from '../../sim/setup';
 import { buildSetup, loadPrefs, PLAYER_COLORS, randomMap, randomSeed } from '../../game/matchSetup';
 import { MISSIONS, type NextStep, type TutorialProgress } from '../../game/tutorial';

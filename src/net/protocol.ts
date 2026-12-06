@@ -1,4 +1,4 @@
-import type { BotConfig } from '../sim/ai/bot';
+import type { BotConfig } from '../sim/ai/bot/config';
 import type { Command } from '../sim/commands';
 
 /**

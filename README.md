@@ -275,7 +275,8 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   movement.ts   steering + capped separation, feeding nests
   nests.ts      capture/control, spawning, Bastion turrets
   commands.ts   the only way to change the world: move / rally / upgrade / surge / nova
-  ai/bot.ts     bot players — run inside the sim and issue the same Commands as humans
+  ai/bot/       bot players — run inside the sim and issue the same Commands as humans
+                index.ts (Bot and the order of a think's steps), config.ts (names, difficulty and personality tables, knobs; no imports, so net and UI load it alone), context.ts (one think's shared state, the scratch buffer), assess.ts (idle units, nest strength, defense), targeting.ts (scoring and launching an attack, crowd pressure), staging.ts (choke play), objectives.ts (crystals, drops, the Colossus, the citadel guard), feeding.ts (repairs and upgrades), powers.ts (dodging Barrages, casting powers), gentle.ts (Beginner bots' turns with players)
   ai/chokes.ts  tunnel-mouth map bots read: where chambers narrow, where to stage an attack
   mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
                 index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain/ (index.ts: generateTerrain and the order of its parts; context.ts: the state and checks they share; crystals.ts, forms.ts (walls), fields.ts (routes, spacing), nebula.ts, rift.ts), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)

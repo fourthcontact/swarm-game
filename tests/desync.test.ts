@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeBundle, buildBundle, nudgeWorld, type DesyncReport } from '../src/net/desync';
 import type { NetMatch } from '../src/net/match';
 import type { Turn } from '../src/net/protocol';
-import { Sequencer } from '../src/net/sequencer';
+import { Sequencer } from '../src/net/lockstep/sequencer';
 import { DT } from '../src/sim/constants';
 import { play } from './rig';
 

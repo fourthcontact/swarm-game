@@ -8,7 +8,9 @@ export { broadcastTransport } from './broadcast';
 export { fetchTurn } from './ice';
 export { GuestLobby, HostLobby, matchPeers, parseLobby, rosterChanges, seatOf } from './lobby';
 export { NetMatch } from './match';
-export { canResume, olderSave } from './matchSave';
+/** The `?lag=` match (#346): a chunk of its own, as only it needs the fake network. */
+export const loadLocal = () => import('./match/local');
+export { canResume, olderSave } from './match/save';
 export { LOBBY_KINDS, MATCH_KINDS, Router } from './transport';
 export { webrtcTransport } from './webrtc';
 export { netLog, netNote, short } from './netlog';

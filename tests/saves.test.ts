@@ -8,7 +8,7 @@ import { buildSetup, loadPrefs, prefsProblem, type SetupPrefs } from '../src/gam
 import { loadProgress, MISSIONS, type TutorialProgress } from '../src/game/tutorial';
 import { HostLobby, parseLobby, type LobbyState } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
-import { canResume, olderSave, type MatchSave } from '../src/net/matchSave';
+import { canResume, olderSave, type MatchSave } from '../src/net/match/save';
 import { hostsAgain, loadHosted, loadTold, seatToken } from '../src/app/room/storage';
 import { MAX_SEATS } from '../src/net/protocol';
 import { LOBBY_KINDS, MATCH_KINDS } from '../src/net/transport';

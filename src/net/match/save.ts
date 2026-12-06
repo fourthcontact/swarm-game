@@ -1,7 +1,7 @@
-import { isCurrentSnap } from '../sim/snapshot';
-import type { LobbyState } from './lobby';
-import { seal } from './seal';
-import type { MatchResume } from './match';
+import { isCurrentSnap } from '../../sim/snapshot';
+import type { LobbyState } from '../lobby';
+import { seal } from '../seal';
+import type { MatchResume } from '.';
 
 /**
  * A multiplayer match saved when this player lost touch with everyone

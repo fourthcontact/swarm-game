@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rejectText } from '../src/game/view';
 import { PendingOrders } from '../src/game/pending';
 import { LocalSession, type OrderFail } from '../src/game/session';
-import { NetSession } from '../src/net/netSession';
+import { NetSession } from '../src/net/lockstep/session';
 import { hostSequencer, LoopbackHub } from '../src/net/transport';
 import { applyCommand, type Command } from '../src/sim/commands';
 import { DT, POWER } from '../src/sim/constants';

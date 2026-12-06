@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Msg, Turn } from '../src/net/protocol';
-import { Sequencer, type SequencerConfig, type SequencerOptions } from '../src/net/sequencer';
+import { Sequencer, type SequencerConfig, type SequencerOptions } from '../src/net/lockstep/sequencer';
 import type { Command } from '../src/sim/commands';
 import { DT } from '../src/sim/constants';
 

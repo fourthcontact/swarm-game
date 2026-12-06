@@ -1,16 +1,17 @@
-import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../sim/ai/bot/config';
-import type { Command } from '../sim/commands';
-import { FACTION_UNIT_CAP, NEUTRAL } from '../sim/constants';
-import { QUANTUM } from '../sim/sanitize';
+import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../../sim/ai/bot/config';
+import type { Command } from '../../sim/commands';
+import { FACTION_UNIT_CAP, NEUTRAL } from '../../sim/constants';
+import { QUANTUM } from '../../sim/sanitize';
 import {
   MAX_BUILD, MAX_CTRL_PER_TURN, MAX_ENTRIES_PER_TURN, MAX_LOBBY, MAX_NAME, MAX_REASON, MAX_SEATS, MAX_HANDOFF, MAX_SETUP, MAX_SNAP_PARTS, MAX_TOKEN, MAX_TURNS_PER_MSG,
   SEAT_STATES, SNAP_CHUNK, type Ctrl, type Entry, type LatRow, type Msg, type MsgKind, type SeatInfo, type Turn,
-} from './protocol';
+} from '../protocol';
+import { Bad, Reader, Writer } from './bytes';
 
 /**
  * Binary codec for the wire messages (#157).
  *
- * - Integers are unsigned LEB128 varints; signed ones are zigzagged first.
+ * - Integers are varints (`bytes.ts`).
  * - Coordinates travel as integers on the 1/16 px grid commands are
  *   normalized to at issue time (`normalizeCommand`).
  * - uid and nest lists are ascending (also from `normalizeCommand`), so they
@@ -21,147 +22,6 @@ import {
  * `encodeMsg` throws on anything a normalized, sanitized command can't be
  * (a bug at the caller). `decodeMsg` never throws: bad bytes give null.
  */
-
-// ---- writer -----------------------------------------------------------------
-
-class Writer {
-  private buf = new Uint8Array(64);
-  private o = 0;
-
-  private room(n: number): void {
-    if (this.o + n <= this.buf.length) return;
-    let size = this.buf.length * 2;
-    while (size < this.o + n) size *= 2;
-    const b = new Uint8Array(size);
-    b.set(this.buf.subarray(0, this.o));
-    this.buf = b;
-  }
-
-  u8(v: number): void {
-    this.room(1);
-    this.buf[this.o++] = v;
-  }
-
-  /** unsigned varint, any safe integer */
-  uv(v: number): void {
-    if (!Number.isSafeInteger(v) || v < 0) throw new Error(`codec: not a non-negative integer: ${v}`);
-    this.room(8);
-    while (v >= 0x80) {
-      this.buf[this.o++] = (v % 0x80) | 0x80;
-      v = Math.floor(v / 0x80);
-    }
-    this.buf[this.o++] = v;
-  }
-
-  /** signed varint (zigzag) */
-  sv(v: number): void {
-    if (!Number.isSafeInteger(v) || Math.abs(v) > MAX_ZIG) throw new Error(`codec: not an integer: ${v}`);
-    this.uv(v >= 0 ? v * 2 : -v * 2 - 1);
-  }
-
-  f64(v: number): void {
-    this.room(8);
-    new DataView(this.buf.buffer).setFloat64(this.o, v, true);
-    this.o += 8;
-  }
-
-  bytes(b: Uint8Array): void {
-    this.uv(b.length);
-    this.room(b.length);
-    this.buf.set(b, this.o);
-    this.o += b.length;
-  }
-
-  str(s: string, max: number): void {
-    const b = enc.encode(s);
-    if (b.length > max) throw new Error(`codec: string longer than ${max} bytes`);
-    this.bytes(b);
-  }
-
-  done(): Uint8Array {
-    return this.buf.slice(0, this.o);
-  }
-}
-
-// ---- reader -----------------------------------------------------------------
-
-class Bad extends Error {}
-
-const MAX_ZIG = Math.floor(Number.MAX_SAFE_INTEGER / 2);
-
-class Reader {
-  o = 0;
-  private dv: DataView;
-
-  constructor(private readonly b: Uint8Array) {
-    this.dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  }
-
-  u8(): number {
-    if (this.o >= this.b.length) throw new Bad();
-    return this.b[this.o++];
-  }
-
-  uv(): number {
-    let v = 0, mul = 1;
-    for (let i = 0; i < 8; i++) {
-      const byte = this.u8();
-      v += (byte & 0x7f) * mul;
-      if (!(byte & 0x80)) {
-        // no overlong forms: a trailing zero byte would let one value have many encodings
-        if (i > 0 && byte === 0) throw new Bad();
-        if (!Number.isSafeInteger(v)) throw new Bad();
-        return v;
-      }
-      mul *= 0x80;
-    }
-    throw new Bad();
-  }
-
-  /** an unsigned varint no larger than max */
-  upTo(max: number): number {
-    const v = this.uv();
-    if (v > max) throw new Bad();
-    return v;
-  }
-
-  sv(): number {
-    const z = this.uv();
-    return z % 2 === 0 ? z / 2 : -(z + 1) / 2;
-  }
-
-  f64(): number {
-    if (this.o + 8 > this.b.length) throw new Bad();
-    const v = this.dv.getFloat64(this.o, true);
-    this.o += 8;
-    return v;
-  }
-
-  bytes(max: number): Uint8Array {
-    const n = this.upTo(max);
-    if (this.o + n > this.b.length) throw new Bad();
-    const out = this.b.slice(this.o, this.o + n);
-    this.o += n;
-    return out;
-  }
-
-  str(max: number): string {
-    return dec.decode(this.bytes(max));
-  }
-
-  bool(): boolean {
-    const v = this.u8();
-    if (v > 1) throw new Bad();
-    return v === 1;
-  }
-
-  end(): void {
-    if (this.o !== this.b.length) throw new Bad();
-  }
-}
-
-const enc = new TextEncoder();
-const dec = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 // ---- commands ---------------------------------------------------------------
 
@@ -402,21 +262,40 @@ export function msgKind(bytes: Uint8Array): MsgKind | null {
   return bytes.length ? (KINDS[bytes[0]] ?? null) : null;
 }
 
-export function encodeMsg(m: Msg): Uint8Array {
-  const w = new Writer();
-  w.u8(KIND_INDEX.get(m.k)!);
-  switch (m.k) {
-    case 'hello':
+type Of<K extends MsgKind> = Extract<Msg, { k: K }>;
+
+/** One message kind's encoder and decoder, side by side (#348). */
+interface MsgCodec<K extends MsgKind> {
+  write(w: Writer, m: Of<K>): void;
+  read(r: Reader, k: K): Of<K>;
+}
+
+const MSGS: { [K in MsgKind]: MsgCodec<K> } = {
+  hello: {
+    write(w, m) {
       w.uv(m.proto);
       w.str(m.build, MAX_BUILD);
       w.u8((m.mobile ? 1 : 0) | (m.cell ? 2 : 0) | (m.query ? 4 : 0));
       u32(w, m.char);
       w.str(m.token, MAX_TOKEN);
-      break;
-    case 'refuse':
+    },
+    read(r, k) {
+      const proto = r.uv(), build = r.str(MAX_BUILD), f = r.u8(), char = r.upTo(0xffffffff);
+      if (f > 7) throw new Bad();
+      const token = r.str(MAX_TOKEN);
+      return { k, proto, build, mobile: !!(f & 1), char, token, ...(f & 2 ? { cell: true as const } : {}), ...(f & 4 ? { query: true as const } : {}) };
+    },
+  },
+  refuse: {
+    write(w, m) {
       w.str(m.reason, MAX_REASON);
-      break;
-    case 'seats':
+    },
+    read(r, k) {
+      return { k, reason: r.str(MAX_REASON) };
+    },
+  },
+  seats: {
+    write(w, m) {
       w.sv(m.you);
       if (m.table.length > MAX_SEATS) throw new Error('codec: seat table too long');
       w.uv(m.table.length);
@@ -428,25 +307,60 @@ export function encodeMsg(m: Msg): Uint8Array {
         if (st < 0) throw new Error(`codec: bad seat state ${s.state}`);
         w.u8(st);
       }
-      break;
-    case 'start':
+    },
+    read(r, k) {
+      const you = r.sv();
+      const n = r.upTo(MAX_SEATS);
+      const table: SeatInfo[] = [];
+      for (let i = 0; i < n; i++) {
+        const s = readSeat(r), team = r.uv(), name = r.str(MAX_NAME);
+        const state = SEAT_STATES[r.u8()];
+        if (!state) throw new Bad();
+        table.push({ seat: s, team, name, state });
+      }
+      return { k, you, table };
+    },
+  },
+  start: {
+    write(w, m) {
       w.str(m.setup, MAX_SETUP);
       seat(w, m.seat);
       w.uv(m.tick);
       w.str(m.runner ?? '', MAX_NAME);
-      break;
-    case 'cmd':
+    },
+    read(r, k) {
+      const setup = r.str(MAX_SETUP), s = readSeat(r), tick = r.uv(), runner = r.str(MAX_NAME);
+      return runner ? { k, setup, seat: s, tick, runner } : { k, setup, seat: s, tick };
+    },
+  },
+  cmd: {
+    write(w, m) {
       w.uv(m.seq);
       writeCmd(w, m.cmd);
-      break;
-    case 'turns':
+    },
+    read(r, k) {
+      const seq = r.uv();
+      return { k, seq, cmd: readCmd(r, -1) };
+    },
+  },
+  turns: {
+    write(w, m) {
       if (m.list.length === 0 || m.list.length > MAX_TURNS_PER_MSG) throw new Error('codec: bad turn count');
       w.uv(m.epoch);
       w.uv(m.first);
       w.uv(m.list.length - 1);
       for (const t of m.list) writeTurn(w, t);
-      break;
-    case 'ack':
+    },
+    read(r, k) {
+      const epoch = r.uv(), first = r.uv();
+      const n = r.upTo(MAX_TURNS_PER_MSG - 1) + 1;
+      const list: Turn[] = [];
+      for (let i = 0; i < n; i++) list.push(readTurn(r));
+      return { k, epoch, first, list };
+    },
+  },
+  ack: {
+    write(w, m) {
       w.uv(m.tick);
       w.uv(m.seq);
       w.uv(Math.min(65535, Math.max(0, Math.round(m.rtt))));
@@ -455,91 +369,236 @@ export function encodeMsg(m: Msg): Uint8Array {
         w.uv(m.want[0]);
         w.uv(m.want[1] - m.want[0]);
       }
-      break;
-    case 'ping':
-    case 'pong':
+    },
+    read(r, k) {
+      const tick = r.uv(), seq = r.uv(), rtt = r.upTo(65535), bw = r.uv();
+      const m: Msg = { k, tick, seq, rtt, buffer: Math.floor(bw / 2) };
+      if (bw & 1) {
+        const from = r.uv();
+        m.want = [from, from + r.uv()];
+      }
+      return m;
+    },
+  },
+  ping: {
+    write(w, m) {
       w.f64(m.t);
-      break;
-    case 'hash':
+    },
+    read(r, k) {
+      return { k, t: r.f64() };
+    },
+  },
+  pong: {
+    write(w, m) {
+      w.f64(m.t);
+    },
+    read(r, k) {
+      return { k, t: r.f64() };
+    },
+  },
+  hash: {
+    write(w, m) {
       w.uv(m.tick);
       if (!Number.isInteger(m.hash) || m.hash < 0 || m.hash > 0xffffffff) throw new Error('codec: hash is not a u32');
       w.uv(m.hash);
-      break;
-    case 'snap':
+    },
+    read(r, k) {
+      const tick = r.uv();
+      return { k, tick, hash: r.upTo(0xffffffff) };
+    },
+  },
+  snap: {
+    write(w, m) {
       if (m.bytes.length > SNAP_CHUNK || m.part >= m.of || m.of > MAX_SNAP_PARTS) throw new Error('codec: bad snapshot chunk');
       w.uv(m.tick);
       w.uv(m.part);
       w.uv(m.of);
       w.bytes(m.bytes);
-      break;
-    case 'pause':
+    },
+    read(r, k) {
+      const tick = r.uv(), part = r.uv(), of = r.uv();
+      if (part >= of || of > MAX_SNAP_PARTS) throw new Bad();
+      return { k, tick, part, of, bytes: r.bytes(SNAP_CHUNK) };
+    },
+  },
+  pause: {
+    write(w, m) {
       w.u8(m.on ? 1 : 0);
-      break;
-    case 'status':
+    },
+    read(r, k) {
+      return { k, on: r.bool() };
+    },
+  },
+  status: {
+    write(w, m) {
       w.u8(m.paused ? 1 : 0);
       w.sv(m.by);
       w.sv(Math.round(m.resumeIn));
       w.uv(Math.max(0, Math.round(m.auto)));
-      break;
-    case 'host':
+    },
+    read(r, k) {
+      const paused = r.bool(), by = r.sv(), resumeIn = r.sv();
+      return { k, paused, by, resumeIn, auto: r.uv() };
+    },
+  },
+  host: {
+    write(w, m) {
       w.str(m.peer, MAX_NAME);
-      break;
-    case 'reclaim':
-    case 'ready':
-    case 'away':
-      break;
-    case 'mark':
+    },
+    read(r, k) {
+      const peer = r.str(MAX_NAME);
+      if (!peer) throw new Bad();
+      return { k, peer };
+    },
+  },
+  reclaim: {
+    write() {},
+    read(r, k) {
+      return { k };
+    },
+  },
+  ready: {
+    write() {},
+    read(r, k) {
+      return { k };
+    },
+  },
+  away: {
+    write() {},
+    read(r, k) {
+      return { k };
+    },
+  },
+  mark: {
+    write(w, m) {
       w.u8(m.ready ? 1 : 0);
-      break;
-    case 'pass':
+    },
+    read(r, k) {
+      return { k, ready: r.bool() };
+    },
+  },
+  pass: {
+    write(w, m) {
       w.str(m.to, MAX_NAME);
       w.str(m.tokens, MAX_LOBBY);
-      break;
-    case 'snapreq':
+    },
+    read(r, k) {
+      const to = r.str(MAX_NAME);
+      return { k, to, tokens: r.str(MAX_LOBBY) };
+    },
+  },
+  snapreq: {
+    write(w, m) {
       w.uv(m.tick);
-      break;
-    case 'desync':
+    },
+    read(r, k) {
+      return { k, tick: r.uv() };
+    },
+  },
+  desync: {
+    write(w, m) {
       w.uv(m.tick);
       w.str(m.text, MAX_REASON);
-      break;
-    case 'beat':
+    },
+    read(r, k) {
+      const tick = r.uv();
+      return { k, tick, text: r.str(MAX_REASON) };
+    },
+  },
+  beat: {
+    write(w, m) {
       w.uv(m.epoch);
       w.u8((m.ok ? 1 : 0) | (m.hidden ? 2 : 0) | (m.syncing ? 4 : 0));
       w.uv(m.t & 0xffff);
       w.uv(m.echo < 0 ? 0 : (m.echo & 0xffff) + 1);
       w.uv(Math.min(65535, Math.max(0, Math.round(m.held))));
-      break;
-    case 'links':
+    },
+    read(r, k) {
+      const epoch = r.uv(), f = r.u8();
+      if (f > 7) throw new Bad();
+      const t = r.upTo(65535), echo = r.upTo(65536) - 1;
+      return { k, epoch, ok: !!(f & 1), hidden: !!(f & 2), syncing: !!(f & 4), t, echo, held: r.upTo(65535) };
+    },
+  },
+  links: {
+    write(w, m) {
       if (m.rtt.length > MAX_SEATS) throw new Error('codec: too many links');
       w.uv(m.rtt.length);
       for (const [s, ms] of m.rtt) {
         seat(w, s);
         w.uv(Math.min(65535, Math.max(0, Math.round(ms))));
       }
-      break;
-    case 'ask':
+    },
+    read(r, k) {
+      const n = r.upTo(MAX_SEATS);
+      const rtt: [number, number][] = [];
+      for (let i = 0; i < n; i++) {
+        const s = readSeat(r);
+        rtt.push([s, r.upTo(65535)]);
+      }
+      return { k, rtt };
+    },
+  },
+  ask: {
+    write(w, m) {
       w.u8(ASKS.indexOf(m.what));
-      break;
-    case 'rebind':
+    },
+    read(r, k) {
+      const what = ASKS[r.u8()];
+      if (!what) throw new Bad();
+      return { k, what };
+    },
+  },
+  rebind: {
+    write(w, m) {
       seat(w, m.seat);
       w.str(m.peer, MAX_NAME);
-      break;
-    case 'claim':
+    },
+    read(r, k) {
+      const s = readSeat(r);
+      return { k, seat: s, peer: r.str(MAX_NAME) };
+    },
+  },
+  claim: {
+    write(w, m) {
       w.uv(m.epoch);
       w.uv(m.held);
-      break;
-    case 'lead':
+    },
+    read(r, k) {
+      const epoch = r.uv();
+      return { k, epoch, held: r.uv() };
+    },
+  },
+  lead: {
+    write(w, m) {
       w.uv(m.epoch);
       w.uv(m.next);
-      break;
-    case 'handoff':
+    },
+    read(r, k) {
+      const epoch = r.uv();
+      return { k, epoch, next: r.uv() };
+    },
+  },
+  handoff: {
+    write(w, m) {
       w.uv(m.epoch);
       w.str(m.state, MAX_HANDOFF);
-      break;
-    case 'lobby':
+    },
+    read(r, k) {
+      const epoch = r.uv();
+      return { k, epoch, state: r.str(MAX_HANDOFF) };
+    },
+  },
+  lobby: {
+    write(w, m) {
       w.str(m.state, MAX_LOBBY);
-      break;
-    case 'lat':
+    },
+    read(r, k) {
+      return { k, state: r.str(MAX_LOBBY) };
+    },
+  },
+  lat: {
+    write(w, m) {
       if (m.rows.length > MAX_SEATS) throw new Error('codec: latency table too long');
       w.uv(m.rows.length);
       for (const r of m.rows) {
@@ -553,14 +612,38 @@ export function encodeMsg(m: Msg): Uint8Array {
         w.u8(Math.min(255, Math.max(0, r.hold | 0)));
         w.u8(Math.min(255, Math.max(0, r.buffer | 0)));
       }
-      break;
-    case 'pick':
+    },
+    read(r, k) {
+      const n = r.upTo(MAX_SEATS);
+      const rows: LatRow[] = [];
+      for (let i = 0; i < n; i++) {
+        const s = readSeat(r);
+        const state = SEAT_STATES[r.u8()];
+        if (!state) throw new Bad();
+        const rtt = r.upTo(65535), delay = r.upTo(65535);
+        rows.push({ seat: s, state, rtt, delay, d: r.u8(), hold: r.u8(), buffer: r.u8() });
+      }
+      return { k, rows };
+    },
+  },
+  pick: {
+    write(w, m) {
       seat(w, m.seat);
       if (!Number.isInteger(m.team) || m.team < 0 || m.team > 255) throw new Error('codec: bad team');
       w.uv(m.team);
       u32(w, m.char);
-      break;
-  }
+    },
+    read(r, k) {
+      const s = readSeat(r), team = r.upTo(255);
+      return { k, seat: s, team, char: r.upTo(0xffffffff) };
+    },
+  },
+};
+
+export function encodeMsg(m: Msg): Uint8Array {
+  const w = new Writer();
+  w.u8(KIND_INDEX.get(m.k)!);
+  (MSGS[m.k] as unknown as MsgCodec<MsgKind>).write(w, m);
   return w.done();
 }
 
@@ -579,145 +662,6 @@ export function decodeMsg(bytes: Uint8Array): Msg | null {
 
 function readMsg(r: Reader): Msg {
   const k = KINDS[r.u8()];
-  switch (k) {
-    case 'hello': {
-      const proto = r.uv(), build = r.str(MAX_BUILD), f = r.u8(), char = r.upTo(0xffffffff);
-      if (f > 7) throw new Bad();
-      const token = r.str(MAX_TOKEN);
-      return { k, proto, build, mobile: !!(f & 1), char, token, ...(f & 2 ? { cell: true as const } : {}), ...(f & 4 ? { query: true as const } : {}) };
-    }
-    case 'refuse':
-      return { k, reason: r.str(MAX_REASON) };
-    case 'seats': {
-      const you = r.sv();
-      const n = r.upTo(MAX_SEATS);
-      const table: SeatInfo[] = [];
-      for (let i = 0; i < n; i++) {
-        const s = readSeat(r), team = r.uv(), name = r.str(MAX_NAME);
-        const state = SEAT_STATES[r.u8()];
-        if (!state) throw new Bad();
-        table.push({ seat: s, team, name, state });
-      }
-      return { k, you, table };
-    }
-    case 'start': {
-      const setup = r.str(MAX_SETUP), s = readSeat(r), tick = r.uv(), runner = r.str(MAX_NAME);
-      return runner ? { k, setup, seat: s, tick, runner } : { k, setup, seat: s, tick };
-    }
-    case 'cmd': {
-      const seq = r.uv();
-      return { k, seq, cmd: readCmd(r, -1) };
-    }
-    case 'turns': {
-      const epoch = r.uv(), first = r.uv();
-      const n = r.upTo(MAX_TURNS_PER_MSG - 1) + 1;
-      const list: Turn[] = [];
-      for (let i = 0; i < n; i++) list.push(readTurn(r));
-      return { k, epoch, first, list };
-    }
-    case 'ack': {
-      const tick = r.uv(), seq = r.uv(), rtt = r.upTo(65535), bw = r.uv();
-      const m: Msg = { k, tick, seq, rtt, buffer: Math.floor(bw / 2) };
-      if (bw & 1) {
-        const from = r.uv();
-        m.want = [from, from + r.uv()];
-      }
-      return m;
-    }
-    case 'ping':
-    case 'pong':
-      return { k, t: r.f64() };
-    case 'hash': {
-      const tick = r.uv();
-      return { k, tick, hash: r.upTo(0xffffffff) };
-    }
-    case 'snap': {
-      const tick = r.uv(), part = r.uv(), of = r.uv();
-      if (part >= of || of > MAX_SNAP_PARTS) throw new Bad();
-      return { k, tick, part, of, bytes: r.bytes(SNAP_CHUNK) };
-    }
-    case 'pause':
-      return { k, on: r.bool() };
-    case 'status': {
-      const paused = r.bool(), by = r.sv(), resumeIn = r.sv();
-      return { k, paused, by, resumeIn, auto: r.uv() };
-    }
-    case 'host': {
-      const peer = r.str(MAX_NAME);
-      if (!peer) throw new Bad();
-      return { k, peer };
-    }
-    case 'reclaim':
-    case 'ready':
-    case 'away':
-      return { k };
-    case 'mark':
-      return { k, ready: r.bool() };
-    case 'pass': {
-      const to = r.str(MAX_NAME);
-      return { k, to, tokens: r.str(MAX_LOBBY) };
-    }
-    case 'snapreq':
-      return { k, tick: r.uv() };
-    case 'desync': {
-      const tick = r.uv();
-      return { k, tick, text: r.str(MAX_REASON) };
-    }
-    case 'beat': {
-      const epoch = r.uv(), f = r.u8();
-      if (f > 7) throw new Bad();
-      const t = r.upTo(65535), echo = r.upTo(65536) - 1;
-      return { k, epoch, ok: !!(f & 1), hidden: !!(f & 2), syncing: !!(f & 4), t, echo, held: r.upTo(65535) };
-    }
-    case 'links': {
-      const n = r.upTo(MAX_SEATS);
-      const rtt: [number, number][] = [];
-      for (let i = 0; i < n; i++) {
-        const s = readSeat(r);
-        rtt.push([s, r.upTo(65535)]);
-      }
-      return { k, rtt };
-    }
-    case 'ask': {
-      const what = ASKS[r.u8()];
-      if (!what) throw new Bad();
-      return { k, what };
-    }
-    case 'rebind': {
-      const s = readSeat(r);
-      return { k, seat: s, peer: r.str(MAX_NAME) };
-    }
-    case 'claim': {
-      const epoch = r.uv();
-      return { k, epoch, held: r.uv() };
-    }
-    case 'lead': {
-      const epoch = r.uv();
-      return { k, epoch, next: r.uv() };
-    }
-    case 'handoff': {
-      const epoch = r.uv();
-      return { k, epoch, state: r.str(MAX_HANDOFF) };
-    }
-    case 'lobby':
-      return { k, state: r.str(MAX_LOBBY) };
-    case 'lat': {
-      const n = r.upTo(MAX_SEATS);
-      const rows: LatRow[] = [];
-      for (let i = 0; i < n; i++) {
-        const s = readSeat(r);
-        const state = SEAT_STATES[r.u8()];
-        if (!state) throw new Bad();
-        const rtt = r.upTo(65535), delay = r.upTo(65535);
-        rows.push({ seat: s, state, rtt, delay, d: r.u8(), hold: r.u8(), buffer: r.u8() });
-      }
-      return { k, rows };
-    }
-    case 'pick': {
-      const s = readSeat(r), team = r.upTo(255);
-      return { k, seat: s, team, char: r.upTo(0xffffffff) };
-    }
-    default:
-      throw new Bad();
-  }
+  if (!k) throw new Bad();
+  return (MSGS[k] as unknown as MsgCodec<MsgKind>).read(r, k);
 }

@@ -16,7 +16,7 @@ import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import type { DesyncReport } from '../../net/desync';
 import { relayOnly } from '../../net/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
-import type { MatchSave } from '../../net/matchSave';
+import type { MatchSave } from '../../net/match/save';
 import type { Router, Transport } from '../../net/transport';
 import type { MatchSetup } from '../../sim/setup';
 import { isMobile, onCellData } from '../../ui/common/mobile';
@@ -114,8 +114,9 @@ export class RoomLifecycle {
   /** with `?lag=`, a skirmish runs over a NetSession behind a simulated link */
   async startLagged(setup: MatchSetup, scenario?: string): Promise<void> {
     const mp = (this.mp = await loadMp());
+    const { localMatch } = await mp.loadLocal();
     const seat = setup.players.find((p) => p.human)?.faction ?? 0;
-    this.app.startGame(setup, { scenario, match: mp.NetMatch.local(setup, seat, lagLink()!) });
+    this.app.startGame(setup, { scenario, match: localMatch(setup, seat, lagLink()!) });
   }
 
   async showMultiplayer(): Promise<void> {

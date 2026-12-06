@@ -1,4 +1,4 @@
-import { decodeMsg, encodeMsg } from '../codec';
+import { decodeMsg, encodeMsg } from '../wire/codec';
 import { netNote, short } from '../netlog';
 import { PROTOCOL_VERSION, type Msg } from '../protocol';
 import { parseStartSetup } from '../startSetup';

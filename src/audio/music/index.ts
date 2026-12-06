@@ -12,6 +12,7 @@
  */
 
 import type { AudioPart } from '../quality';
+import { whiteNoise } from '../synth';
 import { Sequencer, stepOf, type MusicState, type SchedulerStats } from './sequencer';
 import { styleOf } from './styles';
 import { CLASSIC, type Theme } from './themes';
@@ -95,12 +96,7 @@ export class Music {
     this.leadOut.gain.value = 0;
     this.layers.lead.connect(leadSend).connect(this.leadFilter).connect(this.leadOut).connect(reverb);
 
-    const len = ctx.sampleRate;
-    const noise = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-
-    this.seq = new Sequencer(ctx, { layers: this.layers, padFilter: this.padFilter, echo, echoFb: fb, noise }, off);
+    this.seq = new Sequencer(ctx, { layers: this.layers, padFilter: this.padFilter, echo, echoFb: fb, noise: whiteNoise(ctx, 1) }, off);
   }
 
   start(): void {

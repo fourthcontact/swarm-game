@@ -2,7 +2,8 @@
 
 import { NEUTRAL } from '../../sim/constants';
 import { leadNotes } from '../music/themes';
-import { VOICE, hz, type SfxCore } from './core';
+import { hz } from '../synth';
+import { VOICE, type SfxCore } from './core';
 
 export const worldSfx = (c: SfxCore) => ({
   death(x: number, y: number, faction: number): void {

@@ -5,6 +5,7 @@
  */
 
 import type { AudioPart } from '../quality';
+import { hz } from '../synth';
 import { bass, hat, kick, lead, pad, pluck, snare, tom } from './instruments';
 import { hits, notes, phrase, styleOf, type MelodyNote, type Style } from './styles';
 import { CLASSIC, chord, leadNotes, voiced, type Mood, type Theme } from './themes';
@@ -46,8 +47,6 @@ export interface Voices {
 
 /** A note must start at least this far ahead of the clock, or it plays with its attack cut off (a click). */
 const MARGIN = 0.02;
-
-const hz = (semi: number, base = 220) => base * Math.pow(2, semi / 12);
 
 /** One 16th note at the theme's tempo, in seconds. */
 export const stepOf = (theme: Theme): number => 60 / theme.bpm / 4;

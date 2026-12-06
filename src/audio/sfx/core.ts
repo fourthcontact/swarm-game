@@ -7,6 +7,7 @@
 
 import { mapSemi, type Theme } from '../music/themes';
 import { admit, audioProfile, parseAudioOff, type AudioProfile, type Priority } from '../quality';
+import { hz, whiteNoise } from '../synth';
 
 /** What the audio needs to know about the camera. */
 export interface Listener {
@@ -45,8 +46,6 @@ export const VOICE: { octave: number; type: OscillatorType }[] = [
   // neutral
   { octave: 0, type: 'sine' },
 ];
-const A = 220;
-export const hz = (semi: number) => A * Math.pow(2, semi / 12);
 /** `?audiooff=music,ambience,reverb,sfx` switches parts off, to find what a device struggles with (#118). */
 export const AUDIO_OFF = parseAudioOff(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('audiooff'));
 
@@ -167,10 +166,7 @@ export class SfxCore {
     }
 
     // Shared noise for beds and transients.
-    const nlen = ctx.sampleRate * 2;
-    this.noiseBuf = ctx.createBuffer(1, nlen, ctx.sampleRate);
-    const nd = this.noiseBuf.getChannelData(0);
-    for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
+    this.noiseBuf = whiteNoise(ctx, 2);
 
     // Battle beds: crackle for fights in view, muffled rumble for fights elsewhere.
     this.nearBed = this.bed('bandpass', 1000, 0.8, 0.25);

@@ -1,4 +1,4 @@
-import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../sim/ai/bot';
+import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../sim/ai/bot/config';
 import type { Command } from '../sim/commands';
 import { FACTION_UNIT_CAP, NEUTRAL } from '../sim/constants';
 import { QUANTUM } from '../sim/sanitize';

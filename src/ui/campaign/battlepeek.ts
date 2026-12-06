@@ -10,7 +10,7 @@ import { nodeSetup, warlordOf, type Rival } from '../../campaign/battle';
 import type { RunNode, RunState } from '../../campaign/run';
 import { TRAITS } from '../../campaign/warlords';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
-import { DIFFICULTY_NAMES, type Personality } from '../../sim/ai/bot';
+import { DIFFICULTY_NAMES, type Personality } from '../../sim/ai/bot/config';
 import { battleMapCanvas, battleMarks, cardMap, homeOf } from './fx';
 import { esc } from '../common/dom';
 import { PERSONALITY_LABEL } from '../common/labels';

@@ -8,7 +8,7 @@
 import { creature, type Creature } from '../art/creature';
 import { broodName } from '../campaign/broods';
 import { TEMPER_WORDS } from '../campaign/character';
-import { PERSONALITIES, type Personality } from '../sim/ai/bot';
+import { PERSONALITIES, type Personality } from '../sim/ai/bot/config';
 import { Rng } from '../sim/rng';
 import { readKey, writeKey } from '../common/storage';
 

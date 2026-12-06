@@ -6,7 +6,7 @@
  */
 
 import { DOMINATION_SHARE, MAX_KEYS, STRONGHOLD_PER_SIDE, STRONGHOLD_PROD, STRONGHOLD_SHARE, WAVE_NAMES, skirmishKeys, skirmishSiege } from '../game/matchSetup';
-import { DIFFICULTY, PERSONALITIES, validDifficulty, type BotConfig } from '../sim/ai/bot';
+import { DIFFICULTY, PERSONALITIES, validDifficulty, type BotConfig } from '../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type MapLayout, type MapSize } from '../sim/mapgen';
 import { validateSetup, type MatchSetup, type PlayerSetup } from '../sim/setup';
 import { MAX_SEATS } from './protocol';

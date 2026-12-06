@@ -42,7 +42,7 @@ import { CAVE_LABEL, SIZE_LABEL, TERRAIN_LABEL } from '../../common/labels';
 import { mapSheet } from '../mapsheet';
 import { camView, homeCam, homePoint, spanZoom, type Cam } from '../mapcam';
 import { FACTION_HEX } from '../../../content/factions';
-import { DIFFICULTY_NAMES } from '../../../sim/ai/bot';
+import { DIFFICULTY_NAMES } from '../../../sim/ai/bot/config';
 import { isMobile } from '../../common/mobile';
 import { stillMotion } from '../../common/motion';
 import { marchGate } from '../march';

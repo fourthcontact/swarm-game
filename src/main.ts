@@ -15,7 +15,7 @@ import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
 import { drawWorld, type SceneOpts } from './render/scene';
-import { PERSONALITIES } from './sim/ai/bot';
+import { PERSONALITIES } from './sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
 import { battleType, briefingFor, briefsSeen, markBriefSeen } from './campaign/briefings';

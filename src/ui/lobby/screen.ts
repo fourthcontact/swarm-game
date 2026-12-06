@@ -8,7 +8,7 @@ import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../.
 import qrcode from 'qrcode-generator';
 import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport';
-import type { Personality } from '../../sim/ai/bot';
+import type { Personality } from '../../sim/ai/bot/config';
 import { relayOnly } from '../../net/ice';
 import { mapFields, type MapChoice } from '../menu';
 import { editable, firstOpen, netHtml, paintPortraits, panelHtml, rosterHtml, slotsHtml, type PanelPart, type SeatCtx } from './roster';

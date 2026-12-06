@@ -1,6 +1,6 @@
 import { playerCharacter } from '../../game/character';
 import { applyMode, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, seedOf, WAVE_NAMES, type MatchMode } from '../../game/matchSetup';
-import { PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot';
+import { PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../../sim/mapgen';
 import { OPENING_TICKS } from '../../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../../sim/setup';

@@ -1,5 +1,5 @@
 import { creature, type Creature } from '../art/creature';
-import { DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot';
+import { DIFFICULTY, PERSONALITIES, type Personality } from '../sim/ai/bot/config';
 import type { PlayerSetup } from '../sim/setup';
 import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { defaultMods, POWER_LOCK, type FactionMods } from '../sim/mods';

@@ -256,8 +256,8 @@ describe('hosting moves (#166)', () => {
 });
 
 describe('election edge cases (#166 review)', () => {
-  /** a private field, read for the test's sake */
-  const peek = <T,>(m: NetMatch, k: string) => (m as unknown as Record<string, T>)[k];
+  /** a private field of the match's shared state (#346), read for the test's sake */
+  const peek = <T,>(m: NetMatch, k: string) => (m as unknown as { c: Record<string, T> }).c[k];
 
   it('a candidate keeps its claim over a lower-ranked player’s lead that crossed it', () => {
     const { matches, run, kill, inject } = play({ guests: ['A', 'B', 'C'], bot: false });

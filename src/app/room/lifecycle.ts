@@ -113,9 +113,11 @@ export class RoomLifecycle {
 
   /** with `?lag=`, a skirmish runs over a NetSession behind a simulated link */
   async startLagged(setup: MatchSetup, scenario?: string): Promise<void> {
-    const mp = (this.mp = await loadMp());
+    this.mp = await loadMp();
+    // its own chunk: only `?lag=` needs the fake network (#346)
+    const { localMatch } = await import('../../net/match/local');
     const seat = setup.players.find((p) => p.human)?.faction ?? 0;
-    this.app.startGame(setup, { scenario, match: mp.NetMatch.local(setup, seat, lagLink()!) });
+    this.app.startGame(setup, { scenario, match: localMatch(setup, seat, lagLink()!) });
   }
 
   async showMultiplayer(): Promise<void> {

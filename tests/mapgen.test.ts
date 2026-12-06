@@ -308,13 +308,6 @@ describe('noise terrain (#98)', () => {
     expect(m.terrain.cave!.zone!.length).toBeGreaterThan(0);
     expect(generateMap({ seed: 3, size: 'medium', players: 2, form: 'warrens', fill: 'noise', terrain: 'standard' }).fill).toBeUndefined();
   });
-
-  it('generates quickly, even the heaviest forms', () => {
-    const t0 = performance.now();
-    for (const form of ['warrens', 'regions'] as const) for (let s = 0; s < 4; s++) generateMap({ seed: s, size: 'large', players: 4, form, terrain: 'standard' });
-    for (let s = 0; s < 4; s++) generateMap({ seed: s, size: 'large', players: 4, form: 'ring', fill: 'noise', terrain: 'standard' });
-    expect((performance.now() - t0) / 12).toBeLessThan(400);
-  });
 });
 
 /** Fields that touch, grouped: one feature each (a rift chain, a nebula cloud). */

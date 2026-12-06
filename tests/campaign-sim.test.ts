@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasPower } from '../src/sim/commands';
-import { ALL_NEST_TYPES, Kind, NestType, TICK_HZ } from '../src/sim/constants';
+import { resolveDamage } from '../src/sim/combat';
+import { ALL_NEST_TYPES, Kind, NEUTRAL, NestType, TICK_HZ } from '../src/sim/constants';
 import { START_UNITS, createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { battleReport } from '../src/campaign/battle';
@@ -52,13 +53,20 @@ describe('campaign battle rules', () => {
     expect(w.factions[1].nestTypes).toBe(ALL_NEST_TYPES);
     // Hand the human a Forge and let it produce.
     const forge = w.nests.find((n) => n.type === NestType.Forge)!;
-    expect(forge).toBeDefined();
+    expect(forge.type).toBe(NestType.Forge);
     Object.assign(forge, { owner: 0, controller: 0, control: 1, garrison: 0 });
+    // Its neutral guards would keep it contested, and a contested nest spawns nothing.
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === NEUTRAL) w.dmg[i] = 1e9;
+    resolveDamage(w);
     expect(hasPower(w, 0, 'fortify')).toBe(false);
     const tanks = count(w, 0, Kind.Tank);
+    const spawned = forge.lastSpawn;
     for (let t = 0; t < 12 * TICK_HZ; t++) step(w, []);
+    // The Forge did spawn, and not Tanks.
+    expect(forge.lastSpawn).toBeGreaterThan(spawned);
     expect(count(w, 0, Kind.Tank)).toBe(tanks);
     w.factions[0].nestTypes = ALL_NEST_TYPES;
-    if (forge.owner === 0) expect(hasPower(w, 0, 'fortify')).toBe(true);
+    expect(forge.owner).toBe(0);
+    expect(hasPower(w, 0, 'fortify')).toBe(true);
   });
 });

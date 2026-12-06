@@ -101,12 +101,15 @@ function autopilot(w: World, me: number, run: MissionRun, locked: Set<Lock>): Co
 }
 
 describe('tutorial (#17)', () => {
-  const times: string[] = [];
+  // Each scripted mission's playthrough, in ticks. A mission is played once: its own test and the total below share it (#353).
+  const plays: (() => number)[] = [];
   for (const [i, m] of MISSIONS.entries()) {
     // A real match (#147) is a Normal bot: not something a scripted autopilot is sure to beat.
     if (m.real) continue;
     {
-      it(`mission ${i + 1} "${m.title}" can be finished by plain play`, () => {
+      let took = -1;
+      const play = (): number => {
+        if (took >= 0) return took;
         const w = createWorld(m.setup());
         const me = 0;
         const run = new MissionRun(m, i);
@@ -132,15 +135,21 @@ describe('tutorial (#17)', () => {
             return run.complete || w.factions[me].eliminated;
           },
         });
-        times.push(`${m.id} ${(w.tick / TICK_HZ).toFixed(0)}s`);
         expect(run.step, `stuck on step ${run.step + 1} (over: ${w.over} ${w.winReason} team ${w.winnerTeam}, energy ${w.factions[me].energy.toFixed(0)}, enemy nests ${w.nests.filter((n) => n.owner === 1).length} dots ${w.unitCount[1]}): ${run.current?.text.desktop.slice(0, 30)}`).toBe(m.steps.length);
         expect(w.factions[me].eliminated).toBe(false);
         // The last lesson is domination: it should be how the mission is won.
         if (m.id === 'domination') expect(w.winReason).toBe('domination');
-      });
+        return (took = w.tick);
+      };
+      plays.push(play);
+      it(`mission ${i + 1} "${m.title}" can be finished by plain play`, () => void play());
     }
   }
-  it('fits in about ten minutes of autopilot play', () => console.log('mission times:', times.join(', ')));
+  it('fits in about ten minutes of autopilot play', () => {
+    expect(plays.length).toBeGreaterThan(0);
+    const seconds = plays.reduce((s, play) => s + play(), 0) / TICK_HZ;
+    expect(seconds).toBeLessThan(10 * 60);
+  });
 });
 
 describe('tutorial bots', () => {

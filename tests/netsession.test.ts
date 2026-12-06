@@ -235,7 +235,8 @@ describe('NetSession (#159)', () => {
     const net = nets[0];
     net.world.over = true; // as step() sets it when a team wins
     const t = net.world.tick;
-    expect(() => run(2000)).not.toThrow();
+    expect(t).toBeGreaterThan(0);
+    run(2000);
     expect(net.world.tick).toBe(t);
   });
 

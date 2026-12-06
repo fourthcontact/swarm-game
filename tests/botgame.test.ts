@@ -1,28 +1,33 @@
 import { it, expect } from 'vitest';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
-import { TICK_HZ } from '../src/sim/constants';
+import { FACTION_UNIT_CAP, TICK_HZ } from '../src/sim/constants';
 import { botMatch } from './helpers';
 
-// Smoke test: a 4-bot FFA should make progress and stay fast.
+// Smoke test: a 4-bot FFA should make progress and stay cheap to step. A
+// tick's cost follows the unit count, so the cap is what keeps it fast (#353:
+// no wall-clock here).
 it('bot FFA plays out', () => {
   const w = createWorld(botMatch(42));
-  const t0 = performance.now();
-  let maxTick = 0;
   const minutes = 8;
+  const start = w.nests.filter((n) => n.owner >= 0 && n.owner < 4).length;
+  let most = 0;
   for (let t = 0; t < minutes * 60 * TICK_HZ && !w.over; t++) {
-    const s = performance.now();
     step(w, []);
-    maxTick = Math.max(maxTick, performance.now() - s);
-    if (t % (60 * TICK_HZ) === 0) {
-      const owners = w.nests.map((n) => n.owner).join('');
-      console.log(`min ${t / 1800}: units=${w.count} counts=${[...w.unitCount].join(',')} nests=${owners}`);
-    }
+    for (let f = 0; f < 4; f++) most = Math.max(most, w.unitCount[f]);
   }
-  const ms = performance.now() - t0;
-  console.log(`ticks=${w.tick} over=${w.over} winner=${w.winnerTeam} avg=${(ms / w.tick).toFixed(3)}ms max=${maxTick.toFixed(2)}ms`);
-  console.log(w.factions.slice(0, 4).map((f) => JSON.stringify(f.stats)).join('\n'));
+  // It ran to a winner or the full time.
+  expect(w.over || w.tick === minutes * 60 * TICK_HZ).toBe(true);
+  // Every bot spawned, fought and took nests.
+  for (const f of w.factions.slice(0, 4)) {
+    expect(f.stats.spawned).toBeGreaterThan(0);
+    expect(f.stats.kills).toBeGreaterThan(0);
+  }
   expect(w.factions.slice(0, 4).some((f) => f.stats.captured > 0)).toBe(true);
+  expect(w.factions.slice(0, 4).reduce((s, f) => s + f.stats.captured, 0)).toBeGreaterThan(start);
+  // No army outgrew the cap.
+  expect(most).toBeGreaterThan(0);
+  expect(most).toBeLessThanOrEqual(FACTION_UNIT_CAP);
 });
 
 // #28: Hard bots open like the recorded human, taking a 2nd nest within ~30 s

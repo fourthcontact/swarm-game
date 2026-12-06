@@ -379,6 +379,11 @@ export class NetSession implements Session {
     return this.pending.size;
   }
 
+  /** When our order `seq` was issued, while it's still on record as run lately (#166). Read-only, for tests (#356). */
+  issuedAt(seq: number): number | undefined {
+    return this.landed.get(seq)?.issuedAt;
+  }
+
   /** the highest tick held with no gap */
   get heldTick(): number {
     return this.held_;

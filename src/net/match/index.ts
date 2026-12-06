@@ -264,6 +264,11 @@ export class NetMatch {
     return this.c.seq_;
   }
 
+  /** The epoch of our claim to host while its answers come in (#166), or null. Read-only, for tests (#356). */
+  get candidateEpoch(): number | null {
+    return this.c.candidate?.epoch ?? null;
+  }
+
   /** the seat whose player hosts now */
   get leaderSeat(): number {
     return this.c.leaderSeat;

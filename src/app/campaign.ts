@@ -1,7 +1,8 @@
 /**
  * The procedural campaign's flow (#18, moved out of main.ts in #330): the run
  * hub, the run map, a run's battles, the debrief and saving the run. The
- * battle in play is `state.run`, which the shell's pause menu also reads.
+ * battle in play is `state.run`, which the shell's pause menu also reads. It
+ * loads on first use (#197), with the campaign's code and screens.
  */
 
 import { battleReport, nodeSetup, warlordOf } from '../campaign/battle';
@@ -14,7 +15,7 @@ import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from '.
 import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from '../campaign/tour';
 import { FACTION_HEX } from '../content/factions';
 import type { GameView } from '../game/view';
-import { MissionRun } from '../game/tutorial';
+import { MissionRun } from '../game/tutorial/run';
 import { runHub, runMap, starterPick, type MapIntro } from '../ui/campaign';
 import { FADE } from '../ui/common/fade';
 import { runDebrief } from '../ui/campaign/debrief';
@@ -36,6 +37,11 @@ export class CampaignFlow {
     private readonly app: AppContext,
     private readonly shell: CampaignShell,
   ) {}
+
+  /** Active runs, for the Campaign menu. */
+  runCount(): number {
+    return listRuns().length;
+  }
 
   showRunHub(): void {
     if (this.app.state.game) this.app.showMenu();

@@ -1,7 +1,8 @@
 /**
  * The tutorial flow (#17, moved out of main.ts in #329): its menu, a
  * mission's briefing, play and debrief, and the ghost cursor that acts out
- * each step. The menu's own suggestion card stays in the shell.
+ * each step. The menu's own suggestion card stays in the shell. It loads on
+ * first use (#197), with the mission scripts.
  */
 
 import type { GameView } from '../game/view';
@@ -9,7 +10,7 @@ import type { EndReason } from '../game/replay/recording';
 import { loadProgress, MISSIONS, MissionRun, saveProgress } from '../game/tutorial';
 import { DemoOverlay } from '../ui/menu/demo';
 import { isMobile } from '../ui/common/mobile';
-import { missionBriefing, missionDebrief, tutorialMenu } from '../ui/menu';
+import { missionBriefing, missionDebrief, tutorialMenu } from '../ui/menu/tutorial';
 import type { SuggestedMatch } from '../game/matchSetup';
 import type { AppContext } from './context';
 

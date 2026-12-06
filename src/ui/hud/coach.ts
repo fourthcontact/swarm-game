@@ -4,7 +4,8 @@
  * out of hud.ts in #336.
  */
 import type { GameView } from '../../game/view';
-import { MISSIONS, type StepCtx } from '../../game/tutorial';
+import { MISSION_LIST } from '../../game/tutorial/catalog';
+import type { StepCtx } from '../../game/tutorial/types';
 import { setHtml, setStyle } from '../common/patch';
 
 export class Coach {
@@ -132,7 +133,7 @@ export class Coach {
     const step = m.current;
     const guide = m === g.briefing;
     // A battle briefing (#218) names the battle; its Skip just ends the briefing.
-    this.title.textContent = guide ? `Battle briefing · ${m.mission.title}` : `Mission ${m.index + 1} of ${MISSIONS.length} · ${m.mission.title}`;
+    this.title.textContent = guide ? `Battle briefing · ${m.mission.title}` : `Mission ${m.index + 1} of ${MISSION_LIST.length} · ${m.mission.title}`;
     const skip = this.skip;
     skip.textContent = guide ? 'Skip briefing' : 'Skip mission';
     // The graduation match can't be skipped (#147).

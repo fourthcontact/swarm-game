@@ -1,15 +1,18 @@
 import './style.css';
 import { teamLayout, teamsList } from './ui/hud/teams';
 import { AudioEngine } from './audio/engine';
-import { FACTION_HEX, FACTION_RGB } from './content/factions';
+import { FACTION_HEX, FACTION_NAMES, FACTION_RGB } from './content/factions';
 import { GameView, type Services } from './game/view';
 import type { EndReason, Recording } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
 import { LocalSession } from './game/session';
-import { loadProgress, MISSIONS, MissionRun, nextMission, saveProgress } from './game/tutorial';
-import { TutorialFlow } from './app/tutorial';
-import { RoomLifecycle } from './app/room/lifecycle';
-import { CampaignFlow } from './app/campaign';
+import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
+import { MISSION_LIST } from './game/tutorial/catalog';
+import { MissionRun } from './game/tutorial/run';
+import type { TutorialFlow } from './app/tutorial';
+import type { RoomLifecycle } from './app/room/lifecycle';
+import { parseRoom } from './app/room/storage';
+import type { CampaignFlow } from './app/campaign';
 import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
@@ -19,7 +22,6 @@ import { PERSONALITIES } from './sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
 import { battleType, briefingFor, briefsSeen, markBriefSeen } from './campaign/briefings';
-import { listRuns } from './campaign/store';
 import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
@@ -30,7 +32,8 @@ import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
 import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
-import { devStart, exposeApp, lagLink, PerfOverlay, showPlaytests, StepTimer, type DevContext } from './app/dev';
+import { exposeApp, lagLink, netLog, PerfOverlay, StepTimer, wantsDevScene, type DevContext } from './app/dev';
+import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
 
 class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -71,12 +74,30 @@ class App implements DevContext {
   private get covered() { return this.state.covered; }
   private set covered(v) { this.state.covered = v; }
   private services: Services;
-  /** the tutorial's menu, missions and ghost cursor (app/tutorial.ts) */
+  // The flows below load on first use (#197), each its own chunk: the menu's demo battle needs none of them.
   /** the procedural campaign: run hub, map, battles and debrief (app/campaign.ts) */
-  readonly campaign = new CampaignFlow(this, { showCampaign: () => this.showCampaign(), playtests: () => showPlaytests(this) });
-  /** the multiplayer room this tab is in, and its lobby (app/room/lifecycle.ts) */
-  private readonly net: RoomLifecycle = new RoomLifecycle(this, { startDemo: () => this.startDemo(), syncAwake: () => this.syncAwake() });
-  private readonly tutorial = new TutorialFlow(this, { showCampaign: () => this.showCampaign(), playSuggested: (kind) => this.playSuggested(kind) });
+  private readonly campaignPart = new Lazy(() =>
+    import('./app/campaign').then((m) => new m.CampaignFlow(this, { showCampaign: () => this.showCampaign(), playtests: () => this.withPart(this.devPart, (d) => d.showPlaytests(this)) })),
+  );
+  /** the tutorial's menu, missions and ghost cursor (app/tutorial.ts) */
+  private readonly tutorialPart = new Lazy(() =>
+    import('./app/tutorial').then((m) => new m.TutorialFlow(this, { showCampaign: () => this.showCampaign(), playSuggested: (kind) => this.playSuggested(kind) })),
+  );
+  /** the dev scenes the URL flags open (app/dev/start.ts) */
+  private readonly devPart = new Lazy(() => import('./app/dev/start'));
+  /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
+  get campaign(): CampaignFlow | null { return this.campaignPart.value; }
+  private get tutorial(): TutorialFlow | null { return this.tutorialPart.value; }
+  /** bumped on each screen change, so a load that finishes after the player moved on is dropped */
+  private nav = 0;
+  /**
+   * the multiplayer room this tab is in, and its lobby (app/room/lifecycle.ts). The room does nothing
+   * without the multiplayer code (net/mp), so both load together, on first use: no prefetch.
+   */
+  private readonly netPart = new Lazy(() =>
+    Promise.all([import('./app/room/lifecycle'), import('./net/mp')]).then(([m]) => new m.RoomLifecycle(this, { startDemo: () => this.startDemo(), syncAwake: () => this.syncAwake() })),
+  );
+  private get net(): RoomLifecycle | null { return this.netPart.value; }
 
   /** background battle behind the menus */
   private demo: LocalSession | null = null;
@@ -121,7 +142,7 @@ class App implements DevContext {
       const hidden = document.visibilityState === 'hidden';
       if (hidden) this.saveRec('unload', false);
       // A phone may never come back (#266): a run battle left now counts as a retreat, with the heart damage dealt.
-      if (hidden) this.campaign.pageHidden();
+      if (hidden) this.campaign?.pageHidden();
       // Hidden, the music can't keep time: sleep, and wake (or recover from an interruption) on return.
       this.sfx.setHidden(hidden);
       // In a room match, a hidden page's seat is away at once (#164); back, it's ours again. A phone that runs
@@ -131,11 +152,11 @@ class App implements DevContext {
       if (!hidden) this.awake.shown();
     });
     // The browser is about to freeze the page (Page Lifecycle, #193): whoever ranks next runs the match from here.
-    document.addEventListener('freeze', () => this.net.freeze());
+    document.addEventListener('freeze', () => this.net?.freeze());
     // Closing the page while hosting: hand hosting to the next player first (#166).
     window.addEventListener('pagehide', (e) => {
       if (e.persisted) return;
-      this.net.pageHide();
+      this.net?.pageHide();
     });
     window.addEventListener('keydown', (e) => {
       this.sfx.unlock();
@@ -158,19 +179,43 @@ class App implements DevContext {
       this.steps.on = true;
     }
     // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
-    if (!devStart(this, q)) {
+    if (wantsDevScene(q)) this.withPart(this.devPart, (d) => d.devStart(this, q));
+    else {
       this.showMenu();
       // a room link: straight into that room
-      this.net.joinFromHash();
+      this.joinFromHash();
+      // The campaign and the tutorial are a click away from the menu: load them once it's up (#197).
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
-    window.addEventListener('hashchange', () => this.net.joinFromHash());
+    window.addEventListener('hashchange', () => this.joinFromHash());
     requestAnimationFrame((t) => this.loop(t));
   }
 
   // ---- screens -----------------------------------------------------------
 
+  /** A room link (#162): into that room, loading the room's code first. */
+  private joinFromHash(): void {
+    if (parseRoom(location.hash)) this.withPart(this.netPart, (n) => n.joinFromHash());
+  }
+
+  /** Use a flow that loads on first use (#197), once it has; a failed load offers a reload. */
+  private withPart<T>(part: Lazy<T>, use: (v: T) => void): void {
+    const nav = this.nav;
+    const failed = (err: unknown) => {
+      console.error('load failed', err);
+      this.setModal(loadFailedCard(() => this.showMenu()));
+    };
+    withPart(part, use, this.ui, failed, () => this.nav !== nav);
+  }
+
+  /** The dev playtests (app/dev/scenes.ts) jump into the campaign. */
+  withCampaign(use: (c: CampaignFlow) => void): void {
+    this.withPart(this.campaignPart, use);
+  }
+
   setScreen(s: HTMLElement | null): void {
+    this.nav++;
     // Let the old screen go first (#386): its observers and key listeners.
     if (this.screen && this.screen !== s) disposeNode(this.screen);
     this.screen?.remove();
@@ -179,6 +224,7 @@ class App implements DevContext {
   }
 
   setModal(m: HTMLElement | null): void {
+    this.nav++;
     // Only the run map darkens the score (showRunMap sets it again).
     this.sfx.setBloom(0);
     // Setting the same one again (the end screen does) keeps it alive.
@@ -193,13 +239,13 @@ class App implements DevContext {
 
   showMenu(): void {
     this.endGame();
-    this.net.closeRoom();
+    this.net?.closeRoom();
     this.startDemo();
     this.sfx.useTheme(null);
     this.setModal(null);
     const menu = mainMenu({
       skirmish: () => this.showSkirmish(),
-      multiplayer: () => void this.net.showMultiplayer(),
+      multiplayer: () => this.withPart(this.netPart, (n) => void n.showMultiplayer()),
       campaign: () => this.showCampaign(),
       howto: () => this.setModal(howToPlay(() => this.setModal(null))),
       settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
@@ -239,7 +285,7 @@ class App implements DevContext {
           on: () => {
             saveProgress({ ...p, offered: true });
             c.remove();
-            this.tutorial.briefMission(0);
+            this.withPart(this.tutorialPart, (t) => t.briefMission(0));
           },
         },
         { label: 'Not now', on: dismiss({ offered: true }) },
@@ -248,8 +294,8 @@ class App implements DevContext {
     }
     if (!p.graduated && p.done.length > 0) {
       const i = nextMission(p);
-      const c = menuCard(`<b>Continue the tutorial:</b> mission ${i + 1} of ${MISSIONS.length}, ${MISSIONS[i].title}.`, [
-        { label: 'Continue', primary: true, on: () => this.tutorial.briefMission(i) },
+      const c = menuCard(`<b>Continue the tutorial:</b> mission ${i + 1} of ${MISSION_LIST.length}, ${MISSION_LIST[i].title}.`, [
+        { label: 'Continue', primary: true, on: () => this.withPart(this.tutorialPart, (t) => t.briefMission(i)) },
         { label: 'Not now', on: () => c.remove() },
       ]);
       return c;
@@ -261,11 +307,11 @@ class App implements DevContext {
           : p.next === 'rematch'
             ? [
                 // The Normal 1v1 is the tutorial's last mission (#147): replay it there, tracked.
-                { label: 'Rematch Normal', primary: true, on: () => this.tutorial.briefMission(MISSIONS.length - 1) },
+                { label: 'Rematch Normal', primary: true, on: () => this.withPart(this.tutorialPart, (t) => t.briefMission(MISSION_LIST.length - 1)) },
                 { label: '1v1 vs Beginner', on: () => this.playSuggested('beginner1v1') },
                 { label: '1v1 vs Easy', on: () => this.playSuggested('easy1v1') },
               ]
-            : [{ label: 'Play the 1v1', primary: true, on: () => this.tutorial.briefMission(MISSIONS.length - 1) }];
+            : [{ label: 'Play the 1v1', primary: true, on: () => this.withPart(this.tutorialPart, (t) => t.briefMission(MISSION_LIST.length - 1)) }];
       buttons.push({ label: 'Dismiss', on: dismiss({ next: undefined }) });
       return menuCard(NEXT_STEP_TEXT[p.next], buttons);
     }
@@ -278,12 +324,14 @@ class App implements DevContext {
   }
 
   private showCampaign(): void {
-    this.setModal(
-      campaignMenu(loadProgress(), listRuns().length, {
-        tutorial: () => this.tutorial.showTutorial(),
-        run: () => this.campaign.showRunHub(),
-        back: () => this.setModal(null),
-      }),
+    this.withPart(this.campaignPart, (c) =>
+      this.setModal(
+        campaignMenu(loadProgress(), c.runCount(), {
+          tutorial: () => this.withPart(this.tutorialPart, (t) => t.showTutorial()),
+          run: () => c.showRunHub(),
+          back: () => this.setModal(null),
+        }),
+      ),
     );
   }
 
@@ -292,7 +340,7 @@ class App implements DevContext {
       skirmishMenu({
         quick: (difficulty) => {
           const setup = randomSetup(difficulty);
-          if (lagLink()) return void this.net.startLagged(setup);
+          if (lagLink()) return this.withPart(this.netPart, (n) => void n.startLagged(setup));
           this.startGame(setup);
           this.quick = difficulty;
         },
@@ -303,7 +351,7 @@ class App implements DevContext {
   }
 
   private showSetup(): void {
-    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? void this.net.startLagged(setup, scenario) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
+    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? this.withPart(this.netPart, (n) => void n.startLagged(setup, scenario)) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
   }
 
   private startDemo(): void {
@@ -354,8 +402,8 @@ class App implements DevContext {
     this.quick = null;
     this.run = null;
     const record = opts.record !== false && recordingEnabled();
-    this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.net.room) });
-    this.net.matchStarted();
+    this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.net?.room) });
+    this.net?.matchStarted();
     this.sfx.useTheme(setup.seed);
     this.input.game = this.game;
     this.input.enabled = true;
@@ -373,12 +421,13 @@ class App implements DevContext {
       barrage: () => this.game?.startAim('barrage'),
       blink: () => this.game?.startAim('blink'),
       lockdown: () => this.game?.startAim('lockdown'),
-      skip: () => this.tutorial.skipMission(),
+      skip: () => this.tutorial?.skipMission(),
       go: () => this.game?.skipRead(),
       next: () => this.game?.nextStep(),
     });
     this.hud.setMuted(this.sfx.muted);
-    if (this.net.room) this.hud.names = (f) => this.net.seatName(f);
+    const net = this.net;
+    if (net?.room) this.hud.names = (f) => net.seatName(f);
     this.applyInsets();
     if (record) this.hud.toast(opts.scenario ? `Recording: ${opts.scenario}` : 'Recording this match', '#8aa0b8');
     // Open on the player's home, zoomed in a little.
@@ -408,7 +457,7 @@ class App implements DevContext {
       type === 'domination'
         ? `Domination: hold the ${w.keys.length} gold-marked key nests to score`
         : type === 'stronghold'
-          ? `♛ Stronghold: take ${this.net.seatName(holder)}'s citadel to win`
+          ? `♛ Stronghold: take ${this.net?.seatName(holder) ?? FACTION_NAMES[holder]}'s citadel to win`
           : (w.siege?.defenders.length ?? 1) > 1
             ? 'Hold the line together: keep every capital until the clock runs out'
             : 'Hold the line: keep your capital until the clock runs out';
@@ -428,9 +477,9 @@ class App implements DevContext {
     this.match = null;
     this.endEl = null;
     this.syncAwake();
-    this.net.endGame();
-    this.net.ui.endGame();
-    this.tutorial.endGame();
+    this.net?.endGame();
+    this.net?.ui.endGame();
+    this.tutorial?.endGame();
     this.hud?.destroy();
     this.hud = null;
     this.camera.setInsets(0, 0);
@@ -449,7 +498,7 @@ class App implements DevContext {
   private togglePause(): void {
     const g = this.game;
     if (!g || g.result) return;
-    if (this.match && this.net.room) return this.net.ui.toggleNetMenu();
+    if (this.match && this.net?.room) return this.net.ui.toggleNetMenu();
     g.rec?.pause(g.world, !g.session.paused, performance.now() / 1000);
     if (g.session.paused) {
       g.session.setPaused(false);
@@ -464,12 +513,12 @@ class App implements DevContext {
           resume: () => this.togglePause(),
           // No Restart in a campaign battle (#253): retreat, and the loss seals the node until you pay to reopen it.
           restart: this.run ? undefined : () => {
-            if (g.mission) this.tutorial.playMission(g.mission.index, 'restart');
+            if (g.mission && this.tutorial) this.tutorial.playMission(g.mission.index, 'restart');
             else this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, goal: true }, 'restart');
           },
           // Leaving a campaign battle is a retreat: it counts as a loss.
           quit: () => {
-            if (!this.campaign.retreat()) this.showMenu();
+            if (!this.campaign?.retreat()) this.showMenu();
           },
           quitLabel: this.run ? 'Retreat (counts as a loss)' : undefined,
           // Resignation (#291): skirmish only; a campaign battle retreats, a tutorial mission restarts.
@@ -503,7 +552,7 @@ class App implements DevContext {
    * the host stands now. In the console: `copy(swarm.netLog())`.
    */
   netLog(): string {
-    return this.net.netLog();
+    return this.net?.netLog() ?? netLog(null, null);
   }
 
   /** Dev, or `?debug` (#193): the longest and 95th-percentile gaps between world steps since the last call, ms. */
@@ -516,13 +565,13 @@ class App implements DevContext {
     this.endShown = true;
     this.syncAwake();
     // the match is over: nothing left to pick up (#191)
-    this.net.matchOver();
+    this.net?.matchOver();
     this.input.enabled = false;
     this.input.reset();
     const won = g.result === 'victory';
-    if (this.campaign.showEnd(won)) return;
-    if (this.tutorial.showEnd(g, won)) return;
-    if (this.net.showEnd(g, won)) return;
+    if (this.campaign?.showEnd(won)) return;
+    if (this.tutorial?.showEnd(g, won)) return;
+    if (this.net?.showEnd(g, won)) return;
     this.setModal(
       endScreen(g.world, g.human, g.result === 'victory', {
         rematch: () => {
@@ -572,22 +621,22 @@ class App implements DevContext {
     r.beginFrame();
     this.frame++;
 
-    this.net.update();
+    this.net?.update();
     if (this.game) {
       const g = this.game;
       this.input.update(dt);
       this.match?.update();
       g.update(dt, this.time);
       this.steps.record(g.world.tick);
-      this.net.ui.updateMenu();
+      this.net?.ui.updateMenu();
       if (g.result) this.saveRec(g.result, true);
       // Decided (#266): saved now, as the debrief waits out the victory pause.
-      this.campaign.frame(g);
+      this.campaign?.frame(g);
       this.hud?.update(g, dt);
       this.hud?.syncPending(g);
-      this.net.ui.frame(g);
+      this.net?.ui.frame(g);
       this.applyInsets();
-      this.tutorial.updateDemo(g, dt);
+      this.tutorial?.updateDemo(g, dt);
       g.render(this.time);
       if (g.result && !this.endShown && this.time - g.resultTime > 1.6) this.showEnd();
     } else if (this.demo && this.covered) {

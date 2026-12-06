@@ -15,13 +15,16 @@ import { loadPrefs } from '../../game/matchSetup';
 import type { AppContext } from '../context';
 import type { PerfOverlay } from './overlay';
 
-/** The shell, plus the campaign moves a playtest jumps into (app/campaign.ts, #330). */
+/** The campaign moves a playtest jumps into (app/campaign.ts, #330). */
+export interface PlaytestCampaign {
+  showRunMap(run: RunState): void;
+  runMove(run: RunState, id: number, fielded: number[]): void;
+}
+
+/** The shell, plus the campaign, which loads on first use (#197). */
 export interface DevContext extends AppContext {
   readonly overlay: PerfOverlay;
-  readonly campaign: {
-    showRunMap(run: RunState): void;
-    runMove(run: RunState, id: number, fielded: number[]): void;
-  };
+  withCampaign(use: (c: PlaytestCampaign) => void): void;
 }
 
 /** `?bench=N`: a large map with N extra dots fighting in the middle. */
@@ -64,15 +67,15 @@ export function startEventDemo(app: DevContext): void {
 /** Playtests (?playtest): throwaway runs that open on one feature. Nothing is saved. */
 export function showPlaytests(app: DevContext): void {
   if (app.state.game) app.showMenu();
-  app.setModal(playtestMenu({ play: (p) => startPlaytest(app, p), back: () => app.showMenu() }));
+  app.withCampaign((c) => app.setModal(playtestMenu({ play: (p) => startPlaytest(app, c, p), back: () => app.showMenu() })));
 }
 
 // Dev playtests write straight into the world, outside the sim's command stream: never in a networked match (#159).
-function startPlaytest(app: DevContext, p: Playtest): void {
+function startPlaytest(app: DevContext, campaign: PlaytestCampaign, p: Playtest): void {
   const scene = p.make(loadPrefs().color);
-  if (scene.kind === 'map') return app.campaign.showRunMap(scene.run);
+  if (scene.kind === 'map') return campaign.showRunMap(scene.run);
   const run = scene.run;
-  app.campaign.runMove(run, scene.node, run.broods.map((b) => b.id));
+  campaign.runMove(run, scene.node, run.broods.map((b) => b.id));
   const game = app.state.game;
   const w = game?.world;
   if (!w || game?.session.net) return;

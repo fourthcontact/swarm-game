@@ -1863,3 +1863,6 @@ body.mobile:not(.land) .node-veil:not([hidden]) > .node-card { animation: sheet-
 @media (prefers-reduced-motion: reduce) {
   .node-veil:not([hidden]), .node-veil:not([hidden]) > .node-card, .camp, .camp > .card { animation: none !important; }
 }
+
+/* A part of the app still loading on first use (#197, app/lazy.ts): a spinner, after a short wait. */
+#ui.loading::after { content: ''; position: fixed; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 3px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.9s linear infinite; z-index: 100; }

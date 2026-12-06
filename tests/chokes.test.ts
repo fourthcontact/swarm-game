@@ -71,7 +71,7 @@ describe('choke bots (#25)', () => {
       dots(w, 1, 30, 290, 300); // coming out of the mouth 
       const bot = new Bot(0, { difficulty, personality: 'turtler' }, 5);
       const orders: { x: number; y: number }[] = [];
-      (bot as unknown as { issue: (w: World, c: { t: string; x: number; y: number }) => void }).issue = (_w, c) => {
+      bot.issue = (_w, c) => {
         if (c.t === 'move' && c.x < 400) orders.push(c); // not the staged counterattack
       };
       w.bots.push(bot);
@@ -91,7 +91,7 @@ describe('choke bots (#25)', () => {
     dots(w, 1, 8, 800, 300);
     const bot = new Bot(0, { difficulty: 2, personality: 'rusher' }, 5);
     w.bots.push(bot);
-    const staged = () => (bot as unknown as { staged: { x: number }[] }).staged;
+    const staged = () => bot.staged;
     let stagedAt = -1;
     for (let t = 0; t < 600 && stagedAt < 0; t++) {
       step(w, []);

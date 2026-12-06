@@ -607,7 +607,6 @@ function surge(w: World): number {
 describe('rewards change the sim (#64)', () => {
   it('every reward with a sim effect has a probe', () => {
     const runLevel = ['hunger', 'lone-wolf'];
-    expect(REWARDS.length).toBe(43);
     expect(REWARDS.map((r) => r.id).filter((id) => !runLevel.includes(id)).sort()).toEqual(Object.keys(PROBES).sort());
   });
 

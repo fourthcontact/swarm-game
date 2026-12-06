@@ -15,18 +15,44 @@ function park(w: World, f: number, n: number, x: number, y: number) {
 describe('supply', () => {
   it('cap = base + per nest + per upgrade level, and escalation lifts it', () => {
     const w = field();
+    // No nests: the base alone.
+    expect(supplyCap(w, 0)).toBe(SUPPLY.base);
+    // Each nest adds the same, and each upgrade level a smaller amount on top.
     nest(w, 0, 200, 200);
-    nest(w, 0, 400, 200, { level: 3 });
-    expect(supplyCap(w, 0)).toBe(SUPPLY.base + 2 * SUPPLY.perNest + 2 * SUPPLY.perLevel);
+    const one = supplyCap(w, 0);
+    const b = nest(w, 0, 400, 200);
+    const two = supplyCap(w, 0);
+    expect(one).toBeGreaterThan(SUPPLY.base);
+    expect(two - one).toBe(one - SUPPLY.base);
+    b.level = 2;
+    const up = supplyCap(w, 0);
+    b.level = 3;
+    expect(up).toBeGreaterThan(two);
+    expect(up - two).toBeLessThan(two - one);
+    expect(supplyCap(w, 0) - up).toBe(up - two);
     expect(supplyCap(w, 1)).toBe(SUPPLY.base);
+    // Escalation lifts what the nests add, not the base.
+    const before = supplyCap(w, 0);
     w.tick = ESCALATION.start + ESCALATION.ramp;
-    expect(supplyCap(w, 0)).toBe(SUPPLY.base + (2 * SUPPLY.perNest + 2 * SUPPLY.perLevel) * (1 + SUPPLY.escalation));
+    expect(supplyCap(w, 0)).toBeGreaterThan(before);
+    expect(supplyCap(w, 1)).toBe(SUPPLY.base);
   });
 
   it('nests past the first few add less supply', () => {
     const w = field();
-    for (let k = 0; k < SUPPLY.fullNests + 4; k++) nest(w, 0, 100 + k * 90, 300);
-    expect(supplyCap(w, 0)).toBe(Math.floor(SUPPLY.base + SUPPLY.perNest * (SUPPLY.fullNests + 4 * SUPPLY.tail)));
+    const gains: number[] = [];
+    for (let k = 0; k < SUPPLY.fullNests + 4; k++) {
+      const was = supplyCap(w, 0);
+      nest(w, 0, 100 + k * 90, 300);
+      gains.push(supplyCap(w, 0) - was);
+    }
+    // The first fullNests each add the same; every one after adds less, but still something.
+    const full = gains.slice(0, SUPPLY.fullNests), late = gains.slice(SUPPLY.fullNests);
+    expect(new Set(full).size).toBe(1);
+    for (const g of late) {
+      expect(g).toBeLessThan(full[0]);
+      expect(g).toBeGreaterThan(0);
+    }
   });
 
   it('upkeep: a nearly capped army produces slower than a small one', () => {

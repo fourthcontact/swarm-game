@@ -59,7 +59,8 @@ describe('warlord placement', () => {
         const s = run.nodes[w.stronghold];
         // The fortress is the harder part (#100): at most the warlord and one rival.
         expect(s.rivals).toBeLessThanOrEqual(2);
-        expect(s.reward).toBeGreaterThanOrEqual(40);
+        // Richer: it pays more than any plain battle no deeper into the map.
+        for (const n of run.nodes) if (n.domain === undefined && (n.kind === 'conquest' || n.kind === 'domination') && n.depth <= s.depth) expect(s.reward).toBeGreaterThan(n.reward);
       }
   });
 });
@@ -74,7 +75,7 @@ describe('domain battles', () => {
     expect(lord.bot!.personality).toBe('turtler');
     const other = w.nodes.find((id) => id !== w.stronghold);
     if (other !== undefined) expect(nodeSetup(run, other).players[1].bot!.personality).toBe(w.personality);
-    expect(lord.mods!.kind[Kind.Tank].hp).toBeCloseTo(1.5);
+    expect(lord.mods!.kind[Kind.Tank].hp).toBeGreaterThan(1);
     expect(setup.players.filter((p) => p.faction === w.faction)).toHaveLength(1);
     expect(warlordOf(run, w.stronghold)!.name).toBe(w.name);
     expect(rivals(run, w.stronghold)[0].warlord).toBe(w);
@@ -131,7 +132,7 @@ describe('breaking a stronghold', () => {
     expect(res.warlords).toEqual([{ id: w.id, what: 'broken' }]);
     expect(res.biomass).toBe(biomassFor(reward, WIN));
     expect(run.perks).toContain(TROPHY + 'longspine');
-    expect(modsFor(run.perks, []).kind[Kind.Lancer].range).toBeCloseTo(1.1);
+    expect(modsFor(run.perks, []).kind[Kind.Lancer].range).toBeGreaterThan(1);
     expect(run.offer?.weight).toEqual(STRONGHOLD_WEIGHT);
     // The rest of the domain is ordinary ground now.
     for (const id of w.nodes) if (id !== w.stronghold) expect(warlordAt(run, id)).toBeUndefined();

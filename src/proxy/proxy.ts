@@ -188,12 +188,14 @@ export class Proxy {
    * of `size` can take, or null. Ties go to the earlier ward in `heart.nests`.
    * A ward too well held is skipped, like any other nest, so the blob grows
    * on easier ground instead of throwing itself at it again and again.
+   * `committed`: the nest it counts as already fighting for. Public with
+   * that argument so a test can ask without reaching into `goal` (#356).
    */
-  private nearestWard(w: World, x: number, y: number, size: number): Nest | null {
+  nearestWard(w: World, x: number, y: number, size: number, committed = this.goal): Nest | null {
     let best: Nest | null = null, bestD = Infinity;
     for (const id of w.heart?.nests ?? []) {
       const n = w.nests[id];
-      if (n.owner !== NEUTRAL || !this.canTake(this.defense(w, n), size, n.id === this.goal)) continue;
+      if (n.owner !== NEUTRAL || !this.canTake(this.defense(w, n), size, n.id === committed)) continue;
       const d = w.terrain.pathDist(x, y, n.x, n.y, w.tick);
       if (d < bestD) (best = n), (bestD = d);
     }
@@ -530,8 +532,8 @@ export class Proxy {
     return w.tick - (this.lastPower[power] ?? -1e9) >= this.k.powerEvery * TICK_HZ;
   }
 
-  /** Surge into real fights, Fortify a defense, Barrage clumps, Nova big brawls. */
-  private powers(w: World, army: number[], out: Command[]): void {
+  /** Surge into real fights, Fortify a defense, Barrage clumps, Nova big brawls. Protected, so a test can count the calls (#356). */
+  protected powers(w: World, army: number[], out: Command[]): void {
     const me = this.f;
     const e = w.factions[me].energy;
     let center = -1, most = 0;

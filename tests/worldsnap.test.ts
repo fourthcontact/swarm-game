@@ -128,7 +128,7 @@ describe('World snapshots', () => {
 
   it('refuses to save state it does not know how to copy', () => {
     const w = createWorld(botMatch(1));
-    (w as unknown as { extra: unknown }).extra = new Map();
+    Object.assign(w, { extra: new Map() });
     expect(() => snapshotWorld(w)).toThrow(/extra/);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasPower } from '../src/sim/commands';
 import { resolveDamage } from '../src/sim/combat';
 import { ALL_NEST_TYPES, Kind, NEUTRAL, NestType, TICK_HZ } from '../src/sim/constants';
-import { createWorld, type MatchSetup } from '../src/sim/setup';
+import { START_UNITS, createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { battleReport } from '../src/campaign/battle';
 
@@ -30,7 +30,7 @@ describe('campaign battle rules', () => {
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.vet[i]) vets++;
     expect(vets).toBe(5);
     // The rival keeps the default army.
-    expect(count(w, 1, Kind.Dot)).toBe(10);
+    expect(count(w, 1, Kind.Dot)).toBe(START_UNITS);
   });
 
   it("each brood's starting units carry its id, and the report counts each brood's own survivors (#134)", () => {

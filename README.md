@@ -313,7 +313,9 @@ src/ui/       DOM HUD, menus, settings, end screen; mobile mode (body.mobile: to
     fx/           the run map's effects and art: bloom.ts (the Bloom's edge, spores, tendrils), icons.ts (node icon styles), battleMap.ts (battle-map pictures for cards), art.ts (their caches), swarm.ts (your swarm's dots), index.ts (MapFx)
   dev/          dev-flag scenes: playtest.ts (?playtest), creatures.ts (?creatures), fortressGrid.ts (?fortress), mapGrid.ts (?maps)
   lobby/        multiplayer screens, loaded with net/mp: screen.ts (a room's lobby), roster.ts (its player list, team groups and the panel that edits a row), summary.ts (what the room plays, in a line and as a guest's list), cards.ts (the Multiplayer menu, desync and message cards); roomExit.ts (Leave room labels and the card before leaving) is in the main chunk
-src/audio/    procedural WebAudio sound effects
+src/audio/    procedural WebAudio: engine.ts (AudioEngine: what the game calls; settings, the theme, the per-frame update, one method per effect), ambience.ts (the drone), quality.ts (High and Low, voice caps, ?audiooff=), synth.ts (hz, white noise)
+  sfx/          the sound effects: core.ts (SfxCore: the context and buses, placing a sound for the camera, voice caps, tone and noise), then one module per part of the game: ui.ts, world.ts (deaths, captures, powers), living.ts (living-map events), bloom.ts, domination.ts (and the match's end), runmap.ts (the campaign outside battles)
+  music/        the score: index.ts (Music: the graph and the layer levels), sequencer.ts (the step clock, chords and moods, what plays on a step), instruments.ts (pad, arp, bass, drums, lead as functions of ctx, dest and time), themes.ts (keys, modes, progressions), styles.ts (meters, grooves, melody rhythms)
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)

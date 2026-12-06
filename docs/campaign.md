@@ -272,7 +272,7 @@ After every won node, **pick 1 of 3** offers.
 - **Warlords:** any still alive whose domain borders the heart join as rivals. They suffer the Bloom too.
 
 ## Sound and music
-Every new sound is procedural WebAudio in `src/audio/engine.ts`, on the score's scale so nothing clashes, and gathered into one named catalog so each can be tuned by hand. Each build phase adds the sounds for what it ships.
+Every new sound is procedural WebAudio in `src/audio/sfx/` (the run map's in `runmap.ts`, the Bloom's in `bloom.ts`), called through `AudioEngine`, on the score's scale so nothing clashes, and gathered into one named catalog so each can be tuned by hand. Each build phase adds the sounds for what it ships.
 
 | Where | Sounds |
 |---|---|

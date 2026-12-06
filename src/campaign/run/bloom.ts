@@ -1,6 +1,6 @@
 /** The Bloom's geometry (#88, #350): its edge, what it has swallowed, and its pace. */
 
-import { ahead, frontShape } from './graph';
+import { ahead, bfs, frontShape } from './graph';
 import { MAP_W, type Bloom, type BloomSeed, type RunNode, type RunState } from './types';
 
 /** Turns before the Bloom starts growing from a node you left. */
@@ -59,17 +59,7 @@ const MAX_STEP = MAP_W / 3;
  */
 export function paceFor(nodes: RunNode[], start: number, heart: number, b: Bloom, turnsPerHop: number): number {
   // The shortest route stepping only ahead (#128), as a player must.
-  const from = nodes.map(() => -1);
-  from[start] = start;
-  const queue = [start];
-  while (queue.length && from[heart] < 0) {
-    const a = queue.shift()!;
-    for (const b of nodes[a].links) {
-      if (from[b] >= 0 || !ahead(nodes, heart, a, b)) continue;
-      from[b] = a;
-      queue.push(b);
-    }
-  }
+  const from = bfs(nodes.map((n) => n.links), start, (a, b) => ahead(nodes, heart, a, b), heart).via;
   // No forward route to the heart (#310): the walk can't be measured, so give the slowest
   // Bloom instead of looping forever. newRun's links rule this out; campaign.test.ts
   // checks every node has a link ahead (#128), so a map bug fails there first.

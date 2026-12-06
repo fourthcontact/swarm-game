@@ -111,19 +111,34 @@ export function crossesAny(pts: { x: number; y: number }[], links: number[][], a
   return links.some((ls, c) => ls.some((e) => c < e && c !== a && c !== b && e !== a && e !== b && crosses(pts[a], pts[b], pts[c], pts[e])));
 }
 
+/**
+ * Breadth-first over the links from `from`, where `ok` allows the step (#350).
+ * `dist`: hops to each node, -1 where it can't be reached. `via`: the node each
+ * was first reached from (`from` for itself), so following it back gives the
+ * shortest route; of equal routes, the one found first in link order.
+ * With `until`, it stops once that node is reached: the rest may be unset.
+ */
+export function bfs(links: number[][], from: number, ok: (a: number, b: number) => boolean, until = -1): { dist: number[]; via: number[] } {
+  const dist = links.map(() => -1);
+  const via = links.map(() => -1);
+  dist[from] = 0;
+  via[from] = from;
+  const queue = [from];
+  while (queue.length && (until < 0 || via[until] < 0)) {
+    const a = queue.shift()!;
+    for (const b of links[a]) {
+      if (via[b] >= 0 || !ok(a, b)) continue;
+      dist[b] = dist[a] + 1;
+      via[b] = a;
+      queue.push(b);
+    }
+  }
+  return { dist, via };
+}
+
 /** Every node reachable from `from`, a link at a time, where `ok` allows the step. */
 export function walk(links: number[][], from: number, ok: (a: number, b: number) => boolean): boolean[] {
-  const seen = links.map((_, i) => i === from);
-  const queue = [from];
-  while (queue.length) {
-    const a = queue.pop()!;
-    for (const b of links[a])
-      if (!seen[b] && ok(a, b)) {
-        seen[b] = true;
-        queue.push(b);
-      }
-  }
-  return seen;
+  return bfs(links, from, ok).dist.map((d) => d >= 0);
 }
 
 /**
@@ -186,18 +201,7 @@ export function entryLinks(pts: { x: number; y: number }[], links: number[][], h
 
 /** Hops from `from` to every node, avoiding `blocked`. -1 = unreachable. */
 export function hops(nodes: { links: number[] }[], from: number, blocked: (id: number) => boolean = () => false): number[] {
-  const dist = nodes.map(() => -1);
-  dist[from] = 0;
-  const queue = [from];
-  while (queue.length) {
-    const a = queue.shift()!;
-    for (const b of nodes[a].links) {
-      if (dist[b] >= 0 || blocked(b)) continue;
-      dist[b] = dist[a] + 1;
-      queue.push(b);
-    }
-  }
-  return dist;
+  return bfs(nodes.map((n) => n.links), from, (_, b) => !blocked(b)).dist;
 }
 
 /** How far the front's shape runs ahead of `front` at height y. */

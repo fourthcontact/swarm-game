@@ -4,7 +4,7 @@ import { Rng } from '../src/sim/rng';
 import { TIER_WEIGHT } from '../src/campaign/rewards';
 import { DOMAIN_WEIGHT, STRONGHOLD_WEIGHT, type Warlord } from '../src/campaign/warlords';
 import { MAP_H, MAP_W } from '../src/campaign/run/types';
-import { crosses, crossesAny, entryLinks, forwardLinks, inside, link, scatter, walk } from '../src/campaign/run/graph';
+import { bfs, crosses, crossesAny, entryLinks, forwardLinks, inside, link, scatter, walk } from '../src/campaign/run/graph';
 import { offerWeight } from '../src/campaign/run/warlords';
 
 const p = (x: number, y: number) => ({ x, y });
@@ -36,6 +36,19 @@ describe('campaign run graph (#350)', () => {
     const pts = [p(0, 0), p(10, 10), p(0, 10), p(10, 0)];
     expect(crossesAny(pts, [[1], [0], [], []], 2, 3)).toBe(true);
     expect(crossesAny(pts, [[3], [], [], [0]], 0, 1)).toBe(false);
+  });
+
+  it('bfs: hops, and the first route found in link order; `until` stops it early', () => {
+    // A diamond: 0 reaches 3 by 2 or by 1, and 2 comes first in 0's links.
+    const links = [[2, 1], [0, 3], [0, 3], [1, 2, 4], [3], []];
+    const all = bfs(links, 0, () => true);
+    expect(all.dist).toEqual([0, 1, 1, 2, 3, -1]);
+    expect(all.via).toEqual([0, 0, 0, 2, 3, -1]);
+    expect(bfs(links, 0, (_, b) => b !== 2).via).toEqual([0, 0, -1, 1, 3, -1]);
+    const early = bfs(links, 0, () => true, 3);
+    expect(early.via.slice(0, 4)).toEqual([0, 0, 0, 2]);
+    expect(early.dist[4]).toBe(-1);
+    expect(bfs(links, 0, () => true, 0).dist).toEqual([0, -1, -1, -1, -1, -1]);
   });
 
   it('walk reaches every node the step rule allows', () => {

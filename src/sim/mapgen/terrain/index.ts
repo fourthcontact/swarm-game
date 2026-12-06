@@ -1,15 +1,15 @@
 // Terrain for a generated map (#342): walls, crystals, nebula, rift and the
 // forms' features. Split up further in #343.
-import { NEST_RADIUS } from '../constants';
-import { PI, TAU, datan2, dcos, dsin } from '../mathx';
-import { Rng } from '../rng';
-import { pushSectorCopies } from '../util';
-import { BlockMask, Terrain, capsuleDist, emptyTerrain, type Capsule, type FieldSpec, type TerrainSpec } from '../terrain';
-import { fairestCave } from './caves';
-import { islandDist, type CrystalPlace, type Frame, type PolarCapsule } from './frame';
-import { fieldGrid } from './grids/field';
-import { seaOfRift } from './grids/islands';
-import { bigMap, type CaveParams, type NestSpec, type TerrainParams } from './params';
+import { NEST_RADIUS } from '../../constants';
+import { PI, TAU, datan2, dcos, dsin } from '../../mathx';
+import { Rng } from '../../rng';
+import { pushSectorCopies } from '../../util';
+import { BlockMask, Terrain, capsuleDist, emptyTerrain, type Capsule, type FieldSpec, type TerrainSpec } from '../../terrain';
+import { fairestCave } from '../caves';
+import { islandDist, type CrystalPlace, type Frame, type PolarCapsule } from '../frame';
+import { fieldGrid } from '../grids/field';
+import { seaOfRift } from '../grids/islands';
+import { bigMap, type CaveParams, type NestSpec, type TerrainParams } from '../params';
 
 /**
  * How high the ground is at a point of a noise or warrens map (0 low to 1

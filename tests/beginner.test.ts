@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BEGINNER, DIFFICULTY, DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, validDifficulty, type Bot } from '../src/sim/ai/bot';
+import { playersOpen } from '../src/sim/ai/bot/gentle';
 import { TICK_HZ } from '../src/sim/constants';
 import { seatToBot } from '../src/sim/seats';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
@@ -11,7 +12,7 @@ const match = (bots: number, seed = 5): MatchSetup => ({
   size: bots > 1 ? 'medium' : 'small',
   players: Array.from({ length: bots + 1 }, (_, f) => (f === 0 ? { faction: 0, team: 0, human: true } : { faction: f, team: f, human: false, bot: { difficulty: BEGINNER, personality: 'rusher' as const } })),
 });
-const open = (b: Bot, w: ReturnType<typeof createWorld>) => (b as unknown as { playersOpen: (w: unknown) => boolean }).playersOpen(w);
+const open = (b: Bot, w: ReturnType<typeof createWorld>) => playersOpen(b, w);
 
 describe('Beginner bot (#117)', () => {
   it('keeps the old indices and is listed first', () => {

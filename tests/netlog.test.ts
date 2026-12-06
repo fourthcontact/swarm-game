@@ -12,7 +12,7 @@ describe('the net log (#216)', () => {
     const log = netLog();
     expect(log).toMatch(/> A host names H/);
     expect(log).toMatch(/< A hello token/);
-    expect(log).toMatch(/> A lobby phase lobby host H \[H A o o o o\] #[0-9a-f]{6}/);
+    expect(log).toMatch(/> A lobby phase lobby host H \[H A( o){10}\] #[0-9a-f]{6}/);
     netMsg('>', 'B', encodeMsg({ k: 'ping', t: 1 } as never));
     expect(netLog()).not.toMatch(/ ping/);
   });

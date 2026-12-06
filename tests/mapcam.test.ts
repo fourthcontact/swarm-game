@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRun } from '../src/campaign/run';
-import { VIEW_SPAN, camView, fitScale, homeCam, homePoint, spanZoom, type Cam } from '../src/ui/mapcam';
+import { VIEW_SPAN, camView, fitScale, homeCam, homePoint, spanZoom, type Cam } from '../src/ui/campaign/mapcam';
 
 const finite = (c: Cam) => [c.cx, c.cy, c.zoom].every(Number.isFinite);
 

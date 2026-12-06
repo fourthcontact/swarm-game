@@ -5,7 +5,8 @@ import { worldHash } from '../src/sim/hash';
 import { generateMap, TERRAIN_LEVELS, type MapSize } from '../src/sim/mapgen';
 import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
-import { capsuleDist, riftDps, Terrain, type TerrainSpec } from '../src/sim/terrain';
+import { Rng } from '../src/sim/rng';
+import { BlockMask, capsuleDist, riftDps, rockGrid, T_BLOCK, Terrain, type CaveSpec, type TerrainSpec } from '../src/sim/terrain';
 import { spawnUnit, World } from '../src/sim/world';
 import { arena, botMatch } from './helpers';
 
@@ -192,5 +193,83 @@ describe('determinism with terrain', () => {
     const a = run(), b = run();
     expect(worldHash(a)).toBe(worldHash(b));
     expect(a.count).toBeGreaterThan(0);
+  });
+});
+
+describe('terrain lookups (#311)', () => {
+  it('rockGrid rebuilds when the same cave is asked for at another size', () => {
+    const cave: CaveSpec = { carves: [{ x1: 100, y1: 100, x2: 300, y2: 100, r: 60 }], zone: null };
+    const a = rockGrid(cave, 400, 300);
+    const b = rockGrid(cave, 800, 600);
+    expect([b.cols, b.rows]).not.toEqual([a.cols, a.rows]);
+    expect(b.d.length).toBe(b.cols * b.rows);
+    expect(rockGrid(cave, 800, 600)).toBe(b); // a hit at the same size still shares
+    expect(rockGrid(cave, 400, 300)).toBe(a); // and the first size isn't evicted
+  });
+
+  it('nearestFree matches a full-square scan, ties included', () => {
+    const t = new Terrain({ walls: [], fields: [], crystals: [] }, 640, 480);
+    const { cols, rows, flags } = t;
+    // The old scan: every tile in the (2r+1)^2 square, first strict minimum wins.
+    const reference = (s: number): number => {
+      if (!(flags[s] & T_BLOCK)) return s;
+      const tx = s % cols, ty = (s / cols) | 0;
+      for (let r = 1; r < Math.max(cols, rows); r++) {
+        let best = -1, bd = Infinity;
+        for (let dy = -r; dy <= r; dy++)
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const x = tx + dx, y = ty + dy;
+            if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+            const k = y * cols + x;
+            if (flags[k] & T_BLOCK) continue;
+            if (dx * dx + dy * dy < bd) (bd = dx * dx + dy * dy), (best = k);
+          }
+        if (best >= 0) return best;
+      }
+      return s;
+    };
+    const nearest = (s: number): number => (t as unknown as { nearestFree(s: number): number }).nearestFree(s);
+    const rng = new Rng(311);
+    for (const density of [0.5, 0.9, 0.99]) {
+      for (let k = 0; k < flags.length; k++) flags[k] = rng.next() < density ? T_BLOCK : 0;
+      for (let s = 0; s < flags.length; s += 7) expect(nearest(s)).toBe(reference(s));
+    }
+    flags.fill(T_BLOCK); // nothing free: falls back to the start tile
+    expect(nearest(5)).toBe(5);
+  });
+});
+
+describe('mapgen connectivity mask (#314)', () => {
+  it('BlockMask.connected matches a full Terrain with the same walls and rock', () => {
+    const rng = new Rng(314);
+    const W = 960, H = 720;
+    const cap = (r0: number, r1: number) => {
+      const x = rng.range(0, W), y = rng.range(0, H);
+      return { x1: x, y1: y, x2: x + rng.range(-200, 200), y2: y + rng.range(-200, 200), r: rng.range(r0, r1) };
+    };
+    let agree = 0, cut = 0;
+    for (let trial = 0; trial < 40; trial++) {
+      const cave: CaveSpec | null = trial % 2 ? { carves: Array.from({ length: 6 }, () => cap(40, 90)), zone: null } : null;
+      const walls = Array.from({ length: 4 }, () => cap(10, 40));
+      const mask = new BlockMask(new Terrain({ walls, fields: [], crystals: [], cave }, W, H));
+      const kept = [...walls];
+      for (let k = 0; k < 8; k++) {
+        const extra = [cap(10, 50), cap(10, 50)];
+        const points = Array.from({ length: 4 }, (): [number, number] => [rng.range(0, W), rng.range(0, H)]);
+        const full = new Terrain({ walls: [...kept, ...extra], fields: [], crystals: [], cave }, W, H).connected(points);
+        expect(mask.connected(points, extra)).toBe(full);
+        if (!full) cut++;
+        agree++;
+        // Keep some, as mapgen does, so add() is covered too.
+        if (k % 3 === 0) {
+          mask.add(extra);
+          kept.push(...extra);
+        }
+      }
+    }
+    // Both answers came up, so the comparison means something.
+    expect(cut).toBeGreaterThan(0);
+    expect(cut).toBeLessThan(agree);
   });
 });

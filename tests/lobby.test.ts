@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { playerCharacter } from '../src/game/character';
 import { loadPrefs, type SetupPrefs } from '../src/game/matchSetup';
-import { ASK_MS, LONE_ASKS, RESEND_MS, buildNetSetup, roomProblem, COUNTDOWN_MS, GuestLobby, HostLobby, nextHost, parseLobby, rosterChanges, type HostGo, type LobbyState, type StartInfo } from '../src/net/lobby';
+import { ASK_MS, LONE_ASKS, RESEND_MS, buildNetSetup, roomProblem, COUNTDOWN_MS, GuestLobby, HostLobby, nextHost, parseLobby, seatCount, rosterChanges, type HostGo, type LobbyState, type StartInfo } from '../src/net/lobby';
 import { NetMatch } from '../src/net/match';
-import { PROTOCOL_VERSION, type Msg } from '../src/net/protocol';
+import { MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../src/net/protocol';
 import { decodeMsg, encodeMsg } from '../src/net/codec';
 import { LOBBY_KINDS, LoopbackHub, MATCH_KINDS, PeerGrace, Router, type LinkState, type Transport } from '../src/net/transport';
 import { Proxy } from '../src/proxy/proxy';
@@ -14,7 +14,8 @@ import { createWorld } from '../src/sim/setup';
 import { ordinal, placingOf } from '../src/game/standing';
 import { DIFFICULTY_NAMES } from '../src/sim/ai/bot';
 
-const occupant = (s: LobbyState) => s.rows.map((r) => (r.k === 'human' ? r.peer : r.k));
+/** who sits in each seat the room offers (#389: six off a Giant map) */
+const occupant = (s: LobbyState) => s.rows.slice(0, seatCount(s)).map((r) => (r.k === 'human' ? r.peer : r.k));
 
 
 describe('lobby (#162)', () => {
@@ -127,16 +128,18 @@ describe('lobby (#162)', () => {
     expect(parseLobby(JSON.stringify({ ...s, rows: [s.rows[0], { k: 'bot', team: 1, difficulty: 4, personality: 'random' }, ...s.rows.slice(2)] }))).not.toBeNull();
   });
 
-  it('builds the match from the rows: colours are seats, teams only when on', () => {
+  it('builds the match from the rows: colours are factions, players go in join order, teams only when on (#392)', () => {
     const { host, guest } = room();
     const h = host();
     h.lobby.setRow(3, { k: 'bot', team: 1, difficulty: 0, personality: 'random' });
     guest('A');
+    // the bot sat down before A: it comes second, whatever its colour
     const ffa = buildNetSetup(h.lobby.state);
-    expect(ffa.players.map((p) => [p.faction, p.team, p.human])).toEqual([[0, 0, true], [1, 1, true], [3, 3, false]]);
-    expect(ffa.players[2].bot?.personality).not.toBe('random');
+    expect(ffa.players.map((p) => [p.faction, p.team, p.human])).toEqual([[0, 0, true], [3, 3, false], [1, 1, true]]);
+    expect(ffa.players[1].bot?.personality).not.toBe('random');
+    // two teams, dealt in join order (H, bot, A → A, B, A); the match lists team A first
     h.lobby.setTeams(true);
-    expect(buildNetSetup(h.lobby.state).players.map((p) => p.team)).toEqual([0, 1, 1]);
+    expect(buildNetSetup(h.lobby.state).players.map((p) => [p.faction, p.team])).toEqual([[0, 0], [1, 0], [3, 1]]);
   });
 
   it('every difficulty the host can pick reaches the guests (#246)', () => {
@@ -147,7 +150,7 @@ describe('lobby (#162)', () => {
       const bot = { k: 'bot' as const, team: 2, difficulty: d, personality: 'random' as const };
       h.lobby.setRow(2, bot);
       expect(parseLobby(JSON.stringify(h.lobby.state))).toEqual(h.lobby.state);
-      expect(a.lobby.state?.rows[2]).toEqual(bot);
+      expect(a.lobby.state?.rows[2]).toMatchObject(bot);
     });
     // anything else: guests reject it, and the host won't set it in the first place
     const row = h.lobby.state.rows[2];
@@ -420,7 +423,7 @@ describe('lobby to match (#162)', () => {
     // a pick for a seat out of range, a team out of range
     a.r.transport.send('H', encodeMsg({ k: 'pick', seat: 5, team: 200, char: 1 }));
     const row = h.lobby.state.rows[5];
-    expect(row.k === 'human' && row.team).toBeLessThan(6);
+    expect(row.k === 'human' && row.team).toBeLessThan(MAX_SEATS);
     // hello from a peer speaking another protocol
     const t: Transport = a.r.transport;
     t.send('H', encodeMsg({ k: 'hello', proto: PROTOCOL_VERSION + 1, build: 'test', mobile: false, char: 3, token: '' }));
@@ -545,6 +548,67 @@ describe('the room, start to rematch (#184)', () => {
     expect(rm.guest('C').refused[0]).toMatch(/closed/);
   });
 
+  it('offers seats 7 to 12 on a giant map only (#389), and won’t start with them taken on a smaller one', () => {
+    const rm = room();
+    const h = rm.host();
+    h.lobby.setMap({ size: 'large' });
+    h.lobby.fillBots();
+    expect(h.lobby.state.rows.slice(MAX_SEATS / 2).every((r) => r.k === 'open')).toBe(true);
+    // a newcomer takes a bot's seat among the six, never one past them
+    expect(rm.guest('A').lobby.mySeat).toBeLessThan(MAX_SEATS / 2);
+    h.lobby.setMap({ size: 'giant' });
+    expect(seatCount(h.lobby.state)).toBe(MAX_SEATS);
+    const b = rm.guest('B');
+    expect(b.lobby.mySeat).toBe(6);
+    h.lobby.fillBots();
+    const s = buildNetSetup(h.lobby.state);
+    expect(s.players.map((p) => p.faction).sort((x, y) => x - y)).toEqual(Array.from({ length: MAX_SEATS }, (_, i) => i));
+    expect(roomProblem(h.lobby.state)).toBeNull();
+    expect(h.lobby.canStart()).toBe(true);
+    // back to large: too many players, and seat 7's player is past what it offers
+    h.lobby.setMap({ size: 'large' });
+    expect(roomProblem(h.lobby.state)).toMatch(/Giant/);
+    for (let i = 7; i < MAX_SEATS; i++) h.lobby.setRow(i, { k: 'open', team: i });
+    const bot = h.lobby.state.rows.findIndex((r) => r.k === 'bot');
+    h.lobby.setRow(bot, { k: 'open', team: bot });
+    expect(bot).toBeLessThan(MAX_SEATS / 2);
+    expect(roomProblem(h.lobby.state)).toMatch(/Seats 7 to 12/);
+  });
+
+  it('a Quick match fills six seats with bots, and offers more once six people sit (#389)', () => {
+    const rm = room();
+    const h = rm.host();
+    h.lobby.setRandomMap(true);
+    rm.guest('A');
+    h.lobby.fillBots();
+    expect(h.lobby.state.rows.filter((r) => r.k === 'human' || r.k === 'bot')).toHaveLength(6);
+    expect(h.lobby.state.rows.slice(6).every((r) => r.k === 'open')).toBe(true);
+    // bots give way to people; the sixth person opens seats 7 to 12 for a seventh
+    for (const p of ['B', 'C', 'D', 'E']) rm.guest(p);
+    expect(seatCount(h.lobby.state)).toBe(MAX_SEATS);
+    expect(rm.guest('F').lobby.mySeat).toBe(6);
+    expect(roomProblem(h.lobby.state)).toBeNull();
+  });
+
+  it('teams past the offered seats move back in range when the map shrinks (#389)', () => {
+    const rm = room();
+    const h = rm.host();
+    h.lobby.setMap({ size: 'giant' });
+    // one team per seat, as a room saved before #392 has it: team 9 is there to pick
+    h.lobby.setTeams(true);
+    h.lobby.state.teamCount = undefined;
+    const a = rm.guest('A');
+    a.lobby.pick(a.lobby.mySeat, 9, 1);
+    expect(h.lobby.state.rows[a.lobby.mySeat].team).toBe(9);
+    h.lobby.setMap({ size: 'large' });
+    const team = h.lobby.state.rows[a.lobby.mySeat].team;
+    expect(team).toBeLessThan(seatCount(h.lobby.state));
+    expect(buildNetSetup(h.lobby.state).players.find((p) => p.faction === a.lobby.mySeat)!.team).toBe(team);
+    // and a guest can't pick one past them
+    a.lobby.pick(a.lobby.mySeat, 9, 1);
+    expect(h.lobby.state.rows[a.lobby.mySeat].team).toBeLessThan(6);
+  });
+
   it('ready is each guest’s own, shown to everyone, and cleared after a match', () => {
     const rm = room();
     const h = rm.host();
@@ -640,7 +704,7 @@ describe('the room, start to rematch (#184)', () => {
     // five now: more than a small map takes (#232)
     h.lobby.setMap({ size: 'medium' });
     const setup = rm.startNow(h)!;
-    expect(setup.players.map((p) => [p.faction, p.human])).toEqual([[0, true], [1, true], [3, true], [4, false], [5, false]]);
+    expect(setup.players.map((p) => [p.faction, p.human]).sort((x, y) => (x[0] as number) - (y[0] as number))).toEqual([[0, true], [1, true], [3, true], [4, false], [5, false]]);
     expect(d.start()?.seat).toBe(3);
   });
 

@@ -66,7 +66,16 @@ export interface SequencerOptions {
   latMs: number;
   /** stop the match at the first hash mismatch, until resumed or resynced (#165) */
   haltOnDesync: boolean;
+  /** closed turns held for resends and a successor, at least (#316); up to twice this between trims */
+  keepTurns: number;
 }
+
+/**
+ * Closed turns a sequencer or a session holds (#316): five minutes. Resends
+ * and a successor only ever need the last few seconds; the whole match's
+ * record is the session's `log` and `ctrlLog` (docs/net-history.md).
+ */
+export const KEEP_TURNS = 5 * 60 * 30;
 
 export const SEQUENCER_DEFAULTS: SequencerOptions = {
   dMin: 1,
@@ -86,6 +95,7 @@ export const SEQUENCER_DEFAULTS: SequencerOptions = {
   hashTicks: 300,
   latMs: 2000,
   haltOnDesync: true,
+  keepTurns: KEEP_TURNS,
 };
 
 /** A human seat in the match, and the peer that plays it (null: nobody yet). */
@@ -214,7 +224,7 @@ export class Sequencer {
       }
       if (r.history) {
         if (r.history.first + r.history.turns.length !== this.next) throw new Error('sequencer: history does not end at the last closed turn');
-        this.history = r.history.turns.slice();
+        this.history = r.history.turns.slice(-this.opts.keepTurns);
       }
     } else {
       this.next = cfg.first ?? 1;
@@ -268,6 +278,11 @@ export class Sequencer {
   /** A closed turn, if still held. */
   turn(tick: number): Turn | undefined {
     return this.history[tick - this.base];
+  }
+
+  /** The oldest closed turn still held (#316). */
+  get oldest(): number {
+    return this.base;
   }
 
   /** The last closed tick. */
@@ -603,6 +618,12 @@ export class Sequencer {
     this.ctrlNext = [];
     this.history.push(turn);
     this.next++;
+    // trimmed in batches, so a turn's close copies nothing (#316)
+    if (this.history.length >= 2 * this.opts.keepTurns) {
+      const drop = this.history.length - this.opts.keepTurns;
+      this.history = this.history.slice(drop);
+      this.base += drop;
+    }
     // hash reports too old to complete are judged with what came in
     const stale = t - this.opts.hashTicks;
     for (const [tick, m] of this.hashes) if (tick <= stale) this.judge(tick, m);
@@ -651,7 +672,7 @@ export class Sequencer {
     })) as SequencerState;
   }
 
-  /** Every closed turn still held, oldest first (for a successor, or a resumable match). */
+  /** The closed turns still held, oldest first (for a successor): the last `keepTurns` at least (#316). */
   closedTurns(): { first: number; turns: Turn[] } {
     return { first: this.base, turns: this.history.slice() };
   }
@@ -665,7 +686,11 @@ export class Sequencer {
  * - Each seat's seen seqs (the dedupe window) come from its entries, so a
  *   resent order that already landed isn't run twice.
  * - Seat states and a pause or halt come from the control entries; pauses
- *   called count against their allowance.
+ *   called count against their allowance. Those come from `ctrl`, the whole
+ *   match's, when given: `history` holds only recent turns (#316).
+ * - A seat with no order in `history` starts its dedupe window empty: its
+ *   client numbers on above its own old seqs, and a resend is never older
+ *   than a few seconds.
  * - Orders the old sequencer took but hadn't closed are gone: their clients
  *   see them unlanded and resend them.
  */
@@ -676,6 +701,8 @@ export function rebuildState(o: {
   /** every human seat, with the peer that plays it (HOST_SELF for the successor's own) */
   seats: SeatConfig[];
   history: { first: number; turns: Turn[] };
+  /** every control entry since the match started, up to the last closed turn (default: those in `history`) */
+  ctrl?: readonly { tick: number; ctrl: Ctrl }[];
   opts?: Partial<SequencerOptions>;
   /** the latest latency table, for each seat's round trip */
   lat?: LatRow[];
@@ -689,22 +716,24 @@ export function rebuildState(o: {
   const pausesUsed = new Map<number, number>();
   let pause: SequencerState['pause'] = null;
   const lastTick = o.history.first + o.history.turns.length - 1;
+  const ctrl: { tick: number; ctrl: Ctrl }[] = o.ctrl ? o.ctrl.filter((c) => c.tick <= lastTick) : [];
   o.history.turns.forEach((turn, i) => {
     const tick = o.history.first + i;
     for (const e of turn.entries) {
       high.set(e.seat, Math.max(high.get(e.seat) ?? 0, e.seq));
       (seqs.get(e.seat) ?? seqs.set(e.seat, []).get(e.seat)!).push(e.seq);
     }
-    for (const c of turn.ctrl ?? []) {
-      if (c.k === 'seat') state.set(c.seat, c.state);
-      else if (c.k === 'pause') {
-        pausesUsed.set(c.seat, (pausesUsed.get(c.seat) ?? 0) + 1);
-        pause = { by: c.seat, since: 0, resumeIn: -1, after: tick === lastTick ? -1 : tick };
-      } else if (c.k === 'resume') pause = null;
-      // a halt holds only if nothing closed after it (a resumed halt has no entry of its own)
-      else if (c.k === 'desync') pause = tick === lastTick ? { by: -1, since: 0, resumeIn: -1, after: -1 } : pause;
-    }
+    if (!o.ctrl) for (const c of turn.ctrl ?? []) ctrl.push({ tick, ctrl: c });
   });
+  for (const { tick, ctrl: c } of ctrl) {
+    if (c.k === 'seat') state.set(c.seat, c.state);
+    else if (c.k === 'pause') {
+      pausesUsed.set(c.seat, (pausesUsed.get(c.seat) ?? 0) + 1);
+      pause = { by: c.seat, since: 0, resumeIn: -1, after: tick === lastTick ? -1 : tick };
+    } else if (c.k === 'resume') pause = null;
+    // a halt holds only if nothing closed after it (a resumed halt has no entry of its own)
+    else if (c.k === 'desync') pause = tick === lastTick ? { by: -1, since: 0, resumeIn: -1, after: -1 } : pause;
+  }
   // a pause whose turn closed with more after it was resumed (or the log would end there)
   if (pause && (pause as { after: number }).after >= 0) pause = null;
   return {

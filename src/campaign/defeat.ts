@@ -1,6 +1,6 @@
 /**
  * What the defeat screen says about a lost run (#271): why it ended, and the run in numbers.
- * Pure, so tests can read it without a DOM; the screen itself is ui/defeat.ts.
+ * Pure, so tests can read it without a DOM; the screen itself is ui/campaign/defeat.ts.
  */
 import { PLAYTEST } from './playtest';
 import { DIFFICULTIES, RUN_DIFFICULTY, difficultyOf, hops, type RunDifficulty, type RunState } from './run';

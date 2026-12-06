@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_SCREEN, coversDemo } from '../src/ui/cover';
+import { RUN_SCREEN, coversDemo } from '../src/ui/common/cover';
 
 const cls = (s: string) => {
   const set = new Set(s.split(/\s+/));

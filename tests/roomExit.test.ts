@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END_MATCH, endNetSpec, LEAVE_HOSTING, leaveConfirm, LEAVE_ROOM, netMenuSpec, RESTART_MATCH } from '../src/ui/roomExit';
+import { END_MATCH, endNetSpec, LEAVE_HOSTING, leaveConfirm, LEAVE_ROOM, netMenuSpec, RESTART_MATCH } from '../src/ui/lobby/roomExit';
 
 /** Ways out of a room (#292). */
 describe('room exits', () => {

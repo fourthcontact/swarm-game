@@ -3,9 +3,9 @@
  * and the console handle. See README > Development for the flags.
  */
 
-import { creatureGrid } from '../../ui/creatures';
-import { fortressGrid } from '../../ui/fortressGrid';
-import { mapGrid } from '../../ui/mapGrid';
+import { creatureGrid } from '../../ui/dev/creatures';
+import { fortressGrid } from '../../ui/dev/fortressGrid';
+import { mapGrid } from '../../ui/dev/mapGrid';
 import { showPlaytests, startBench, startEventDemo, startHeartDemo, type DevContext } from './scenes';
 
 export { lagLink } from './lag';

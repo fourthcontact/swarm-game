@@ -17,7 +17,7 @@ export class Grid {
    * the build stay counted, and a slot reused mid-tick adds its new owner
    * (see `touch`).
    */
-  readonly factions: Uint8Array;
+  readonly factions: Uint16Array;
   /**
    * The same units again, listed by cell and then faction: faction f of cell
    * c is byFaction[fstart[c * NUM_FACTIONS + f] .. fstart[c * NUM_FACTIONS + f + 1]).
@@ -40,7 +40,8 @@ export class Grid {
     this.rows = Math.ceil(height / cs) + 1;
     this.start = new Int32Array(this.cols * this.rows + 1);
     this.cursor = new Int32Array(this.cols * this.rows);
-    this.factions = new Uint8Array(this.cols * this.rows);
+    // 16 bits: one per faction, 13 of them since #389
+    this.factions = new Uint16Array(this.cols * this.rows);
     this.stale = new Uint8Array(this.cols * this.rows);
     this.fstart = new Int32Array(this.cols * this.rows * NUM_FACTIONS + 1);
     this.fcursor = new Int32Array(this.cols * this.rows * NUM_FACTIONS);

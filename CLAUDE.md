@@ -7,7 +7,7 @@ SWARM is a browser dot-swarm RTS: TypeScript, Vite, WebGL2, with a deterministic
 - **Architecture:** module map
 
 ## Commands
-- `npm run check`: typecheck, then all tests. CI runs this, and it must pass before a change counts as done.
+- `npm run check`: typecheck, then all tests: the same checks CI runs as parallel jobs. It must pass before a change counts as done.
 - `npx vitest run tests/<file>.test.ts`: run one suite while iterating.
 - `npx vite-node scripts/probes/<probe>.ts …`: headless bot matches for balance questions. Each script's header comment lists its arguments. Other tools sit in `scripts/balance/` (campaign), `maps/`, `replay/` and `net/` (README > Tools).
 - The dev server is the `swarm-dev` entry in `.claude/launch.json`, at port 5173.
@@ -27,7 +27,7 @@ SWARM is a browser dot-swarm RTS: TypeScript, Vite, WebGL2, with a deterministic
 - **Ask before changing balance numbers** in `src/sim/constants.ts` or bot/personality knobs. Propose the change along with probe numbers, then wait for an OK.
 
 ## Campaign and tutorial
-- Tutorial missions are in `src/game/tutorial.ts`. `tests/tutorial.test.ts` plays every mission headlessly, and it must keep passing. A changed or new mission needs its scripted playthrough updated or added there.
+- Tutorial missions are in `src/game/tutorial/missions/`. `tests/tutorial.test.ts` plays every mission headlessly, and it must keep passing. A changed or new mission needs its scripted playthrough updated or added there.
 - The procedural campaign is in `src/campaign/`. Its design doc is `docs/campaign.md`: read it before changing campaign structure, and update it when the design changes.
 - Campaign balance has its own tools: `run-probe`, `reward-probe` and the surrogate (README > Tools > Campaign balance). If you change battle code, re-run `scripts/balance/validate.ts`.
 - Saved progress lives in localStorage (`src/campaign/store.ts`, and the tutorial's `loadProgress`). Aim to keep saves from older builds loading. If a change would break them and there's no reasonable workaround, ask before going ahead.
@@ -52,12 +52,13 @@ If you skipped a step or couldn't do it, say so in the PR's Testing section.
 ## Code
 - Strict TypeScript. Follow the style of the surrounding code: dense, typed arrays in the sim, small exported functions.
 - Comments explain *why* and cite the issue they came from, e.g. `// The opening (#235): …`.
-- Don't keep growing the giant files (`main.ts`, `gameView.ts`, `mapgen.ts`, `campaign.ts`, `match.ts`, `lobby.ts`). Put new features in a new module and wire them in.
+- Don't keep growing the giant files (`main.ts`, `game/view/index.ts`, `mapgen/terrain.ts`, `campaign.ts`, `match.ts`, `lobby.ts`). Put new features in a new module and wire them in.
 - **Ask before adding any npm dependency.** The game makes no network requests and must stay workable offline.
 - The UI has two modes, desktop and `body.mobile` (touch layout and touch wording). New UI must work in both.
 
 ## Git and GitHub
 - One branch per issue: `feat/`, `fix/`, `chore/` or `docs/`, then `<issue>-<slug>`, e.g. `fix/250-dom-leader`. Branch from `main`.
+- **Consolidation (#310–#356) is the exception.** This covers the refactor issues (#318–#356) and the bug and slow-path issues found alongside them (#310–#317). These issues branch from `feat/consolidation` and open PRs with `--base feat/consolidation`, not `main`. That branch merges into `main` once the work is done; until then, bring `main` in with a merge, never a rebase. Delete this rule when it lands.
 - Commit locally whenever it makes sense. **Ask before pushing or opening a PR.**
 - Commit and PR titles: `Area: what changed (#issue)`, e.g. `Domination: near-win banner and a readable key strip (#254)`. Commit bodies are short bullets.
 - Changes after review go in new commits titled `Area: review fixes (#n)`. Never rewrite pushed history. PRs land as merge commits.

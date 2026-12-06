@@ -118,7 +118,8 @@ export interface RockGrid {
   d: Float32Array;
 }
 
-const rockCache = new WeakMap<CaveSpec, RockGrid>();
+/** Grids per cave, one for each size asked for (#311). */
+const rockCache = new WeakMap<CaveSpec, RockGrid[]>();
 /** A cave's rock-zone distances, kept by the zone itself: caves that only differ in their carves share it. */
 const zoneCache = new WeakMap<Capsule[], { cols: number; rows: number; d: Float32Array }>();
 
@@ -207,9 +208,11 @@ function plug(d: Float32Array, cols: number, rows: number, tiles: [number, numbe
 
 /** The rock distance grid for a cave, built once per spec and shared (sim, mapgen, renderer). */
 export function rockGrid(cave: CaveSpec, width: number, height: number): RockGrid {
-  const hit = rockCache.get(cave);
-  if (hit) return hit;
   const cols = Math.ceil(width / ROCK_RES) + 1, rows = Math.ceil(height / ROCK_RES) + 1;
+  // A hit must match the size too (#311): the same spec at another size needs its own grid.
+  const sized = rockCache.get(cave) ?? [];
+  const hit = sized.find((g) => g.cols === cols && g.rows === rows);
+  if (hit) return hit;
   const open = unionDist(cave.carves, cols, rows);
   let zone: Float32Array | null = null;
   if (cave.zone) {
@@ -223,7 +226,8 @@ export function rockGrid(cave: CaveSpec, width: number, height: number): RockGri
   for (let k = 0; k < d.length; k++) d[k] = Math.max(zone ? zone[k] : -ROCK_PAD, -open[k]);
   plug(d, cols, rows, cave.fill ?? []);
   const g = { cols, rows, d };
-  rockCache.set(cave, g);
+  sized.push(g);
+  rockCache.set(cave, sized);
   return g;
 }
 
@@ -263,6 +267,48 @@ export interface FlowField {
   used: number;
 }
 
+/** Flag every tile whose center lies within the capsule (grown by margin). */
+function rasterCapsule(flags: Uint8Array, cols: number, rows: number, c: Capsule, margin: number, bit: number): void {
+  const R = c.r + margin;
+  const tx0 = Math.max(0, Math.floor((Math.min(c.x1, c.x2) - R) / TILE));
+  const tx1 = Math.min(cols - 1, Math.floor((Math.max(c.x1, c.x2) + R) / TILE));
+  const ty0 = Math.max(0, Math.floor((Math.min(c.y1, c.y2) - R) / TILE));
+  const ty1 = Math.min(rows - 1, Math.floor((Math.max(c.y1, c.y2) + R) / TILE));
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
+      const d2 = segDist2((tx + 0.5) * TILE, (ty + 0.5) * TILE, c.x1, c.y1, c.x2, c.y2);
+      if (d2 < R * R) flags[ty * cols + tx] |= bit;
+    }
+  }
+}
+
+/** Nearest tile to t with no T_BLOCK (t itself if free), by ring search. */
+function nearestFreeTile(flags: Uint8Array, cols: number, rows: number, t: number): number {
+  if (!(flags[t] & T_BLOCK)) return t;
+  const tx = t % cols, ty = (t / cols) | 0;
+  for (let r = 1; r < Math.max(cols, rows); r++) {
+    let best = -1, bd = Infinity;
+    // Walk only the ring's perimeter (#311), in the same row-major order the
+    // full-square scan used, so ties still go to the same tile.
+    for (let dy = -r; dy <= r; dy++) {
+      const edge = dy === -r || dy === r;
+      for (let dx = -r; dx <= r; dx += edge ? 1 : 2 * r) {
+        const x = tx + dx, y = ty + dy;
+        if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+        const k = y * cols + x;
+        if (flags[k] & T_BLOCK) continue;
+        const d = dx * dx + dy * dy;
+        if (d < bd) {
+          bd = d;
+          best = k;
+        }
+      }
+    }
+    if (best >= 0) return best;
+  }
+  return t;
+}
+
 export class Terrain {
   readonly spec: TerrainSpec;
   readonly width: number;
@@ -284,8 +330,10 @@ export class Terrain {
   private readonly cellItems: Int32Array;
 
   private readonly cache = new Map<number, FlowField>();
-  private readonly heapK: Int32Array;
-  private readonly heapV: Int32Array;
+  // Dijkstra heap for build(), made on first use (#314): mapgen builds many
+  // terrains that only ever flood-fill.
+  private heapK: Int32Array | null = null;
+  private heapV: Int32Array | null = null;
 
   /** outputs of collide() and steer() */
   ox = 0;
@@ -330,25 +378,10 @@ export class Terrain {
     for (let c = 0; c < nc; c++) this.cellStart[c + 1] = this.cellStart[c] + lists[c].length;
     this.cellItems = new Int32Array(this.cellStart[nc]);
     for (let c = 0; c < nc; c++) this.cellItems.set(lists[c], this.cellStart[c]);
-
-    const n = this.cols * this.rows;
-    this.heapK = new Int32Array(n * 8 + 16);
-    this.heapV = new Int32Array(n * 8 + 16);
   }
 
-  /** Flag every tile whose center lies within the capsule (grown by margin). */
   private raster(c: Capsule, margin: number, bit: number): void {
-    const R = c.r + margin;
-    const tx0 = Math.max(0, Math.floor((Math.min(c.x1, c.x2) - R) / TILE));
-    const tx1 = Math.min(this.cols - 1, Math.floor((Math.max(c.x1, c.x2) + R) / TILE));
-    const ty0 = Math.max(0, Math.floor((Math.min(c.y1, c.y2) - R) / TILE));
-    const ty1 = Math.min(this.rows - 1, Math.floor((Math.max(c.y1, c.y2) + R) / TILE));
-    for (let ty = ty0; ty <= ty1; ty++) {
-      for (let tx = tx0; tx <= tx1; tx++) {
-        const d2 = segDist2((tx + 0.5) * TILE, (ty + 0.5) * TILE, c.x1, c.y1, c.x2, c.y2);
-        if (d2 < R * R) this.flags[ty * this.cols + tx] |= bit;
-      }
-    }
+    rasterCapsule(this.flags, this.cols, this.rows, c, margin, bit);
   }
 
   private ccx(x: number): number {
@@ -502,27 +535,7 @@ export class Terrain {
 
   /** Nearest pathable tile to t (t itself if free), by ring search. */
   private nearestFree(t: number): number {
-    if (!(this.flags[t] & T_BLOCK)) return t;
-    const tx = t % this.cols, ty = (t / this.cols) | 0;
-    for (let r = 1; r < Math.max(this.cols, this.rows); r++) {
-      let best = -1, bd = Infinity;
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-          const x = tx + dx, y = ty + dy;
-          if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) continue;
-          const k = y * this.cols + x;
-          if (this.flags[k] & T_BLOCK) continue;
-          const d = dx * dx + dy * dy;
-          if (d < bd) {
-            bd = d;
-            best = k;
-          }
-        }
-      }
-      if (best >= 0) return best;
-    }
-    return t;
+    return nearestFreeTile(this.flags, this.cols, this.rows, t);
   }
 
   /** Movement cost multiplier (x10) for entering a tile. */
@@ -559,7 +572,7 @@ export class Terrain {
     const dist = new Int32Array(n).fill(UNREACHED);
     const dir = new Uint8Array(n).fill(NONE);
     const seed = this.nearestFree(target);
-    const hk = this.heapK, hv = this.heapV;
+    const hk = (this.heapK ??= new Int32Array(n * 8 + 16)), hv = (this.heapV ??= new Int32Array(n * 8 + 16));
     let size = 0;
     const push = (k: number, v: number) => {
       let i = size++;
@@ -824,5 +837,61 @@ export class Terrain {
       }
     }
     return out;
+  }
+}
+
+/**
+ * The blocked tiles of a terrain, for mapgen's connectivity checks (#314).
+ * Mapgen tries hundreds of candidate walls a map; building a whole Terrain
+ * for each (cell lists, rock sampling, every wall rastered again) was most
+ * of its cost. This keeps the blocked tiles once and rasters only the
+ * candidate on a copy. Answers match `new Terrain(...).connected(points)`
+ * with the same walls.
+ */
+export class BlockMask {
+  readonly cols: number;
+  readonly rows: number;
+  private readonly base: Uint8Array;
+  private readonly work: Uint8Array;
+  private readonly seen: Uint8Array;
+  private readonly queue: Int32Array;
+
+  constructor(t: Terrain) {
+    this.cols = t.cols;
+    this.rows = t.rows;
+    const n = t.cols * t.rows;
+    this.base = new Uint8Array(n);
+    for (let k = 0; k < n; k++) this.base[k] = t.flags[k] & T_BLOCK;
+    this.work = new Uint8Array(n);
+    this.seen = new Uint8Array(n);
+    this.queue = new Int32Array(n);
+  }
+
+  /** Block these capsules for good, as walls. */
+  add(caps: readonly Capsule[]): void {
+    for (const c of caps) rasterCapsule(this.base, this.cols, this.rows, c, TERRAIN.wallMargin, T_BLOCK);
+  }
+
+  /** Is every point reachable from the first, with `extra` added as walls? */
+  connected(points: readonly [number, number][], extra: readonly Capsule[] = []): boolean {
+    if (points.length < 2) return true;
+    const { cols, rows, work: f, seen } = this;
+    f.set(this.base);
+    for (const c of extra) rasterCapsule(f, cols, rows, c, TERRAIN.wallMargin, T_BLOCK);
+    seen.fill(0);
+    const start = nearestFreeTile(f, cols, rows, this.tileOf(points[0][0], points[0][1]));
+    floodGrid(cols, rows, [start], (v) => !(f[v] & T_BLOCK), false, seen, this.queue);
+    for (const [x, y] of points) {
+      const t = this.tileOf(x, y);
+      if (f[t] & T_BLOCK || !seen[t]) return false;
+    }
+    return true;
+  }
+
+  private tileOf(x: number, y: number): number {
+    let tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    tx = tx < 0 ? 0 : tx >= this.cols ? this.cols - 1 : tx;
+    ty = ty < 0 ? 0 : ty >= this.rows ? this.rows - 1 : ty;
+    return ty * this.cols + tx;
   }
 }

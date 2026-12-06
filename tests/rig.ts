@@ -163,8 +163,10 @@ export type Guest = ReturnType<ReturnType<typeof room>['guest']>;
  * host + guests (two by default, and a bot) through the lobby into running
  * NetMatches, all on one fake clock. `mobile`: which of them play on phones.
  */
-export function play(o: { botSecs?: 30 | 60 | 120; guests?: string[]; mobile?: string[]; bot?: boolean; runner?: string; mode?: RoomMode; waves?: number } = {}) {
+export function play(o: { botSecs?: 30 | 60 | 120; guests?: string[]; mobile?: string[]; bot?: boolean; runner?: string; mode?: RoomMode; waves?: number; keepTurns?: number } = {}) {
   const rm = room();
+  // a short turn window (#316), so a test of a long match runs past it in seconds
+  const keep = o.keepTurns ? { keepTurns: o.keepTurns } : {};
   const mobile = new Set(o.mobile ?? []);
   const bots = o.bot === false ? [] : [{ faction: 5, difficulty: 1, personality: 'expander' as const, team: 1 }];
   // a small map takes at most SMALL_MAX_PLAYERS (#232)
@@ -191,11 +193,11 @@ export function play(o: { botSecs?: 30 | 60 | 120; guests?: string[]; mobile?: s
     const s = g.start()!;
     expect(s.setup).toEqual(setup);
     expect(s.seat).toBe(g.lobby.mySeat);
-    add(g.id, NetMatch.guest(g.r.view(MATCH_KINDS), s.setup, s.seat, s.host, { clock: () => rm.clock.now, net: { gzipSnaps: false }, peers: matchPeers(g.lobby.state!, s.setup), botMs: g.lobby.state!.botSecs * 1000, runnerSeat: pinOf(g.lobby.state!), heartbeat: false, gzip: false }));
+    add(g.id, NetMatch.guest(g.r.view(MATCH_KINDS), s.setup, s.seat, s.host, { clock: () => rm.clock.now, net: { gzipSnaps: false, ...keep }, seq: keep, peers: matchPeers(g.lobby.state!, s.setup), botMs: g.lobby.state!.botSecs * 1000, runnerSeat: pinOf(g.lobby.state!), heartbeat: false, gzip: false }));
     g.lobby.ready();
   }
   expect(go).not.toBeNull();
-  add('H', NetMatch.host(h.r.view(MATCH_KINDS), go!, { clock: () => rm.clock.now, heartbeat: false, gzip: false, net: { gzipSnaps: false } }));
+  add('H', NetMatch.host(h.r.view(MATCH_KINDS), go!, { clock: () => rm.clock.now, heartbeat: false, gzip: false, net: { gzipSnaps: false, ...keep }, seq: keep }));
   /** the room's lobby now, and whose page runs it: H's, until hosting moves (`takeRoom`, #192) */
   let owner = { id: 'H', lobby: h.lobby };
   const wire = (id: string, lobby: HostLobby) => {
@@ -261,7 +263,7 @@ export function play(o: { botSecs?: 30 | 60 | 120; guests?: string[]; mobile?: s
     const g = rm.guest(newId, { token });
     const s = g.start();
     if (s) {
-      add(newId, NetMatch.guest(g.r.view(MATCH_KINDS), s.setup, s.seat, s.runner ?? s.host, { clock: () => rm.clock.now, resume: s.tick > 0, owner: seatOf(g.lobby.state!, g.lobby.state!.host), net: { gzipSnaps: false }, peers: matchPeers(g.lobby.state!, s.setup), runnerSeat: pinOf(g.lobby.state!), heartbeat: false, gzip: false }));
+      add(newId, NetMatch.guest(g.r.view(MATCH_KINDS), s.setup, s.seat, s.runner ?? s.host, { clock: () => rm.clock.now, resume: s.tick > 0, owner: seatOf(g.lobby.state!, g.lobby.state!.host), net: { gzipSnaps: false, ...keep }, seq: keep, peers: matchPeers(g.lobby.state!, s.setup), runnerSeat: pinOf(g.lobby.state!), heartbeat: false, gzip: false }));
       // as main.ts does on the lobby's change: everyone's list of who could host has the new peer id
       for (const m of matches.values()) m.updatePeers(matchPeers(owner.lobby.state, s.setup));
       extra.push(g);

@@ -1,4 +1,5 @@
 // Who kills whom: are the eventual losers killed by the winner, or by each other?
+import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -8,7 +9,7 @@ import type { Command } from '../../src/sim/commands';
 import type { World } from '../../src/sim/world';
 
 const players = Number(process.argv[2] ?? 4);
-const size = (process.argv[3] ?? 'medium') as 'small' | 'medium' | 'large';
+const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 
 let loserByWinner = 0, loserByLoser = 0, winnerByLoser = 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyMode, buildSetup, MAX_KEYS, prefsSizeProblem, skirmishKeys, SMALL_MAX_PLAYERS, prefsProblem, DOMINATION_SHARE, loadPrefs, modeProblem, quickSetup, skirmishSiege, STRONGHOLD_SHARE, type SetupPrefs } from '../src/game/matchSetup';
+import { applyMode, buildSetup, LARGE_MAX_PLAYERS, MAX_KEYS, MAX_PLAYERS, maxPlayers, randomMap, prefsSizeProblem, skirmishKeys, SMALL_MAX_PLAYERS, prefsProblem, DOMINATION_SHARE, loadPrefs, modeProblem, quickSetup, skirmishSiege, STRONGHOLD_SHARE, type SetupPrefs } from '../src/game/matchSetup';
 import { buildNetSetup, roomProblem, type LobbyState } from '../src/net/lobby';
 import { MAX_SEATS } from '../src/net/protocol';
 import { KEYS, TICK_HZ } from '../src/sim/constants';
@@ -112,6 +112,18 @@ describe('match types (#222)', () => {
     expect(prefsProblem(prefs({ size: 'medium', bots: bots(SMALL_MAX_PLAYERS) }))).toBeNull();
     // Hold the line drops the bots: alone, a small map is fine.
     expect(prefsProblem(prefs({ size: 'small', mode: 'hold', bots: bots(SMALL_MAX_PLAYERS) }))).toBeNull();
+  });
+
+  it('a skirmish of 7 to 12 players needs a giant map (#389), and a random map is giant for them', () => {
+    const bots = (n: number) => Array.from({ length: n }, (_, i) => ({ faction: i + 1, difficulty: 1, personality: 'expander' as const, team: i + 1 }));
+    expect(prefsProblem(prefs({ size: 'large', bots: bots(LARGE_MAX_PLAYERS - 1) }))).toBeNull();
+    expect(prefsProblem(prefs({ size: 'large', bots: bots(LARGE_MAX_PLAYERS) }))).toMatch(/pick Giant/);
+    expect(prefsProblem(prefs({ size: 'small', bots: bots(LARGE_MAX_PLAYERS) }))).toMatch(/pick Giant/);
+    expect(prefsProblem(prefs({ size: 'giant', bots: bots(MAX_PLAYERS - 1) }))).toBeNull();
+    expect(maxPlayers('giant')).toBe(MAX_PLAYERS);
+    let r = 0;
+    const rnd = () => (r = (r * 7 + 0.37) % 1);
+    for (let n = 2; n <= MAX_PLAYERS; n++) for (let k = 0; k < 10; k++) expect(randomMap(n, rnd).size === 'giant', `${n} players`).toBe(n > LARGE_MAX_PLAYERS);
   });
 
   it('Stronghold: the chosen bot holds a walled citadel and turtles in it', () => {

@@ -14,7 +14,7 @@ import type { Command } from '../sim/commands';
  */
 
 /** Bumped on any wire change; a peer with another version is refused. */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 18;
 
 /** Largest snapshot chunk: safe for any WebRTC data channel. */
 export const SNAP_CHUNK = 16 * 1024;
@@ -26,12 +26,12 @@ export const MAX_TOKEN = 64;
 export const MAX_HANDOFF = 256 * 1024;
 /** Most turns one `turns` message carries (a resend batch, or the last K repeated). */
 export const MAX_TURNS_PER_MSG = 64;
-/** Most entries one turn holds: six seats' rate limits allow far fewer. */
+/** Most entries one turn holds: twelve seats' rate limits allow far fewer. */
 export const MAX_ENTRIES_PER_TURN = 512;
 /** Most control entries one turn holds. */
 export const MAX_CTRL_PER_TURN = 16;
-/** Most rows in a seat table. */
-export const MAX_SEATS = 6;
+/** Most rows in a seat table: one per player color (#389). Rows 6..11 seat players on a Giant map only. */
+export const MAX_SEATS = 12;
 export const MAX_NAME = 64;
 export const MAX_REASON = 256;
 export const MAX_BUILD = 64;

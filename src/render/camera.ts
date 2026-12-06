@@ -3,6 +3,9 @@ import { clamp } from '../sim/mathx';
 /** Quarter turns: cos and sin of 0°, 90°, 180°, 270°. */
 const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
 
+/** A point written in place: a tuple or a reused typed array. */
+export type Vec2Out = [number, number] | number[] | Float64Array;
+
 /**
  * 2D camera. Positions are world units; view size is device pixels. The view
  * can be turned in quarter turns (#98): a map's shape comes from its seed, so
@@ -222,15 +225,30 @@ export class Camera {
 
   /** device px -> world */
   toWorld(sx: number, sy: number): [number, number] {
-    const c = COS[this.turn], s = SIN[this.turn];
-    const dx = (sx - this.viewW / 2) / this.zoom, dy = (sy - this.viewH / 2) / this.zoom;
-    return [this.cx + c * dx + s * dy, this.cy - s * dx + c * dy];
+    return this.toWorldInto(sx, sy, [0, 0]);
   }
 
+  /** world -> device px */
   toScreen(wx: number, wy: number): [number, number] {
+    return this.toScreenInto(wx, wy, [0, 0]);
+  }
+
+  /** toWorld into `out`, for per-frame callers that shouldn't allocate (#379). */
+  toWorldInto<T extends Vec2Out>(sx: number, sy: number, out: T): T {
+    const c = COS[this.turn], s = SIN[this.turn];
+    const dx = (sx - this.viewW / 2) / this.zoom, dy = (sy - this.viewH / 2) / this.zoom;
+    out[0] = this.cx + c * dx + s * dy;
+    out[1] = this.cy - s * dx + c * dy;
+    return out;
+  }
+
+  /** toScreen into `out`, for per-frame callers that shouldn't allocate (#379). */
+  toScreenInto<T extends Vec2Out>(wx: number, wy: number, out: T): T {
     const c = COS[this.turn], s = SIN[this.turn];
     const dx = wx - this.cx, dy = wy - this.cy;
-    return [(c * dx - s * dy) * this.zoom + this.viewW / 2, (s * dx + c * dy) * this.zoom + this.viewH / 2];
+    out[0] = (c * dx - s * dy) * this.zoom + this.viewW / 2;
+    out[1] = (s * dx + c * dy) * this.zoom + this.viewH / 2;
+    return out;
   }
 
   /** The turn's angle (radians, clockwise on screen). */

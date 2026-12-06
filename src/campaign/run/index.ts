@@ -11,9 +11,9 @@
  * nodes you skipped.
  */
 
-import { Rng, hashString } from '../sim/rng';
-import { Kind, NestType } from '../sim/constants';
-import type { CaveLevel, MapSize, TerrainLevel } from '../sim/mapgen';
+import { Rng, hashString } from '../../sim/rng';
+import { Kind, NestType } from '../../sim/constants';
+import type { CaveLevel, MapSize, TerrainLevel } from '../../sim/mapgen';
 import {
   COST,
   UNLOCKS,
@@ -30,8 +30,8 @@ import {
   type BroodEvent,
   type PackId,
   type Unlock,
-} from './broods';
-import { HUNGER_BLOOM, REROLL, REWARD, STRAIN_SLOTS, TIER_WEIGHT, rollOffer } from './rewards';
+} from '../broods';
+import { HUNGER_BLOOM, REROLL, REWARD, STRAIN_SLOTS, TIER_WEIGHT, rollOffer } from '../rewards';
 import {
   DOMAIN_RESCUE,
   DOMAIN_REWARD,
@@ -41,7 +41,7 @@ import {
   TROPHY,
   placeWarlords,
   type Warlord,
-} from './warlords';
+} from '../warlords';
 
 export const MAP_W = 1000;
 export const MAP_H = 620;

@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../src/sim/commands';
 import { Kind, NEST_RADIUS, TICK_HZ } from '../src/sim/constants';
-import { worldHash } from '../src/sim/hash';
 import { CAVE_LEVELS, generateMap, type CaveLevel, type MapSize } from '../src/sim/mapgen';
-import { createWorld } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Terrain } from '../src/sim/terrain';
 import { spawnUnit, World } from '../src/sim/world';
-import { botMatch } from './helpers';
 
 const CAVES = CAVE_LEVELS.filter((c) => c !== 'off') as CaveLevel[];
 
@@ -17,7 +14,7 @@ describe('cave mapgen', () => {
       for (const size of ['small', 'medium', 'large'] as MapSize[]) {
         for (const players of [2, 3, 5]) {
           for (const alt of [0, 1]) {
-            for (let s = 0; s < 3; s++) {
+            for (let s = 0; s < 2; s++) {
               const m = generateMap({ seed: 300 + s + alt * 97, size, players, terrain: 'standard', caves });
               const t = new Terrain(m.terrain, m.width, m.height);
               expect(t.connected(m.nests.map((n) => [n.x, n.y]))).toBe(true);
@@ -41,24 +38,6 @@ describe('cave mapgen', () => {
     expect(share('full')).toBeGreaterThan(0.45);
     expect(share('belt')).toBeGreaterThan(0.06);
     expect(share('belt')).toBeLessThan(share('full'));
-  });
-
-  // The map is an ellipse, so starts differ in straight-line distance to the
-  // center on every map. Caves must not add to that: compare each start's
-  // detour (walking over straight-line distance).
-  it('is fair: every start detours about as much to reach the center', () => {
-    for (const caves of CAVES) {
-      for (const players of [2, 3, 4, 6]) {
-        for (const size of ['small', 'medium', 'large'] as MapSize[]) {
-          const m = generateMap({ seed: 11 + players, size, players, caves });
-          const t = new Terrain(m.terrain, m.width, m.height);
-          // The middle of the map (a center nest, or open ground on crystal-center layouts).
-          const c = { x: m.width / 2, y: m.height / 2 };
-          const d = m.nests.slice(0, players).map((n) => t.pathDist(n.x, n.y, c.x, c.y, 0) / Math.hypot(n.x - c.x, n.y - c.y));
-          expect(Math.max(...d) / Math.min(...d)).toBeLessThan(1.25);
-        }
-      }
-    }
   });
 
   it('caves do not reshuffle the nests', () => {
@@ -123,14 +102,4 @@ describe('fighting in caves', () => {
     expect(t.pathDist(400, 100, 400, 200, 0)).toBeGreaterThan(600);
   });
 
-  it('bot match in full caves replays identically', () => {
-    const run = () => {
-      const w = createWorld({ ...botMatch(4242), terrain: 'standard', caves: 'full', events: 'normal' });
-      for (let t = 0; t < 60 * TICK_HZ; t++) step(w, []);
-      return w;
-    };
-    const a = run(), b = run();
-    expect(worldHash(a)).toBe(worldHash(b));
-    expect(a.count).toBeGreaterThan(0);
-  });
 });

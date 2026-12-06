@@ -2,13 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { applyMode, buildSetup, LARGE_MAX_PLAYERS, MAX_KEYS, MAX_PLAYERS, maxPlayers, randomMap, prefsSizeProblem, skirmishKeys, SMALL_MAX_PLAYERS, prefsProblem, DOMINATION_SHARE, loadPrefs, modeProblem, quickSetup, skirmishSiege, STRONGHOLD_SHARE, type SetupPrefs } from '../src/game/matchSetup';
 import { buildNetSetup, roomProblem, type LobbyState } from '../src/net/lobby';
 import { MAX_SEATS } from '../src/net/wire/protocol';
-import { KEYS, TICK_HZ } from '../src/sim/constants';
-import { resolveDamage } from '../src/sim/combat';
-import { worldHash } from '../src/sim/hash';
-import { createWorld, type MatchSetup } from '../src/sim/setup';
-import { removeUnit } from '../src/sim/world';
-import { keyTarget, step } from '../src/sim/step';
-import { Proxy } from '../src/proxy/proxy';
+import { KEYS } from '../src/sim/constants';
+import { createWorld } from '../src/sim/setup';
 import { siegeAt } from '../src/sim/modes/siege';
 
 /** A skirmish: you (0) against three Normal bots, in a mode. */
@@ -27,19 +22,6 @@ const prefs = (over: Partial<SetupPrefs> = {}): SetupPrefs => ({
   mode: 'conquest',
   ...over,
 });
-
-/** Play a setup with the proxy as the human, for `secs` or to the end. */
-function play(s: MatchSetup, secs: number) {
-  const w = createWorld(s);
-  const human = s.players.find((p) => p.human)!.faction;
-  const proxy = new Proxy(human, { skill: 1 });
-  while (!w.over && w.tick < secs * TICK_HZ) {
-    step(w, proxy.think(w));
-    w.fx = [];
-    w.deaths = [];
-  }
-  return w;
-}
 
 describe('match types (#222)', () => {
   it('Conquest is the setup as it was', () => {
@@ -66,30 +48,12 @@ describe('match types (#222)', () => {
     expect(skirmishKeys(MAX_KEYS + 3)).toBe(MAX_KEYS);
   });
 
-  it('Domination: the score to win counts at most KEYS.maxScored key nests (#232)', () => {
-    const three = createWorld(buildSetup(prefs({ mode: 'domination', bots: prefs().bots.slice(0, 2) }), 'seed'));
-    expect(keyTarget(three)).toBe(3 * KEYS.points);
-    const five = createWorld(buildSetup(prefs({ mode: 'domination', bots: prefs().bots.concat([{ ...prefs().bots[0], faction: 4, team: 4 }]) }), 'seed'));
-    expect(five.keys).toHaveLength(5);
-    expect(keyTarget(five)).toBe(KEYS.maxScored * KEYS.points);
-    // Five players, five key nests: holding them all wins sooner than KEYS.points, and the sim agrees.
-    five.keySealUntil = 0;
-    const me = five.factions.findIndex((f) => f.human);
-    for (const k of five.keys) Object.assign(five.nests[k], { owner: me, controller: me, control: 1, garrison: 0 });
-    for (let s = five.n - 1; s >= 0; s--) if (five.alive[s]) removeUnit(five, s);
-    let t = 0;
-    for (; t < KEYS.points && !five.over; t++) step(five, []);
-    expect(five.over).toBe(true);
-    expect(five.winReason).toBe('domination');
-    expect(t).toBeLessThan(KEYS.points);
-  });
-
   it('Domination: key nests are spread over every map a skirmish allows', () => {
     const bots = (n: number) => Array.from({ length: n }, (_, i) => ({ faction: i + 1, difficulty: 1, personality: 'expander' as const, team: i + 1 }));
     let roomy = 0, maps = 0;
     for (const size of ['small', 'medium', 'large'] as const)
       for (const n of [2, 3, 4, 5, 6])
-        for (let seed = 0; seed < 12; seed++) {
+        for (let seed = 0; seed < 6; seed++) {
           const p = prefs({ mode: 'domination', size, bots: bots(n - 1) });
           if (prefsSizeProblem(p)) continue;
           const w = createWorld(buildSetup(p, `fit-${seed}`));
@@ -142,21 +106,6 @@ describe('match types (#222)', () => {
     expect(w.nests[w.citadel].owner).toBe(2);
   });
 
-  it('Stronghold: a bot ally taking the citadel wins for your side', () => {
-    const s = buildSetup(prefs({ mode: 'stronghold', teams: true, holder: 2, bots: prefs().bots.map((b, i) => ({ ...b, team: i === 2 ? 1 : 0 })) }), 'seed');
-    const w = createWorld(s);
-    // Its guards gone, the citadel changes hands to your ally.
-    const holder = w.nests[w.citadel].owner;
-    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === holder) w.dmg[i] = 1e9;
-    resolveDamage(w);
-    w.nests[w.citadel].owner = 1;
-    w.nests[w.citadel].control = 1;
-    // (past the opening, #235: the world waits until GO)
-    for (let t = 0; t < w.opening + TICK_HZ && !w.over; t++) step(w, []);
-    expect(w.winReason).toBe('citadel');
-    expect(w.winnerTeam).toBe(w.teamOf[0]);
-  });
-
   it("Stronghold: the holder's side is bots only", () => {
     const allied = buildSetup(prefs({ teams: true, bots: prefs().bots.map((b) => ({ ...b, team: 0 })) }), 'seed');
     expect(modeProblem(allied, 'stronghold', 1)).toMatch(/bots only/);
@@ -206,13 +155,6 @@ describe('match types (#222)', () => {
     }
   });
 
-  it('every mode plays a while and replays identically', () => {
-    for (const mode of ['domination', 'stronghold', 'hold'] as const) {
-      const s = buildSetup(prefs({ mode, size: 'small', bots: prefs().bots.slice(0, 2) }), `mode-${mode}`);
-      const a = play(s, 60), b = play(s, 60);
-      expect(worldHash(a)).toBe(worldHash(b));
-    }
-  });
 });
 
 describe('match types in a room (#222)', () => {

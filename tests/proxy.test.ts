@@ -19,6 +19,7 @@ function minute(skill = 1) {
   const w = createWorld(setup());
   const p = new Proxy(0, { skill });
   const kinds = new Set<string>();
+  let second = -1;
   while (w.tick < 60 * TICK_HZ && !w.over) {
     const cmds = p.think(w);
     for (const c of cmds) {
@@ -27,8 +28,9 @@ function minute(skill = 1) {
       if ('units' in c) expect(c.units.length).toBeGreaterThan(0);
     }
     step(w, cmds);
+    if (second < 0 && w.nests.filter((n) => n.owner === 0).length >= 2) second = w.tick;
   }
-  return { w, kinds };
+  return { w, kinds, second };
 }
 
 describe('human proxy (#29, #37)', () => {
@@ -58,8 +60,11 @@ describe('human proxy (#29, #37)', () => {
     expect(powers(8, true)).toBe(every);
   });
 
+  // Hard bots open the same way: botgame.test.ts (#28).
   it('expands like the recordings: a second nest inside the first 30 s, more by a minute', () => {
-    const { w, kinds } = minute();
+    const { w, kinds, second } = minute();
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThan(30 * TICK_HZ);
     expect(w.nests.filter((n) => n.owner === 0).length).toBeGreaterThanOrEqual(3);
     expect(kinds.has('move')).toBe(true);
     expect(kinds.has('rally')).toBe(true);

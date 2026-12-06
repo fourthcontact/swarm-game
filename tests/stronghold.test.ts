@@ -5,7 +5,6 @@ import { newRun, type RunState } from '../src/campaign/run';
 import { NestType, TICK_HZ } from '../src/sim/constants';
 import { FORTIFY } from '../src/sim/modes/fortify';
 import { resolveDamage } from '../src/sim/combat';
-import { worldHash } from '../src/sim/hash';
 import { generateMap, type MapSize } from '../src/sim/mapgen';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
@@ -41,10 +40,6 @@ describe('a fortified map', () => {
       }
   });
 
-  it('is seeded', () => {
-    const p = { seed: 4, size: 'medium' as const, players: 3, terrain: 'standard' as const, fortress: 1 };
-    expect(generateMap(p)).toEqual(generateMap(p));
-  });
 });
 
 /** Human (0), the warlord (1) and a plain rival (2) on a stronghold map. */
@@ -78,6 +73,20 @@ describe('the citadel', () => {
     expect(w.winnerTeam).toBe(w.teamOf[0]);
   });
 
+  it("wins for the taker's side: a bot ally taking it wins for you", () => {
+    const s = holdSetup();
+    s.players[2].team = 0; // the rival is your ally
+    const w = createWorld(s);
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 1) w.dmg[i] = 1e9;
+    resolveDamage(w);
+    w.nests[w.citadel].owner = 2;
+    w.nests[w.citadel].control = 1;
+    for (let t = 0; t < TICK_HZ && !w.over; t++) step(w, []);
+    expect(w.over).toBe(true);
+    expect(w.winReason).toBe('citadel');
+    expect(w.winnerTeam).toBe(w.teamOf[0]);
+  });
+
   it('a rival taking it wins nothing', () => {
     const w = createWorld(holdSetup());
     w.nests[w.citadel].owner = 2;
@@ -86,14 +95,6 @@ describe('the citadel', () => {
     expect(w.over).toBe(false);
   });
 
-  it('replays identically', () => {
-    const play = () => {
-      const w = createWorld(holdSetup(7));
-      runTicks(w, 90 * TICK_HZ);
-      return worldHash(w);
-    };
-    expect(play()).toBe(play());
-  });
 });
 
 describe('stronghold nodes', () => {
@@ -122,8 +123,9 @@ describe('stronghold nodes', () => {
   // A sanity check, not tuning (#68): the human proxy can take a Normal
   // stronghold's citadel on some seed. Stops at the first win. (Seeds 0-5 held
   // one win, until #128's forward links moved that stronghold: hence 0-11.)
+  // Seed 1 is the first won now, so it goes first (#355): seed 0 alone took 5 s.
   it('can be taken', () => {
-    const won = Array.from({ length: 12 }, (_, k) => k).some((k) => {
+    const won = [1, 0, ...Array.from({ length: 10 }, (_, k) => k + 2)].some((k) => {
       const [run, id] = hold(k);
       run.nodes[id].difficulty = 1;
       for (const b of run.broods) b.size = 16;

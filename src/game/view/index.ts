@@ -11,7 +11,7 @@ import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, P
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { placingOf, type Placing } from '../standing';
-import { Recorder, type SelectMethod } from '../recording';
+import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
 import { inNova } from '../nova';
 import { LocalSession, type OrderFail, type Session } from '../session';

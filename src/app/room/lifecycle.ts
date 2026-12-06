@@ -8,10 +8,10 @@
  * (inMatch.ts), reached through `MatchUi`.
  */
 
-import { BUILD } from '../../game/recording';
+import { BUILD } from '../../game/replay/recording';
 import type { Character } from '../../game/character';
 import type { GameView } from '../../game/view';
-import { allMatches, deleteMatch, loadMatch, saveMatch } from '../../game/recordStore';
+import { allMatches, deleteMatch, loadMatch, saveMatch } from '../../game/replay/store';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import type { DesyncReport } from '../../net/desync';
 import { relayOnly } from '../../net/ice';

@@ -1,6 +1,6 @@
-import { keepNewest, MAX_SAVED_MATCHES, type MatchSave } from '../net/match/save';
+import { keepNewest, MAX_SAVED_MATCHES, type MatchSave } from '../../net/match/save';
 import type { Recording } from './recording';
-import { readKey, writeKey } from '../common/storage';
+import { readKey, writeKey } from '../../common/storage';
 
 /** Recordings live in this browser's IndexedDB only; nothing is uploaded. */
 const DB = 'swarm';

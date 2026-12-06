@@ -1,5 +1,5 @@
-import { BUILD } from '../game/recording';
-import { replayLog } from '../game/replay';
+import { BUILD } from '../game/replay/recording';
+import { replayLog } from '../game/replay/replay';
 import type { TimedCommand } from '../game/session';
 import { NEUTRAL } from '../sim/constants';
 import type { MatchSetup } from '../sim/setup';

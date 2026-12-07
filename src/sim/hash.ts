@@ -64,5 +64,22 @@ export function worldHash(w: World): number {
     mix(b.impact);
     mix(Math.round(b.x0 * 64) ^ Math.round(b.y0 * 64));
   }
+  // Warp (#407): only while a gate is up, so a match with no gates hashes as before.
+  if (w.gates.length) {
+    for (const g of w.gates) {
+      mix(g.id);
+      mix(g.p);
+      mix(Math.round(g.ax * 64) ^ Math.round(g.ay * 64));
+      mix(Math.round(g.bx * 64) ^ Math.round(g.by * 64));
+      mix(g.closes);
+      mix(g.left);
+      mix(g.acc);
+    }
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || !w.via[i]) continue;
+      mix(i);
+      mix(w.via[i]);
+    }
+  }
   return h >>> 0;
 }

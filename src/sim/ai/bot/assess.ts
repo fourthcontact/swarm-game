@@ -20,7 +20,8 @@ export function assess(b: Bot, w: World): ThinkCtx {
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.owner[i] !== me) continue;
     total++;
-    if (w.state[i] === UNIT_FEEDING || w.engaged[i]) continue;
+    // Dots queued at a gate (#407) sit by their order point, but aren't idle: they're on their way.
+    if (w.state[i] === UNIT_FEEDING || w.engaged[i] || w.via[i]) continue;
     const dx = w.ox[i] - w.x[i], dy = w.oy[i] - w.y[i];
     if (dx * dx + dy * dy <= (w.arrive[i] * 1.8 + 6) ** 2) idle.push(i);
   }

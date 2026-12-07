@@ -6,6 +6,7 @@ import { Terrain, emptyTerrain, type TerrainSpec } from './terrain';
 import type { EventSpec } from './mapgen';
 import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
+import type { Gate } from './gates';
 
 export interface Nest {
   id: number;
@@ -110,6 +111,14 @@ export type FxType =
   /** co-op (#228): a boon drops for faction `f`; `prev` is its index in the boon list */
   | 'boonDrop'
   | 'swarmCall'
+  /** Warp (#407): gate `nest` (its id) cast by `f`: entry (x0, y0), exit (x, y) */
+  | 'warp'
+  /** gate `nest` opened */
+  | 'warpOpen'
+  /** `r` dots came through gate `nest` this tick: exit (x, y), entry (x0, y0) */
+  | 'warpPass'
+  /** gate `nest` closed: exit (x, y), entry (x0, y0) */
+  | 'warpClose'
   /** the command at index `r` of this tick's list did nothing; `nest` is its reason (an index into REJECTS) */
   | 'cmdFail';
 
@@ -395,6 +404,15 @@ export class World {
   readonly wild = new Uint8Array(MAX_UNITS);
   /** a campaign brood's starting unit (#134): its brood id + 1, else 0 */
   readonly brood = new Int32Array(MAX_UNITS);
+  /**
+   * Warp (#407): the gate (id) this unit is walking into, or 0. While set,
+   * (ox, oy) is the gate's entry, and (viaX, viaY) with viaArrive is the order
+   * it takes up at the exit.
+   */
+  readonly via = new Int32Array(MAX_UNITS);
+  readonly viaX = new Float64Array(MAX_UNITS);
+  readonly viaY = new Float64Array(MAX_UNITS);
+  readonly viaArrive = new Float64Array(MAX_UNITS);
 
   readonly free: number[] = [];
   readonly uidToSlot = new Map<number, number>();
@@ -444,6 +462,14 @@ export class World {
   pingSeq = 1;
   /** each player's ping limit (#402): see pingWait */
   readonly pingTat = new Int32Array(NUM_FACTIONS);
+  /** Warp (#407): on for this match (Large and Giant maps; see createWorld) */
+  warpOn = false;
+  /** gates winding up or open, in id order (gates.ts) */
+  gates: Gate[] = [];
+  /** the next gate's id */
+  gateSeq = 1;
+  /** the tick each player may open a gate again */
+  readonly warpReady = new Int32Array(NUM_FACTIONS);
 
   /** share of nests a team must hold for DOMINATION.ticks to win */
   domShare = 0.7;
@@ -562,6 +588,7 @@ export function spawnUnit(
   w.wild[i] = 0;
   w.brood[i] = 0;
   w.vet[i] = 0;
+  w.via[i] = 0;
   w.attacker[i] = -1;
   w.attackerUid[i] = 0;
   w.alertTick[i] = -1000;

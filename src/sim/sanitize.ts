@@ -110,6 +110,10 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
     }
     case 'ack':
       return isInt(r.id) && r.id > 0 && r.id <= 0xffffffff && typeof r.ok === 'boolean' ? { t: 'ack', p, id: r.id, ok: r.ok } : null;
+    case 'warp': {
+      const a = point(w, r.x, r.y), b = point(w, r.tx, r.ty);
+      return a && b ? { t: 'warp', p, x: a.x, y: a.y, tx: b.x, ty: b.y } : null;
+    }
     default:
       return null;
   }
@@ -131,7 +135,7 @@ const sortedIds = (ids: number[]) => (canonical(ids) ? ids : [...new Set(ids)].s
  * The canonical form of a command, applied where a client issues it
  * (LocalSession.issue, NetSession.issue) and never inside the sim, so bots'
  * own orders stay exact:
- * - x/y snap to 1/16 px;
+ * - x/y (and a warp's tx/ty) snap to 1/16 px;
  * - unit and nest lists are sorted ascending, without repeats (the wire
  *   sends them delta-coded, #157).
  * The log, the recorder and the wire then hold the same command. Returns `c`
@@ -140,6 +144,7 @@ const sortedIds = (ids: number[]) => (canonical(ids) ? ids : [...new Set(ids)].s
 export function normalizeCommand(c: Command): Command {
   let out = c;
   if ('x' in c && (snap(c.x) !== c.x || snap(c.y) !== c.y)) out = { ...c, x: snap(c.x), y: snap(c.y) };
+  if ('tx' in c && (snap(c.tx) !== c.tx || snap(c.ty) !== c.ty)) out = { ...out, tx: snap(c.tx), ty: snap(c.ty) } as Command;
   if ('units' in c && !canonical(c.units)) out = { ...out, units: sortedIds(c.units) } as Command;
   if ('nests' in c && !canonical(c.nests)) out = { ...out, nests: sortedIds(c.nests) } as Command;
   return out;

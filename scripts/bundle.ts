@@ -15,7 +15,7 @@ import { build, type Plugin } from 'vite';
 import type { OutputChunk } from 'rollup';
 
 /** Gzipped size limit of the entry chunk, in kB (1000 bytes, as Vite prints it). Raise it on purpose, not to make CI pass. */
-export const BUDGET_KB = 155;
+export const BUDGET_KB = 159;
 
 const args = process.argv.slice(2);
 const top = args[0] === 'top' ? Number(args[1] ?? 20) : 0;

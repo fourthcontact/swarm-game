@@ -258,6 +258,31 @@ describe('Sequencer (#158)', () => {
     expect(seq.seatState(0)).toBe('away');
   });
 
+  it('a seat that is out still pings and emotes, and sends nothing else (#406)', () => {
+    const { seq, clock, turns } = rig({ dMin: 0 });
+    seq.setSpectating(1);
+    const ping = (k: number): Command => ({ t: 'ping', p: 1, k, x: 50, y: 60, nest: -1, unit: 0 });
+    seq.onMessage('b', { k: 'cmd', seq: 1, cmd: ping(1) });
+    seq.onMessage('b', { k: 'cmd', seq: 2, cmd: move(1) });
+    seq.onMessage('b', { k: 'cmd', seq: 3, cmd: { t: 'ack', p: 1, id: 1, ok: true } });
+    seq.onMessage('b', { k: 'cmd', seq: 4, cmd: { t: 'resign', p: 1 } });
+    seq.onMessage('b', { k: 'cmd', seq: 5, cmd: ping(7) });
+    seq.onMessage('b', { k: 'cmd', seq: 6, cmd: ping(99) }); // no such kind
+    expect(seq.dropped.seat).toBe(3);
+    expect(seq.dropped.invalid).toBe(1);
+    clock.now = 3 * TICK + 1;
+    seq.update();
+    const sent = [...turns.values()].flatMap((t) => t.entries);
+    expect(sent.map((e) => [e.seat, e.cmd.t, (e.cmd as { k: number }).k])).toEqual([
+      [1, 'ping', 1],
+      [1, 'ping', 7],
+    ]);
+    // the seat's rate limit still applies
+    for (let s = 10; s < 200; s++) seq.onMessage('b', { k: 'cmd', seq: s, cmd: ping(0) });
+    expect(seq.dropped.rate).toBeGreaterThan(0);
+    expect(seq.seatState(1)).toBe('spectating');
+  });
+
   it('flags clients that disagree about a tick', () => {
     const { seq, clock } = rig();
     const desyncs: [number, number[]][] = [];

@@ -163,6 +163,25 @@ describe('lobby to match (#162)', () => {
     expect(new Set(worlds.map((w) => fullHash(w))).size).toBe(1);
   });
 
+  it('a defeated guest’s pings and emotes reach every world; its other orders don’t (#406)', () => {
+    const { matches, run } = play();
+    const a = matches.get('A')!;
+    const sA = a.session.localSeat;
+    for (const m of matches.values()) m.session.beforeStep = (t, w) => t === 300 && wipe(w, sA);
+    run(14_000); // past tick 300: A is out, and its seat is watching
+    expect(matches.get('H')!.seq!.seatState(sA)).toBe('spectating');
+    a.session.issue({ t: 'ping', p: sA, k: 1, x: 300, y: 300, nest: -1, unit: 0 });
+    a.session.issue({ t: 'ping', p: sA, k: 6, x: 400, y: 300, nest: -1, unit: 0 });
+    a.session.issue({ t: 'move', p: sA, units: [1], x: 10, y: 10, nest: -1 });
+    run(500);
+    const worlds = [...matches.values()].map((m) => m.session.world);
+    for (const w of worlds) expect(w.pings.filter((g) => g.p === sA).map((g) => g.k)).toEqual([1, 6]);
+    expect(matches.get('H')!.seq!.dropped.seat).toBe(1);
+    // every world agrees: the hashes compared since are all the same
+    run(2000);
+    expect(matches.get('H')!.seq!.desyncs).toEqual([]);
+  });
+
   it('the host ends the match for everyone, changes a setting, and starts the next one (#183)', () => {
     const { matches, run, h, gs, startNow } = play();
     run(3000);

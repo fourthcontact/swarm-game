@@ -114,18 +114,18 @@ describe('map pings (#402)', () => {
     expect(w.pings[0]).toMatchObject({ x: 50, y: 60, unit: 0 });
   });
 
-  it("a player who is out loses their flags and can't ping", () => {
+  it('a player who is out keeps their flags and can still ping (#406)', () => {
     const w = teams();
     applyCommand(w, ping(0, 1));
     w.factions[0].eliminated = true;
     runTicks(w, 1);
-    expect(w.pings).toHaveLength(0);
-    expect(applyCommand(w, ping(0))).toBe('invalid');
+    expect(w.pings).toHaveLength(1);
+    expect(applyCommand(w, ping(0))).toBeNull();
   });
 
   it('sanitizes what comes off the wire', () => {
     const w = teams();
-    expect(sanitizeCommand(w, { t: 'ping', p: 0, k: 9, x: 1, y: 1, nest: -1, unit: 0 })).toBeNull();
+    expect(sanitizeCommand(w, { t: 'ping', p: 0, k: 99, x: 1, y: 1, nest: -1, unit: 0 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'ping', p: 0, k: 1.5, x: 1, y: 1 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'ping', p: 0, k: 1, x: NaN, y: 1 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'ping', p: 0, k: 1, x: -50, y: 1e9, nest: 99, unit: -3 })).toEqual({ t: 'ping', p: 0, k: 1, x: 0, y: 800, nest: -1, unit: 0 });

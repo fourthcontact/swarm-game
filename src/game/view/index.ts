@@ -10,7 +10,8 @@ import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
-import { pingWait } from '../../sim/pings';
+import { isEmote, pingWait } from '../../sim/pings';
+import type { Watch } from './watch';
 import { placingOf, type Placing } from '../standing';
 import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
@@ -25,7 +26,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
-import { PingBudget, PingMarks, pingTarget } from './pings';
+import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
 import * as sel from './selection';
@@ -153,8 +154,10 @@ export class GameView {
   private readonly bloom: BloomFx;
   /** the armed power's aim, and the Blink flash */
   private readonly aimMarks: AimMarks;
-  /** your team's map pings and flags (#402) */
+  /** your team's map pings and flags (#402), and everyone's emotes (#406) */
   readonly pings: PingMarks;
+  /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
+  watch: Watch | null = null;
   private mask = new Uint8Array(MAX_UNITS);
   private spawnSeen: number[] = [];
   private domSecs = -1;
@@ -220,7 +223,8 @@ export class GameView {
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
     const heard = this.pings.update(this.world, this.human);
-    if (heard.length) this.s.sfx.ping(heard[heard.length - 1]);
+    // a flag's sound over an emote's (#406): the call matters more than the cheer
+    if (heard.length) this.s.sfx.ping([...heard].reverse().find((k) => !isEmote(k)) ?? heard[heard.length - 1]);
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
     this.selection.prune(this.world, this.human);
     const w = this.world;
@@ -232,6 +236,7 @@ export class GameView {
       else if (me?.eliminated) this.finish('defeat', time);
     }
     if (!this.result && !this.spectating) this.checkSupply();
+    if (this.spectating) this.watch?.update(w, dt);
     const m = this.coached;
     if (!this.result && m && this.coach.update(m, w, this.human, time)) {
       if (m === this.briefing) this.endGuide();
@@ -771,16 +776,19 @@ export class GameView {
     return this.world.nests[orders[0].nest];
   }
 
-  /** You can flag the map (#402): playing, not watching or handed to a bot. */
+  /**
+   * You can flag the map (#402): playing, or out and watching (#406); see pingAllowed.
+   */
   get canPing(): boolean {
-    return !this.spectating && !this.session.syncing && !this.session.seatBot && this.human >= 0 && !this.result;
+    return pingAllowed(this.human, this.spectating, this.session.syncing, this.session.seatBot, !!this.result);
   }
 
   /**
    * Flag (wx, wy) for your allies (#402): kind `k` (PING_KINDS), or by what's
    * there when `k` is omitted (Attack on an enemy, else a plain ping). It sits
    * on a nest or follows an enemy dot within `r`. A ping isn't an order: no
-   * pending marker, and the spam limit answers with a buzz.
+   * pending marker, and the spam limit answers with a buzz. An emote's kind
+   * (#406) sends an emote: the sim drops its nest and unit.
    */
   ping(wx: number, wy: number, r: number, k?: number): void {
     if (!this.canPing) return;

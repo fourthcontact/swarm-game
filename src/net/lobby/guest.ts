@@ -63,7 +63,7 @@ export class GuestLobby {
    */
   onPass: ((to: string, mine: boolean, tokens: string[]) => void) | null = null;
   private dropped = false;
-  /** the name we asked for (#405): a new host, or one that freed our seat, hears it with our hello */
+  /** the name we asked for (#405): the host hears it again with each hello, so one lost on the way is made good */
   private name: string;
   private readonly t: Transport;
   private readonly o: GuestLobbyOptions;

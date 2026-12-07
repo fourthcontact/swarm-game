@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { playerCharacter } from '../../../src/game/character';
-import { cleanName, isCleanName, MAX_PLAYER_NAME, parseLobby, playerName, uniqueName, type LobbyState } from '../../../src/net/lobby';
+import { cleanName, isRoomName, MAX_PLAYER_NAME, parseLobby, playerName, uniqueName, type LobbyState } from '../../../src/net/lobby';
 import { Rng } from '../../../src/sim/rng';
 import { room } from '../../rig';
 
@@ -30,7 +30,7 @@ describe('custom player names (#405)', () => {
       const raw = Array.from({ length: rng.int(30) }, () => pool[rng.int(pool.length)]).join('');
       const once = cleanName(raw);
       expect(cleanName(once)).toBe(once);
-      if (once) expect(isCleanName(once)).toBe(true);
+      if (once) expect(isRoomName(once)).toBe(true);
     }
   });
 
@@ -94,6 +94,42 @@ describe('custom player names (#405)', () => {
     h.lobby.setCustomNames(false);
     const names = Object.values(shown(h.lobby.state));
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('reads names alike by case and accent for characters too, and keeps the colours for bots', () => {
+    const rm = room();
+    const h = rm.host();
+    const a = rm.guest('A');
+    const b = rm.guest('B');
+    const aChar = () => (h.lobby.state.rows[a.lobby.mySeat] as { char: number }).char;
+    let other = 0;
+    while (playerCharacter(other).name === playerCharacter(aChar()).name) other++;
+    // B types A's next character's name in lower case: A can't take that character now
+    b.lobby.rename(playerCharacter(other).name.toLowerCase());
+    const before = aChar();
+    a.lobby.pick(a.lobby.mySeat, 0, other);
+    expect(aChar()).toBe(before);
+    // a colour is a bot's name in a match: nobody passes for one
+    b.lobby.rename('crimson');
+    expect(shown(h.lobby.state).B).toBe('crimson 2');
+  });
+
+  it('hears a rename lost while the host’s link was down, with the next hello', () => {
+    const rm = room();
+    const h = rm.host();
+    const a = rm.guest('A');
+    rm.drop('A', 'H');
+    a.lobby.rename('Ant');
+    expect(shown(h.lobby.state).A).not.toBe('Ant');
+    rm.reconnect('A', 'H');
+    expect(shown(h.lobby.state).A).toBe('Ant');
+  });
+
+  it('a guest takes a name with a character its browser may not know yet', () => {
+    // a code point Unicode may assign later: the host's newer browser keeps it, an older guest must not refuse the room
+    expect(isRoomName('Ant \u{1FAE9}')).toBe(true);
+    expect(isRoomName('Ant \u{E0001}')).toBe(false);
+    expect(isRoomName('A  nt')).toBe(false);
   });
 
   it('the host turns custom names off: everyone shows as their character, typed names are gone, and none can be set', () => {

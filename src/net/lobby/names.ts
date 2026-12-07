@@ -33,24 +33,38 @@ export function cleanName(raw: string): string {
   return Array.from(flat).slice(0, MAX_PLAYER_NAME).join('').trim();
 }
 
-/** A name as `cleanName` leaves it: what a room may carry. */
-export const isCleanName = (s: unknown): s is string => typeof s === 'string' && s !== '' && cleanName(s) === s;
+/**
+ * Characters no name may hold, on any browser: controls, zero-width and
+ * joiner characters, bidi marks and overrides, the BOM, tag characters
+ * (invisible text). Listed, not by
+ * Unicode category, because categories change between Unicode versions.
+ */
+const NEVER = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e007f}]/u;
 
-/** Two names that read the same: case and accents aside. */
-const key = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
+/**
+ * A name a room may carry (#405), as a guest checks it. Looser than
+ * `cleanName`, on purpose: the host cleans with its own browser's Unicode
+ * tables, and a guest with older ones mustn't refuse the whole room over a
+ * new emoji. So: only rules that read the same everywhere.
+ */
+export const isRoomName = (s: unknown): s is string =>
+  typeof s === 'string' && s !== '' && s.trim() === s && !NEVER.test(s) && !/\s\s/u.test(s) && Array.from(s).length <= MAX_PLAYER_NAME;
+
+/** What two names that read the same have in common: case and accents aside. */
+export const nameKey = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
 
 /**
  * `name`, or with " 2", " 3"… when someone in `taken` reads the same, cut
  * so it stays within `MAX_PLAYER_NAME`.
  */
 export function uniqueName(name: string, taken: Iterable<string>): string {
-  const used = new Set([...taken].map(key));
-  if (!used.has(key(name))) return name;
+  const used = new Set([...taken].map(nameKey));
+  if (!used.has(nameKey(name))) return name;
   const chars = Array.from(name);
   for (let n = 2; ; n++) {
     const tail = ` ${n}`;
     const out = chars.slice(0, MAX_PLAYER_NAME - tail.length).join('').trim() + tail;
-    if (!used.has(key(out))) return out;
+    if (!used.has(nameKey(out))) return out;
   }
 }
 

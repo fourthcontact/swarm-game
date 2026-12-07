@@ -409,10 +409,12 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     else if (a === 'bot') openPanel(i, ['bot'], t!);
     else if (a === 'more') openPanel(i, ['team', 'acts'], t!);
   });
-  // your name (#405): sent when it's done, Enter or leaving the field; Escape puts it back
-  seats.addEventListener('change', (e) => {
+  // your name (#405): sent when it's done, Enter or leaving the field; Escape puts it back. Not on 'change':
+  // a re-render while you type puts your text in a new field, from code, and that field would never fire it
+  seats.addEventListener('focusout', (e) => {
     const t = e.target as HTMLInputElement;
-    if (t.dataset.a === 'name') h.name(t.value);
+    // the field taken away by a re-render isn't you leaving it
+    if (t.dataset.a === 'name' && !redrawing && t.isConnected && t.value !== t.defaultValue) h.name(t.value);
   });
   seats.addEventListener('keydown', (e) => {
     const t = e.target as HTMLInputElement;
@@ -559,6 +561,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   };
 
   let lastJson = '';
+  /** the roster is being redrawn: the name field going away isn't you leaving it (#405) */
+  let redrawing = false;
   const render = (s: LobbyState | null, self: string, canStart: boolean) => {
     me = self;
     const json = JSON.stringify(s);
@@ -583,7 +587,9 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     // the room changed while you type your name (#405): the new row gets what you typed, and the caret
     const typing = seats.querySelector<HTMLInputElement>('input[data-a=name]');
     const kept = typing && document.activeElement === typing ? { v: typing.value, a: typing.selectionStart, b: typing.selectionEnd } : null;
+    redrawing = true;
     seats.innerHTML = rosterHtml(c);
+    redrawing = false;
     const field = seats.querySelector<HTMLInputElement>('input[data-a=name]');
     if (kept && field) {
       field.value = kept.v;

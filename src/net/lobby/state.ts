@@ -6,7 +6,7 @@ import { MAX_DEFENDERS, type MatchSetup } from '../../sim/setup';
 import type { MatchPeer } from '../match';
 import { MAX_SEATS } from '../wire/protocol';
 import { isSeal } from '../wire/seal';
-import { isCleanName, playerName } from './names';
+import { isRoomName, playerName } from './names';
 
 /**
  * The multiplayer lobby (#162): who sits where, the map, and the start. No
@@ -261,7 +261,7 @@ export function validRow(r: SeatRow): boolean {
     case 'bot':
       return validDifficulty(r.difficulty) && (r.personality === 'random' || PERSONALITIES.includes(r.personality));
     case 'human':
-      return typeof r.peer === 'string' && r.peer.length <= 64 && Number.isInteger(r.char) && r.char >= 0 && r.char <= 0xffffffff && typeof r.mobile === 'boolean' && (r.ready === undefined || typeof r.ready === 'boolean') && (r.cell === undefined || typeof r.cell === 'boolean') && (r.seal === undefined || isSeal(r.seal)) && (r.name === undefined || isCleanName(r.name));
+      return typeof r.peer === 'string' && r.peer.length <= 64 && Number.isInteger(r.char) && r.char >= 0 && r.char <= 0xffffffff && typeof r.mobile === 'boolean' && (r.ready === undefined || typeof r.ready === 'boolean') && (r.cell === undefined || typeof r.cell === 'boolean') && (r.seal === undefined || isSeal(r.seal)) && (r.name === undefined || isRoomName(r.name));
     default:
       return false;
   }

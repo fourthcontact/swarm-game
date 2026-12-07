@@ -749,8 +749,9 @@ export class GameView {
   commandAt(wx: number, wy: number): boolean {
     const sel = this.selection;
     if (sel.empty) return false;
-    // onto a gate's entry ring (#407): the ring, not the nest beside it
-    const n = gateAt(this.world, wx, wy) ? null : this.nestAt(wx, wy);
+    // onto a gate's entry ring (#407): the ring, not the nest beside it, unless the click is on the nest's body
+    const near = this.nestAt(wx, wy);
+    const n = near && gateAt(this.world, wx, wy) && (near.x - wx) ** 2 + (near.y - wy) ** 2 > near.r * near.r ? null : near;
     const tx = n ? n.x : wx, ty = n ? n.y : wy;
     let sent = false;
     if (sel.units.size) {

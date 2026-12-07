@@ -7,7 +7,7 @@
 // and Medium maps play as they did.
 import { WARP } from '../../constants';
 import { POWER_LOCK } from '../../mods';
-import { anchorable, warpEnd, warpWait } from '../../gates';
+import { anchorable, warpAfford, warpEnd, warpWait, type WarpEnd } from '../../gates';
 import type { Nest, World } from '../../world';
 import { WARP_BOT, WARP_DIFFICULTY, WARP_WHY, type WarpWhy } from './config';
 import type { ThinkCtx } from './context';
@@ -19,7 +19,7 @@ function canCast(b: Bot, w: World, t: ThinkCtx, why: WarpWhy): boolean {
   if (!(WARP_DIFFICULTY[b.cfg.difficulty] ?? WARP_DIFFICULTY[1])[why]) return false;
   const f = w.factions[b.faction];
   if (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK.warp) return false;
-  return warpWait(w, b.faction) === 0 && (f.energy >= WARP.cost || !!f.mods.bloodPrice);
+  return warpWait(w, b.faction) === 0 && warpAfford(w, b.faction);
 }
 
 /**
@@ -31,8 +31,9 @@ function cast(b: Bot, w: World, t: ThinkCtx, why: WarpWhy, cx: number, cy: numbe
   const tr = w.terrain;
   const walk = tr.pathDist(cx, cy, x, y, w.tick);
   if (walk <= WARP_BOT.far) return false;
-  const a = warpEnd(w, b.faction, cx, cy), e = warpEnd(w, b.faction, x, y);
-  if (!a || !e || a.nest === e.nest) return false;
+  const a0 = warpEnd(w, b.faction, cx, cy), e0 = warpEnd(w, b.faction, x, y);
+  if (!a0 || !e0 || a0.nest === e0.nest) return false;
+  const a = offNest(w, b.faction, a0, e0.x, e0.y), e = offNest(w, b.faction, e0, a0.x, a0.y);
   const exitNest = w.nests[e.nest];
   if ((exitNest.x - x) ** 2 + (exitNest.y - y) ** 2 > nearX * nearX) return false;
   const via = tr.pathDist(cx, cy, a.x, a.y, w.tick) + tr.pathDist(e.x, e.y, x, y, w.tick);
@@ -43,6 +44,19 @@ function cast(b: Bot, w: World, t: ThinkCtx, why: WarpWhy, cx: number, cy: numbe
   t.warped = true;
   b.warps[WARP_WHY.indexOf(why)]++;
   return true;
+}
+
+/**
+ * A gate end on its nest's body moved out toward (tx, ty), to the hop's
+ * edge: a click on the nest then still reaches the nest, and the ring stays
+ * clear of it. The end as it was if that would anchor elsewhere.
+ */
+function offNest(w: World, p: number, end: WarpEnd, tx: number, ty: number): WarpEnd {
+  const n = w.nests[end.nest];
+  const dx = tx - n.x, dy = ty - n.y, d = Math.sqrt(dx * dx + dy * dy);
+  if ((end.x - n.x) ** 2 + (end.y - n.y) ** 2 > (n.r + WARP.ring) ** 2 || d < 1) return end;
+  const o = warpEnd(w, p, n.x + (dx / d) * WARP.hop, n.y + (dy / d) * WARP.hop);
+  return o && o.nest === end.nest ? o : end;
 }
 
 /** The middle of some units. */
@@ -65,15 +79,22 @@ export function warpFor(b: Bot, w: World, t: ThinkCtx, why: 'ally' | 'attack', s
 
 /**
  * Guard: an enemy gate whose exit is near one of this bot's nests counts as a
- * threat there, `guardShare` of the dots it can still carry, so `defend`
- * meets the arrivals at the ring. Runs before `defend`.
+ * threat there, so `defend` meets the arrivals at the ring: `guardShare` of
+ * the enemy dots headed into it, up to what it can still carry. A gate nobody
+ * is using is no threat. Runs before `defend`.
  */
 export function guardGates(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.gates.length || !(WARP_DIFFICULTY[b.cfg.difficulty] ?? WARP_DIFFICULTY[1]).defend) return;
   const r2 = WARP_BOT.guardNear ** 2;
   for (const g of w.gates) {
     if (!w.hostile(g.p, t.me) || g.left <= 0) continue;
-    for (const n of t.mine) if ((n.x - g.bx) ** 2 + (n.y - g.by) ** 2 <= r2) t.hostile[n.id] += g.left * WARP_BOT.guardShare;
+    let near = false;
+    for (const n of t.mine) if ((n.x - g.bx) ** 2 + (n.y - g.by) ** 2 <= r2) near = true;
+    if (!near) continue;
+    let coming = 0;
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.via[i] === g.id && w.teamOf[w.owner[i]] === g.team) coming++;
+    const threat = Math.min(coming, g.left) * WARP_BOT.guardShare;
+    for (const n of t.mine) if ((n.x - g.bx) ** 2 + (n.y - g.by) ** 2 <= r2) t.hostile[n.id] += threat;
   }
 }
 

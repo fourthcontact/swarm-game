@@ -374,7 +374,7 @@ export const WARP_BOT = {
   near: 350,
   /** the gate must save at least this much walking */
   save: 300,
-  /** guard: an enemy gate exit this close to a bot's nest adds `guardShare` of what it can still carry to the threat there */
+  /** guard: an enemy gate exit this close to a bot's nest adds `guardShare` of the enemy dots headed into it (up to what it can still carry) to the threat there */
   guardNear: 300,
   guardShare: 0.5,
 };

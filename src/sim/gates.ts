@@ -2,7 +2,7 @@
 // Pathing never learns about gates: a move order routes through one when it
 // is given (`routeMove`), and `updateGates` carries the dots that reach the
 // entry over to the exit, a few a tick. Fixed map gates (#408) can reuse Gate.
-import { NEUTRAL, TICK_HZ, UNIT_STATS, WARP } from './constants';
+import { NEUTRAL, PACTS, TICK_HZ, UNIT_STATS, WARP } from './constants';
 import { clamp, dcos, dsin } from './mathx';
 import { pushFx, UNIT_FEEDING, type Nest, type World } from './world';
 
@@ -74,6 +74,12 @@ export function warpWait(w: World, p: number): number {
   return Math.max(0, w.warpReady[p] - w.tick);
 }
 
+/** Can p pay for a gate: its energy, or under Blood price its dots (as `pay` in commands.ts, keeping one)? */
+export function warpAfford(w: World, p: number): boolean {
+  const f = w.factions[p];
+  return f.mods.bloodPrice ? w.unitCount[p] - Math.ceil(WARP.cost / PACTS.bloodPerUnit) >= 1 : f.energy >= WARP.cost;
+}
+
 /** Has gate g opened (it isn't still winding up)? */
 export const gateOpen = (w: World, g: Gate): boolean => w.tick >= g.opens;
 
@@ -131,43 +137,12 @@ function headed(w: World, g: Gate): number {
 
 const queue: number[] = [];
 
-/**
- * Route a move order (#407, decided option A2). The order was just set on
- * `slots` (all p's): target (x, y), arrival radius `ar`. An order onto a
- * gate's entry ring goes through it, whoever gives it; enemies ride free.
- * Otherwise p's team's gates take the order when walking via the gate is
- * shorter than walking straight (pathDist sums from the group's middle; a tie
- * walks). Only as many as the gate can still carry go; the rest walk.
- * `onNest`: the order targets a nest, never a ring.
- */
-export function routeMove(w: World, p: number, slots: number[], x: number, y: number, ar: number, onNest: boolean): void {
-  for (const s of slots) w.via[s] = 0;
-  if (!w.gates.length || !slots.length) return;
-  let g = onNest ? null : gateAt(w, x, y);
-  let tx = x, ty = y;
-  if (g) [tx, ty] = [g.bx, g.by];
-  else {
-    let cx = 0, cy = 0;
-    for (const s of slots) (cx += w.x[s]), (cy += w.y[s]);
-    cx /= slots.length;
-    cy /= slots.length;
-    const tr = w.terrain;
-    let best = tr.pathDist(cx, cy, x, y, w.tick);
-    for (const o of w.gates) {
-      if (o.team !== w.teamOf[p] || o.left <= 0) continue;
-      const d = tr.pathDist(cx, cy, o.ax, o.ay, w.tick) + tr.pathDist(o.bx, o.by, x, y, w.tick);
-      if (d < best) (best = d), (g = o);
-    }
-  }
-  if (!g) return;
-  // Enemies ride free; the gate's own side is held to what it can still carry, those nearest the entry first.
-  let room = g.team === w.teamOf[p] ? g.left - headed(w, g) : slots.length;
+/** Send `slots` into g, then on to (tx, ty) with arrival radius ar: at most `room` of them, those nearest the entry first. */
+function enter(w: World, g: Gate, slots: number[], room: number, tx: number, ty: number, ar: number): void {
   if (room <= 0) return;
   const d2 = (s: number) => (w.x[s] - g.ax) ** 2 + (w.y[s] - g.ay) ** 2;
-  queue.length = 0;
-  for (const s of slots) queue.push(s);
-  if (room < queue.length) queue.sort((a, b) => d2(a) - d2(b) || a - b);
-  for (const s of queue) {
+  if (room < slots.length) slots.sort((a, b) => d2(a) - d2(b) || a - b);
+  for (const s of slots) {
     if (room-- <= 0) break;
     w.via[s] = g.id;
     w.viaX[s] = tx;
@@ -177,6 +152,42 @@ export function routeMove(w: World, p: number, slots: number[], x: number, y: nu
     w.oy[s] = g.ay;
     // a small arrival radius, so a crowd keeps pressing into the ring
     w.arrive[s] = 4;
+  }
+}
+
+/**
+ * Route a move order (#407, decided option A2). The order was just set on
+ * `slots` (all p's): target (x, y), arrival radius `ar`. An order onto a
+ * gate's entry ring goes through it, whoever gives it; enemies ride free.
+ * Otherwise each dot takes the team gate that makes its own walk shortest
+ * (pathDist to the entry plus exit to target, against walking straight; a tie
+ * walks), so dots already near the target don't go round. Only as many as a
+ * gate can still carry go, those nearest its entry first; the rest walk.
+ * `onNest`: the order targets a nest, never a ring.
+ */
+export function routeMove(w: World, p: number, slots: number[], x: number, y: number, ar: number, onNest: boolean): void {
+  for (const s of slots) w.via[s] = 0;
+  if (!w.gates.length || !slots.length) return;
+  const ring = onNest ? null : gateAt(w, x, y);
+  // Enemies ride free; the gate's own side is held to what it can still carry.
+  if (ring) return enter(w, ring, slots.slice(), ring.team === w.teamOf[p] ? ring.left - headed(w, ring) : slots.length, ring.bx, ring.by, ar);
+  const tr = w.terrain;
+  const mine = w.gates.filter((o) => o.team === w.teamOf[p] && o.left > 0);
+  if (!mine.length) return;
+  const exitTo = mine.map((o) => tr.pathDist(o.bx, o.by, x, y, w.tick));
+  // each dot's best gate, as an index into `mine` (-1: walk)
+  queue.length = 0;
+  for (const s of slots) {
+    let best = tr.pathDist(w.x[s], w.y[s], x, y, w.tick), k = -1;
+    for (let j = 0; j < mine.length; j++) {
+      const d = tr.pathDist(w.x[s], w.y[s], mine[j].ax, mine[j].ay, w.tick) + exitTo[j];
+      if (d < best) (best = d), (k = j);
+    }
+    queue.push(k);
+  }
+  for (let j = 0; j < mine.length; j++) {
+    const into = slots.filter((_, i) => queue[i] === j);
+    if (into.length) enter(w, mine[j], into, mine[j].left - headed(w, mine[j]), x, y, ar);
   }
 }
 
@@ -190,9 +201,15 @@ function spent(w: World, g: Gate): boolean {
   return false;
 }
 
-/** Close g: dots still walking into it stop at the entry, and its caster's cooldown starts. */
+/** Close g: dots still walking into it go on with their order on foot, and its caster's cooldown starts. */
 function closeGate(w: World, g: Gate): void {
-  for (let i = 0; i < w.n; i++) if (w.via[i] === g.id) w.via[i] = 0;
+  for (let i = 0; i < w.n; i++) {
+    if (w.via[i] !== g.id) continue;
+    w.ox[i] = w.viaX[i];
+    w.oy[i] = w.viaY[i];
+    w.arrive[i] = w.viaArrive[i];
+    w.via[i] = 0;
+  }
   w.warpReady[g.p] = w.tick + WARP.cooldown;
   pushFx(w, 'warpClose', g.bx, g.by, g.p, WARP.ring, g.id, -1, g.ax, g.ay);
 }

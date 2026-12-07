@@ -631,7 +631,7 @@ export class Hud {
       setText(this.costOf(this.btn.lockdown), `${Math.ceil(rest / TICK_HZ)}s`);
     }
     this.btn.nova.classList.toggle('ready', afford(POWER.novaCost, nUnits || army, 4));
-    syncWarp(this.btn.warp, this.costOf(this.btn.warp), g, e);
+    syncWarp(this.btn.warp, this.costOf(this.btn.warp), g, afford(WARP.cost, 0), blood ? `−${bloodCost(WARP.cost)}●` : `${WARP.cost}`);
     const up = g.upgradeInfo();
     setStyle(this.btn.upgrade, 'display', up && !g.locked.has('upgrade') ? '' : 'none');
     setStyle(this.btn.surge, 'display', g.locked.has('surge') || feral ? 'none' : '');

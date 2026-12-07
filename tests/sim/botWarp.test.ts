@@ -52,6 +52,9 @@ describe('bots and Warp (#407)', () => {
     runTicks(w, THINK);
     const g = gateOf(w, 0)!;
     expect(g).toMatchObject({ na: home.id, nb: far.id });
+    // each end stands off its nest's body, toward the other, so a click on the nest still reaches it
+    expect(g.bx).toBeLessThan(far.x - far.r - WARP.ring);
+    expect(g.ax).toBeGreaterThan(home.x + home.r + WARP.ring);
     expect(bot.warps[why('defend')]).toBe(1);
     let through = 0;
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.via[i] === g.id) through++;
@@ -101,7 +104,7 @@ describe('bots and Warp (#407)', () => {
     }
   });
 
-  it('guard: an enemy gate exit near its nest counts as a threat there', () => {
+  it('guard: an enemy gate exit near its nest counts its riders as a threat there', () => {
     const { w, bot } = field();
     const home = nest(w, 0, 300, 400, { spawnAcc: -1e9 });
     nest(w, 2, 1200, 400, { spawnAcc: -1e9 });
@@ -111,10 +114,16 @@ describe('bots and Warp (#407)', () => {
     let t = assess(bot, w);
     guardGates(bot, w, t);
     expect(t.hostile[home.id]).toBe(0);
-    // within guardNear: half of what it can still carry
+    // within guardNear, with nobody using it: still no threat
     w.gates[0].bx = home.x + WARP_BOT.guardNear - 10;
     t = assess(bot, w);
     guardGates(bot, w, t);
-    expect(t.hostile[home.id]).toBe(WARP.capacity * WARP_BOT.guardShare);
+    expect(t.hostile[home.id]).toBe(0);
+    // 20 of faction 2's dots headed into it: half of them
+    for (let i = 0; i < 20; i++) spawnUnit(w, 2, Kind.Dot, 2300 + i, 450, 2350, 400, 10);
+    for (let i = 0; i < w.n; i++) if (w.owner[i] === 2) w.via[i] = w.gates[0].id;
+    t = assess(bot, w);
+    guardGates(bot, w, t);
+    expect(t.hostile[home.id]).toBe(20 * WARP_BOT.guardShare);
   });
 });

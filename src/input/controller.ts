@@ -456,8 +456,10 @@ export class InputController {
       if (g.cursor && !e.repeat) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
       return;
     }
-    // Warp (#407): X arms it (again: disarms), by the physical key like V
-    if (e.code === 'KeyX') {
+    // Warp (#407): X arms it (again: disarms). By the letter, so Dvorak's Q
+    // (on the physical X key) still surges; by the physical key only when it
+    // types no Latin letter (another script).
+    if (k === 'x' || (e.code === 'KeyX' && !/^[a-z]$/.test(k))) {
       if (!e.repeat) g.startWarp();
       return;
     }

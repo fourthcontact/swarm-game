@@ -3,20 +3,18 @@
 // while it cools down it counts the seconds in place of its cost.
 import type { GameView } from '../../game/view';
 import { warpState } from '../../game/view/warp';
-import { WARP } from '../../sim/constants';
 import { setStyle, setText } from '../common/patch';
 
-/** Update the Warp button `b` (its cost label `cost`) for `energy` on hand. */
-export function syncWarp(b: HTMLButtonElement, cost: HTMLElement, g: GameView, energy: number): void {
+/** Update the Warp button `b`: `cost` is its cost label, `price` the text for it (energy, or dots under Blood price), `afford` whether p can pay. */
+export function syncWarp(b: HTMLButtonElement, cost: HTMLElement, g: GameView, afford: boolean, price: string): void {
   const st = warpState(g.world, g.human);
   setStyle(b, 'display', st.show && !g.spectating ? '' : 'none');
   if (!st.show) return;
-  const blood = !!g.world.factions[g.human]?.mods.bloodPrice;
-  const ready = st.ready && (blood || energy >= WARP.cost);
+  const ready = st.ready && afford;
   if (b.disabled !== !ready && !g.warp.active) b.disabled = !ready;
   b.classList.toggle('ready', ready);
   b.classList.toggle('aiming', g.warp.active || st.open);
-  setText(cost, st.secs > 0 ? `${st.secs}s` : `${WARP.cost}`);
+  setText(cost, st.secs > 0 ? `${st.secs}s` : price);
 }
 
 /** The aim line while placing a gate: which end comes next. */

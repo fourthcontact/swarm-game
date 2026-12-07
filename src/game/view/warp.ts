@@ -14,7 +14,7 @@ import { Lazy } from '../../app/lazy';
 import { TICK_HZ, WARP } from '../../sim/constants';
 import type { Command } from '../../sim/commands';
 import { POWER_LOCK } from '../../sim/mods';
-import { warpEnd, warpWait, type WarpEnd } from '../../sim/gates';
+import { warpAfford, warpEnd, warpWait, type WarpEnd } from '../../sim/gates';
 import type { FxEvent, World } from '../../sim/world';
 import type { Services } from './index';
 
@@ -77,8 +77,7 @@ export class WarpAim {
     const { world: w, human: p } = this.h;
     if (this.h.idle || p < 0 || !warpOn(w, p)) return;
     const wait = warpWait(w, p);
-    const f = w.factions[p];
-    if (wait !== 0 || (!f.mods.bloodPrice && f.energy < WARP.cost)) return void this.s.sfx.fail();
+    if (wait !== 0 || !warpAfford(w, p)) return void this.s.sfx.fail();
     this.active = true;
     // With dots selected, the entry is the team nest nearest them.
     const c = this.h.selectionCenter();

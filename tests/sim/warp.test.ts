@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { Kind, TICK_HZ, WARP } from '../../src/sim/constants';
-import { gateOf, warpEnd, warpWait } from '../../src/sim/gates';
+import { gateOf, warpAfford, warpEnd, warpWait } from '../../src/sim/gates';
 import { worldHash } from '../../src/sim/hash';
 import { POWER_LOCK } from '../../src/sim/mods';
 import { sanitizeCommand } from '../../src/sim/sanitize';
@@ -136,6 +136,25 @@ describe('warp gates (#407)', () => {
     }
   });
 
+  it('decides per dot: dots already near the target walk, the far ones take the gate (review, #407)', () => {
+    const w = field();
+    const far = dots(w, 0, 10, 250, 300);
+    const near = dots(w, 0, 10, 1550, 300);
+    applyCommand(w, warp());
+    applyCommand(w, move(0, [...far, ...near], 1600, 400));
+    for (const u of far) expect(w.via[slot(w, u)]).toBe(1);
+    for (const u of near) expect(w.via[slot(w, u)]).toBe(0);
+  });
+
+  it('under Blood price a gate costs dots, so a faction with too few cannot afford it (review, #407)', () => {
+    const w = field();
+    w.factions[0].mods.bloodPrice = true;
+    w.factions[0].energy = 0;
+    expect(warpAfford(w, 0)).toBe(false);
+    dots(w, 0, 40, 250, 300);
+    expect(warpAfford(w, 0)).toBe(true);
+  });
+
   it('takes enemies only by an order onto its ring, and they ride free', () => {
     const w = field();
     applyCommand(w, warp());
@@ -183,7 +202,7 @@ describe('warp gates (#407)', () => {
     expect(w.via.some((v) => v !== 0)).toBe(false);
   });
 
-  it('closes early: an anchor lost or locked down, or its caster out; queued dots stay at the entry', () => {
+  it('closes early: an anchor lost or locked down, or its caster out; queued dots walk on to their order (review, #407)', () => {
     const lose = field();
     const q = dots(lose, 0, 5, 300, 420);
     applyCommand(lose, warp());
@@ -196,7 +215,8 @@ describe('warp gates (#407)', () => {
     for (const u of q) {
       const s = slot(lose, u);
       expect(lose.via[s]).toBe(0);
-      expect([lose.ox[s], lose.oy[s]]).toEqual([300, 400]);
+      expect([lose.ox[s], lose.oy[s]]).toEqual([1600, 400]);
+      expect(lose.arrive[s]).toBeGreaterThan(4);
     }
 
     const lock = field();

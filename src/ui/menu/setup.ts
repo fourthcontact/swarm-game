@@ -1,4 +1,5 @@
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { dealSkirmishColors } from '../../game/teamColors';
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapSize, type TerrainLevel } from '../../sim/mapgen';
 import type { MatchSetup } from '../../sim/setup';
@@ -305,6 +306,8 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
     if (t.dataset.a === 'pers') b.personality = t.value as Personality | 'random';
     if (t.dataset.a === 'team') {
       b.team = Number(t.value);
+      // a colour from the new team's family (#410)
+      dealSkirmishColors(prefs, (i) => i === Number(row.dataset.i));
       render();
     }
   });
@@ -314,12 +317,15 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
     if (c < 0 || prefs.bots.length >= MAX_PLAYERS - 1) return;
     const last = prefs.bots[prefs.bots.length - 1];
     prefs.bots.push({ faction: c, difficulty: last?.difficulty ?? 1, personality: 'random', team: prefs.bots.length + 1 });
+    dealSkirmishColors(prefs, (i) => i === prefs.bots.length - 1);
     render();
   });
   teamsBox.addEventListener('change', () => {
     prefs.teams = teamsBox.checked;
     // Default split: alternate bots between your team (A) and team B.
     if (prefs.teams) prefs.bots.forEach((b, i) => (b.team = i % 2 === 0 ? 1 : 0));
+    // each team into its colour family (#410); yours stays
+    dealSkirmishColors(prefs, () => true);
     render();
   });
   m.querySelector('[data-a=dice]')!.addEventListener('click', () => {

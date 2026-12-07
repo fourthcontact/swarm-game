@@ -28,6 +28,8 @@ import { EdgeMarkers } from './markers';
 import { PingBudget, PingMarks, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
+import { WarpAim } from './warp';
+import { gateAt } from '../../sim/gates';
 import * as sel from './selection';
 
 export { hex } from './feedback';
@@ -51,7 +53,7 @@ export function localSeat(setup: MatchSetup, seat?: number): number {
   return seat;
 }
 
-const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', upgrade: 'the upgrade' };
+const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade' };
 
 /** What to tell the player when an order did nothing (null: nothing worth a toast). */
 export function rejectText(cmd: Command, why: OrderFail, blood: boolean): string | null {
@@ -68,6 +70,7 @@ export function rejectText(cmd: Command, why: OrderFail, blood: boolean): string
     case 'target':
       if (cmd.t === 'barrage') return 'Barrage: out of range of your nests by the time it landed';
       if (cmd.t === 'lockdown') return 'Lockdown: that nest can’t be locked any more';
+      if (cmd.t === 'warp') return 'Warp: a gate end lost its nest by the time it landed';
       return 'That nest isn’t yours any more';
     case 'lost':
       return 'An order didn’t reach the host: try again';
@@ -155,6 +158,8 @@ export class GameView {
   private readonly aimMarks: AimMarks;
   /** your team's map pings and flags (#402) */
   readonly pings: PingMarks;
+  /** Warp's aim and feedback (#407) */
+  readonly warp: WarpAim;
   private mask = new Uint8Array(MAX_UNITS);
   private spawnSeen: number[] = [];
   private domSecs = -1;
@@ -191,6 +196,14 @@ export class GameView {
     this.bloom = new BloomFx(s.particles);
     this.aimMarks = new AimMarks(s.renderer);
     this.pings = new PingMarks(s.camera, s.renderer, s.rings);
+    const view = this;
+    this.warp = new WarpAim(s, {
+      get world() { return view.world; },
+      human: this.human,
+      order: (cmd, cost) => this.order(cmd, cost),
+      selectionCenter: () => (this.selection.units.size ? this.selectionCenter() : null),
+      get idle() { return view.spectating || view.session.syncing || view.session.seatBot || !!view.result; },
+    });
     // Networked, orders take a moment to run: show them on their way (#161).
     if (this.session.net) {
       this.session.onEffect = (id) => void this.pending.take(id);
@@ -217,6 +230,7 @@ export class GameView {
   update(dt: number, time: number): void {
     this.session.update(dt);
     this.pending.expire(this.now);
+    for (const e of this.world.fx) if (e.type.startsWith('warp')) this.warp.feedback(e);
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
     const heard = this.pings.update(this.world, this.human);
@@ -420,6 +434,7 @@ export class GameView {
     this.spectating = true;
     this.placing = placingOf(this.world, this.human);
     this.aim = null;
+    this.warp.cancel();
     this.selection.clear();
     this.pending.clear();
     this.s.sfx.defeat();
@@ -453,6 +468,7 @@ export class GameView {
       drawPending(renderer, this.world, this.pending.values(), po);
     }
     this.aimMarks.draw(this, time);
+    this.warp.draw(this.cursor, time, o.alpha, o.allies);
     this.aimMarks.drawBlinkFlash(time);
     this.allyFlash.draw(this.s.renderer, this.world, time);
     this.markers.draw(this.world, this.human, this.warlord?.faction, this.youAt, time, this.matesAt);
@@ -733,7 +749,8 @@ export class GameView {
   commandAt(wx: number, wy: number): boolean {
     const sel = this.selection;
     if (sel.empty) return false;
-    const n = this.nestAt(wx, wy);
+    // onto a gate's entry ring (#407): the ring, not the nest beside it
+    const n = gateAt(this.world, wx, wy) ? null : this.nestAt(wx, wy);
     const tx = n ? n.x : wx, ty = n ? n.y : wy;
     let sent = false;
     if (sel.units.size) {
@@ -887,9 +904,16 @@ export class GameView {
     }
   }
 
+  /** X or the Warp button (#407): arm Warp's aim, or disarm it. */
+  startWarp(): void {
+    this.aim = null;
+    this.warp.start();
+  }
+
   /** HUD button: Fortify fires at once; the others wait for a click. */
   startAim(power: NestPower): void {
     if (this.blocked(power)) return;
+    this.warp.cancel();
     if (power === 'fortify') return this.fortify();
     if (!this.canUse(power)) return void this.power(power, 0);
     this.aim = this.aim === power ? null : power;

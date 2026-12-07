@@ -13,6 +13,8 @@ import { Coach } from './coach';
 import { SiegePanel } from './siege';
 import { PingLayer } from './pings';
 import { MateTags } from './mates';
+import { syncWarp, warpHint } from './warp';
+import { WARP } from '../../sim/constants';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
@@ -40,7 +42,7 @@ export const DELAY_BAD_MS = 350;
 
 type HudAction =
   | 'all' | 'surge' | 'nova' | 'upgrade' | 'clear' | 'nearest' | 'pause' | 'mute'
-  | 'fortify' | 'barrage' | 'blink' | 'lockdown' | 'skip' | 'go' | 'next';
+  | 'fortify' | 'barrage' | 'blink' | 'lockdown' | 'warp' | 'skip' | 'go' | 'next';
 
 /** How long GO shows (#235), ticks. */
 const GO_TICKS = Math.round(1.2 * TICK_HZ);
@@ -194,6 +196,7 @@ export class Hud {
           <button data-a="barrage" class="power nest" title="Artillery shell launched from your nearest nest: lands at the cursor after a short warning. Needs a Spire; reaches about ${POWER.barrageRange} px from your nests.">Barrage<kbd>F</kbd><small>${POWER.barrageCost}</small></button>
           <button data-a="blink" class="power nest" title="Teleport the selected dots toward the cursor. From a Den.">Blink<kbd>G</kbd><small>${POWER.blinkCost}</small></button>
           <button data-a="lockdown" class="power nest" title="Stop an enemy nest spawning for a while. From a Bastion.">Lockdown<kbd>T</kbd><small>${POWER.lockdownCost}</small></button>
+          <button data-a="warp" class="power" style="display:none" title="Open a gate between two nests your team holds: your team's orders go through it when that's shorter.">Warp<kbd>X</kbd><small>${WARP.cost}</small></button>
           <button data-a="upgrade" style="display:none"><span class="ulabel">Upgrade</span><kbd>U</kbd><small class="ucost"></small></button>
           <button data-a="nearest" class="touch" title="Send the selected dots to your nearest nest">⌂</button>
           <button data-a="clear" class="touch">✕</button>
@@ -245,7 +248,9 @@ export class Hud {
     this.measure();
     q<HTMLButtonElement>('.aimhint .cancel').addEventListener('click', (e) => {
       e.stopPropagation();
-      if (this.game) this.game.aim = null;
+      if (!this.game) return;
+      this.game.aim = null;
+      this.game.warp.cancel();
     });
     this.el.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach((b) => {
       const a = b.dataset.a as keyof typeof this.actions;
@@ -398,7 +403,7 @@ export class Hud {
    */
   syncPending(g: GameView): void {
     if (!g.session.net) return;
-    for (const k of ['surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'upgrade'] as const) this.btn[k].classList.toggle('pending', g.pending.has(k));
+    for (const k of ['surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'warp', 'upgrade'] as const) this.btn[k].classList.toggle('pending', g.pending.has(k));
   }
 
   /**
@@ -452,8 +457,9 @@ export class Hud {
       this.cards.counters.hidden = g.spectating;
     }
     this.coach.update(g, mobile);
-    this.aimHint.classList.toggle('on', !!g.aim);
-    if (g.aim) {
+    this.aimHint.classList.toggle('on', !!g.aim || g.warp.active);
+    if (g.warp.active) setText(this.aimHint.firstElementChild as HTMLElement, warpHint(g, mobile));
+    else if (g.aim) {
       const name = `${g.aim[0].toUpperCase()}${g.aim.slice(1)}`;
       setText(this.aimHint.firstElementChild as HTMLElement, mobile ? `Tap where to cast ${name}` : `Click where to cast ${name}${g.aim === 'blink' ? ' · G again: at the cursor' : ''}`);
     }
@@ -625,6 +631,7 @@ export class Hud {
       setText(this.costOf(this.btn.lockdown), `${Math.ceil(rest / TICK_HZ)}s`);
     }
     this.btn.nova.classList.toggle('ready', afford(POWER.novaCost, nUnits || army, 4));
+    syncWarp(this.btn.warp, this.costOf(this.btn.warp), g, e);
     const up = g.upgradeInfo();
     setStyle(this.btn.upgrade, 'display', up && !g.locked.has('upgrade') ? '' : 'none');
     setStyle(this.btn.surge, 'display', g.locked.has('surge') || feral ? 'none' : '');

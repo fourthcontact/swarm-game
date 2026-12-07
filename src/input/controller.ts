@@ -37,6 +37,8 @@ const NEAREST = -2;
  * selected (or selects own stuff when nothing is), two fingers pan + pinch.
  * Pings (#402): Alt+click or V pings, Alt+drag opens the flag wheel, and a
  * right-click held down opens it for a click; on touch, a long press opens it.
+ * Warp (#407): X arms it; click (tap) the entry, then the exit; Esc or a
+ * right-click cancels.
  */
 export class InputController {
   game: GameView | null = null;
@@ -131,16 +133,17 @@ export class InputController {
         // a second finger: a pinch, not a ping (the pinch handles both fingers from here)
         if (this.endPing(false)) this.swallow = -1;
         this.startPinch();
-      } else if (!this.game.aim && this.game.canPing) this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
+      } else if (!this.game.aim && !this.game.warp.active && this.game.canPing) this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
       return;
     }
-    if (e.button === 0 && e.altKey && !this.game.aim && this.game.canPing) {
+    if (e.button === 0 && e.altKey && !this.game.aim && !this.game.warp.active && this.game.canPing) {
       this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
       return;
     }
     if (e.button === 2) {
       // Right-click cancels a pending aim instead of ordering.
-      if (this.game.aim) this.game.aim = null;
+      if (this.game.warp.active) this.game.warp.cancel();
+      else if (this.game.aim) this.game.aim = null;
       else {
         const [wx, wy] = this.world(x, y);
         // The order waits for the release, so a hold can open the flag wheel instead (#402).
@@ -285,6 +288,8 @@ export class InputController {
     if (this.boxing) return this.endBox(true, p, additive);
 
     const [wx, wy] = this.world(p.x, p.y);
+    // Warp (#407): the click places a gate end
+    if (this.game.warp.click(wx, wy, p.x, p.y)) return;
     if (this.game.aim) {
       this.game.castAt(this.game.aim, wx, wy);
       return;
@@ -308,6 +313,7 @@ export class InputController {
     const [wx, wy] = this.world(sx, sy);
     // A tap near a nest lands on it (#115): 24 px past its rim on screen, at any zoom.
     const near = snapNest(g.world.nests, wx, wy, (24 * this.renderer.dpr) / this.camera.zoom);
+    if (g.warp.click(wx, wy, sx, sy)) return;
     if (g.aim) {
       // Ground powers aim where you tapped; Lockdown wants a nest.
       if (g.aim === 'lockdown' && near) g.castAt(g.aim, near.x, near.y);
@@ -383,7 +389,8 @@ export class InputController {
     const k = e.key.toLowerCase();
     if (k === 'escape') {
       if (this.endPing(false) || this.dropHeld()) return;
-      if (this.game.aim) this.game.aim = null;
+      if (this.game.warp.active) this.game.warp.cancel();
+      else if (this.game.aim) this.game.aim = null;
       else this.onPause();
       return;
     }
@@ -447,6 +454,11 @@ export class InputController {
     // physical key, so Option+V on a Mac (which types "√") still pings.
     if (e.code === 'KeyV') {
       if (g.cursor && !e.repeat) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
+      return;
+    }
+    // Warp (#407): X arms it (again: disarms), by the physical key like V
+    if (e.code === 'KeyX') {
+      if (!e.repeat) g.startWarp();
       return;
     }
     switch (k) {

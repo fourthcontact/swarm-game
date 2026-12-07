@@ -7,7 +7,7 @@
  */
 
 import type { Renderer } from '../render/renderer';
-import { POWER } from '../sim/constants';
+import { POWER, WARP } from '../sim/constants';
 import type { Command } from '../sim/commands';
 import type { World } from '../sim/world';
 
@@ -142,6 +142,12 @@ export function drawPending(r: Renderer, w: World, list: Iterable<PendingOrder>,
         const from = centroid(w, cmd.units, o.alpha);
         if (from) marching(r, from[0], from[1], cmd.x, cmd.y, c, A(130), time, zoom);
         r.shape(true, cmd.x, cmd.y, 16, 0, 1, 0, 0.14, WHITE, A(220 * pulse));
+        break;
+      }
+      case 'warp': {
+        // Warp (#407): both ends, dashed between them
+        marching(r, cmd.x, cmd.y, cmd.tx, cmd.ty, c, A(90), time, zoom);
+        for (const [x, y] of [[cmd.x, cmd.y], [cmd.tx, cmd.ty]]) r.shape(true, x, y, WARP.ring, 0, 1, 0, 0.1, c, A(200 * pulse));
         break;
       }
       case 'lockdown':

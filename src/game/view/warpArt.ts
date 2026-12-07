@@ -1,0 +1,124 @@
+/**
+ * What Warp draws and plays (#407), loaded on first use (see warp.ts): the
+ * gates (render/gates.ts), the aim with its hop rings and edge arrows, arrows
+ * to your team's gate ends off screen and to an enemy gate opening on you,
+ * and the rings, sparks and sounds of the `warp*` fx. Client only.
+ */
+import { FACTION_RGB, WHITE, type RGB } from '../../content/factions';
+import { drawGates } from '../../render/gates';
+import { TICK_HZ, WARP } from '../../sim/constants';
+import { anchorable, warpEnd } from '../../sim/gates';
+import type { FxEvent, World } from '../../sim/world';
+import { isNearMine } from './feedback';
+import { edgeAt, type Edge } from './markers';
+import { ARROW_PICK, warpFits, type WarpAim } from './warp';
+
+const BAD: RGB = [255, 93, 115];
+const DIM: RGB = [150, 155, 175];
+/** an enemy gate exit this close to your dots or nests gets a warning */
+const WARN_NEAR = 360;
+
+const edge: Edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
+const pt = new Float64Array(2);
+
+/** Edge arrow for world point (x, y), or null while it's on screen. Shared: read it before the next call. */
+function edgeOf(aim: WarpAim, x: number, y: number): Edge | null {
+  const cam = aim.s.camera;
+  const p = cam.toScreenInto(x, y, pt);
+  return edgeAt(cam.viewW, cam.viewH, p[0], p[1], edge) ? edge : null;
+}
+
+/** A ring glyph with a pointer, at the screen edge (device px), drawn in world space. */
+function glyph(aim: WarpAim, e: Edge, c: readonly number[], a: number): void {
+  const { camera, renderer } = aim.s;
+  const k = renderer.dpr / camera.zoom;
+  let p = camera.toWorldInto(e.x, e.y, pt);
+  renderer.shape(true, p[0], p[1], 9 * k, 0, 1, 0, 0.22, c, a);
+  p = camera.toWorldInto(e.x + Math.sin(e.rot) * 15 * renderer.dpr, e.y - Math.cos(e.rot) * 15 * renderer.dpr, pt);
+  renderer.shape(true, p[0], p[1], 7 * k, 3, 0, -e.rot, 0.6, c, a);
+}
+
+/** Is (x, y) close to p's dots or nests? */
+function nearMine(w: World, p: number, x: number, y: number): boolean {
+  for (const n of w.nests) if (n.owner === p && (n.x - x) ** 2 + (n.y - y) ** 2 < WARN_NEAR * WARN_NEAR) return true;
+  return isNearMine(w, p, x, y, WARN_NEAR);
+}
+
+/** The gates; your team's gate ends off screen, and an enemy's exit near you; and the aim while armed. */
+export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: number, alpha: number, allies: Uint8Array | null): void {
+  const { world: w, human: p } = aim.h;
+  const r = aim.s.renderer;
+  drawGates(r, w, alpha, time, allies);
+  if (p < 0) return;
+  const pulse = 0.6 + 0.4 * Math.sin(time * 6);
+  for (const g of w.gates) {
+    const own = !w.hostile(g.p, p);
+    if (own) {
+      for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]]) {
+        const e = edgeOf(aim, x, y);
+        if (e) glyph(aim, e, FACTION_RGB[g.p] ?? WHITE, 200);
+      }
+    } else if (nearMine(w, p, g.bx, g.by)) {
+      const e = edgeOf(aim, g.bx, g.by);
+      if (e) glyph(aim, e, BAD, Math.round(255 * pulse));
+    }
+  }
+  aim.arrows.length = 0;
+  if (!aim.active) return;
+  const c = FACTION_RGB[p] ?? WHITE;
+  const pick = ARROW_PICK * r.dpr;
+  // Every nest you can anchor to: a faint ring of its hop; those off screen, an edge arrow (one per spot on the edge).
+  for (const n of w.nests) {
+    if (!anchorable(w, p, n)) continue;
+    r.shape(true, n.x, n.y, WARP.hop, 0, 1, 0, 0.012, c, 70);
+    const e = edgeOf(aim, n.x, n.y);
+    if (!e || aim.arrows.some((a) => (a.sx - e.x) ** 2 + (a.sy - e.y) ** 2 < pick * pick)) continue;
+    aim.arrows.push({ nest: n.id, sx: e.x, sy: e.y });
+    glyph(aim, e, c, 190);
+  }
+  const a = aim.entry;
+  if (a) {
+    r.shape(true, a.x, a.y, WARP.ring, 0, 1, 0, 0.12, c, 230);
+    r.shape(true, a.x, a.y, WARP.ring * 1.3, 7, 1, 0, 0, c, 40);
+  }
+  const at = cursor ? warpEnd(w, p, cursor[0], cursor[1]) : null;
+  if (!at) return;
+  const ok = !a || warpFits(w, a, at);
+  const col = ok ? c : a ? BAD : DIM;
+  const n = w.nests[at.nest];
+  r.beam(n.x, n.y, at.x, at.y, col[0], col[1], col[2], 90, 1.2);
+  r.shape(true, at.x, at.y, WARP.ring, 0, 1, 0, 0.1, col, 200);
+  if (a) r.beam(a.x, a.y, at.x, at.y, col[0], col[1], col[2], ok ? 70 : 110, 1.4);
+}
+
+/** Rings, sparks and sounds for the `warp*` fx, and a warning when an enemy gate opens on you. */
+export function warpFeedback(aim: WarpAim, e: FxEvent): void {
+  const { world: w, human } = aim.h;
+  const { rings, particles, sfx, toast } = aim.s;
+  const c = FACTION_RGB[e.f] ?? WHITE;
+  const mine = e.f === human;
+  switch (e.type) {
+    case 'warp':
+      sfx.warpHum(e.x0, e.y0, mine, WARP.windup / TICK_HZ);
+      if (human >= 0 && w.hostile(e.f, human) && nearMine(w, human, e.x, e.y)) toast('Enemy gate opening near you!', '#ff5d73');
+      break;
+    case 'warpOpen':
+      for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) {
+        rings.add({ x, y, r0: WARP.ring * 0.4, r1: WARP.ring * 2.2, dur: 0.45, c: WHITE, thick: 3 });
+        particles.burst(x, y, c, 14, 80, 2, 0.5);
+      }
+      break;
+    case 'warpPass':
+      // in at the entry with a flash, out at the exit with a pop
+      rings.add({ x: e.x0, y: e.y0, r0: WARP.ring * 0.9, r1: 3, dur: 0.25, c, thick: 2 });
+      rings.add({ x: e.x0, y: e.y0, r0: 2, r1: 7, dur: 0.12, c: WHITE, thick: 0, disc: true });
+      rings.add({ x: e.x, y: e.y, r0: 4, r1: WARP.ring * 1.5, dur: 0.3, c, thick: 2 });
+      particles.burst(e.x, e.y, c, 4 * e.r, 70, 1.8, 0.35);
+      sfx.warpTick(e.x, e.y, e.nest);
+      break;
+    case 'warpClose':
+      for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) rings.add({ x, y, r0: WARP.ring * 1.2, r1: 1, dur: 0.35, c, thick: 3 });
+      sfx.warpClose(e.x, e.y, mine);
+      break;
+  }
+}

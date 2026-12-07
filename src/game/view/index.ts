@@ -11,6 +11,7 @@ import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, P
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { pingWait } from '../../sim/pings';
+import type { Watch } from './watch';
 import { placingOf, type Placing } from '../standing';
 import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
@@ -153,8 +154,10 @@ export class GameView {
   private readonly bloom: BloomFx;
   /** the armed power's aim, and the Blink flash */
   private readonly aimMarks: AimMarks;
-  /** your team's map pings and flags (#402) */
+  /** your team's map pings and flags (#402), and everyone's emotes (#406) */
   readonly pings: PingMarks;
+  /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
+  watch: Watch | null = null;
   private mask = new Uint8Array(MAX_UNITS);
   private spawnSeen: number[] = [];
   private domSecs = -1;
@@ -232,6 +235,7 @@ export class GameView {
       else if (me?.eliminated) this.finish('defeat', time);
     }
     if (!this.result && !this.spectating) this.checkSupply();
+    if (this.spectating) this.watch?.update(w, dt);
     const m = this.coached;
     if (!this.result && m && this.coach.update(m, w, this.human, time)) {
       if (m === this.briefing) this.endGuide();
@@ -771,9 +775,9 @@ export class GameView {
     return this.world.nests[orders[0].nest];
   }
 
-  /** You can flag the map (#402): playing, not watching or handed to a bot. */
+  /** You can flag the map (#402): playing, or out and watching (#406); not handed to a bot, and not once it's over. */
   get canPing(): boolean {
-    return !this.spectating && !this.session.syncing && !this.session.seatBot && this.human >= 0 && !this.result;
+    return !this.session.syncing && !this.session.seatBot && this.human >= 0 && !this.result;
   }
 
   /**
@@ -788,6 +792,14 @@ export class GameView {
     if (this.waiting || pingWait(this.world, this.human) > 0 || !this.pingBudget.take(this.now)) return void this.s.sfx.fail();
     const t = pingTarget(this.world, this.human, wx, wy, r, this.nestAt(wx, wy));
     this.session.issue({ t: 'ping', p: this.human, k: k ?? t.kind, x: t.x, y: t.y, nest: t.nest, unit: t.unit });
+  }
+
+  /** An emote (#406), kind `k` (past the flags), where you're looking. Under the ping limit. */
+  emote(k: number): void {
+    if (!this.canPing) return;
+    if (this.waiting || pingWait(this.world, this.human) > 0 || !this.pingBudget.take(this.now)) return void this.s.sfx.fail();
+    const [x, y] = this.s.camera.middle([0, 0]);
+    this.session.issue({ t: 'ping', p: this.human, k, x, y, nest: -1, unit: 0 });
   }
 
   /** this client's own copy of the ping limit, in seconds (#402) */

@@ -2,16 +2,18 @@
  * Map pings and flags on screen (#402): a burst and a chirp when an ally's
  * flag lands, a slow pulse on the map while it lasts, and where the HUD puts
  * its icon (by the flag, or in an edge arrow while it's off screen). Your
- * team's flags only. Client only.
+ * team's flags only, and everyone's emotes (#406) unless you muted them.
+ * Client only.
  */
 import type { Camera } from '../../render/camera';
 import type { Rings } from '../../render/particles';
 import type { Renderer } from '../../render/renderer';
-import { PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
+import { isEmote, PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
 import { TICK_HZ } from '../../sim/constants';
 import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
 import { edgeAt, type Edge } from './markers';
+import { readKey } from '../../common/storage';
 
 /** Where the HUD shows one flag. Positions in CSS px. */
 export interface PingSpot {
@@ -37,6 +39,9 @@ export const ackOf = (g: { yes: number; no: number }): number => (g.yes ? 1 : g.
 /** The kinds whose colours a yes and a no take: Going's green, Attack's red. */
 const ACK_YES = PING_KINDS.indexOf('going'), ACK_NO = PING_KINDS.indexOf('attack');
 
+/** Where the emote mute is kept (#406). */
+export const MUTE_KEY = 'swarm.muteEmotes';
+
 /** Seconds a flag takes to fade at the end of its life. */
 const FADE = 1.2;
 /** How far in from the screen's sides, top and bottom an off-screen flag sits (CSS px): clear of the HUD bars. */
@@ -58,6 +63,8 @@ export class PingMarks {
   private readonly acks = new Map<number, number>();
   /** answers that arrived in the last `update` (1 yes, -1 no), newest last */
   readonly answers: number[] = [];
+  /** others' emotes hidden and silent (#406); your own still show. The spectator's bar keeps it under MUTE_KEY. */
+  muted = readKey(MUTE_KEY) === '1';
 
   constructor(
     private readonly camera: Camera,
@@ -68,6 +75,7 @@ export class PingMarks {
   /** Announce flags that landed since the last call. Returns the kinds heard, newest last. */
   update(w: World, viewer: number): number[] {
     this.list = pingsFor(w, viewer);
+    if (this.muted) this.list = this.list.filter((g) => !isEmote(g.k) || g.p === viewer);
     const heard: number[] = [];
     const first = this.seen < 0;
     for (const g of this.list) {

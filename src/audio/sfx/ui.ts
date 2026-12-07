@@ -2,8 +2,8 @@
 
 import type { SfxCore } from './core';
 
-/** A ping's two notes by kind (PING_KINDS): ping, help, attack, defend, going, danger. */
-const PING_NOTES: readonly (readonly [number, number])[] = [[19, 24], [24, 19], [24, 31], [12, 19], [19, 26], [7, 0]];
+/** A ping's two notes by kind (PING_KINDS): ping, help, attack, defend, going, danger; then the emotes (#406): cheer, jeer, laugh, wow. */
+const PING_NOTES: readonly (readonly [number, number])[] = [[19, 24], [24, 19], [24, 31], [12, 19], [19, 26], [7, 0], [24, 36], [10, 5], [28, 24], [17, 29]];
 
 export const uiSfx = (c: SfxCore) => ({
   click(): void {

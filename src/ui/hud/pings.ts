@@ -5,6 +5,7 @@
  */
 import type { PingSpot } from '../../game/view/pings';
 import { pingIcon } from '../common/pingicons';
+import { isEmote } from '../../sim/pings';
 import { hex } from '../../game/view/feedback';
 
 /** An ally's answer on the badge (#403): a tick (help is coming) or a cross (it isn't). */
@@ -28,7 +29,8 @@ export class PingLayer {
       let b = this.badges.get(s.id);
       if (!b) {
         b = document.createElement('div');
-        b.className = 'ping-badge';
+        // an emote (#406): no stem, it floats up as it fades
+        b.className = isEmote(s.k) ? 'ping-badge emote' : 'ping-badge';
         b.innerHTML = `<i class="ping-arrow"></i>${pingIcon(s.k)}${ACK}`;
         b.style.setProperty('--c', hex(s.p));
         this.el.appendChild(b);
@@ -37,7 +39,9 @@ export class PingLayer {
       b.classList.toggle('edge', s.edge);
       b.classList.toggle('yes', s.ack > 0);
       b.classList.toggle('no', s.ack < 0);
-      b.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, ${s.edge ? '-50%' : '-130%'})`;
+      // an emote rises a little over its life (#406)
+      const rise = isEmote(s.k) && !s.edge ? Math.min(1, s.age) * 18 : 0;
+      b.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.y - rise).toFixed(1)}px) translate(-50%, ${s.edge ? '-50%' : '-130%'})`;
       b.style.setProperty('--rot', `${s.rot.toFixed(3)}rad`);
       b.style.opacity = s.life.toFixed(2);
     }

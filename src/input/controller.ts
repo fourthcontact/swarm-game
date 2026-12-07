@@ -196,7 +196,8 @@ export class InputController {
       const [a, b] = ts;
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const mid: [number, number] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
-      this.camera.pan(mid[0] - this.pinchMid[0], mid[1] - this.pinchMid[1]);
+      // a pinch keeps a spectator's follow (#406): only a drag of one's own stops it
+      this.camera.pan(mid[0] - this.pinchMid[0], mid[1] - this.pinchMid[1], false);
       if (this.pinchDist > 0) this.camera.zoomAt(mid[0], mid[1], dist / this.pinchDist);
       this.pinchDist = dist;
       this.pinchMid = mid;
@@ -408,7 +409,9 @@ export class InputController {
     }
     if (k === 'tab') {
       e.preventDefault();
-      this.game.cycleType(e.shiftKey ? -1 : 1);
+      // watching (#406): follow the next player still in
+      if (g.spectating) g.watch?.cycle(g.world, e.shiftKey ? -1 : 1);
+      else this.game.cycleType(e.shiftKey ? -1 : 1);
       return;
     }
     // Number keys by physical position (Shift+1 is '!' as a key).

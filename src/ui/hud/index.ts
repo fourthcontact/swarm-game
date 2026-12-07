@@ -11,6 +11,7 @@ import { DominationPanel, KeyStrip } from './banner';
 import { KIND_ICON, SelectionCards } from './cards';
 import { Coach } from './coach';
 import { SiegePanel } from './siege';
+import { PingLayer } from './pings';
 import { MateTags } from './mates';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
@@ -61,6 +62,8 @@ export class Hud {
   private teamBanner: HTMLDivElement;
   /** "you are here" on your home nest at the start (#235) */
   private youTag: HTMLDivElement;
+  /** your team's flags over the map (#402) */
+  private readonly pings: PingLayer;
   /** the opening's end (#235): everyone can move */
   private goBanner: HTMLDivElement;
   private teamPop: HTMLDivElement;
@@ -205,6 +208,7 @@ export class Hud {
     this.youTag = q('.you-tag');
     this.mateTags = new MateTags(this.youTag.parentElement!);
     this.goBanner = q('.go-banner');
+    this.pings = new PingLayer(this.el);
     this.teamPop = q('.team-pop');
     // Who's on your team, at any time: tap the strip (#74).
     this.chips.addEventListener('click', (e) => {
@@ -403,6 +407,7 @@ export class Hud {
    * so it keeps up with the map.
    */
   placeYou(g: GameView): void {
+    this.pings.place(g.pings.spots);
     // GO, as the opening ends (#235): not for a match joined after it
     const w = g.world;
     const go = w.opening > 0 && w.tick >= w.opening && w.tick < w.opening + GO_TICKS;

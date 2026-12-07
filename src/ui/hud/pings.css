@@ -1,0 +1,57 @@
+/* Map pings and flags (#402): badges over the map, and the flag wheel. */
+.pings { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ping-badge {
+  position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; pointer-events: none; will-change: transform;
+  display: grid; place-items: center; background: rgba(10, 13, 28, 0.82); border: 2px solid var(--c);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.6), 0 0 8px var(--c);
+  animation: ping-in 0.35s ease-out;
+}
+.ping-badge .ping-ico { width: 20px; height: 20px; }
+/* On the map, a stem points down at the spot. Off screen, an arrow points the way. */
+.ping-badge::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  border: 6px solid transparent; border-bottom: 0; border-top-color: var(--c);
+}
+.ping-badge.edge::after { display: none; }
+.ping-arrow { display: none; position: absolute; inset: -9px; transform: rotate(var(--rot)); pointer-events: none; }
+.ping-badge.edge .ping-arrow { display: block; }
+.ping-arrow::before {
+  content: ''; position: absolute; left: 50%; top: -3px; transform: translateX(-50%);
+  border: 7px solid transparent; border-top: 0; border-bottom-color: var(--c);
+}
+@keyframes ping-in {
+  0% { scale: 1.8; }
+  60% { scale: 0.92; }
+  100% { scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .ping-badge { animation: none; } }
+
+.ping-wheel {
+  position: fixed; left: 0; top: 0; width: 0; height: 0; display: none; z-index: 30; pointer-events: none;
+}
+.ping-wheel.on { display: block; }
+.ping-wheel::before {
+  content: ''; position: absolute; left: -92px; top: -92px; width: 184px; height: 184px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(10, 13, 28, 0.35) 0 22px, rgba(10, 13, 28, 0.78) 23px 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14); animation: wheel-in 0.12s ease-out;
+}
+.ping-wheel b {
+  position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(10, 13, 28, 0.9); border: 2px solid rgba(255, 255, 255, 0.16); transition: scale 0.08s, border-color 0.08s;
+}
+.ping-wheel b.mid { width: 28px; height: 28px; transform: translate(-50%, -50%); }
+.ping-wheel b .ping-ico { width: 24px; height: 24px; }
+.ping-wheel b.mid .ping-ico { width: 16px; height: 16px; }
+.ping-wheel b.lit { border-color: var(--c); scale: 1.22; box-shadow: 0 0 12px var(--c); }
+.ping-name {
+  position: absolute; left: 0; top: 104px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 3px #000;
+}
+@keyframes wheel-in { from { scale: 0.6; opacity: 0; } }
+/* Held open (a right-click held down): the flags take clicks. */
+.ping-wheel.held b { pointer-events: auto; cursor: pointer; }
+body.mobile .ping-badge { width: 34px; height: 34px; }
+body.mobile .ping-badge .ping-ico { width: 22px; height: 22px; }
+/* A finger covers the middle: on touch the wheel is bigger, its name above it. */
+body.mobile .ping-wheel { scale: 1.2; }
+body.mobile .ping-name { top: auto; bottom: 104px; }

@@ -3,6 +3,7 @@ import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { takeBoon } from './modes/siege';
+import { addPing } from './pings';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type World } from './world';
 
@@ -26,7 +27,12 @@ export type Command =
   /** Hold the line (#67): take boon `k` of the current offer */
   | { t: 'boon'; p: number; k: number }
   /** Resignation (#291): p gives up; its dots die and its nests go unowned */
-  | { t: 'resign'; p: number };
+  | { t: 'resign'; p: number }
+  /**
+   * A map ping or flag for p's allies (#402): kind `k` (PING_KINDS) at (x, y),
+   * on nest `nest` (-1: none) or following unit uid `unit` (0: none).
+   */
+  | { t: 'ping'; p: number; k: number; x: number; y: number; nest: number; unit: number };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -408,6 +414,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     case 'resign':
       resign(w, c.p);
       return null;
+    case 'ping':
+      return addPing(w, c.p, c.k, c.x, c.y, c.nest, c.unit) ? null : 'needless';
   }
   return null;
 }

@@ -24,6 +24,8 @@ const CMDS: Command[] = [
   { t: 'summon', p: 2, secs: 12.345 },
   { t: 'boon', p: 2, k: 2 },
   { t: 'resign', p: 2 },
+  { t: 'ping', p: 2, k: 0, x: 10.5, y: 20, nest: -1, unit: 0 },
+  { t: 'ping', p: 2, k: 5, x: 0, y: 1500.25, nest: 3, unit: 0xffffffff },
 ];
 
 const roundTrip = (m: Msg) => decodeMsg(encodeMsg(m));

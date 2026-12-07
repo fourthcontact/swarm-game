@@ -10,3 +10,4 @@ export type { Command } from './commands';
 export { worldHash } from './hash';
 export { fullHash, restoreWorld, serializeWorld, snapshotWorld, type WorldSnap } from './snapshot';
 export { queryRadius } from './spatial';
+export { PING, PING_KINDS, pingWait, pingsFor, type Ping, type PingKind } from './pings';

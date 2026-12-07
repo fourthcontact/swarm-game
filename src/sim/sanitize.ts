@@ -1,6 +1,7 @@
 import { FACTION_UNIT_CAP, NEUTRAL } from './constants';
 import type { Command } from './commands';
 import { clamp } from './mathx';
+import { PING_KINDS } from './pings';
 
 /**
  * What sanitizing needs to know about the match. A World satisfies it; a
@@ -100,6 +101,13 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       return isInt(r.k) && r.k >= 0 && r.k < BOON_CHOICES ? { t: 'boon', p, k: r.k } : null;
     case 'resign':
       return { t: 'resign', p };
+    case 'ping': {
+      const at = point(w, r.x, r.y);
+      if (!at || !isInt(r.k) || r.k < 0 || r.k >= PING_KINDS.length) return null;
+      // a uid is a positive integer; anything else follows nothing
+      const unit = isInt(r.unit) && r.unit > 0 && r.unit <= 0xffffffff ? r.unit : 0;
+      return { t: 'ping', p, k: r.k, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1, unit };
+    }
     default:
       return null;
   }

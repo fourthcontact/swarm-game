@@ -55,8 +55,8 @@ export function anchorable(w: World, p: number, n: Nest): boolean {
  * The end never sits on its nest (#452): a ring over a nest can't be clicked,
  * since a click there picks the nest. It stays at least the nest's radius
  * plus the ring's from the nest's centre. A point on the nest itself (a click
- * on it, or the centre of dots selected round it) puts the end on the side
- * facing (fx, fy), the gate's other end, when that's given.
+ * on it, or the centre of dots selected round it) puts the end just beside
+ * the nest, on the side facing (fx, fy), the gate's other end, when that's given.
  */
 export function warpEnd(w: World, p: number, x: number, y: number, fx = x, fy = y): WarpEnd | null {
   let best: Nest | null = null, bd = Infinity;
@@ -70,7 +70,8 @@ export function warpEnd(w: World, p: number, x: number, y: number, fx = x, fy = 
   let d = Math.sqrt(bd);
   if (d <= best.r) {
     const ex = fx - best.x, ey = fy - best.y, e = Math.sqrt(ex * ex + ey * ey);
-    if (e > best.r) (dx = ex), (dy = ey), (d = e);
+    // just beside it: the dots round the nest walk the least
+    if (e > best.r) (dx = ex / e), (dy = ey / e), (d = 1);
   }
   if (d < 1e-6) (dx = 1), (dy = 0), (d = 1);
   const min = Math.min(WARP.hop, best.r + WARP.ring + 4);

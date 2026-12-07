@@ -199,8 +199,9 @@ describe('warp gates (#407)', () => {
       const e = warpEnd(w, 0, x, y, 300, 400)!;
       expect(e.nest).toBe(1);
       expect(Math.hypot(e.x - n.x, e.y - n.y)).toBeGreaterThanOrEqual(n.r + WARP.ring);
-      // toward the other end, at x 300
+      // just beside it, toward the other end at x 300
       expect(e.x).toBeLessThan(n.x - n.r);
+      expect(Math.hypot(e.x - n.x, e.y - n.y)).toBeLessThan(n.r + WARP.ring + 10);
     }
     // just off the body: pushed out along the same line
     const e = warpEnd(w, 0, 1400, 400 + n.r + 2, 300, 400)!;

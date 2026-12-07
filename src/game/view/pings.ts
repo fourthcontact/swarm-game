@@ -13,7 +13,6 @@ import { TICK_HZ } from '../../sim/constants';
 import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
 import { edgeAt, type Edge } from './markers';
-import { readKey } from '../../common/storage';
 
 /** Where the HUD shows one flag. Positions in CSS px. */
 export interface PingSpot {
@@ -39,9 +38,6 @@ export const ackOf = (g: { yes: number; no: number }): number => (g.yes ? 1 : g.
 /** The kinds whose colours a yes and a no take: Going's green, Attack's red. */
 const ACK_YES = PING_KINDS.indexOf('going'), ACK_NO = PING_KINDS.indexOf('attack');
 
-/** Where the emote mute is kept (#406). */
-export const MUTE_KEY = 'swarm.muteEmotes';
-
 /** Seconds a flag takes to fade at the end of its life. */
 const FADE = 1.2;
 /** How far in from the screen's sides, top and bottom an off-screen flag sits (CSS px): clear of the HUD bars. */
@@ -63,8 +59,12 @@ export class PingMarks {
   private readonly acks = new Map<number, number>();
   /** answers that arrived in the last `update` (1 yes, -1 no), newest last */
   readonly answers: number[] = [];
-  /** others' emotes hidden and silent (#406); your own still show. The spectator's bar keeps it under MUTE_KEY. */
-  muted = readKey(MUTE_KEY) === '1';
+  /**
+   * Others' emotes hidden and silent (#406); your own still show. For this
+   * match only: a mute kept for later would hide emotes where you can't
+   * turn it off (the toggle is on the spectator's bar).
+   */
+  muted = false;
 
   constructor(
     private readonly camera: Camera,
@@ -145,6 +145,15 @@ export class PingMarks {
       });
     }
   }
+}
+
+/**
+ * Can this seat flag the map (#402)? Playing, or out and watching (#406);
+ * not while rejoining, handed to a bot, or once it's over. A seat a bot held
+ * when its faction went out stays the bot's, but its player watches and pings.
+ */
+export function pingAllowed(seat: number, watching: boolean, syncing: boolean, seatBot: boolean, over: boolean): boolean {
+  return seat >= 0 && !syncing && !over && (watching || !seatBot);
 }
 
 /** What a ping at (wx, wy) lands on, within `r` world units (#402). */

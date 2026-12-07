@@ -218,7 +218,8 @@ export class Hud {
     this.chips.addEventListener('click', (e) => {
       e.stopPropagation();
       const g = this.game;
-      if (g?.spectating) return this.followChip(g, (e.target as Element).closest('.chip'));
+      // a tap on a team's label or a player who is out still opens the list
+      if (g?.spectating && this.followChip(g, (e.target as Element).closest('.chip'))) return;
       this.showTeams(!this.teamPop.classList.contains('on'));
     });
     this.teamPop.addEventListener('click', (e) => {
@@ -652,11 +653,12 @@ export class Hud {
     this.measure();
   }
 
-  /** Watching (#406): follow the chip's player, or let go if it's the one followed. Not a player who is out. */
-  private followChip(g: GameView, chip: Element | null): void {
+  /** Watching (#406): follow the chip's player, or let go if it's the one followed. False for no chip, or a player who is out. */
+  private followChip(g: GameView, chip: Element | null): boolean {
     const f = this.chipOrder[this.chipEls.indexOf(chip as HTMLElement)];
-    if (f === undefined || !g.watch || g.world.factions[f].eliminated) return;
+    if (f === undefined || !g.watch || g.world.factions[f].eliminated) return false;
     g.watch.follow(g.watch.faction === f ? -1 : f);
+    return true;
   }
 
   /** Open or close the team list (#74), filled in fresh when it opens. */

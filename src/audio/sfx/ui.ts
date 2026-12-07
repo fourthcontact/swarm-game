@@ -1,6 +1,7 @@
 /** Interface sounds: clicks, orders, and the multiplayer room. Centre, dry. */
 
 import type { SfxCore } from './core';
+import { isEmote } from '../../sim/pings';
 
 /** A ping's two notes by kind (PING_KINDS): ping, help, attack, defend, going, danger; then the emotes (#406): cheer, jeer, laugh, wow. */
 const PING_NOTES: readonly (readonly [number, number])[] = [[19, 24], [24, 19], [24, 31], [12, 19], [19, 26], [7, 0], [24, 36], [10, 5], [28, 24], [17, 29]];
@@ -40,7 +41,8 @@ export const uiSfx = (c: SfxCore) => ({
    * so a burst of flags sounds once.
    */
   ping(kind: number): void {
-    if (!c.ctx || !c.throttle('ping', 250)) return;
+    // emotes (#406) on their own throttle, so a cheer never swallows a flag's chirp
+    if (!c.ctx || !c.throttle(isEmote(kind) ? 'emote' : 'ping', 250)) return;
     const [a, b] = PING_NOTES[kind] ?? PING_NOTES[0];
     c.tone(c.ui, c.note(a), 0.12, 'sine', 0.06);
     c.tone(c.ui, c.note(b), 0.16, 'triangle', 0.045, { delay: 0.07 });

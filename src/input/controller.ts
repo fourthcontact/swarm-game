@@ -22,6 +22,12 @@ const DRAG_PX = 6;
  */
 const LONG_PRESS = 450;
 const LONG_PRESS_SELECTED = 750;
+/** CSS px a pinch's midpoint moves before it counts as a pan, which stops a spectator's follow (#406) */
+export const PINCH_PAN = 30;
+
+/** Has a pinch whose midpoint moved `drift` device px in all become a pan of the player's own (#406)? */
+export const pinchPans = (drift: number, dpr: number): boolean => drift > PINCH_PAN * dpr;
+
 /** ms Alt+mouse is held before the flag wheel opens, without a drag (#402) */
 const ALT_HOLD = 200;
 /** `lastGroup` marker for the N key (control groups use 1-9) */
@@ -53,6 +59,8 @@ export class InputController {
   private panning = false;
   private pinchDist = 0;
   private pinchMid: [number, number] = [0, 0];
+  /** how far this pinch's midpoint has moved (device px): past PINCH_PAN it's a pan of the player's own (#406) */
+  private pinchDrift = 0;
   private lastClick = { t: 0, x: 0, y: 0 };
   private keys = new Set<string>();
   /** physical key codes, so WASD panning works on any keyboard layout */
@@ -161,6 +169,7 @@ export class InputController {
     const [a, b] = this.touches();
     this.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
     this.pinchMid = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    this.pinchDrift = 0;
   }
 
   private move(e: PointerEvent): void {
@@ -196,8 +205,10 @@ export class InputController {
       const [a, b] = ts;
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const mid: [number, number] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
-      // a pinch keeps a spectator's follow (#406): only a drag of one's own stops it
-      this.camera.pan(mid[0] - this.pinchMid[0], mid[1] - this.pinchMid[1], false);
+      // A zoom's small drift keeps a spectator's follow (#406); a real two-finger pan stops it.
+      const dx = mid[0] - this.pinchMid[0], dy = mid[1] - this.pinchMid[1];
+      this.pinchDrift += Math.hypot(dx, dy);
+      this.camera.pan(dx, dy, pinchPans(this.pinchDrift, this.renderer.dpr));
       if (this.pinchDist > 0) this.camera.zoomAt(mid[0], mid[1], dist / this.pinchDist);
       this.pinchDist = dist;
       this.pinchMid = mid;

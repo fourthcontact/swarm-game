@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PingMarks } from '../../src/game/view/pings';
+import { pingAllowed, PingMarks } from '../../src/game/view/pings';
+import { PINCH_PAN, pinchPans } from '../../src/input/controller';
 import { livingPlayers, nextPlayer, Watch, watchPoint } from '../../src/game/view/watch';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
@@ -122,5 +123,24 @@ describe('emotes on screen (#406)', () => {
     m.update(w, 1);
     m.draw(w, 0);
     expect(m.spots.map((s) => s.k)).toEqual([emoteKind('jeer'), 0, emoteKind('wow')]);
+  });
+});
+
+describe('who may ping, and what stops a follow (#406 review)', () => {
+  it('a player watching may ping, even from a seat a bot held when they went out', () => {
+    expect(pingAllowed(0, false, false, false, false)).toBe(true);
+    expect(pingAllowed(0, true, false, false, false)).toBe(true);
+    expect(pingAllowed(0, true, false, true, false)).toBe(true);
+    // playing with a bot in the seat, rejoining, the match over, or no seat: no
+    expect(pingAllowed(0, false, false, true, false)).toBe(false);
+    expect(pingAllowed(0, true, true, false, false)).toBe(false);
+    expect(pingAllowed(0, true, false, false, true)).toBe(false);
+    expect(pingAllowed(-1, true, false, false, false)).toBe(false);
+  });
+
+  it("a pinch's small drift keeps a follow; a two-finger pan stops it", () => {
+    expect(pinchPans(PINCH_PAN, 1)).toBe(false);
+    expect(pinchPans(PINCH_PAN + 1, 1)).toBe(true);
+    expect(pinchPans(PINCH_PAN + 1, 2)).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
-import { pingWait } from '../../sim/pings';
+import { isEmote, pingWait } from '../../sim/pings';
 import type { Watch } from './watch';
 import { placingOf, type Placing } from '../standing';
 import { Recorder, type SelectMethod } from '../replay/recording';
@@ -26,7 +26,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
-import { PingBudget, PingMarks, pingTarget } from './pings';
+import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
 import * as sel from './selection';
@@ -223,7 +223,8 @@ export class GameView {
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
     const heard = this.pings.update(this.world, this.human);
-    if (heard.length) this.s.sfx.ping(heard[heard.length - 1]);
+    // a flag's sound over an emote's (#406): the call matters more than the cheer
+    if (heard.length) this.s.sfx.ping([...heard].reverse().find((k) => !isEmote(k)) ?? heard[heard.length - 1]);
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
     this.selection.prune(this.world, this.human);
     const w = this.world;
@@ -775,16 +776,19 @@ export class GameView {
     return this.world.nests[orders[0].nest];
   }
 
-  /** You can flag the map (#402): playing, or out and watching (#406); not handed to a bot, and not once it's over. */
+  /**
+   * You can flag the map (#402): playing, or out and watching (#406); see pingAllowed.
+   */
   get canPing(): boolean {
-    return !this.session.syncing && !this.session.seatBot && this.human >= 0 && !this.result;
+    return pingAllowed(this.human, this.spectating, this.session.syncing, this.session.seatBot, !!this.result);
   }
 
   /**
    * Flag (wx, wy) for your allies (#402): kind `k` (PING_KINDS), or by what's
    * there when `k` is omitted (Attack on an enemy, else a plain ping). It sits
    * on a nest or follows an enemy dot within `r`. A ping isn't an order: no
-   * pending marker, and the spam limit answers with a buzz.
+   * pending marker, and the spam limit answers with a buzz. An emote's kind
+   * (#406) sends an emote: the sim drops its nest and unit.
    */
   ping(wx: number, wy: number, r: number, k?: number): void {
     if (!this.canPing) return;
@@ -792,14 +796,6 @@ export class GameView {
     if (this.waiting || pingWait(this.world, this.human) > 0 || !this.pingBudget.take(this.now)) return void this.s.sfx.fail();
     const t = pingTarget(this.world, this.human, wx, wy, r, this.nestAt(wx, wy));
     this.session.issue({ t: 'ping', p: this.human, k: k ?? t.kind, x: t.x, y: t.y, nest: t.nest, unit: t.unit });
-  }
-
-  /** An emote (#406), kind `k` (past the flags), where you're looking. Under the ping limit. */
-  emote(k: number): void {
-    if (!this.canPing) return;
-    if (this.waiting || pingWait(this.world, this.human) > 0 || !this.pingBudget.take(this.now)) return void this.s.sfx.fail();
-    const [x, y] = this.s.camera.middle([0, 0]);
-    this.session.issue({ t: 'ping', p: this.human, k, x, y, nest: -1, unit: 0 });
   }
 
   /** this client's own copy of the ping limit, in seconds (#402) */

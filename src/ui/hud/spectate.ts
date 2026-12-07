@@ -6,8 +6,6 @@
  */
 import type { GameView } from '../../game/view';
 import { hex } from '../../game/view/feedback';
-import { MUTE_KEY } from '../../game/view/pings';
-import { writeKey } from '../../common/storage';
 import { emoteKind, EMOTE_KINDS } from '../../sim/pings';
 import { pingIcon } from '../common/pingicons';
 import { setHtml, setStyle } from '../common/patch';
@@ -49,16 +47,17 @@ export class SpectateBar {
       const g = this.game, watch = g?.watch;
       if (!b || !g || !watch) return;
       b.blur();
-      if (b.dataset.e) return g.emote(Number(b.dataset.e));
+      // an emote where you're looking: a ping of an emote's kind (#406)
+      if (b.dataset.e) {
+        const [x, y] = this.camera.middle([0, 0]);
+        return g.ping(x, y, 0, Number(b.dataset.e));
+      }
       const w = g.world;
       if (b.dataset.s === 'prev') watch.cycle(w, -1);
       else if (b.dataset.s === 'next') watch.cycle(w, 1);
       // the eye: let go of whoever it follows, or pick someone up
       else if (b.dataset.s === 'eye') watch.faction >= 0 ? watch.follow(-1) : watch.cycle(w, 1);
-      else if (b.dataset.s === 'mute') {
-        g.pings.muted = !g.pings.muted;
-        writeKey(MUTE_KEY, g.pings.muted ? '1' : '0');
-      }
+      else if (b.dataset.s === 'mute') g.pings.muted = !g.pings.muted;
       this.update(g);
     });
     // Pointer events stop here: a tap on the bar isn't a tap on the map.

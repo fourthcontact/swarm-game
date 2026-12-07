@@ -8,6 +8,7 @@ import { updateNests } from './nests';
 import { updateEvents } from './events';
 import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './world';
 import { queryRadius } from './spatial';
+import { updatePings } from './pings';
 
 export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus, type KeySide } from './modes/keys';
 
@@ -44,6 +45,7 @@ export function step(w: World, commands: readonly Command[]): void {
   updateCrystals(w);
   expireGhosts(w);
   siphon(w);
+  updatePings(w);
 
   // Energy: factions behind the biggest army charge faster.
   let leader = 1;

@@ -5,6 +5,7 @@ import { Grid } from './spatial';
 import { Terrain, emptyTerrain, type TerrainSpec } from './terrain';
 import type { EventSpec } from './mapgen';
 import type { Bot } from './ai/bot';
+import type { Ping } from './pings';
 
 export interface Nest {
   id: number;
@@ -437,6 +438,12 @@ export class World {
   barrages: Barrage[] = [];
   /** Scorch burns on the ground */
   burns: Burn[] = [];
+  /** map pings and flags (#402), oldest first */
+  pings: Ping[] = [];
+  /** the next ping's id */
+  pingSeq = 1;
+  /** each player's ping limit (#402): see pingWait */
+  readonly pingTat = new Int32Array(NUM_FACTIONS);
 
   /** share of nests a team must hold for DOMINATION.ticks to win */
   domShare = 0.7;

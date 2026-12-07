@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playerCharacter } from '../../../src/game/character';
-import { nameOf, validRow, type SeatRow } from '../../../src/net/lobby/state';
+import { validRow, type SeatRow } from '../../../src/net/lobby/state';
+import { rowName } from '../../../src/net/lobby/names';
 import { MAX_SEATS } from '../../../src/net/wire/protocol';
 
 // The helpers the host uses from the lobby's pure state (#347).
@@ -26,9 +27,9 @@ describe('lobby state helpers (#347)', () => {
     for (const r of bad) expect(validRow(r)).toBe(false);
   });
 
-  it('nameOf names a human seat by its character, and no other', () => {
-    expect(nameOf({ k: 'human', team: 0, peer: 'A', char: 42, mobile: false })).toBe(playerCharacter(42).name);
-    expect(nameOf({ k: 'bot', team: 0, difficulty: 1, personality: 'random' })).toBeNull();
-    expect(nameOf({ k: 'open', team: 0 })).toBeNull();
+  it('rowName names a human seat by its character, and no other', () => {
+    expect(rowName({ k: 'human', team: 0, peer: 'A', char: 42, mobile: false }, false)).toBe(playerCharacter(42).name);
+    expect(rowName({ k: 'bot', team: 0, difficulty: 1, personality: 'random' }, true)).toBeNull();
+    expect(rowName({ k: 'open', team: 0 }, true)).toBeNull();
   });
 });

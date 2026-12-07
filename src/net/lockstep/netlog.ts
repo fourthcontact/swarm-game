@@ -16,7 +16,7 @@ const lines: string[] = [];
 const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 
 /** the lobby's message kinds: the rest are the match's */
-const LOGGED: ReadonlySet<MsgKind> = new Set(['hello', 'refuse', 'seats', 'start', 'lobby', 'pick', 'ready', 'mark', 'pass', 'host']);
+const LOGGED: ReadonlySet<MsgKind> = new Set(['hello', 'refuse', 'seats', 'start', 'lobby', 'pick', 'ready', 'mark', 'pass', 'host', 'name']);
 
 /** A peer id short enough to read: its first 6 characters. */
 export const short = (peer: string | null | undefined) => (peer ? peer.slice(0, 6) : '-');

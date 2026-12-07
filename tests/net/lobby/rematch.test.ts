@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildNetSetup, roomProblem, COUNTDOWN_MS, HostLobby, nextHost, parseLobby, seatCount, rosterChanges, type HostGo, type LobbyState, type StartInfo } from '../../../src/net/lobby';
+import { playerCharacter } from '../../../src/game/character';
 import { MAX_SEATS } from '../../../src/net/wire/protocol';
 import { LOBBY_KINDS } from '../../../src/net/transport/transport';
 import { play, prefs, room, ROOM_KEY, type Guest } from '../../rig';
@@ -214,7 +215,10 @@ describe('the room, start to rematch (#184)', () => {
     expect(rosterChanges(base, one)).toEqual({ joined: [1], left: [] });
     const moved = withRow({ ...base }, 4, 'A');
     expect(rosterChanges(one, moved)).toEqual({ joined: [], left: [] });
-    expect(rosterChanges(moved, base)).toEqual({ joined: [], left: [{ seat: 4, char: 5 }] });
+    expect(rosterChanges(moved, base)).toEqual({ joined: [], left: [{ seat: 4, char: 5, name: playerCharacter(5).name }] });
+    // a player who leaves is named as the room showed them (#405)
+    const named = { ...moved, rows: moved.rows.map((r) => (r.k === 'human' && r.peer === 'A' ? { ...r, name: 'Ant' } : r)) };
+    expect(rosterChanges(named, base).left[0].name).toBe('Ant');
   });
 
   it('checks the new fields on the way in', () => {

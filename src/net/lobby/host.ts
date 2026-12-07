@@ -1,4 +1,6 @@
 import { playerCharacter } from '../../game/character';
+import { FACTION_NAMES } from '../../content/factions';
+import { cleanName, nameKey, rowName, uniqueName } from './names';
 import { LARGE_MAX_PLAYERS, randomMap, randomSeed, WAVE_NAMES, type SetupPrefs } from '../../game/matchSetup';
 import { type MatchSetup } from '../../sim/setup';
 import { decodeMsg, encodeMsg } from '../wire/codec';
@@ -7,7 +9,7 @@ import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../wire/protoc
 import { seal } from '../wire/seal';
 import { recolorRows } from './colors';
 import type { Transport } from '../transport/transport';
-import { BOT_SECS, buildNetSetup, COUNTDOWN_MS, firstOffered, rosterOrder, seatCount, seatsFor, seated, smallestTeam, teamsOf, TEAM_FORMATS, MAX_SEED_TEXT, nameOf, parseLobby, players, RESEND_MS, ROOM_MODES, roomProblem, seatOf, validRow, type SeatRow, type LobbyMap, type LobbyState, type RoomMode, type BotSecs } from './state';
+import { BOT_SECS, buildNetSetup, COUNTDOWN_MS, firstOffered, rosterOrder, seatCount, seatsFor, seated, smallestTeam, teamsOf, TEAM_FORMATS, MAX_SEED_TEXT, parseLobby, players, RESEND_MS, ROOM_MODES, roomProblem, seatOf, validRow, type SeatRow, type LobbyMap, type LobbyState, type RoomMode, type BotSecs } from './state';
 
 // ---- host -------------------------------------------------------------------
 
@@ -15,6 +17,8 @@ export interface HostLobbyOptions {
   build: string;
   /** the host's own character */
   char: number;
+  /** the name the host typed last time (#405), if any */
+  name?: string;
   prefs: SetupPrefs;
   seed: string;
   clock: () => number;
@@ -121,7 +125,8 @@ export class HostLobby {
     // the host sits at their color, if the room offers that seat (#389: 7 to 12 on Giant only)
     const me = p.color >= 0 && p.color < seatsFor(p.size) ? p.color : 0;
     // the room opens empty (#184): every seat but the host's is free for friends; bots come later, by "Fill with bots"
-    rows[me] = { k: 'human', team: 0, order: 0, peer: t.self, char: o.char >>> 0, mobile: !!o.mobile, ...(o.cell ? { cell: true } : {}), ...this.sealOf(o.ownToken) };
+    const name = cleanName(o.name ?? '');
+    rows[me] = { k: 'human', team: 0, order: 0, peer: t.self, char: o.char >>> 0, mobile: !!o.mobile, ...(o.cell ? { cell: true } : {}), ...this.sealOf(o.ownToken), ...(name ? { name } : {}) };
     this.state = {
       host: t.self,
       phase: 'lobby',
@@ -137,6 +142,8 @@ export class HostLobby {
       mode: ROOM_MODES.includes(p.mode) ? p.mode : 'conquest',
       // prefs come from storage unchecked: a bad level would make every guest refuse the room
       ...(Number.isInteger(p.waves) && p.waves >= 0 && p.waves < WAVE_NAMES.length ? { waves: p.waves } : {}),
+      // a new room lets players use their own names (#405); the host can turn it off
+      names: true,
     };
     if (o.takeOver) {
       // the room as it was, run from here now; its rows carry everyone's seals, so a reload still gets back in (#192)
@@ -314,6 +321,27 @@ export class HostLobby {
     this.edit(() => (this.state.rows[seat] = { k: 'open', team: r.team }));
   }
 
+  /**
+   * Custom names on or off (#405), at any time. Off drops every name typed:
+   * everyone shows as their character, and a name the host turned off
+   * doesn't come back with the switch.
+   */
+  setCustomNames(on: boolean): void {
+    if (!!this.state.names === on) return;
+    this.edit(() => {
+      if (on) this.state.names = true;
+      else {
+        delete this.state.names;
+        this.state.rows = this.state.rows.map((r) => (r.k === 'human' && r.name !== undefined ? (({ name: _, ...rest }) => rest)(r) : r));
+      }
+    });
+  }
+
+  /** the host's own name (#405); '' for its character's */
+  nameOwn(name: string): void {
+    this.rename(this.t.self, name);
+  }
+
   /** "Everyone's here" (on), or open the room to newcomers again (#184). */
   setLocked(on: boolean): void {
     if (this.state.locked !== on) this.edit(() => (this.state.locked = on));
@@ -479,6 +507,8 @@ export class HostLobby {
         return this.hello(peer, m);
       case 'pick':
         return this.pick(peer, m.seat, m.team, m.char);
+      case 'name':
+        return this.rename(peer, m.name);
       case 'ready':
         this.waiting?.ready.add(peer);
         return this.update();
@@ -504,11 +534,19 @@ export class HostLobby {
     if (m.proto !== PROTOCOL_VERSION || m.build !== this.o.build) return this.send(peer, { k: 'refuse', reason: 'This room runs a different version of the game. Refresh the page to update, then open the link again.' });
     // "who runs this room?" (#202): we do, and every other player says so too (#208). The hello with the token, to us alone, decides the rest
     if (m.query) return this.send(peer, { k: 'host', peer: this.t.self });
-    if (seatOf(this.state, peer) >= 0) return this.send(peer, { k: 'lobby', state: this.json() });
+    if (seatOf(this.state, peer) >= 0) {
+      // a guest says hello again when its link to us comes back, or to a new host (#214, #184): its name may have changed meanwhile (#405)
+      this.rename(peer, m.name ?? '');
+      return this.send(peer, { k: 'lobby', state: this.json() });
+    }
     // one token, one seat (#192): a seat whose seal this token opens is this player's, on a new connection (a reload, a duplicated tab)
     const s = seal(m.token, this.o.roomKey);
     const mine = s ? this.state.rows.findIndex((r) => r.k === 'human' && r.seal === s) : -1;
-    if (mine >= 0) return this.rebind(peer, mine);
+    if (mine >= 0) {
+      this.rebind(peer, mine);
+      // back from a reload: the name the page remembers (#405)
+      return this.rename(peer, m.name ?? '');
+    }
     if (this.state.phase === 'starting') return this.send(peer, { k: 'refuse', reason: 'The match is starting. Ask the host to let you in for the next one.' });
     if (this.state.phase === 'playing') return this.send(peer, { k: 'refuse', reason: 'This match has already started.' });
     // a closed room still lets back in anyone who sat here before (a reload, #184)
@@ -518,8 +556,9 @@ export class HostLobby {
     if (seat < 0) seat = firstOffered(this.state, 'bot');
     if (seat < 0) return this.send(peer, { k: 'refuse', reason: 'This room is full.' });
     if (m.token) this.seenTokens.add(m.token);
+    const name = this.state.names ? this.freeName(m.name ?? '', seat) : '';
     this.edit(() => {
-      this.state.rows[seat] = { k: 'human', team: smallestTeam(this.state, seat), peer, char: this.freeChar(m.char >>> 0, -1), mobile: m.mobile, ...(m.cell ? { cell: true } : {}), ...(s ? { seal: s } : {}) };
+      this.state.rows[seat] = { k: 'human', team: smallestTeam(this.state, seat), peer, char: this.freeChar(m.char >>> 0, -1), mobile: m.mobile, ...(m.cell ? { cell: true } : {}), ...(s ? { seal: s } : {}), ...(name ? { name } : {}) };
       // a newcomer takes a colour from their team's family (#410)
       recolorRows(this.state, (i) => i !== seat);
     });
@@ -565,7 +604,7 @@ export class HostLobby {
     let to = from;
     if (seat !== from && seat < seatCount(this.state) && this.state.rows[seat]?.k === 'open') to = seat;
     const name = playerCharacter(char >>> 0).name;
-    const taken = this.state.rows.some((r, i) => i !== from && nameOf(r) === name);
+    const taken = this.namesBut(from).includes(nameKey(name));
     const t = Math.max(0, Math.min(teamsOf(this.state) - 1, team | 0));
     this.edit(() => {
       this.state.rows[from] = { k: 'open', team: from };
@@ -575,11 +614,48 @@ export class HostLobby {
     });
   }
 
-  /** `want`, or the next seed after it whose name nobody else in the room has */
+  /**
+   * A player's typed name (#405), in the lobby, while the room allows it:
+   * cleaned, and made unique. '' goes back to their character's name.
+   */
+  private rename(peer: string, raw: string): void {
+    const seat = seatOf(this.state, peer);
+    const r = this.state.rows[seat];
+    if (this.state.phase !== 'lobby' || !this.state.names || r?.k !== 'human') return;
+    const name = this.freeName(raw, seat);
+    if ((r.name ?? '') === name) return;
+    this.edit(() => {
+      const { name: _, ...rest } = r;
+      this.state.rows[seat] = name ? { ...rest, name } : rest;
+    });
+  }
+
+  /**
+   * `raw` cleaned, with a number added when it reads like the name of anyone
+   * else in the room (#405): what they show as, or their character's, which
+   * shows if they clear theirs. '' for no name.
+   */
+  private freeName(raw: string, seat: number): string {
+    const name = cleanName(raw);
+    if (!name) return '';
+    // the colours too: a bot in a match goes by its colour, and so does a seat a bot takes over (#164)
+    return uniqueName(name, [...this.state.rows.flatMap((r, i) => (i === seat || r.k !== 'human' ? [] : [rowName(r, true)!, playerCharacter(r.char).name])), ...FACTION_NAMES]);
+  }
+
+  /**
+   * Every name the others in the room may show as (#405), as `nameKey`s: the
+   * one they typed and their character's, as the host can switch custom
+   * names off at any time.
+   */
+  private namesBut(seat: number): string[] {
+    return this.state.rows.flatMap((r, i) => (i === seat || r.k !== 'human' ? [] : [nameKey(rowName(r, true)!), nameKey(playerCharacter(r.char).name)]));
+  }
+
+  /** `want`, or the next seed after it whose name nobody else in the room may show as */
   private freeChar(want: number, except: number): number {
-    const names = new Set(this.state.rows.map((r, i) => (i === except ? null : nameOf(r))));
+    const names = new Set(this.namesBut(except));
     let c = want;
-    for (let k = 0; k < 100 && names.has(playerCharacter(c).name); k++) c = (Math.imul(c ^ 0x9e3779b9, 0x85ebca6b) + k) >>> 0;
+    for (let k = 0; k < 100 && names.has(nameKey(playerCharacter(c).name)); k++) c = (Math.imul(c ^ 0x9e3779b9, 0x85ebca6b) + k) >>> 0;
     return c;
   }
 

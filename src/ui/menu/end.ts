@@ -2,17 +2,17 @@ import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import type { World } from '../../sim/world';
 import { NEUTRAL } from '../../sim/constants';
 import { formatTime } from '../common/format';
-import { el } from '../common/dom';
+import { el, esc } from '../common/dom';
 
 export function endScreen(
   w: World,
   human: number,
   victory: boolean,
   h: { rematch: () => void; newMap: () => void; quit: () => void },
-  /** a networked match (#162): players' character names, and its own buttons in place of rematch / new map / menu */
+  /** a networked match (#162): players' names (typed ones too, #405: escaped here), and its own buttons in place of rematch / new map / menu */
   net?: { names: Record<number, string>; buttons: { label: string; primary?: boolean; on: () => void }[]; note?: string; wait?: boolean },
 ): HTMLDivElement {
-  const nameOf = (id: number) => net?.names[id] ?? FACTION_NAMES[id];
+  const nameOf = (id: number) => esc(net?.names[id] ?? FACTION_NAMES[id]);
   const rows = w.factions
     .filter((f) => f.active && f.id !== NEUTRAL)
     .map(

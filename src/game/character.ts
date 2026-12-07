@@ -55,3 +55,14 @@ export function loadCharacter(): Character | null {
 export function saveCharacter(c: Character): void {
   writeKey(KEY, String(c.seed));
 }
+
+const NAME_KEY = 'swarm.playerName';
+
+/** The name typed last time in a room (#405), or '' for none. Cleaned again by whoever reads it. */
+export function loadName(): string {
+  return readKey(NAME_KEY) ?? '';
+}
+
+export function saveName(name: string): void {
+  writeKey(NAME_KEY, name);
+}

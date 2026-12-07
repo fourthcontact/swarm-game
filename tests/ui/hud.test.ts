@@ -55,6 +55,16 @@ describe('HUD cards (#336)', () => {
       expect(phone.includes('◆ Ally')).toBe(team);
     }
   });
+
+  it('escapes an owner’s typed name (#405)', () => {
+    for (const team of [false, true]) {
+      const w = createWorld(setup(team));
+      const foe = w.nests.find((n) => n.owner === 1)!;
+      const card = nestCardHtml(w, 0, foe, false, team, () => '<img src=x>');
+      expect(card).not.toContain('<img');
+      expect(card).toContain('&#60;img');
+    }
+  });
 });
 
 describe('HUD domination text (#336)', () => {

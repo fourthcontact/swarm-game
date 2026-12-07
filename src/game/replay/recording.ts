@@ -23,6 +23,8 @@ export interface Recording {
   setup: MatchSetup;
   human: number;
   log: TimedCommand[];
+  /** a room match (#405): who played each faction, by the name the room showed */
+  names?: Record<number, string>;
   /** a networked match's control entries (seats to a bot and back, pauses), by the tick they applied before (#164) */
   ctrl?: { tick: number; ctrl: Ctrl }[];
   end: { reason: EndReason; tick: number; hash: number };

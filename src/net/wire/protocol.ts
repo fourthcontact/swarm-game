@@ -14,7 +14,7 @@ import type { Command } from '../../sim/commands';
  */
 
 /** Bumped on any wire change; a peer with another version is refused. */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /** Largest snapshot chunk: safe for any WebRTC data channel. */
 export const SNAP_CHUNK = 16 * 1024;
@@ -125,9 +125,10 @@ export type Msg =
    * a token (#202): a client that doesn't know who hosts sends a `query`
    * (no token) to every peer, every seated player answers `host`, and the
    * client says hello again, with its token, to the peer that most of them
-   * name (#208), and that claims to host itself.
+   * name (#208), and that claims to host itself. `name`: the name the
+   * player typed (#405), absent for none.
    */
-  | { k: 'hello'; proto: number; build: string; mobile: boolean; char: number; token: string; cell?: boolean; query?: true }
+  | { k: 'hello'; proto: number; build: string; mobile: boolean; char: number; token: string; cell?: boolean; query?: true; name?: string }
   /** any seated player → a client that asked who runs the room (#202, #208): `peer` does, as far as we know */
   | { k: 'host'; peer: string }
   /** host → client: not accepted (version or build mismatch, room full) */
@@ -144,6 +145,8 @@ export type Msg =
   | { k: 'lobby'; state: string }
   /** client → host, in the lobby: the seat, team and character it wants */
   | { k: 'pick'; seat: number; team: number; char: number }
+  /** client → host, in the lobby: the name it wants to show (#405); '' for its character's */
+  | { k: 'name'; name: string }
   /** client → host: built the world from `start`, ready for turns */
   | { k: 'ready' }
   /** client → host, in the lobby: ready for the next match, or not (#184; advisory) */

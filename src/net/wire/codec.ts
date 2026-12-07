@@ -265,7 +265,7 @@ function readTurn(r: Reader): Turn {
 
 // ---- messages ---------------------------------------------------------------
 
-const KINDS = ['hello', 'refuse', 'seats', 'start', 'cmd', 'turns', 'ack', 'ping', 'pong', 'hash', 'snap', 'pause', 'status', 'reclaim', 'lobby', 'pick', 'ready', 'lat', 'away', 'snapreq', 'desync', 'beat', 'claim', 'lead', 'handoff', 'mark', 'pass', 'links', 'ask', 'rebind', 'host'] as const;
+const KINDS = ['hello', 'refuse', 'seats', 'start', 'cmd', 'turns', 'ack', 'ping', 'pong', 'hash', 'snap', 'pause', 'status', 'reclaim', 'lobby', 'pick', 'ready', 'lat', 'away', 'snapreq', 'desync', 'beat', 'claim', 'lead', 'handoff', 'mark', 'pass', 'links', 'ask', 'rebind', 'host', 'name'] as const;
 const ASKS = ['resync'] as const;
 const KIND_INDEX = new Map<string, number>(KINDS.map((k, i) => [k, i]));
 
@@ -290,12 +290,21 @@ const MSGS: { [K in MsgKind]: MsgCodec<K> } = {
       w.u8((m.mobile ? 1 : 0) | (m.cell ? 2 : 0) | (m.query ? 4 : 0));
       u32(w, m.char);
       w.str(m.token, MAX_TOKEN);
+      w.str(m.name ?? '', MAX_NAME);
     },
     read(r, k) {
       const proto = r.uv(), build = r.str(MAX_BUILD), f = r.u8(), char = r.upTo(0xffffffff);
       if (f > 7) throw new Bad();
-      const token = r.str(MAX_TOKEN);
-      return { k, proto, build, mobile: !!(f & 1), char, token, ...(f & 2 ? { cell: true as const } : {}), ...(f & 4 ? { query: true as const } : {}) };
+      const token = r.str(MAX_TOKEN), name = r.str(MAX_NAME);
+      return { k, proto, build, mobile: !!(f & 1), char, token, ...(f & 2 ? { cell: true as const } : {}), ...(f & 4 ? { query: true as const } : {}), ...(name ? { name } : {}) };
+    },
+  },
+  name: {
+    write(w, m) {
+      w.str(m.name, MAX_NAME);
+    },
+    read(r, k) {
+      return { k, name: r.str(MAX_NAME) };
     },
   },
   refuse: {

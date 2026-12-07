@@ -42,14 +42,13 @@ function windEnd(r: Renderer, w: World, g: Gate, nest: number, x: number, y: num
   swirl(r, x, y, R * 0.85, 3 + Math.round(coil * 4), time * (2 + 6 * coil) + g.id, c, Math.round(90 + 120 * coil), 1.6);
 }
 
-/** One end of an open gate: a bright spinning ring whose arc is the time left. */
-function openEnd(r: Renderer, x: number, y: number, left: number, time: number, c: RGB, exit: boolean): void {
+/** One end of an open gate: a bright spinning ring whose arc is the time left. Both ends are alike: it goes both ways. */
+function openEnd(r: Renderer, x: number, y: number, left: number, time: number, c: RGB): void {
   const R = WARP.ring;
   r.shape(true, x, y, R * 1.25, 7, 1, 0, 0, c, 26);
   r.shape(true, x, y, R, 0, left, 0, 0.1, mixRgb(c, WHITE, 0.25), 235);
   r.shape(true, x, y, R * 0.72, 0, 1, 0, 0.05, c, 110);
-  // the entry draws in, the exit spins out
-  swirl(r, x, y, R * 0.8, 6, (exit ? -1 : 1) * time * 5, c, 170, 1.8);
+  swirl(r, x, y, R * 0.8, 6, time * 5, c, 170, 1.8);
 }
 
 /**
@@ -65,16 +64,18 @@ export function drawGates(r: Renderer, w: World, alpha: number, time: number, al
       const u = Math.max(0, Math.min(1, (t - g.t0) / WARP.windup));
       windEnd(r, w, g, g.na, g.ax, g.ay, u, time, c);
       windEnd(r, w, g, g.nb, g.bx, g.by, u, time, c);
-      // a mote flies entry to exit, so both ends see where it leads
-      const mx = g.ax + (g.bx - g.ax) * u, my = g.ay + (g.by - g.ay) * u;
-      const tx = g.ax + (g.bx - g.ax) * Math.max(0, u - 0.04), ty = g.ay + (g.by - g.ay) * Math.max(0, u - 0.04);
-      r.beam(tx, ty, mx, my, c[0], c[1], c[2], 160, 3);
-      r.unit(mx, my, 4.5, 255, 255, 255, 240);
-      r.shape(true, mx, my, 12, 7, 1, 0, 0, c, 120);
+      // a mote flies from each end to the other, so both ends see where it leads
+      for (const [x0, y0, x1, y1] of [[g.ax, g.ay, g.bx, g.by], [g.bx, g.by, g.ax, g.ay]]) {
+        const mx = x0 + (x1 - x0) * u, my = y0 + (y1 - y0) * u;
+        const v = Math.max(0, u - 0.04), tx = x0 + (x1 - x0) * v, ty = y0 + (y1 - y0) * v;
+        r.beam(tx, ty, mx, my, c[0], c[1], c[2], 160, 3);
+        r.unit(mx, my, 4.5, 255, 255, 255, 240);
+        r.shape(true, mx, my, 12, 7, 1, 0, 0, c, 120);
+      }
     } else {
       const left = Math.max(0, Math.min(1, (g.closes - t) / WARP.open));
-      openEnd(r, g.ax, g.ay, left, time, c, false);
-      openEnd(r, g.bx, g.by, left, time, c, true);
+      openEnd(r, g.ax, g.ay, left, time, c);
+      openEnd(r, g.bx, g.by, left, time, c);
       // the nests holding it up pulse, so you can see what to attack to close it
       const pulse = 0.5 + 0.5 * Math.sin(time * 6 + g.id);
       for (const id of [g.na, g.nb]) {

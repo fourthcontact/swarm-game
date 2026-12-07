@@ -58,9 +58,13 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
         const e = edgeOf(aim, x, y);
         if (e) glyph(aim, e, FACTION_RGB[g.p] ?? WHITE, 200);
       }
-    } else if (nearMine(w, p, g.bx, g.by)) {
-      const e = edgeOf(aim, g.bx, g.by);
-      if (e) glyph(aim, e, BAD, Math.round(255 * pulse));
+    } else {
+      // either end can let them out near you
+      for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]]) {
+        if (!nearMine(w, p, x, y)) continue;
+        const e = edgeOf(aim, x, y);
+        if (e) glyph(aim, e, BAD, Math.round(255 * pulse));
+      }
     }
   }
   aim.arrows.length = 0;
@@ -100,7 +104,7 @@ export function warpFeedback(aim: WarpAim, e: FxEvent): void {
   switch (e.type) {
     case 'warp':
       sfx.warpHum(e.x0, e.y0, mine, WARP.windup / TICK_HZ);
-      if (human >= 0 && w.hostile(e.f, human) && nearMine(w, human, e.x, e.y)) toast('Enemy gate opening near you!', '#ff5d73');
+      if (human >= 0 && w.hostile(e.f, human) && (nearMine(w, human, e.x, e.y) || nearMine(w, human, e.x0, e.y0))) toast('Enemy gate opening near you!', '#ff5d73');
       break;
     case 'warpOpen':
       for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) {

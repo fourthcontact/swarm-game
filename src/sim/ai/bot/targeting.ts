@@ -13,6 +13,7 @@ import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
 import { stageFor } from './staging';
+import { warpFor } from './warp';
 
 let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
@@ -282,6 +283,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       b.issue(w, { t: 'move', p: me, units: uids, x: stage.sx, y: stage.sy, nest: -1 });
       b.staged.push({ uids, size: uids.length, target: best.id, x: stage.sx, y: stage.sy, until: w.tick + CHOKE_BOT.stageTicks });
     } else {
+      // a long walk to a target the team holds a nest beside: a gate first, and the order routes through it (#407)
+      if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);
       send(group, best);
       if (b.d.powers && group.length > 0) supportAttack(b, w, group, best);
     }

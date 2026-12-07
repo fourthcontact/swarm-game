@@ -9,6 +9,7 @@ import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config
 import { scratch, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
 import type { Bot } from './index';
+import { warpFor } from './warp';
 
 /** Does this bot answer flags? Not a stand-in (it plays a player), a tutorial bot, or one a probe switched off. */
 const reads = (b: Bot): boolean => FLAG_BOT.read && !b.cfg.standIn && !b.cfg.passive && b.cfg.flags !== false;
@@ -193,6 +194,8 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
       const slots = t.take(g.x, g.y, count, 1e9);
       spare -= slots.length;
       const nest: Nest | undefined = g.nest >= 0 && !g.unit ? w.nests[g.nest] : undefined;
+      // a long walk: a gate first, and the order routes through it (#407)
+      if (w.warpOn) warpFor(b, w, t, 'ally', slots, g.x, g.y);
       if (nest) t.send(slots, nest);
       else b.issue(w, { t: 'move', p: me, units: slots.map((s) => w.uid[s]), x: g.x, y: g.y, nest: -1 });
     }

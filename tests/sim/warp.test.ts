@@ -232,6 +232,23 @@ describe('warp gates (#407)', () => {
     expect(out.gates).toHaveLength(0);
   });
 
+  it('a dot ordered onto the ring waits at the entry when the gate closes, rather than walking to the far exit', () => {
+    const w = field();
+    applyCommand(w, warp());
+    // queued during the wind-up, so none have passed when the anchor is lost
+    const q = dots(w, 0, 5, 300, 600);
+    applyCommand(w, move(0, q, 305, 405));
+    runTicks(w, 5);
+    w.nests[1].owner = 2;
+    runTicks(w, 1);
+    expect(w.gates).toHaveLength(0);
+    for (const u of q) {
+      const s = slot(w, u);
+      expect(w.via[s]).toBe(0);
+      expect([w.ox[s], w.oy[s]]).toEqual([300, 400]);
+    }
+  });
+
   it('snapshots mid-transit and plays on the same', () => {
     const w = createWorld({ ...botMatch(3, 2, 'large'), players: botMatch(3, 2, 'large').players.map((p) => ({ ...p, human: true, bot: undefined })) });
     w.setTeam(1, 0);

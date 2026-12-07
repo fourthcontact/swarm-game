@@ -201,12 +201,17 @@ function spent(w: World, g: Gate): boolean {
   return false;
 }
 
-/** Close g: dots still walking into it go on with their order on foot, and its caster's cooldown starts. */
+/**
+ * Close g: dots still walking into it go on with their order on foot, and its
+ * caster's cooldown starts. A dot ordered onto the ring has the far exit as its
+ * order: it waits at the entry instead of starting a walk across the map.
+ */
 function closeGate(w: World, g: Gate): void {
   for (let i = 0; i < w.n; i++) {
     if (w.via[i] !== g.id) continue;
-    w.ox[i] = w.viaX[i];
-    w.oy[i] = w.viaY[i];
+    const ring = w.viaX[i] === g.bx && w.viaY[i] === g.by;
+    w.ox[i] = ring ? g.ax : w.viaX[i];
+    w.oy[i] = ring ? g.ay : w.viaY[i];
     w.arrive[i] = w.viaArrive[i];
     w.via[i] = 0;
   }

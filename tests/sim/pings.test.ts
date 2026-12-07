@@ -97,6 +97,17 @@ describe('map pings (#402)', () => {
     expect(w.pings[0].x).toBeGreaterThanOrEqual(lastX);
   });
 
+  it('a flag following a unit has no nest to clear with', () => {
+    const w = teams();
+    const n = nest(w, 2, 600, 400, { spawnAcc: -1e9 });
+    const s = spawnUnit(w, 2, Kind.Dot, 100, 500, 100, 500, 4);
+    applyCommand(w, ping(0, 2, 0, 0, n.id, w.uid[s]));
+    expect(w.pings[0]).toMatchObject({ x: 100, y: 500, nest: -1, unit: w.uid[s] });
+    n.owner = 0;
+    runTicks(w, 1);
+    expect(w.pings).toHaveLength(1);
+  });
+
   it('a dead unit, or a uid nobody has, is not followed', () => {
     const w = teams();
     applyCommand(w, ping(0, 0, 50, 60, -1, 9999));

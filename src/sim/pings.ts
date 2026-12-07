@@ -59,20 +59,22 @@ export function addPing(w: World, p: number, k: number, x: number, y: number, ne
   w.pingTat[p] = Math.max(w.pingTat[p], w.tick) + EVERY;
   // Only a live unit is followed; a nest's flag sits on the nest.
   const s = unit > 0 ? w.uidToSlot.get(unit) : undefined;
-  const n = w.nests[nest];
+  const n = nest >= 0 ? w.nests[nest] : undefined;
   if (s !== undefined) (x = w.x[s]), (y = w.y[s]);
   else if (n) (x = n.x), (y = n.y);
   const mine = w.pings.filter((g) => g.p === p);
   if (mine.length >= PING.live) w.pings.splice(w.pings.indexOf(mine[0]), 1);
   const secs = k === 0 ? PING.pingSecs : PING.flagSecs;
+  // One anchor: a flag following a unit doesn't also clear with a nest.
+  const onNest = s === undefined && !!n;
   w.pings.push({
     id: w.pingSeq++,
     p,
     k,
     x,
     y,
-    nest: n ? nest : -1,
-    nestOwner: n ? n.owner : -1,
+    nest: onNest ? nest : -1,
+    nestOwner: onNest ? n.owner : -1,
     unit: s !== undefined ? unit : 0,
     t0: w.tick,
     until: w.tick + Math.round(secs * TICK_HZ),

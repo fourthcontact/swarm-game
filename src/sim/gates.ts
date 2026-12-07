@@ -5,6 +5,7 @@
 // entry over to the other end, a few a tick. Fixed map gates (#408) can reuse Gate.
 import { NEUTRAL, PACTS, TICK_HZ, UNIT_STATS, WARP } from './constants';
 import { clamp, dcos, dsin } from './mathx';
+import { groupArrive } from './commands';
 import { pushFx, UNIT_FEEDING, type Nest, type World } from './world';
 
 export interface Gate {
@@ -50,8 +51,14 @@ export function anchorable(w: World, p: number, n: Nest): boolean {
  * nearest the point that p's team can anchor to (ties to the lower id), then
  * the point itself clamped to within WARP.hop of it and pushed out of rock.
  * Null if p's team holds no such nest.
+ *
+ * The end never sits on its nest (#452): a ring over a nest can't be clicked,
+ * since a click there picks the nest. It stays at least the nest's radius
+ * plus the ring's from the nest's centre. A point on the nest itself (a click
+ * on it, or the centre of dots selected round it) puts the end on the side
+ * facing (fx, fy), the gate's other end, when that's given.
  */
-export function warpEnd(w: World, p: number, x: number, y: number): WarpEnd | null {
+export function warpEnd(w: World, p: number, x: number, y: number, fx = x, fy = y): WarpEnd | null {
   let best: Nest | null = null, bd = Infinity;
   for (const n of w.nests) {
     if (!anchorable(w, p, n)) continue;
@@ -60,8 +67,16 @@ export function warpEnd(w: World, p: number, x: number, y: number): WarpEnd | nu
   }
   if (!best) return null;
   let dx = x - best.x, dy = y - best.y;
-  const d = Math.sqrt(bd);
-  if (d > WARP.hop) (dx *= WARP.hop / d), (dy *= WARP.hop / d);
+  let d = Math.sqrt(bd);
+  if (d <= best.r) {
+    const ex = fx - best.x, ey = fy - best.y, e = Math.sqrt(ex * ex + ey * ey);
+    if (e > best.r) (dx = ex), (dy = ey), (d = e);
+  }
+  if (d < 1e-6) (dx = 1), (dy = 0), (d = 1);
+  const min = Math.min(WARP.hop, best.r + WARP.ring + 4);
+  const k = clamp(d, min, WARP.hop) / d;
+  dx *= k;
+  dy *= k;
   const [gx, gy] = w.terrain.freePoint(clamp(best.x + dx, 4, w.width - 4), clamp(best.y + dy, 4, w.height - 4));
   return { nest: best.id, x: gx, y: gy };
 }
@@ -93,7 +108,7 @@ export const gateOpen = (w: World, g: Gate): boolean => w.tick >= g.opens;
 export function warpPlan(w: World, p: number, x: number, y: number, tx: number, ty: number): [WarpEnd, WarpEnd] | 'locked' | 'needless' | 'target' {
   if (!w.warpOn) return 'locked';
   if (warpWait(w, p) !== 0) return 'needless';
-  const a = warpEnd(w, p, x, y), b = warpEnd(w, p, tx, ty);
+  const a = warpEnd(w, p, x, y, tx, ty), b = warpEnd(w, p, tx, ty, x, y);
   if (!a || !b || a.nest === b.nest) return 'target';
   if (w.terrain.pathDist(a.x, a.y, b.x, b.y, w.tick) < WARP.apart) return 'target';
   return [a, b];
@@ -153,18 +168,22 @@ function headed(w: World, g: Gate): number {
   return k;
 }
 
-/** viaArrive for an order onto a ring: once through, hold where you came out. */
+/**
+ * viaArrive for an order onto a ring: once through, gather beside the exit
+ * (#452). The dots store minus their group's arrival radius.
+ */
 const HOLD = -1;
 
 const queue: number[] = [];
 
 /**
  * Send `slots` into g going `way`, then on to (tx, ty) with arrival radius ar
- * (HOLD: stay where they come out): at most `room` of them, those nearest the
+ * (HOLD: gather beside the exit): at most `room` of them, those nearest the
  * entry first.
  */
 function enter(w: World, g: Gate, way: Way, slots: number[], room: number, tx: number, ty: number, ar: number): void {
   if (room <= 0) return;
+  if (ar === HOLD) ar = -groupArrive(Math.min(room, slots.length));
   const [ex, ey] = entryOf(g, way);
   const d2 = (s: number) => (w.x[s] - ex) ** 2 + (w.y[s] - ey) ** 2;
   if (room < slots.length) slots.sort((a, b) => d2(a) - d2(b) || a - b);
@@ -179,6 +198,14 @@ function enter(w: World, g: Gate, way: Way, slots: number[], room: number, tx: n
     // a small arrival radius, so a crowd keeps pressing into the ring
     w.arrive[s] = 4;
   }
+}
+
+/**
+ * Casting with dots selected (#452): `slots` (p's own) go into g at its first
+ * end, as an order onto that ring would send them, and gather beside the exit.
+ */
+export function sendInto(w: World, g: Gate, slots: number[]): void {
+  if (slots.length) enter(w, g, 1, slots, g.left - headed(w, g), g.bx, g.by, HOLD);
 }
 
 /**
@@ -247,9 +274,9 @@ function spent(w: World, g: Gate): boolean {
 function closeGate(w: World, g: Gate): void {
   for (let i = 0; i < w.n; i++) {
     if (Math.abs(w.via[i]) !== g.id) continue;
-    if (w.viaArrive[i] === HOLD) {
+    if (w.viaArrive[i] < 0) {
       // (ox, oy) is already the entry it was walking to
-      w.arrive[i] = 4;
+      w.arrive[i] = -w.viaArrive[i];
     } else {
       w.ox[i] = w.viaX[i];
       w.oy[i] = w.viaY[i];
@@ -264,28 +291,37 @@ function closeGate(w: World, g: Gate): void {
 const GOLDEN = 2.399963229728653;
 
 /**
- * Carry dot i through g going `way`: out at the other end, moving outward, on
- * the order it was given. It lands outside the ring, so dots waiting to go
- * back the other way aren't buried under arrivals, and an order meant for the
- * arrivals isn't one onto the ring.
+ * Carry dot i through g going `way`: out at the other end, on the order it was
+ * given. Dots come out packed together on one side of the exit (#452), not
+ * spread all round it, so they aren't picked off one by one: the side facing
+ * their order's target, or for dots ordered onto the ring, the side facing
+ * away from the exit's nest, where they gather. That spot is clear of the
+ * ring, so an order to the arrivals isn't one onto the ring.
  */
 function carry(w: World, g: Gate, way: Way, i: number): void {
-  const a = g.passed * GOLDEN;
-  const r = WARP.ring + WARP.spread + (g.passed % 5) * 4;
-  const ca = dcos(a), sa = dsin(a);
   const [bx, by] = exitOf(g, way);
-  let nx = clamp(bx + ca * r, 2, w.width - 2), ny = clamp(by + sa * r, 2, w.height - 2);
+  const hold = w.viaArrive[i] < 0;
+  const ar = Math.abs(w.viaArrive[i]);
+  const n = w.nests[way > 0 ? g.nb : g.na];
+  let dx = hold ? bx - n.x : w.viaX[i] - bx, dy = hold ? by - n.y : w.viaY[i] - by;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1e-6) (dx = 1), (dy = 0);
+  else (dx /= d), (dy /= d);
+  const out = WARP.ring + WARP.spread + ar;
   const tr = w.terrain;
+  const [cx, cy] = tr.freePoint(clamp(bx + dx * out, 4, w.width - 4), clamp(by + dy * out, 4, w.height - 4));
+  // a tight cluster round (cx, cy)
+  const a = g.passed * GOLDEN, r = 3.2 * Math.sqrt(g.passed % 36);
+  let nx = clamp(cx + dcos(a) * r, 2, w.width - 2), ny = clamp(cy + dsin(a) * r, 2, w.height - 2);
   if (tr.hasWalls && tr.collide(nx, ny, UNIT_STATS[w.kind[i]].size * 0.5)) (nx = tr.ox), (ny = tr.oy);
   // px/py too, so the render draws no streak across the map
   w.x[i] = w.px[i] = nx;
   w.y[i] = w.py[i] = ny;
-  w.vx[i] = ca * WARP.pop;
-  w.vy[i] = sa * WARP.pop;
-  const hold = w.viaArrive[i] === HOLD;
-  w.ox[i] = hold ? nx : w.viaX[i];
-  w.oy[i] = hold ? ny : w.viaY[i];
-  w.arrive[i] = hold ? 4 : w.viaArrive[i];
+  w.vx[i] = dx * WARP.pop;
+  w.vy[i] = dy * WARP.pop;
+  w.ox[i] = hold ? cx : w.viaX[i];
+  w.oy[i] = hold ? cy : w.viaY[i];
+  w.arrive[i] = ar;
   w.via[i] = 0;
   w.tgt[i] = -1;
   w.engaged[i] = 0;

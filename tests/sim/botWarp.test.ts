@@ -110,7 +110,7 @@ describe('bots and Warp (#407)', () => {
     nest(w, 2, 1200, 400, { spawnAcc: -1e9 });
     nest(w, 2, 2400, 400, { spawnAcc: -1e9 });
     // faction 2's gate from its far nest to the one 900 px from ours: no threat yet
-    expect(applyCommand(w, { t: 'warp', p: 2, x: 2350, y: 400, tx: 1150, ty: 400 })).toBeNull();
+    expect(applyCommand(w, { t: 'warp', p: 2, x: 2350, y: 400, tx: 1150, ty: 400, units: [] })).toBeNull();
     let t = assess(bot, w);
     guardGates(bot, w, t);
     expect(t.hostile[home.id]).toBe(0);

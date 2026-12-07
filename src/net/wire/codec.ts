@@ -121,6 +121,7 @@ function writeCmd(w: Writer, c: Command): void {
       coord(w, c.y);
       coord(w, c.tx);
       coord(w, c.ty);
+      ids(w, c.units, FACTION_UNIT_CAP);
       return;
     case 'resign':
   }
@@ -178,7 +179,7 @@ function readCmd(r: Reader, p: number): Command {
     case 'warp': {
       const x = readCoord(r), y = readCoord(r);
       const tx = readCoord(r), ty = readCoord(r);
-      return { t, p, x, y, tx, ty };
+      return { t, p, x, y, tx, ty, units: readIds(r, FACTION_UNIT_CAP) };
     }
     default:
       throw new Bad();

@@ -106,6 +106,8 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
   if (p < 0) return;
   const pulse = 0.6 + 0.4 * Math.sin(time * 6);
   for (const g of w.gates) {
+    // A map's gates (#408) are part of the map, always there: no edge arrows for them.
+    if (g.fixed) continue;
     const own = !w.hostile(g.p, p);
     if (own) {
       for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]]) {

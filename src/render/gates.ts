@@ -4,6 +4,10 @@
  * its end and coils into a ring that contracts and brightens, and a mote flies
  * from the entry to the exit. Open, each end is a bright spinning ring whose
  * arc counts down the time left, and the anchor nests pulse. Client only.
+ *
+ * A map's fixed gate (#408) is always open: each end in the colour of whoever
+ * holds its nest (grey while neutral), bright and turning where your team can
+ * go in, dim where it can't, with a chevron pointing at the other end.
  */
 import { FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
 import { WARP } from '../sim/constants';
@@ -51,6 +55,29 @@ function openEnd(r: Renderer, x: number, y: number, left: number, time: number, 
   swirl(r, x, y, R * 0.8, 6, time * 5, c, 170, 1.8);
 }
 
+const GREY: RGB = [150, 156, 176];
+
+/** One end of a fixed gate (#408): its nest's colour, lit if the viewer's team holds it, and a chevron toward the other end (ox, oy). */
+function fixedEnd(r: Renderer, w: World, nest: number, x: number, y: number, ox: number, oy: number, seed: number, time: number, allies: Uint8Array | null): void {
+  const n = w.nests[nest];
+  const owner = n ? n.owner : -1;
+  const c = FACTION_RGB[owner] ?? GREY;
+  const lit = !!allies && owner >= 0 && !!allies[owner];
+  const a = lit ? 1 : 0.55;
+  const R = WARP.ring;
+  // a faint tether to the nest that holds it
+  if (n) r.beam(n.x, n.y, x, y, c[0], c[1], c[2], Math.round(50 * a), 1.2);
+  r.shape(true, x, y, R * 1.25, 7, 1, 0, 0, c, Math.round(22 * a));
+  r.shape(true, x, y, R, 0, 1, 0, 0.1, mixRgb(c, WHITE, 0.2), Math.round(200 * a));
+  swirl(r, x, y, R * 0.8, 5, lit ? time * 3 + seed : seed, c, Math.round(150 * a), 1.6);
+  // where it leads
+  const dx = ox - x, dy = oy - y, d = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+  const ux = dx / d, uy = dy / d, h = R * 1.55, s = 5;
+  const tx = x + ux * h, ty = y + uy * h;
+  r.beam(tx - ux * s - uy * s, ty - uy * s + ux * s, tx, ty, c[0], c[1], c[2], Math.round(210 * a), 1.6);
+  r.beam(tx - ux * s + uy * s, ty - uy * s - ux * s, tx, ty, c[0], c[1], c[2], Math.round(210 * a), 1.6);
+}
+
 /**
  * Every gate in play. `alpha`: the render's sub-tick, for a smooth wind-up;
  * `allies`: factions on the viewer's team (their gates wear the ally chevron).
@@ -59,6 +86,11 @@ export function drawGates(r: Renderer, w: World, alpha: number, time: number, al
   if (!w.gates.length) return;
   const t = w.tick + alpha;
   for (const g of w.gates) {
+    if (g.fixed) {
+      fixedEnd(r, w, g.na, g.ax, g.ay, g.bx, g.by, g.id, time, allies);
+      fixedEnd(r, w, g.nb, g.bx, g.by, g.ax, g.ay, g.id + 0.5, time, allies);
+      continue;
+    }
     const c = FACTION_RGB[g.p] ?? WHITE;
     if (t < g.opens) {
       const u = Math.max(0, Math.min(1, (t - g.t0) / WARP.windup));

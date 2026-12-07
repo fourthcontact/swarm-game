@@ -95,6 +95,8 @@ describe('key nests (#87)', () => {
     expect(w.keyScore[w.teamOf[me]]).toBeGreaterThanOrEqual(before);
     // Hold them all: past half you're the threat, and at the target you win.
     empty(w);
+    // The rules alone: bots now break a hold like this (#401).
+    w.bots = [];
     for (const n of keys) Object.assign(n, { owner: me, controller: me, control: 1 });
     runTicks(w, target);
     expect(w.over).toBe(true);

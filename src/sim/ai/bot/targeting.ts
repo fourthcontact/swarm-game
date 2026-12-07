@@ -7,6 +7,7 @@ import { queryRadius } from '../../spatial';
 import type { Nest, World } from '../../world';
 import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
+import { keyPush } from './domination';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
@@ -242,6 +243,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
         margin = Math.min(margin, 1.1);
       }
     }
+    // Domination (#401): the key nest to break an enemy's hold at.
+    if (n.id === t.keyFocus) [value, margin] = keyPush(b, t, value, margin);
     // Walking distance, so a nest behind a wall counts as far as it is.
     const dist = w.terrain.pathDist(hx, hy, n.x, n.y, w.tick);
     let score = value / (def + 4) / (1 + (dist / 420) * b.p.reach);

@@ -6,6 +6,7 @@ import { applyCommand, type Command } from '../../commands';
 import { Rng } from '../../rng';
 import type { World } from '../../world';
 import { assess, defend } from './assess';
+import { contestKeys, holdKeys } from './domination';
 import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
 import { feed } from './feeding';
@@ -120,6 +121,9 @@ export class Bot {
     // Staged attacks: push once gathered; until then their dots stay out of other plans.
     if (this.staged.length) advanceStaged(this, w, t.used);
     keepHolders(w, t);
+    // Domination (#401): garrison our key nests, then break an enemy's key-nest score.
+    holdKeys(this, w, t);
+    contestKeys(this, w, t);
     attack(this, w, t);
     takeObjective(this, w, t);
     guardCitadel(w, t);

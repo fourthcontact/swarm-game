@@ -65,10 +65,11 @@ function play(size: MapSize, split: string, seed: number, on: boolean): Game {
         if (e && !w.via[i] && (w.x[i] - e.x) ** 2 + (w.y[i] - e.y) ** 2 < 60 * 60) riders++;
       }
     }
+    // a capture passes through unowned, so compare with the last faction that held it
     for (const n of w.nests) {
       const was = owner[n.id];
-      if (n.owner === was) continue;
-      if (was >= 0 && was !== NEUTRAL && n.owner >= 0 && n.owner !== NEUTRAL && w.hostile(was, n.owner)) lost++;
+      if (n.owner === was || n.owner < 0 || n.owner === NEUTRAL) continue;
+      if (was >= 0 && was !== NEUTRAL && w.hostile(was, n.owner)) lost++;
       owner[n.id] = n.owner;
     }
   }

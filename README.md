@@ -271,7 +271,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Turtler** upgrades nests, builds Bastions and keeps a big home guard.
   - **Expander** prioritizes neutral nests.
   - **Opportunist** circles fights between other players to grab contested nests, and picks on the weakest player in big free-for-alls.
-  - In **Domination** (#401) bots from Easy up keep a garrison on the key nests they hold, sized by the enemies nearby, and send more of their army at a side scoring on key nests the closer it gets to the target. Allied bots go for different key nests. Beginner bots don't.
+  - In **Domination** (#401) bots from Easy up go after the key nests of the side holding the most, harder the closer it gets to the target, and keep at it while they fight on them. Normal and up also send part of their army straight there near the end. A bot with no bot allies keeps a garrison on the key nests it holds, sized by the enemies nearby; allied bots go for the same key nest and keep none. Beginner bots don't.
 
 ## Architecture
 

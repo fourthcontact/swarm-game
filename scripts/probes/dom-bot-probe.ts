@@ -3,8 +3,9 @@
 // (seed) is played twice, with the sides in swapped seats; personalities rotate
 // with the seed.
 // Reports per split: wins by side and how matches end, their length, and each
-// side's key-nest hold: the share of match seconds its team scored on a key
-// nest (held, filled and uncontested), and key nests held on average.
+// side's key-nest hold: the share of match seconds its team held a key
+// nest (owned, filled and uncontested, whether or not it scores), and key
+// nests held on average.
 // Usage: npx vite-node scripts/probes/dom-bot-probe.ts [splits] [diffA] [diffB] [maps] [size]
 //   e.g. npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 20 medium   (20 maps, 40 games per split)
 //   splits: 1v1, 2v2 (a team per side), ffa4 (four teams, two seats per side)
@@ -32,7 +33,9 @@ const MINUTES = Number(process.env.MINUTES ?? 30);
 // Key-plan knobs for one difficulty, e.g. KEYPLAN='{"level":3,"hold":4}'
 if (process.env.KEYPLAN) {
   const { level = 3, ...knobs } = JSON.parse(process.env.KEYPLAN);
-  Object.assign(KEY_PLANS[level]!, knobs);
+  const k = KEY_PLANS[level];
+  if (!k) throw new Error(`no key plan at difficulty ${level}`);
+  Object.assign(k, knobs);
 }
 // The plan's shared knobs, e.g. KEYSHARED='{"split":false}'
 if (process.env.KEYSHARED) Object.assign(KEY_PLAN, JSON.parse(process.env.KEYSHARED));
@@ -71,7 +74,7 @@ const label = (side: number) => `${'AB'[side]} (d${diff[side]} ${plan[side] ? 'n
 console.log(`Domination, ${size}, A: d${diff[0]} ${plan[0] ? 'new' : 'old'}, B: d${diff[1]} ${plan[1] ? 'new' : 'old'}, ${games} maps, played both ways, per split`);
 for (const split of splits) {
   const wins = [0, 0];
-  let timeouts = 0;
+  let draws = 0;
   const reasons = new Map<string, number>();
   const lengths: number[] = [];
   // Per side, summed over games: seconds its teams scored on any key nest, key-nest seconds, match seconds.
@@ -95,15 +98,16 @@ for (const split of splits) {
         if (held[side]) holdSecs[side]++;
       }
     }
-    const reason = w.over ? (w.winReason ?? 'other') : 'timeout';
+    const reason = w.over ? w.winReason || 'other' : 'timeout';
     reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
     lengths.push(w.tick / TICK_HZ / 60);
-    if (w.over) wins[sideOf.get(w.winnerTeam)!]++;
-    else timeouts++;
+    const side = w.over ? sideOf.get(w.winnerTeam) : undefined;
+    if (side !== undefined) wins[side]++;
+    else draws++;
   }
   const ends = [...reasons].map(([r, n]) => `${r} ${n}`).join(', ');
-  console.log(`\n${split}: ${label(0)} ${wins[0]} wins (${pct(wins[0], 2 * games)}), ${label(1)} ${wins[1]} wins (${pct(wins[1], 2 * games)}), timeouts ${timeouts}`);
+  console.log(`\n${split}: ${label(0)} ${wins[0]} wins (${pct(wins[0], 2 * games)}), ${label(1)} ${wins[1]} wins (${pct(wins[1], 2 * games)}), timeouts or draws ${draws}`);
   console.log(`  ends: ${ends}; on key nests ${pct(reasons.get('domination') ?? 0, 2 * games)}`);
   console.log(`  length (min): median ${q(lengths, 0.5).toFixed(1)}, p90 ${q(lengths, 0.9).toFixed(1)}`);
-  for (const side of [0, 1]) console.log(`  ${label(side)}: scoring on a key nest ${pct(holdSecs[side], secs)} of the time, ${(keySecs[side] / Math.max(1, secs)).toFixed(2)} key nests on average`);
+  for (const side of [0, 1]) console.log(`  ${label(side)}: holding a key nest ${pct(holdSecs[side], secs)} of the time, ${(keySecs[side] / Math.max(1, secs)).toFixed(2)} key nests on average`);
 }

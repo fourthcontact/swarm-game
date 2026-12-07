@@ -83,7 +83,7 @@ describe('key-nest plan (#401)', () => {
     expect(plan(skirmish, new Bot(0, { difficulty: 3, personality: 'turtler' }, 1))).toEqual([]);
   });
 
-  it('urgency grows with an enemy scoring on key nests', () => {
+  it('urgency grows with an enemy scoring on key nests, and holds while we contest it', () => {
     const w = field(1);
     dots(w, 1, 4, 900, 300);
     expect(keyScoring(w, 1)).toBe(true);
@@ -93,6 +93,12 @@ describe('key-nest plan (#401)', () => {
     expect(low).toBeCloseTo(0.4);
     expect(high).toBeCloseTo(0.88);
     expect(keyUrgency(w, 1, { floor: 0.4, take: 0.3 })).toBe(0); // nobody else scores
+    // Our dots on it stop its score, but the urgency stays until it changes hands.
+    dots(w, 0, 6, 900, 300);
+    runTicks(w, 2);
+    expect(w.nests[1].contested).toBe(true);
+    expect(keyScoring(w, 1)).toBe(false);
+    expect(keyUrgency(w, 0, { floor: 0.4, take: 0.3 })).toBeCloseTo(0.88);
   });
 
   it('retakes a key nest an enemy scores on before going for easier nests', () => {

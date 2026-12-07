@@ -4,9 +4,9 @@
 // pushed harder the closer the enemy is to winning; near the end, send a share
 // of the army straight at it. Allied bots pick the same key nest (KEY_PLAN.split
 // spreads them). Everything here reads only shared sim state, so every peer and
-// every ally works out the same plan, and it draws nothing from the rng.
+// every ally reads the same plan from the same state; it draws nothing from the rng.
 import { NEUTRAL, UNIT_STATS } from '../../constants';
-import { keyRates, keyScoring, keyTarget, keyTeam } from '../../modes/keys';
+import { keyTarget, keyTeam } from '../../modes/keys';
 import { queryRadius } from '../../spatial';
 import type { Nest, World } from '../../world';
 import { KEY_PLAN, KEY_PLAN_PERSONALITY, KEY_PLANS, type KeyPlanKnobs } from './config';
@@ -63,11 +63,13 @@ export function holdKeys(b: Bot, w: World, t: ThinkCtx): void {
     const n = w.nests[id];
     if (n.owner !== me || budget <= 0) continue;
     const want = Math.min(budget, Math.ceil((k.hold + k.threat * hostileNear(w, n.x, n.y, KEY_PLAN.near, myTeam)) * scale));
-    // Idle dots on it are the garrison: keep them out of other plans.
+    // Idle dots there are the garrison: keep them out of other plans.
     let kept = 0;
     for (const s of idle) {
       if (kept >= want) break;
-      if (!used.has(s) && (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2 <= (n.r + 20) ** 2) {
+      // On it, or ordered onto it (fresh spawns wait around it): the same dots orderedOnto counts.
+      const on = (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2 <= (n.r + 20) ** 2 || (w.ox[s] - n.x) ** 2 + (w.oy[s] - n.y) ** 2 <= n.r * n.r;
+      if (on && !used.has(s)) {
         used.add(s);
         kept++;
       }
@@ -82,31 +84,50 @@ export function holdKeys(b: Bot, w: World, t: ThinkCtx): void {
 }
 
 /**
- * How urgently team `myTeam` must break an enemy's key-nest hold, 0–1. For an
- * enemy scoring: `floor`, plus the rest by its share of the target. For one
- * holding key nests without scoring (a tie at the top): `take`, or half its
- * share if more. 0 while we score, or no enemy holds a key nest.
+ * Key nests each team owns, contested or not, and the team owning strictly
+ * the most (-1 on a tie or none): the side that scores once the fighting on
+ * its key nests stops. Shared scratch, like keyRates: read it before the next call.
+ */
+export function keyOwners(w: World): { owned: Int32Array; top: number } {
+  if (ownedScratch.length < w.keyScore.length) ownedScratch = new Int32Array(w.keyScore.length);
+  ownedScratch.fill(0);
+  for (const id of w.keys) {
+    const t = keyTeam(w, id);
+    if (t >= 0) ownedScratch[t]++;
+  }
+  let top = -1, tied = false;
+  for (let t = 0; t < w.keyScore.length; t++) {
+    if (!ownedScratch[t]) continue;
+    if (top < 0 || ownedScratch[t] > ownedScratch[top]) (top = t), (tied = false);
+    else if (ownedScratch[t] === ownedScratch[top]) tied = true;
+  }
+  return { owned: ownedScratch, top: tied ? -1 : top };
+}
+let ownedScratch = new Int32Array(0);
+
+/**
+ * How urgently team `myTeam` must break an enemy's key-nest hold, 0–1. Owned
+ * key nests count even while contested, so the urgency holds while our dots
+ * fight on them. An enemy owning the most: `floor`, plus the rest by its share
+ * of the target. A tie at the top with an enemy in it: `take`, or half the
+ * best such enemy's share if more. 0 while we own the most, or no enemy owns one.
  */
 export function keyUrgency(w: World, myTeam: number, k: Pick<KeyPlanKnobs, 'floor' | 'take'>): number {
-  const rates = keyRates(w);
-  if (rates[myTeam] > 0) return 0;
+  const { owned, top } = keyOwners(w);
+  if (top === myTeam) return 0;
   const target = keyTarget(w);
-  let held = 0;
-  for (const id of w.keys) if (keyScoring(w, id) && keyTeam(w, id) !== myTeam) held |= 1 << keyTeam(w, id);
+  const share = (e: number) => Math.min(1, w.keyScore[e] / target);
+  if (top >= 0) return k.floor + (1 - k.floor) * share(top);
   let u = 0;
-  for (let e = 0; e < w.keyScore.length; e++) {
-    if (e === myTeam) continue;
-    const share = Math.min(1, w.keyScore[e] / target);
-    if (rates[e] > 0) u = Math.max(u, k.floor + (1 - k.floor) * share);
-    else if (held & (1 << e)) u = Math.max(u, k.take, 0.5 * share);
-  }
+  for (let e = 0; e < w.keyScore.length; e++) if (e !== myTeam && owned[e]) u = Math.max(u, k.take, 0.5 * share(e));
   return u;
 }
 
 /**
  * Pick the key nest to break an enemy's key-nest hold at, for the attack to
- * favour (`keyPush`): one we don't hold, an enemy's scoring one first, near the
- * team and lightly held. Allies work out the same pick. From `sendAt`, also
+ * favour (`keyPush`): one we don't hold, the leader's first, near the team and
+ * lightly held. Allies reading the same state make the same pick, though they
+ * think on different ticks, so it can differ for a moment. From `sendAt`, also
  * send a share of the army, growing with urgency, straight at it, even too few
  * to retake it: contesting it stops the score.
  */
@@ -129,14 +150,15 @@ export function contestKeys(b: Bot, w: World, t: ThinkCtx): void {
   tx /= tn;
   ty /= tn;
 
+  // The leader's key nests (KEY_PLAN.leader times as good) take its score away; another's or an open one only evens the count.
+  const { top } = keyOwners(w);
   const cands: { n: Nest; score: number }[] = [];
   for (const id of w.keys) {
     const n = w.nests[id];
     const owner = keyTeam(w, id);
     if (owner === myTeam) continue;
-    const scoring = owner >= 0 && keyScoring(w, id);
     const dist = w.terrain.pathDist(tx, ty, n.x, n.y, w.tick);
-    cands.push({ n, score: (scoring ? 1.5 : 1) / (hostile[id] + 4) / (1 + dist / 420) });
+    cands.push({ n, score: (owner >= 0 && owner === top ? KEY_PLAN.leader : 1) / (hostile[id] + 4) / (1 + dist / 420) });
   }
   if (!cands.length) return;
   cands.sort((a, c) => c.score - a.score || a.n.id - c.n.id);
@@ -149,7 +171,10 @@ export function contestKeys(b: Bot, w: World, t: ThinkCtx): void {
   if (urgency < k.sendAt) return;
   const want = Math.ceil(t.total * k.contest * KEY_PLAN_PERSONALITY[b.cfg.personality].contest * urgency);
   const there = orderedOnto(w, me, n);
-  const go = Math.min(idle.length - used.size, want - there);
+  // Free idle dots, less the personality's home reserve: the capital isn't left empty to chase a key nest.
+  let free = -Math.floor(t.total * b.p.reserve);
+  for (const s of idle) if (!used.has(s)) free++;
+  const go = Math.min(free, want - there);
   if (go > 0) send(take(n.x, n.y, go, 1e9), n);
 }
 

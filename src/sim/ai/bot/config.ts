@@ -276,7 +276,9 @@ export const KEY_PLANS: readonly (KeyPlanKnobs | null)[] = [
  * key nests; `teamHold`: bots with allies on the plan garrison too. Both are
  * off: in 2v2 probes a team that struck together and kept no garrison did best.
  */
-export const KEY_PLAN = { near: 260, pull: 600, split: false, teamHold: false };
+export const KEY_PLAN = { near: 260, pull: 600, split: false, teamHold: false,
+  /** a key nest of the side owning the most is worth this many times another when picking one to contest */
+  leader: 3 };
 
 /** Personality scales the key-nest plan (#401): turtlers garrison more, rushers contest more. */
 export const KEY_PLAN_PERSONALITY: Record<Personality, { hold: number; contest: number }> = {

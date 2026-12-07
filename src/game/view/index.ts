@@ -24,7 +24,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
-import { homeOf, mateHomes, tagSpot, type TagSpot } from './mates';
+import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
 import * as sel from './selection';
 
@@ -100,7 +100,7 @@ export class GameView {
   /** orders onto an ally's nest, flashing its chevron (#410) */
   readonly allyFlash = new AllyFlash();
   /** your teammates' homes, marked with you at the start (#410) */
-  private mates: { f: number; nest: number }[] = [];
+  private readonly mates = new MateMarks();
   /** the opening's zoom in toward home is running (#235) */
   private intro = false;
   /** the world's tick last update, to hear GO as it happens */
@@ -282,10 +282,10 @@ export class GameView {
    */
   markHome(): void {
     if (this.human < 0) return;
+    this.mates.arm(this.world, this.human);
     const home = this.homeNest();
     if (!home) return;
     this.beaconNest = home.id;
-    this.mates = mateHomes(this.world, this.human);
     this.beacon.arm();
     // The opening (#235): start on the whole map and zoom in toward home, GO at its end.
     if (this.world.tick < this.world.opening) {
@@ -331,19 +331,9 @@ export class GameView {
     return { ...tagSpot(this.s.camera, this.markers, this.s.renderer.dpr, n, this.pt), level };
   }
 
-  /**
-   * Your teammates' homes while the start beacon shows (#410): where each
-   * one's name tag goes, like your YOU tag. A home its owner has lost drops out.
-   */
-  get matesAt(): (TagSpot & { f: number; level: number })[] {
-    const level = this.beacon.level();
-    if (level <= 0) return [];
-    const out: (TagSpot & { f: number; level: number })[] = [];
-    for (const m of this.mates) {
-      const n = this.world.nests[m.nest];
-      if (n?.owner === m.f) out.push({ ...tagSpot(this.s.camera, this.markers, this.s.renderer.dpr, n, this.pt), f: m.f, level });
-    }
-    return out;
+  /** Your teammates' name tags while the start beacon shows (#410), placed like your YOU tag. */
+  get matesAt(): MateSpot[] {
+    return this.mates.at(this.world, this.beacon.level(), (n) => tagSpot(this.s.camera, this.markers, this.s.renderer.dpr, n, this.pt));
   }
 
   private updateBeacon(time: number): void {
@@ -352,11 +342,7 @@ export class GameView {
     this.beacon.update(time, !this.session.held && !this.session.paused && !this.session.syncing);
     if (n && this.beacon.pulse(time)) {
       this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 3, dur: 0.9, c: FACTION_RGB[this.human] ?? WHITE, thick: 3 });
-      // Teammates' homes pulse with it, a little smaller (#410).
-      for (const m of this.mates) {
-        const mn = this.world.nests[m.nest];
-        if (mn?.owner === m.f) this.s.rings.add({ x: mn.x, y: mn.y, r0: mn.r * 1.3, r1: mn.r * 2.4, dur: 0.9, c: FACTION_RGB[m.f] ?? WHITE, thick: 2 });
-      }
+      this.mates.pulse(this.world, this.s.rings);
       // Domination (#232): the key nests on screen ping in gold with it, so the opening shows what to fight for.
       for (const k of this.world.keys) {
         const kn = this.world.nests[k];
@@ -703,16 +689,21 @@ export class GameView {
   readonly pending = new PendingOrders();
 
   /** Give an order; networked, show it until it runs. `cost`: the energy it will spend. */
-  private order(cmd: Command, cost = 0): void {
+  /** Issue `cmd`; false when it wasn't sent (#410: so feedback that promises an order can skip). */
+  private order(cmd: Command, cost = 0): boolean {
     // out and watching (#183), rejoining, or a bot has the seat until we take it back (#164)
-    if (this.spectating || this.session.syncing || this.session.seatBot) return;
+    if (this.spectating || this.session.syncing || this.session.seatBot) return false;
     // the opening (#235): orders wait for GO
-    if (this.waiting) return void this.s.toast('Wait for GO', '#9aa4c7');
+    if (this.waiting) {
+      this.s.toast('Wait for GO', '#9aa4c7');
+      return false;
+    }
     const id = this.session.issue(cmd);
-    if (!this.session.net) return;
+    if (!this.session.net) return true;
     // Blood price pays in units, not energy (#60): nothing to take off the bar
     const blood = this.world.factions[this.human]?.mods.bloodPrice;
     this.pending.add({ id, cmd, at: this.now, cost: blood ? 0 : cost });
+    return true;
   }
 
   /** An order ring lasts until the order is expected to run. */
@@ -735,16 +726,17 @@ export class GameView {
     if (sel.empty) return false;
     const n = this.nestAt(wx, wy);
     const tx = n ? n.x : wx, ty = n ? n.y : wy;
+    let sent = false;
     if (sel.units.size) {
-      this.order({ t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 });
+      sent = this.order({ t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 }) || sent;
     }
     if (sel.nests.size) {
-      this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty });
+      sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;
     }
     const c = FACTION_RGB[this.human];
     this.s.rings.add({ x: tx, y: ty, r0: n ? n.r * 1.8 : 22, r1: n ? n.r * 1.1 : 4, dur: this.ringDur(), c, thick: 2 });
     // Onto an ally's nest: your dots help hold it, so its chevron answers (#410).
-    if (n && isAlly(this.world, this.human, n.owner)) this.allyFlash.add(n.id, this.now);
+    if (sent && n && isAlly(this.world, this.human, n.owner)) this.allyFlash.add(n.id, n.owner, this.now);
     this.s.sfx.order();
     return true;
   }

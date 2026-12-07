@@ -9,6 +9,7 @@
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { NEUTRAL } from '../../sim/index';
 import type { World } from '../../sim/world';
+import { esc } from '../common/dom';
 import { teamLetter } from '../common/labels';
 
 /** the mark an ally wears in text: a shape, so it doesn't rely on colour */
@@ -77,13 +78,11 @@ export const possessive = (t: { name: string }): string => (t.name === 'You' ? '
 export type Names = (faction: number) => string;
 const colorName: Names = (f) => FACTION_NAMES[f];
 
-/** Text-safe: a player's name could hold anything once names are typed (#405). */
-const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 /** One faction in team text: a swatch and its name, ◆ for an ally, struck through once out. */
 function member(w: World, human: number, f: number, names: Names): string {
   const out = w.factions[f].eliminated;
   const tag = f === human ? ' (you)' : isAlly(w, human, f) ? ` ${ALLY_MARK}` : '';
+  // escaped: a player's name could hold anything once names are typed (#405)
   return `<span class="tm${out ? ' out' : ''}" style="--c:${FACTION_HEX[f]}"><i></i>${esc(names(f))}${tag}</span>`;
 }
 

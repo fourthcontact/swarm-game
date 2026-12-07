@@ -86,10 +86,10 @@ export function nestCardHtml(w: World, human: number, hn: Nest, mobile: boolean,
         : s === 'you'
           ? 'Yours'
           : !team
-            ? names(hn.owner)
+            ? esc(names(hn.owner))
             : s === 'ally'
-              ? `${ALLY_MARK} Ally: ${names(hn.owner)}`
-              : `Enemy: ${names(hn.owner)}`;
+              ? `${ALLY_MARK} Ally: ${esc(names(hn.owner))}`
+              : `Enemy: ${esc(names(hn.owner))}`;
   const next = hn.level < MAX_LEVEL ? `<br>Next: <b>Lv${hn.level + 1}</b> for ${UPGRADE_COST[hn.level]} dots (U): ${LEVEL_PERKS[hn.level + 1]}` : '';
   const has = hn.level > 1 ? `<br>Lv${hn.level}: ${LEVEL_PERKS.slice(2, hn.level + 1).join('; ')}` : '';
   return `<b style="color:${color}">${hn.capital ? 'Capital ' : ''}${NEST_NAMES[hn.type]}</b> Lv${hn.level}/${MAX_LEVEL} — ${owner}<br><small>${NEST_BLURB[hn.type]}${hn.capital ? ' Has a built-in turret and armors its defenders.' : ''}${has}${hn.owner === human ? next : ''}</small>`;

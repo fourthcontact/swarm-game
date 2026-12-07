@@ -11,6 +11,7 @@ import { DominationPanel, KeyStrip } from './banner';
 import { KIND_ICON, SelectionCards } from './cards';
 import { Coach } from './coach';
 import { SiegePanel } from './siege';
+import { MateTags } from './mates';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
@@ -69,6 +70,8 @@ export class Hud {
   private groupOf = new Map<number, TeamGroup>();
   /** the tick the popover last refreshed */
   private popTick = 0;
+  /** teammates' name tags at the start (#410) */
+  private readonly mateTags: MateTags;
   private clock: HTMLSpanElement;
   /** networked: how long orders take (#161) */
   private ping: HTMLSpanElement;
@@ -200,15 +203,13 @@ export class Hud {
     this.chips = q('.chips');
     this.teamBanner = q('.team-banner');
     this.youTag = q('.you-tag');
+    this.mateTags = new MateTags(this.youTag.parentElement!);
     this.goBanner = q('.go-banner');
     this.teamPop = q('.team-pop');
     // Who's on your team, at any time: tap the strip (#74).
     this.chips.addEventListener('click', (e) => {
       e.stopPropagation();
-      const g = this.game;
-      if (!g || !this.layout.team) return;
-      this.teamPop.classList.toggle('on');
-      if (this.teamPop.classList.contains('on')) setHtml(this.teamPop, teamsList(g.world, g.human));
+      this.showTeams(!this.teamPop.classList.contains('on'));
     });
     this.teamPop.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -409,6 +410,7 @@ export class Hud {
       this.goBanner.style.setProperty('--c', hex(g.human >= 0 ? g.human : 6));
       this.goBanner.classList.toggle('on', go);
     }
+    this.mateTags.place(g.matesAt, this.names);
     const you = g.youAt;
     const t = this.youTag;
     t.classList.toggle('on', !!you);
@@ -459,7 +461,7 @@ export class Hud {
       this.chipKey = '';
       this.popTick = 0;
       this.teamPop.classList.remove('on');
-      this.teamBanner.innerHTML = this.layout.team ? `<div>${teamsLine(w, g.human)}</div>` : '';
+      this.teamBanner.innerHTML = this.layout.team ? `<div>${teamsLine(w, g.human, this.names)}</div>` : '';
       this.teamBanner.classList.toggle('on', this.layout.team);
     }
     const layout = this.layout;
@@ -467,7 +469,7 @@ export class Hud {
     // Refresh the open list twice a second (by ticks elapsed, so a frame that steps several can't skip it).
     if (this.teamPop.classList.contains('on') && w.tick - this.popTick >= 15) {
       this.popTick = w.tick;
-      setHtml(this.teamPop, teamsList(w, g.human));
+      setHtml(this.teamPop, teamsList(w, g.human, this.names));
     }
 
     // Strength bar + chips.
@@ -633,6 +635,17 @@ export class Hud {
     this.cards.update(g, mobile, layout.team, this.names);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
+  }
+
+  /** Open or close the team list (#74), filled in fresh when it opens. */
+  private showTeams(on: boolean): void {
+    const g = this.game;
+    if (!g || !this.layout.team) return;
+    this.teamPop.classList.toggle('on', on);
+    if (on) {
+      this.popTick = g.world.tick;
+      setHtml(this.teamPop, teamsList(g.world, g.human, this.names));
+    }
   }
 
   destroy(): void {

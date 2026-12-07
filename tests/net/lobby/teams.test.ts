@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildNetSetup, parseLobby, playOrder, rosterOrder, smallestTeam, teamFormats, type LobbyState, type SeatRow } from '../../../src/net/lobby';
+import { familiesFor } from '../../../src/game/teamColors';
 import { createWorld } from '../../../src/sim/setup';
 import { room } from '../../rig';
 
@@ -160,5 +161,75 @@ describe('lobby list and teams (#392)', () => {
     // guests turn away a bad format or join order
     expect(parseLobby(JSON.stringify({ ...old, teamCount: 5 }))).toBeNull();
     expect(parseLobby(JSON.stringify({ ...old, rows: old.rows.map((r, i) => (i === 1 ? { ...r, order: -1 } : r)) }))).toBeNull();
+  });
+});
+
+// Team colour families (#410): with teams on, each team plays in one family of hues.
+describe('team colour families in a room (#410)', () => {
+  const [COOL, WARM] = familiesFor(2)!;
+  /** the rows (colours) each team sits in */
+  const colorsOf = (s: LobbyState, team: number) => s.rows.flatMap((r, i) => ((r.k === 'human' || r.k === 'bot') && r.team === team ? [i] : []));
+  const seatOfPeer = (s: LobbyState, peer: string) => s.rows.findIndex((r) => r.k === 'human' && r.peer === peer);
+
+  it('turning teams on seats each team in its own family', () => {
+    const { host, guest } = room();
+    const h = host();
+    guest('A');
+    guest('B');
+    h.lobby.fillBots();
+    h.lobby.setTeamFormat(2);
+    const s = h.lobby.state;
+    const a = colorsOf(s, 0), b = colorsOf(s, 1);
+    expect(a.length + b.length).toBe(6);
+    // one team cool, the other warm
+    expect([a.every((c) => COOL.includes(c)), b.every((c) => WARM.includes(c))]).toEqual([true, true]);
+    // guests see the same rows: nothing new on the wire
+    expect(parseLobby(JSON.stringify(s))).toEqual(s);
+  });
+
+  it('a newcomer takes a colour from their team’s family, not just the next free one', () => {
+    const { host, guest } = room();
+    const h = host();
+    // Three teams: blues, reds, greens and yellows. (With two, the first six colours
+    // alternate cool and warm, so the next free seat is already the right family.)
+    h.lobby.setTeamFormat(3);
+    guest('A'); // team B: Magenta, already a red
+    guest('B'); // team C: Lime, already green
+    guest('C'); // team A, with the host (Cyan): the next free seat is Amber, so Violet instead
+    const s = h.lobby.state;
+    expect([seatOfPeer(s, 'A'), seatOfPeer(s, 'B'), seatOfPeer(s, 'C')]).toEqual([1, 2, 4]);
+    expect(s.rows[4].team).toBe(0);
+  });
+
+  it('a colour picked by hand stays; a team change deals one from the new family', () => {
+    const { host, guest } = room();
+    const h = host();
+    h.lobby.setTeamFormat(2);
+    const g = guest('A');
+    const char = (h.lobby.state.rows[seatOfPeer(h.lobby.state, 'A')] as { char: number }).char;
+    // A, on the warm team, picks Lime (cool) by hand: it stays
+    g.lobby.pick(2, 1, char);
+    expect(seatOfPeer(h.lobby.state, 'A')).toBe(2);
+    // the host moves A to the cool team: Lime fits, so A stays
+    h.lobby.setTeam(2, 0);
+    expect(seatOfPeer(h.lobby.state, 'A')).toBe(2);
+    // and back to warm: a warm colour again
+    h.lobby.setTeam(2, 1);
+    expect(WARM).toContain(seatOfPeer(h.lobby.state, 'A'));
+  });
+
+  it('filling with bots moves nobody already seated', () => {
+    const { host, guest } = room();
+    const h = host();
+    h.lobby.setTeamFormat(2);
+    const g = guest('A');
+    const char = (h.lobby.state.rows[seatOfPeer(h.lobby.state, 'A')] as { char: number }).char;
+    g.lobby.pick(2, 1, char); // an off-family colour, picked by hand
+    h.lobby.fillBots();
+    const s = h.lobby.state;
+    expect(seatOfPeer(s, 'H')).toBe(0);
+    expect(seatOfPeer(s, 'A')).toBe(2);
+    // the bots fill both families around them
+    expect(teamSizes(s, 2)).toEqual([3, 3]);
   });
 });

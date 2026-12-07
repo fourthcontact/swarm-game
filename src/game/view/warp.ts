@@ -7,8 +7,12 @@
  * Aim: X (or the Warp button) arms it. Click near a nest your team holds for
  * the entry, then near another for the exit; Esc or a right-click cancels.
  * With dots selected, the entry starts at the team nest nearest them, so the
- * first click picks the exit. Off-screen team nests get edge arrows: a click
- * or tap on one picks that nest.
+ * first click picks the exit, and those dots go in when it's cast (#452).
+ * Off-screen team nests get edge arrows: a click or tap on one picks that nest.
+ *
+ * The aim keeps the points clicked, not the ends: where an end lands beside
+ * its nest depends on where the other end is (`warpEnd`), and the sim places
+ * both from the same two points.
  */
 import { Lazy } from '../../app/lazy';
 import { TICK_HZ, WARP } from '../../sim/constants';
@@ -24,7 +28,10 @@ export interface WarpHost {
   readonly human: number;
   /** issue an order (false: not sent); `cost` for the pending energy */
   order(cmd: Command, cost: number): boolean;
+  /** the selected dots' centre, or null with none */
   selectionCenter(): [number, number] | null;
+  /** the selected dots' uids */
+  selected(): number[];
   /** orders are off (watching, rejoining, a bot holds the seat, the match is over) */
   readonly idle: boolean;
 }
@@ -52,6 +59,18 @@ export function warpState(w: World, p: number): { show: boolean; ready: boolean;
   return { show: true, ready: wait === 0, open: wait < 0, secs: wait > 0 ? Math.ceil(wait / TICK_HZ) : 0 };
 }
 
+/** Both ends of a gate aimed from point a to point b, or null with no nest to anchor to. */
+export function warpEnds(w: World, p: number, a: AimPoint, b: AimPoint): [WarpEnd, WarpEnd] | null {
+  const ea = warpEnd(w, p, a.x, a.y, b.x, b.y), eb = warpEnd(w, p, b.x, b.y, a.x, a.y);
+  return ea && eb ? [ea, eb] : null;
+}
+
+/** A point clicked while aiming. */
+export interface AimPoint {
+  x: number;
+  y: number;
+}
+
 /** Can a gate open from a to b: two nests, far enough apart to walk? */
 export function warpFits(w: World, a: WarpEnd, b: WarpEnd): boolean {
   return a.nest !== b.nest && w.terrain.pathDist(a.x, a.y, b.x, b.y, w.tick) >= WARP.apart;
@@ -62,8 +81,8 @@ const art = new Lazy(() => import('./warpArt'));
 export class WarpAim {
   /** armed: the next click places a gate end */
   active = false;
-  /** the entry, once placed */
-  entry: WarpEnd | null = null;
+  /** the point aimed at for the entry, once placed */
+  entry: AimPoint | null = null;
   /** this frame's edge arrows for off-screen team nests, set by the art while aiming */
   readonly arrows: WarpArrow[] = [];
 
@@ -81,7 +100,7 @@ export class WarpAim {
     this.active = true;
     // With dots selected, the entry is the team nest nearest them.
     const c = this.h.selectionCenter();
-    this.entry = c ? warpEnd(w, p, c[0], c[1]) : null;
+    this.entry = c && warpEnd(w, p, c[0], c[1]) ? { x: c[0], y: c[1] } : null;
     this.s.sfx.click();
   }
 
@@ -104,19 +123,24 @@ export class WarpAim {
       const d = (a.sx - sx) ** 2 + (a.sy - sy) ** 2;
       if (d <= bd) (bd = d), ([wx, wy] = [w.nests[a.nest].x, w.nests[a.nest].y]);
     }
-    const end = warpEnd(w, p, wx, wy);
-    if (!end || (this.entry && !warpFits(w, this.entry, end))) {
-      this.s.sfx.fail();
-      return true;
-    }
+    const at = { x: wx, y: wy };
     if (!this.entry) {
-      this.entry = end;
+      if (!warpEnd(w, p, wx, wy)) {
+        this.s.sfx.fail();
+        return true;
+      }
+      this.entry = at;
       this.s.sfx.click();
       return true;
     }
     const a = this.entry;
+    const ends = warpEnds(w, p, a, at);
+    if (!ends || !warpFits(w, ends[0], ends[1])) {
+      this.s.sfx.fail();
+      return true;
+    }
     this.cancel();
-    this.h.order({ t: 'warp', p, x: a.x, y: a.y, tx: end.x, ty: end.y }, WARP.cost);
+    this.h.order({ t: 'warp', p, x: a.x, y: a.y, tx: wx, ty: wy, units: this.h.selected() }, WARP.cost);
     this.s.sfx.order();
     return true;
   }

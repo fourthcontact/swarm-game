@@ -204,7 +204,9 @@ export class GameView {
       get world() { return view.world; },
       human: this.human,
       order: (cmd, cost) => this.order(cmd, cost),
-      selectionCenter: () => (this.selection.units.size ? this.selectionCenter() : null),
+      // the dots alone (#452): with their nest selected too, its centre would pull the entry onto it
+      selectionCenter: () => (this.selection.units.size ? sel.selectionCenter(this.world, this.selection.units, new Set()) : null),
+      selected: () => [...this.selection.units],
       get idle() { return view.spectating || view.session.syncing || view.session.seatBot || !!view.result; },
     });
     // Networked, orders take a moment to run: show them on their way (#161).

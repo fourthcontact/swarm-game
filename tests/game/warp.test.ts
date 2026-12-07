@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Services } from '../../src/game/view';
-import { WarpAim, warpState } from '../../src/game/view/warp';
+import { WarpAim, warpEnds, warpState } from '../../src/game/view/warp';
 import { applyCommand, type Command } from '../../src/sim/commands';
-import { TICK_HZ, WARP } from '../../src/sim/constants';
+import { Kind, TICK_HZ, WARP } from '../../src/sim/constants';
+import { dcos, dsin } from '../../src/sim/mathx';
 import { POWER_LOCK } from '../../src/sim/mods';
-import type { World } from '../../src/sim/world';
+import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, nest, runTicks } from '../helpers';
 
 /** Faction 0 and its ally 1: nests at x 200 (0), 1400 (1) and 1600 (0). */
@@ -22,12 +23,12 @@ function field(): World {
 }
 
 /** A WarpAim on `w` for faction 0, recording orders and sounds. */
-function aim(w: World, center: [number, number] | null = null) {
+function aim(w: World, center: [number, number] | null = null, selected: number[] = []) {
   const orders: Command[] = [];
   const sounds: string[] = [];
   const sfx = new Proxy({}, { get: (_t, k) => () => void sounds.push(String(k)) });
   const s = { renderer: { dpr: 1 }, sfx, toast: () => {} } as unknown as Services;
-  const a = new WarpAim(s, { world: w, human: 0, order: (c) => (orders.push(c), true), selectionCenter: () => center, idle: false });
+  const a = new WarpAim(s, { world: w, human: 0, order: (c) => (orders.push(c), true), selectionCenter: () => center, selected: () => selected, idle: false });
   return { a, orders, sounds };
 }
 
@@ -38,19 +39,40 @@ describe('Warp aim (#407)', () => {
     a.start();
     expect(a.active).toBe(true);
     expect(a.click(260, 420, 0, 0)).toBe(true);
-    expect(a.entry).toMatchObject({ nest: 0, x: 260, y: 420 });
-    // an ally's nest anchors the exit; the point is pulled in to within the hop
+    expect(a.entry).toEqual({ x: 260, y: 420 });
+    // the points clicked go; the sim places the ends
     a.click(1400, 100, 0, 0);
-    expect(orders).toEqual([{ t: 'warp', p: 0, x: 260, y: 420, tx: 1400, ty: 400 - WARP.hop }]);
+    expect(orders).toEqual([{ t: 'warp', p: 0, x: 260, y: 420, tx: 1400, ty: 100, units: [] }]);
     expect(a.active).toBe(false);
     expect(applyCommand(w, orders[0])).toBeNull();
+    // an ally's nest anchors the exit; the point is pulled in to within the hop
+    expect(w.gates[0]).toMatchObject({ na: 0, nb: 1, bx: 1400, by: 400 - WARP.hop });
   });
 
   it('with dots selected, the entry starts at the team nest nearest them', () => {
     const w = field();
     const { a } = aim(w, [1580, 300]);
     a.start();
-    expect(a.entry).toMatchObject({ nest: 2 });
+    expect(a.entry).toEqual({ x: 1580, y: 300 });
+    expect(warpEnds(w, 0, a.entry!, { x: 200, y: 400 })![0].nest).toBe(2);
+  });
+
+  it('with dots selected round their nest, the entry opens beside the nest, facing the exit, and the dots go in (#452)', () => {
+    const w = field();
+    const q: number[] = [];
+    for (let k = 0; k < 12; k++) q.push(w.uid[spawnUnit(w, 0, Kind.Dot, 1600 + dcos(k) * 30, 400 + dsin(k) * 30, 1600, 400, 20)]);
+    // the dots' centre is the nest's
+    const { a, orders } = aim(w, [1600, 400], q);
+    a.start();
+    a.click(220, 400, 0, 0);
+    expect(orders[0]).toMatchObject({ units: q });
+    expect(applyCommand(w, orders[0])).toBeNull();
+    const g = w.gates[0], n = w.nests[2];
+    // off the nest's body and the ring with it, on the side facing the exit
+    expect(g.na).toBe(2);
+    expect(Math.hypot(g.ax - n.x, g.ay - n.y)).toBeGreaterThanOrEqual(n.r + WARP.ring);
+    expect(g.ax).toBeLessThan(n.x);
+    for (const u of q) expect(w.via[w.uidToSlot.get(u)!]).toBe(g.id);
   });
 
   it('an exit too close, or on the entry’s nest, buzzes and waits for another click', () => {
@@ -91,7 +113,7 @@ describe('Warp aim (#407)', () => {
     a.start();
     expect(a.active).toBe(false);
     w.factions[0].energy = 100;
-    applyCommand(w, { t: 'warp', p: 0, x: 200, y: 400, tx: 1400, ty: 400 });
+    applyCommand(w, { t: 'warp', p: 0, x: 200, y: 400, tx: 1400, ty: 400, units: [] });
     expect(warpState(w, 0)).toMatchObject({ show: true, open: true, ready: false });
     a.start();
     expect(a.active).toBe(false);

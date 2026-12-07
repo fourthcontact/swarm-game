@@ -80,12 +80,14 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
     aim.arrows.push({ nest: n.id, sx: e.x, sy: e.y });
     glyph(aim, e, c, 190);
   }
-  const a = aim.entry;
+  // both ends as the sim would place them, the entry facing the cursor
+  const raw = aim.entry;
+  const a = raw ? warpEnd(w, p, raw.x, raw.y, cursor ? cursor[0] : raw.x, cursor ? cursor[1] : raw.y) : null;
   if (a) {
     r.shape(true, a.x, a.y, WARP.ring, 0, 1, 0, 0.12, c, 230);
     r.shape(true, a.x, a.y, WARP.ring * 1.3, 7, 1, 0, 0, c, 40);
   }
-  const at = cursor ? warpEnd(w, p, cursor[0], cursor[1]) : null;
+  const at = cursor ? warpEnd(w, p, cursor[0], cursor[1], raw ? raw.x : cursor[0], raw ? raw.y : cursor[1]) : null;
   if (!at) return;
   const ok = !a || warpFits(w, a, at);
   const col = ok ? c : a ? BAD : DIM;

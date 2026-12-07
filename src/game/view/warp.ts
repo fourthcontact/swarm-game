@@ -19,6 +19,7 @@ import { TICK_HZ, WARP } from '../../sim/constants';
 import type { Command } from '../../sim/commands';
 import { POWER_LOCK } from '../../sim/mods';
 import { warpAfford, warpEnd, warpWait, type WarpEnd } from '../../sim/gates';
+import type { Camera } from '../../render/camera';
 import type { FxEvent, World } from '../../sim/world';
 import type { Services } from './index';
 
@@ -45,6 +46,31 @@ export interface WarpArrow {
 
 /** an edge arrow is picked by a click or tap within this many CSS px of it */
 export const ARROW_PICK = 26;
+
+/** an order lands on a gate's ring within this many CSS px of its centre, however far out the camera is (#452) */
+export const RING_PICK = 30;
+
+/**
+ * The centre of the gate ring an order at world (wx, wy) is meant for, or
+ * null: the nearest end within its ring, or within RING_PICK CSS px on
+ * screen, so a ring stays easy to hit zoomed out. A click on a nest's body is
+ * the nest's (`onNest`).
+ */
+export function ringPick(w: World, cam: Camera, dpr: number, wx: number, wy: number, onNest: boolean): [number, number] | null {
+  if (!w.gates.length || onNest) return null;
+  const [sx, sy] = cam.toScreen(wx, wy);
+  const pick = RING_PICK * dpr;
+  let best: [number, number] | null = null, bd = Infinity;
+  for (const g of w.gates) {
+    for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]] as const) {
+      const [gx, gy] = cam.toScreen(x, y);
+      const ds = (gx - sx) ** 2 + (gy - sy) ** 2;
+      const inRing = (x - wx) ** 2 + (y - wy) ** 2 <= WARP.ring * WARP.ring;
+      if ((inRing || ds <= pick * pick) && ds < bd) (bd = ds), (best = [x, y]);
+    }
+  }
+  return best;
+}
 
 /** Is Warp on for p in this match: Large or Giant, and not locked or Feral? */
 export function warpOn(w: World, p: number): boolean {

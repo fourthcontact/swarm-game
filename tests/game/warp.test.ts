@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Services } from '../../src/game/view';
-import { WarpAim, warpEnds, warpState } from '../../src/game/view/warp';
+import { RING_PICK, ringPick, WarpAim, warpEnds, warpState } from '../../src/game/view/warp';
+import type { Camera } from '../../src/render/camera';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { Kind, TICK_HZ, WARP } from '../../src/sim/constants';
 import { dcos, dsin } from '../../src/sim/mathx';
@@ -85,6 +86,22 @@ describe('Warp aim (#407)', () => {
     expect(orders).toHaveLength(0);
     expect(sounds.filter((k) => k === 'fail')).toHaveLength(2);
     expect(a.active).toBe(true);
+  });
+
+  it('an order near a ring on screen snaps onto it, zoomed out too; a click on a nest stays the nest’s (#452)', () => {
+    const w = field();
+    applyCommand(w, { t: 'warp', p: 0, x: 260, y: 400, tx: 1340, ty: 400, units: [] });
+    const g = w.gates[0];
+    // zoomed out: one world px is a fifth of a screen px (dpr 1)
+    const cam = (z: number) => ({ toScreen: (x: number, y: number) => [x * z, y * z] }) as unknown as Camera;
+    const off = (RING_PICK - 2) * 5;
+    expect(off).toBeGreaterThan(WARP.ring);
+    expect(ringPick(w, cam(0.2), 1, g.bx, g.by - off, false)).toEqual([g.bx, g.by]);
+    // zoomed in, that far is off the ring
+    expect(ringPick(w, cam(2), 1, g.bx, g.by - off, false)).toBeNull();
+    // inside the ring always counts
+    expect(ringPick(w, cam(2), 1, g.ax + WARP.ring - 1, g.ay, false)).toEqual([g.ax, g.ay]);
+    expect(ringPick(w, cam(0.2), 1, g.bx, g.by - off, true)).toBeNull();
   });
 
   it('a click on an edge arrow picks its nest', () => {

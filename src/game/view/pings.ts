@@ -28,7 +28,14 @@ export interface PingSpot {
   life: number;
   /** seconds since it landed */
   age: number;
+  /** allies' answer (#403): 1 someone said yes, -1 only noes, 0 none yet */
+  ack: number;
 }
+
+/** Allies' answer to a flag (#403): a single yes is what matters ("help is coming"), so it wins over any noes. */
+export const ackOf = (g: { yes: number; no: number }): number => (g.yes ? 1 : g.no ? -1 : 0);
+/** The kinds whose colours a yes and a no take: Going's green, Attack's red. */
+const ACK_YES = PING_KINDS.indexOf('going'), ACK_NO = PING_KINDS.indexOf('attack');
 
 /** Seconds a flag takes to fade at the end of its life. */
 const FADE = 1.2;
@@ -47,6 +54,10 @@ export class PingMarks {
   private list: Ping[] = [];
   /** this frame's spots, reused */
   readonly spots: PingSpot[] = [];
+  /** each live flag's answer last announced (#403) */
+  private readonly acks = new Map<number, number>();
+  /** answers that arrived in the last `update` (1 yes, -1 no), newest last */
+  readonly answers: number[] = [];
 
   constructor(
     private readonly camera: Camera,
@@ -69,7 +80,29 @@ export class PingMarks {
       this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 40, dur: 0.5, c, thick: 2 });
     }
     if (first) this.seen = Math.max(0, w.pingSeq - 1);
+    this.announceAcks(first);
     return heard;
+  }
+
+  /**
+   * An ally's answer to a flag (#403): a smaller pulse at the flag in the
+   * answer's colour (Going's green for yes, Attack's red for no), and a note
+   * in `answers` for its chirp. On the first call they're only noted, as flags are.
+   */
+  private announceAcks(first: boolean): void {
+    this.answers.length = 0;
+    const live = new Set<number>();
+    for (const g of this.list) {
+      live.add(g.id);
+      const a = ackOf(g);
+      if (a === (this.acks.get(g.id) ?? 0)) continue;
+      this.acks.set(g.id, a);
+      if (first || a === 0) continue;
+      this.answers.push(a);
+      const c = PING_RGB[a > 0 ? ACK_YES : ACK_NO];
+      this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 46, dur: 0.55, c, thick: 3 });
+    }
+    for (const id of this.acks.keys()) if (!live.has(id)) this.acks.delete(id);
   }
 
   /** The pulse under each flag on the map, and the HUD's spots. */
@@ -99,6 +132,7 @@ export class PingMarks {
         rot: off ? this.edge.rot : 0,
         life,
         age,
+        ack: ackOf(g),
       });
     }
   }

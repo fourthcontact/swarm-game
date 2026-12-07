@@ -88,7 +88,7 @@ describe('audio helpers the split exposes (#351)', () => {
 
 /** Every effect AudioEngine had before the split, in its old order. */
 const EFFECTS = [
-  'click', 'order', 'fail', 'joined', 'left', 'ping', 'countTick',
+  'click', 'order', 'fail', 'joined', 'left', 'ping', 'pingAck', 'countTick',
   'death', 'spawn', 'capture', 'crystal', 'lost', 'levelUp', 'surge', 'nova', 'fortify', 'barrageCast', 'barrageHit', 'blink', 'lockdown',
   'swarmHorn', 'warlordSting', 'siegeWave', 'boonOffer', 'capitalAlarm', 'lineHeld', 'citadelBreach', 'citadelFall', 'domainBroken',
   'dropIncoming', 'dropTaken', 'colossus', 'stomp', 'colossusDown',

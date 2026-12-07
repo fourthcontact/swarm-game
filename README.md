@@ -137,6 +137,7 @@ npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of 
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403)
 npx vite-node scripts/probes/ffa-probe.ts                       # who attacks whom, knockout timing
 npx vite-node scripts/probes/key-probe.ts 2,3,4 medium 20       # Domination: how matches end, winner behind on key nests
+npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 40   # Domination: bots with the key-nest plan (#401) vs without; PLAN=new,old, KEYPLAN='{"level":3,"hold":4}'
 npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses
 npx vite-node scripts/probes/kill-matrix.ts                     # winner vs loser kill shares
 npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader
@@ -270,6 +271,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Turtler** upgrades nests, builds Bastions and keeps a big home guard.
   - **Expander** prioritizes neutral nests.
   - **Opportunist** circles fights between other players to grab contested nests, and picks on the weakest player in big free-for-alls.
+  - In **Domination** (#401) bots from Easy up go after the key nests of the side holding the most, harder the closer it gets to the target, and keep at it while they fight on them. Normal and up also send part of their army straight there near the end. A bot with no bot allies keeps a garrison on the key nests it holds, sized by the enemies nearby; allied bots go for the same key nest and keep none. Beginner bots don't.
 
 ## Architecture
 
@@ -283,7 +285,7 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   nests.ts      capture/control, spawning, Bastion turrets
   commands.ts   the only way to change the world: move / rally / upgrade / surge / nova
   ai/bot/       bot players — run inside the sim and issue the same Commands as humans; flags.ts answers allies' flags and sends its own (#403)
-                index.ts (Bot and the order of a think's steps), config.ts (names, difficulty and personality tables, knobs; no imports, so net and UI load it alone), context.ts (one think's shared state, the scratch buffer), assess.ts (idle units, nest strength, defense), targeting.ts (scoring and launching an attack, crowd pressure), staging.ts (choke play), objectives.ts (crystals, drops, the Colossus, the citadel guard), feeding.ts (repairs and upgrades), powers.ts (dodging Barrages, casting powers), gentle.ts (Beginner bots' turns with players)
+                index.ts (Bot and the order of a think's steps), config.ts (names, difficulty and personality tables, knobs; no imports, so net and UI load it alone), context.ts (one think's shared state, the scratch buffer), assess.ts (idle units, nest strength, defense), targeting.ts (scoring and launching an attack, crowd pressure), staging.ts (choke play), objectives.ts (crystals, drops, the Colossus, the citadel guard), feeding.ts (repairs and upgrades), powers.ts (dodging Barrages, casting powers), gentle.ts (Beginner bots' turns with players), domination.ts (the key-nest plan: garrisons, contesting an enemy's score)
   ai/chokes.ts  tunnel-mouth map bots read: where chambers narrow, where to stage an attack
   mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
                 index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain/ (index.ts: generateTerrain and the order of its parts; context.ts: the state and checks they share; crystals.ts, forms.ts (walls), fields.ts (routes, spacing), nebula.ts, rift.ts), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)

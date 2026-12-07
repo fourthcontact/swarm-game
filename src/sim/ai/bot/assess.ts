@@ -67,7 +67,7 @@ export function assess(b: Bot, w: World): ThinkCtx {
     if (slots.length === 0) return;
     b.issue(w, { t: 'move', p: me, units: slots.map((s) => w.uid[s]), x: nest.x, y: nest.y, nest: nest.id });
   };
-  return { me, myTeam, idle, total, hostile, friendly, mine, mouths, used, take, send, cit: null, threatened: false, hx: 0, hy: 0, opening: false, reserve: 0, guard: 0 };
+  return { me, myTeam, idle, total, hostile, friendly, mine, mouths, used, take, send, cit: null, threatened: false, hx: 0, hy: 0, opening: false, reserve: 0, guard: 0, keyFocus: -1, keyUrgency: 0 };
 }
 
 /** 1) Defend threatened nests, the citadel first and from anywhere. */

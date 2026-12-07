@@ -37,6 +37,8 @@ export interface BotConfig {
   powers?: false;
   /** a warlord holding the match's citadel (#100): it keeps it garrisoned and defends it first */
   citadel?: boolean;
+  /** false: plays Domination without the key-nest plan (#401), as bots did before it (A/B probes) */
+  keyPlan?: false;
   /** probes only (#403): stands in for a human ally. It sends flags as a player would and never answers them */
   standIn?: boolean;
   /** probes only (#403): false, it neither answers nor sends flags */
@@ -232,6 +234,58 @@ export const RUNAWAY = {
   share: 0.4,
   /** leader size relative to this bot where the bonus starts */
   vsMe: 1.4,
+};
+
+/** How well a bot plays Domination's key nests (#401), per difficulty. */
+export interface KeyPlanKnobs {
+  /** dots kept on each key nest it holds while nobody is near */
+  hold: number;
+  /** extra dots on a held key nest per unit of hostile weight within KEY_PLAN.near */
+  threat: number;
+  /** most of the army kept on key nests in all */
+  holdMax: number;
+  /** share of the army sent straight at an enemy's scoring key nest, at full urgency */
+  contest: number;
+  /** urgency from which that share goes straight there, even too few to retake it */
+  sendAt: number;
+  /** the attack values the key nest to contest this much more at full urgency */
+  push: number;
+  /** ...and attacks it on this margin over its defenders */
+  margin: number;
+  /** urgency while an enemy scores on key nests at all, before its score adds to it */
+  floor: number;
+  /** urgency while an enemy holds key nests but nobody scores (a tie at the top) */
+  take: number;
+}
+
+/**
+ * The key-nest plan's knobs (#401) by difficulty index; null plays without it.
+ * Beginner has none: a new player's key nests are left to the general targeting.
+ */
+export const KEY_PLANS: readonly (KeyPlanKnobs | null)[] = [
+  { hold: 3, threat: 0.5, holdMax: 0.15, contest: 0.3, sendAt: 1.1, push: 1, margin: 1.5, floor: 0, take: 0 },
+  { hold: 5, threat: 0.8, holdMax: 0.25, contest: 0.5, sendAt: 0.9, push: 2, margin: 1.2, floor: 0.2, take: 0.1 },
+  { hold: 6, threat: 1, holdMax: 0.3, contest: 0.7, sendAt: 0.8, push: 3, margin: 1.05, floor: 0.3, take: 0.2 },
+  { hold: 8, threat: 1.1, holdMax: 0.35, contest: 0.85, sendAt: 0.7, push: 4, margin: 1, floor: 0.4, take: 0.3 },
+  null,
+];
+
+/**
+ * The key-nest plan (#401): how far around a key nest counts as a threat, and
+ * how far a garrison is pulled from. `split`: allied bots contest different
+ * key nests; `teamHold`: bots with allies on the plan garrison too. Both are
+ * off: in 2v2 probes a team that struck together and kept no garrison did best.
+ */
+export const KEY_PLAN = { near: 260, pull: 600, split: false, teamHold: false,
+  /** a key nest of the side owning the most is worth this many times another when picking one to contest */
+  leader: 3 };
+
+/** Personality scales the key-nest plan (#401): turtlers garrison more, rushers contest more. */
+export const KEY_PLAN_PERSONALITY: Record<Personality, { hold: number; contest: number }> = {
+  rusher: { hold: 0.7, contest: 1.2 },
+  turtler: { hold: 1.4, contest: 0.8 },
+  expander: { hold: 1, contest: 1 },
+  opportunist: { hold: 0.9, contest: 1.1 },
 };
 
 /**

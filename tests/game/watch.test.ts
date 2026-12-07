@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pingAllowed, PingMarks } from '../../src/game/view/pings';
 import { PINCH_PAN, pinchPans } from '../../src/input/controller';
-import { livingPlayers, nextPlayer, Watch, watchPoint } from '../../src/game/view/watch';
+import { clientToWorld, livingPlayers, nextPlayer, Watch, watchPoint } from '../../src/game/view/watch';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
 import type { Renderer } from '../../src/render/renderer';
@@ -142,5 +142,41 @@ describe('who may ping, and what stops a follow (#406 review)', () => {
     expect(pinchPans(PINCH_PAN, 1)).toBe(false);
     expect(pinchPans(PINCH_PAN + 1, 1)).toBe(true);
     expect(pinchPans(PINCH_PAN + 1, 2)).toBe(false);
+  });
+});
+
+describe('an emote lands where you put it (#453)', () => {
+  it('a tap on its button picks it, a second tap or Esc puts it down', () => {
+    const watch = new Watch(camera());
+    watch.arm(emoteKind('cheer'));
+    expect(watch.armed).toBe(emoteKind('cheer'));
+    watch.arm(emoteKind('jeer'));
+    expect(watch.armed).toBe(emoteKind('jeer'));
+    watch.arm(emoteKind('jeer'));
+    expect(watch.armed).toBe(-1);
+    watch.arm(emoteKind('wow'));
+    expect(watch.disarm()).toBe(true);
+    expect(watch.disarm()).toBe(false);
+  });
+
+  it('the next tap on the map drops it there, once; with none picked a tap inspects', () => {
+    const watch = new Watch(camera());
+    const sent: [number, number, number][] = [];
+    const send = (x: number, y: number, k: number) => void sent.push([x, y, k]);
+    expect(watch.dropAt(100, 200, send)).toBe(false);
+    watch.arm(emoteKind('laugh'));
+    expect(watch.dropAt(1900, 40, send)).toBe(true);
+    expect(watch.dropAt(500, 500, send)).toBe(false);
+    expect(sent).toEqual([[1900, 40, emoteKind('laugh')]]);
+  });
+
+  it('a drag lands at the map point under the pointer, even near the edge the camera cannot centre', () => {
+    const c = camera();
+    const rect = { left: 20, top: 10 };
+    // the canvas's top-left corner, and its middle, at 2 device px per CSS px
+    expect(clientToWorld(c, rect, 2, 20, 10)).toEqual(c.toWorld(0, 0));
+    const mid = clientToWorld(c, rect, 2, 20 + 200, 10 + 150);
+    expect(mid[0]).toBeCloseTo(c.toWorld(400, 300)[0]);
+    expect(mid[1]).toBeCloseTo(c.toWorld(400, 300)[1]);
   });
 });

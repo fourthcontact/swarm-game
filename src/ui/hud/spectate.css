@@ -20,6 +20,14 @@
 .spec-count:empty { display: none; }
 .spec-count em { font-style: normal; opacity: 0.75; }
 .spec-emotes button:active { scale: 0.9; }
+/* An emote is dragged onto the map (#453): the button keeps the finger, the page doesn't scroll. */
+.spec-emotes button[data-e] { touch-action: none; }
+/* Picked, waiting for a tap on the map (#453). */
+.spec-emotes button.armed { background: rgba(255, 255, 255, 0.12); border-color: #cfd6f6; box-shadow: 0 0 10px rgba(207, 214, 246, 0.6); }
+/* The picked or dragged emote, under the pointer (#453). */
+.spec-ghost { position: fixed; left: -16px; top: -16px; width: 32px; height: 32px; pointer-events: none; z-index: 30; opacity: 0.85; filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.7)); }
+.spec-ghost[hidden] { display: none; }
+.spec-ghost svg { width: 100%; height: 100%; }
 .spec-mute .off { display: none; }
 .spec-mute.muted { color: #7d86ad; }
 .spec-mute.muted .on { display: none; }

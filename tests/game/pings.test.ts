@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ackOf, PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
-import { heldPick, RIGHT_HOLD, rightHoldOpens, wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
+import { heldPick, KEY_HOLD, keyWheelOpens, RIGHT_HOLD, rightHoldOpens, wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
 import type { Renderer } from '../../src/render/renderer';
@@ -37,6 +37,15 @@ describe('the flag wheel (#402)', () => {
     expect(at(350)).toBe(K('attack'));
     // every flag but the plain ping is on the wheel once
     expect([...WHEEL].sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe('the wheel on a held V (#402)', () => {
+  it('a quick tap stays a plain ping; held a moment, or with the mouse moved, it opens', () => {
+    expect(keyWheelOpens(KEY_HOLD - 1, 0, 0)).toBe(false);
+    expect(keyWheelOpens(KEY_HOLD - 1, WHEEL_DEAD * 0.4, 0)).toBe(false);
+    expect(keyWheelOpens(KEY_HOLD, 0, 0)).toBe(true);
+    expect(keyWheelOpens(10, 0, -WHEEL_DEAD)).toBe(true);
   });
 });
 

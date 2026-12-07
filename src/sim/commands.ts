@@ -30,7 +30,9 @@ export type Command =
   | { t: 'resign'; p: number }
   /**
    * A map ping or flag for p's allies (#402): kind `k` (PING_KINDS) at (x, y),
-   * on nest `nest` (-1: none) or following unit uid `unit` (0: none).
+   * on nest `nest` (-1: none) or following unit uid `unit` (0: none). Kinds
+   * past the flags are emotes, for everyone (#406). A player who is out may
+   * still send these, and nothing else.
    */
   | { t: 'ping'; p: number; k: number; x: number; y: number; nest: number; unit: number }
   /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't */
@@ -233,7 +235,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
   const c = sanitizeCommand(w, cmd);
   if (!c) return 'invalid';
   const f = w.factions[c.p];
-  if (!f || !f.active || f.eliminated || w.over) return 'invalid';
+  // Out of the match, a player can still ping and emote (#406): nothing that changes the world.
+  if (!f || !f.active || (f.eliminated && c.t !== 'ping') || w.over) return 'invalid';
   // Feral (#60): no powers at all; and powers the match locks (the campaign's Nova before it's unlocked).
   if (isPower(c.t) && (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK[c.t])) return 'locked';
 

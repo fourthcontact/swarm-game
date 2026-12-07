@@ -234,7 +234,8 @@ export class Sequencer {
   }
 
   private command(rec: SeatRec, seq: number, raw: Command, now: number): void {
-    if (rec.state !== 'human') return void this.dropped.seat++;
+    // A seat that's out still pings and emotes (#406), and sends nothing else.
+    if (rec.state !== 'human' && !(rec.state === 'spectating' && raw?.t === 'ping')) return void this.dropped.seat++;
     if (!Number.isSafeInteger(seq) || seq <= rec.highSeq - SEQ_WINDOW || rec.seen.includes(seq)) return void this.dropped.dup++;
     // rate limit before marking it seen: a resend of a throttled command may still get in
     rec.tokens = Math.min(this.opts.burst, rec.tokens + ((now - rec.tokensAt) / 1000) * this.opts.refill);

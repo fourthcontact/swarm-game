@@ -134,6 +134,16 @@ describe('pings on screen (#402)', () => {
     expect(ackOf({ yes: 0, no: 0 })).toBe(0);
     expect(ackOf({ yes: 0, no: 4 })).toBe(-1);
     expect(ackOf({ yes: 2, no: 4 })).toBe(1); // a single yes wins: help is coming
+    // an answer to a teammate's flag shows on its badge, without a pulse or a chirp
+    applyCommand(w, { t: 'ping', p: 1, k: K('help'), x: 300, y: 300, nest: -1, unit: 0 });
+    marks.update(w, 0);
+    const before = rings.list.length;
+    applyCommand(w, { t: 'ack', p: 0, id: w.pings[1].id, ok: true });
+    marks.update(w, 0);
+    expect(marks.answers).toEqual([]);
+    expect(rings.list.length).toBe(before);
+    marks.draw(w, 0);
+    expect(marks.spots[1].ack).toBe(1);
   });
 
   it("doesn't replay flags already up when it starts (a rejoin)", () => {

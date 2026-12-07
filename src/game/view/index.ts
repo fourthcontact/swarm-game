@@ -576,7 +576,11 @@ export class GameView {
    */
   selectAt(wx: number, wy: number, radius: number, additive: boolean): boolean {
     this.typeCycle = null;
-    if (this.spectating) return this.inspectAt(wx, wy, radius);
+    if (this.spectating) {
+      // an emote picked in the bar lands where you tap (#453)
+      if (this.watch?.dropAt(wx, wy, (x, y, k) => this.ping(x, y, 0, k))) return true;
+      return this.inspectAt(wx, wy, radius);
+    }
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
     const units = this.ownUnitsIn((x, y) => (x - wx) ** 2 + (y - wy) ** 2 <= radius * radius);

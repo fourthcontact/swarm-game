@@ -139,7 +139,7 @@ npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flaggin
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)
 npx vite-node scripts/probes/ffa-probe.ts                       # who attacks whom, knockout timing
 npx vite-node scripts/probes/key-probe.ts 2,3,4 medium 20       # Domination: how matches end, winner behind on key nests
-npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides large:2v2  # layouts in team matches: length, wins by team and by seat in a team (#409)
+npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides large:2v2  # layouts in team matches: length, wins by team and by seat in a team (#409); NOGATES=1 takes map gates away (#408)
 npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 40   # Domination: bots with the key-nest plan (#401) vs without; PLAN=new,old, KEYPLAN='{"level":3,"hold":4}'
 npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses
 npx vite-node scripts/probes/kill-matrix.ts                     # winner vs loser kill shares
@@ -182,7 +182,7 @@ npx vite-node scripts/maps/terrain-probe.ts heavy 40 7 3      # terrain amounts,
 npx vite-node scripts/maps/map-variety.ts                     # layout stats and start fairness
 npx vite-node scripts/maps/map-sheet.ts out.svg medium 4      # SVG contact sheet, one row per layout
 npx vite-node scripts/maps/map-sheet.ts out.svg giant 6 000111 sides,strip  # teams as digits, chosen layouts (#409)
-npx vite-node scripts/maps/fairness.ts 30 giant sides,strip   # start fairness by walking distance: nests, middle, rivals (#409)
+npx vite-node scripts/maps/fairness.ts 30 giant sides,strip   # start fairness by walking distance: nests, middle, rivals (#409), map gates (#408)
 CAVES=full npx vite-node scripts/maps/choke-sheet.ts out.svg  # SVG of each nest's tunnel mouths and staging points
 npx vite-node scripts/maps/map-mix.ts                         # nest-type mix across generated maps
 npx vite-node scripts/maps/bastion-probe.ts                   # stress test: every neutral nest is a Bastion
@@ -267,6 +267,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - Feeding a damaged nest repairs its control first (the button reads **Repair**).
 - **Energy** builds up over time and from kills and captures. **Surge** (Q) costs 30: the selected dots get faster, stronger and tougher for 6 seconds. **Nova** (E) costs 60: it sacrifices about 20% of the selected dots and sends out a shockwave.
 - **Warp** (#407, X, on Large and Giant maps only): costs 40 and opens a gate between two nests your team holds, allies' included. Press X (or the Warp button), click near a nest for one end, then near another for the other; each end snaps to within 120 px of its nest, and never onto the nest itself: a click on a nest puts the end beside it, facing the other end. With dots selected, the entry starts at the team nest nearest them, and those dots go in when the gate is cast (#452). While aiming, every nest you can use shows its range, and nests off screen get edge arrows you can click. The ends must be at least 600 px apart on foot. The gate winds up for 2 seconds, then stays open for 15 seconds or until it has carried 80 of your team's dots, about 12 a second. It works both ways. While it's up, your team's move orders go through it, either way, when that's shorter. Anyone can order dots onto either ring to go through to the other end; an order near a ring on screen counts as on it, even zoomed out. Dots come out packed together on one side of the exit: toward where they're headed, or, for dots sent onto the ring, on the side away from the exit's nest, where they gather as a group. Enemies ride free, so an enemy gate near you is a threat: you get a warning and an arrow. It closes early if either anchor nest is lost or locked down. Dots still on their way to it walk on. Then a 20 second cooldown starts. Off in the campaign and the tutorial.
+- **Map gates** (#408, Large and Giant, on the Sides and Strip maps with even teams): fixed gate pairs that are always open. Each start gets one, from a nest near it to a nest out toward the middle (a key nest in Domination), and every team's are alike. Your team can go in at an end whose nest it holds, allies' included, and comes out at the other end, whoever holds that one. A Lockdown on the nest shuts that end. A gate has no limit on how many go through, at about 12 dots a second each way together. Your move orders use it when that's shorter, as with Warp. An end is bright and turning while your team can use it and dim while it can't, and a chevron points to the other end. Lose the front nest and the enemy can come through into your back line.
 - **Supply:** your army can't grow past 20 + 16 per nest held (8 for each nest past six) + 3 per upgrade level above 1 (the HUD shows army / cap). Production slows as you near the cap (upkeep) and stops at it, so expanding is how you grow and runaway leaders cool off; escalation removes the upkeep and raises the per-nest part late in the match.
 - **Anti-snowball:** each extra nest adds less production (nests^0.9), dots near their own nests take less damage, factions that are behind charge energy faster, starting nests are defended capitals, and bots gang up on a runaway leader.
 - **Selecting by type:** 1–4 keep Swarmers / Shields / Spears / Raiders from your group (or grab that type on screen), and Shift+1–4 drops a type. Double-click a unit to grab all of its type on screen. The type chips and counter wheel icons work the same way, and Tab cycles. Control groups are Ctrl+5–9 / 5–9.
@@ -309,7 +310,7 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   mathx.ts      table-based deterministic sin/cos
   modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)
   util/         shared sim helpers: weighted pick, union-find, grid flood fill, copying a polar feature into every sector
-  gates.ts      Warp gates (#407): anchoring the ends, routing move orders through a gate, carrying dots across
+  gates.ts      Warp gates (#407) and fixed map gates (#408): anchoring the ends, routing move orders through a gate, carrying dots across
   pings.ts      map pings, flags and emotes (#402, #406): adding one, the spam limit, following and expiry, who sees them, which ones bots hear
   hash.ts       state checksum
 src/main.ts   the app shell: the menu and skirmish screens, a match's start and end, the pause menu, and the frame loop

@@ -10,6 +10,7 @@ import { ASPECTS, LAYOUTS, attempt, expansionSpread, markKeys, pickForm, pickLay
 import { teamSectors } from './shapes';
 import { CAVE_FORMS, CAVE_PRESETS, DEFAULT_TYPE_WEIGHTS, MAP_SIZES, basePerSector, bigMap, caveParams, eventParams, terrainParams, type CaveTopology, type MapFill, type MapParams, type MapSpec } from './params';
 import { generateTerrain } from './terrain';
+import { placeGates } from './warps';
 
 export {
   CAVE_LEVELS,
@@ -32,6 +33,7 @@ export {
   type EventLevel,
   type EventParams,
   type EventSpec,
+  type GateSpec,
   type MapFill,
   type MapForm,
   type MapLayout,
@@ -209,5 +211,8 @@ export function generateMap(p: MapParams): MapSpec {
     if (i === 0) spec.fortress = info;
   });
   if (p.keys) markKeys(spec, caps, p.keys);
+  // Fixed gates (#408) last: their front ends seek the key nests, and they need the finished terrain.
+  // Only where a team holds a whole side: in a start's own wedge there's no walk long enough to be worth a gate.
+  if (p.gates && teamed) spec.gates = placeGates(spec, frame);
   return spec;
 }

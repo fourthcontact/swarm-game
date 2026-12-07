@@ -41,6 +41,15 @@ const GIANT: readonly { players: number; keys?: number; fortress?: number }[] = 
  */
 const NEW_LAYOUTS = MAP_LAYOUTS.filter((l) => !CLASSIC_LAYOUTS.includes(l));
 const NEW_SIZES: readonly MapSize[] = ['medium', 'large', 'giant'];
+/**
+ * Fixed gates (#408), after the rest: sides and strip on Large and Giant, with
+ * the seed picking the form, for even teams, five seeds each. 60 lines.
+ */
+const GATED: readonly { size: MapSize; teams: number[]; keys?: number }[] = [
+  { size: 'large', teams: [0, 0, 1, 1] },
+  { size: 'large', teams: [0, 0, 0, 1, 1, 1], keys: 3 },
+  { size: 'giant', teams: [0, 0, 0, 1, 1, 1] },
+];
 const TEAMED: readonly { teams: number[]; keys?: number }[] = [{ teams: [0, 1] }, { teams: [0, 0, 1, 1] }, { teams: [0, 0, 0, 1, 1, 1] }, { teams: [0, 1, 2, 3] }, { teams: [0, 0, 1, 1, 2, 2], keys: 3 }];
 
 /**
@@ -55,10 +64,10 @@ export function mapDump(every = 1, offset = 0): string[] {
   let seed = 0, line = 0;
   const dump = (p: MapParams) => {
     if (line++ % every !== offset) return;
-    const name = `${p.form} ${p.layout} ${p.size} ${p.players}p${p.teams ? ` teams ${p.teams.join('')}` : ''}${p.keys ? ` keys ${p.keys}` : ''}${p.fortress !== undefined ? ' fortress' : ''}`;
+    const name = `${p.form ?? 'any'} ${p.layout} ${p.size} ${p.players}p${p.teams ? ` teams ${p.teams.join('')}` : ''}${p.keys ? ` keys ${p.keys}` : ''}${p.fortress !== undefined ? ' fortress' : ''}${p.gates ? ' gates' : ''}`;
     try {
       const m = generateMap(p);
-      out.push(`${name}: ${hashOf(m)} ${m.width}x${m.height} nests ${m.nests.length} fill ${m.fill ?? '-'}`);
+      out.push(`${name}: ${hashOf(m)} ${m.width}x${m.height} nests ${m.nests.length} fill ${m.fill ?? '-'}${m.gates ? ` gates ${m.gates.length}` : ''}`);
     } catch (e) {
       out.push(`${name}: throws ${(e as Error).message}`);
     }
@@ -78,6 +87,10 @@ export function mapDump(every = 1, offset = 0): string[] {
     for (const layout of NEW_LAYOUTS)
       for (const size of NEW_SIZES)
         for (const t of TEAMED) dump({ seed: ++seed, size, players: t.teams.length, terrain: 'standard', events: 'normal', form, layout, ...t });
+  seed = 300_000;
+  for (const layout of ['sides', 'strip'] as const)
+    for (const g of GATED)
+      for (let k = 0; k < 10; k++) dump({ seed: ++seed, players: g.teams.length, terrain: 'standard', events: 'normal', layout, gates: true, ...g });
   return out;
 }
 

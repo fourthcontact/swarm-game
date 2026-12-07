@@ -169,6 +169,22 @@ export interface MapParams {
   teams?: readonly number[];
   /** a random layout is one of CLASSIC_LAYOUTS whatever the size (#409: the campaign's finale keeps its maps) */
   classicOnly?: boolean;
+  /** place fixed warp gate pairs (#408): skirmish and room matches on Large and Giant maps */
+  gates?: boolean;
+}
+
+/**
+ * A fixed warp gate (#408): a pair of ends, each beside the nest it anchors
+ * to. A team enters from an end whose nest it holds; the other end can be anyone's.
+ */
+export interface GateSpec {
+  /** the nests the ends anchor to (indices into MapSpec.nests) */
+  a: number;
+  b: number;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
 }
 
 /**
@@ -221,6 +237,8 @@ export interface MapSpec {
   fill?: MapFill;
   /** a walled-in player's fortress, as it came out (#100, #67) */
   fortress?: FortressInfo;
+  /** fixed warp gates (#408), every start's alike */
+  gates?: GateSpec[];
 }
 
 /** Hive, Forge, Spire, Den, Bastion */

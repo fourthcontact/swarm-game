@@ -36,6 +36,8 @@ export class Camera {
    * changes size, until the player moves the camera.
    */
   private anchor: { x: number; y: number; k: number } | null = null;
+  /** times the player panned or a key jumped the view: a spectator's follow (#406) stops when this moves */
+  moves = 0;
   shake = 0;
   private shakeX = 0;
   private shakeY = 0;
@@ -171,8 +173,29 @@ export class Camera {
 
   /** Center on a world point (optionally at a new zoom); leaves the fitted view. */
   focus(x: number, y: number, zoom = this.zoom): void {
+    this.moves++;
     this.anchor = null;
     this.place(x, y, zoom);
+  }
+
+  /** The world point at the middle of the visible area (between the HUD insets): what `place` centres. */
+  middle(out: Vec2Out): Vec2Out {
+    const ox = (this.inset.left - this.inset.right) / 2, oy = (this.inset.top - this.inset.bottom) / 2;
+    const c = COS[this.turn], s = SIN[this.turn];
+    out[0] = this.cx + (c * ox + s * oy) / this.zoom;
+    out[1] = this.cy + (-s * ox + c * oy) / this.zoom;
+    return out;
+  }
+
+  /**
+   * Ease the visible middle a share `k` (0..1) of the way to (x, y), at the
+   * zoom the player chose. Following a player (#406): it isn't a move of the
+   * player's own, so `moves` stays.
+   */
+  glide(x: number, y: number, k: number): void {
+    const m = this.middle([0, 0]);
+    this.anchor = null;
+    this.place(m[0] + (x - m[0]) * k, m[1] + (y - m[1]) * k, this.zoom);
   }
 
   zoomAt(sx: number, sy: number, factor: number): void {
@@ -185,7 +208,9 @@ export class Camera {
     this.clampPos();
   }
 
-  pan(dxPx: number, dyPx: number): void {
+  /** Move the view by device px. `own`: a pan of its own, not a pinch's drift, so it stops a follow (#406). */
+  pan(dxPx: number, dyPx: number, own = true): void {
+    if (own) this.moves++;
     this.anchor = null;
     const c = COS[this.turn], s = SIN[this.turn];
     this.cx -= (c * dxPx + s * dyPx) / this.zoom;

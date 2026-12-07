@@ -19,6 +19,7 @@ import { canResign, resign, resignText, RESIGN_LABEL } from '../../ui/hud/resign
 import { leaveConfirm, LEAVE_ROOM, netMenuSpec, type NetMenuId } from '../../ui/lobby/roomExit';
 import { pauseMenu } from '../../ui/menu';
 import { teamLayout, teamsList } from '../../ui/hud/teams';
+import { SpectateBar } from '../../ui/hud/spectate';
 import type { AppContext } from '../context';
 import type { MatchUi, RoomLifecycle } from './lifecycle';
 
@@ -35,6 +36,8 @@ export class InMatchUi implements MatchUi {
   private desyncView: { el: HTMLDivElement; detail: (text: string) => void; canResync: (on: boolean) => void } | null = null;
   /** the host's word on the last desync, which may come before the halt does */
   private desyncNote: { tick: number; text: string } | null = null;
+  /** follow, emote and mute while out and watching (#406): made on first use, in the HUD it was made for */
+  private spec: SpectateBar | null = null;
 
   constructor(
     private readonly app: AppContext,
@@ -374,12 +377,27 @@ export class InMatchUi implements MatchUi {
   /** Each frame, after the HUD: the banner, and the desync card goes once turns flow again (#165). */
   frame(g: GameView): void {
     this.updateBanner(g);
+    this.updateSpectate(g);
     // resynced or resumed: turns flow again, so the card goes (#165)
     if (this.desyncView && !g.session.paused) this.closeDesync();
   }
 
+  /** The spectator's bar (#406), in this match's HUD, from the first time you watch. */
+  private updateSpectate(g: GameView): void {
+    const h = this.app.state.hud;
+    if (!h || (!this.spec && !g.spectating)) return;
+    if (this.spec?.el.parentElement !== h.el) {
+      this.spec?.el.remove();
+      this.spec = new SpectateBar(h.el, this.app.camera);
+      h.watchBar = this.spec.el;
+    }
+    this.spec.update(g);
+  }
+
   /** The match is torn down: no menu or card is left open. */
   endGame(): void {
+    this.spec?.el.remove();
+    this.spec = null;
     this.desyncView = null;
     this.desyncNote = null;
     this.netMenu = null;

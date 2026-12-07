@@ -59,6 +59,10 @@ export class Hud {
   private chips: HTMLDivElement;
   /** chips in the order shown (by team in a team match, #74), and what that order was built from */
   private chipEls: HTMLElement[] = [];
+  /** the faction behind each chip, in chipEls' order */
+  private chipOrder: number[] = [];
+  /** the spectator's bar (#406, ui/hud/spectate.ts), set by the room's UI while you watch: it takes the bottom bar's place */
+  watchBar: HTMLElement | null = null;
   private chipKey = '';
   /** the start banner and the strip's popover (#74), and the match they were made for */
   private teamBanner: HTMLDivElement;
@@ -213,9 +217,12 @@ export class Hud {
     this.goBanner = q('.go-banner');
     this.pings = new PingLayer(this.el);
     this.teamPop = q('.team-pop');
-    // Who's on your team, at any time: tap the strip (#74).
+    // Who's on your team, at any time: tap the strip (#74). Watching (#406), a chip follows its player.
     this.chips.addEventListener('click', (e) => {
       e.stopPropagation();
+      const g = this.game;
+      // a tap on a team's label or a player who is out still opens the list
+      if (g?.spectating && this.followChip(g, (e.target as Element).closest('.chip'))) return;
       this.showTeams(!this.teamPop.classList.contains('on'));
     });
     this.teamPop.addEventListener('click', (e) => {
@@ -349,7 +356,8 @@ export class Hud {
     // The coach and the near-win banner only move down (a translateX at most), so their height places their bottom.
     const coachH = this.coach.el.offsetHeight;
     const domH = this.domination.el.offsetHeight;
-    const b = this.bottom;
+    // Watching (#406), the spectator's bar takes the bottom bar's place.
+    const b = this.bottom.hidden && this.watchBar && !this.watchBar.hidden ? this.watchBar : this.bottom;
     const bottomH = b.offsetHeight, bottomTop = b.offsetTop;
     // The heart bar's bottom, for the toasts under it (#267): only when it can have moved.
     const view = `${w}x${h}:${hudTop}:${topBottom}`;
@@ -455,6 +463,7 @@ export class Hud {
     if (this.bottom.hidden !== g.spectating) {
       this.bottom.hidden = g.spectating;
       this.cards.counters.hidden = g.spectating;
+      this.el.classList.toggle('watching', g.spectating);
     }
     this.coach.update(g, mobile);
     this.aimHint.classList.toggle('on', !!g.aim || g.warp.active);
@@ -498,6 +507,7 @@ export class Hud {
         ? layout.groups.map((t) => `<span class="team${t.mine ? ' mine' : ''}"><small>${t.mine ? `${t.letter} · you` : t.letter}</small>${t.members.map(chip).join('')}</span>`).join('')
         : order.map(chip).join('');
       this.chipEls = [...this.chips.querySelectorAll<HTMLElement>('.chip')];
+      this.chipOrder = order;
     }
     order.forEach((id, k) => {
       const f = w.factions[id];
@@ -506,6 +516,7 @@ export class Hud {
       const chip = this.chipEls[k];
       chip.classList.toggle('dead', f.eliminated);
       chip.classList.toggle('lit', f.id === g.human && !!g.youAt);
+      chip.classList.toggle('watched', g.spectating && f.id === g.watch?.faction);
       if (f.id === g.human) {
         // Your own chip shows supply: army / cap, red while production is blocked.
         const sp = g.supply();
@@ -647,6 +658,14 @@ export class Hud {
     this.cards.update(g, mobile, layout.team, this.names);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
+  }
+
+  /** Watching (#406): follow the chip's player, or let go if it's the one followed. False for no chip, or a player who is out. */
+  private followChip(g: GameView, chip: Element | null): boolean {
+    const f = this.chipOrder[this.chipEls.indexOf(chip as HTMLElement)];
+    if (f === undefined || !g.watch || g.world.factions[f].eliminated) return false;
+    g.watch.follow(g.watch.faction === f ? -1 : f);
+    return true;
   }
 
   /** Open or close the team list (#74), filled in fresh when it opens. */

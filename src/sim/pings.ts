@@ -6,11 +6,26 @@ import type { World } from './world';
  * They change nothing in the world, but they go through the command log so
  * every peer holds the same flags and bots can read them (#403). The client
  * shows only its own team's flags.
+ *
+ * Emotes (#406) ride the same command and list: a cheer or a jeer on the map
+ * that everyone sees. A player who is out keeps pinging and emoting, and
+ * keeps their flags; bots act only on `heard` flags, so a defeated player
+ * can't steer one.
  */
 
 /** What a flag says. 0 is a plain ping ("here"); the rest come from the wheel. */
 export const PING_KINDS = ['ping', 'help', 'attack', 'defend', 'going', 'danger'] as const;
 export type PingKind = (typeof PING_KINDS)[number];
+
+/** Emotes (#406): kinds after the flags, `PING_KINDS.length + i`. */
+export const EMOTE_KINDS = ['cheer', 'jeer', 'laugh', 'wow'] as const;
+export type EmoteKind = (typeof EMOTE_KINDS)[number];
+/** Every kind a `ping` command may carry: flags, then emotes. */
+export const KIND_COUNT = PING_KINDS.length + EMOTE_KINDS.length;
+/** Is kind k an emote (#406), not a flag? */
+export const isEmote = (k: number): boolean => k >= PING_KINDS.length;
+/** Emote i's kind, as a ping command carries it. */
+export const emoteKind = (e: EmoteKind): number => PING_KINDS.length + EMOTE_KINDS.indexOf(e);
 
 export const PING = {
   /** seconds a plain ping lasts */
@@ -22,6 +37,10 @@ export const PING = {
   /** spam limit: this many pings at once, then one per `every` seconds */
   burst: 3,
   every: 1.5,
+  /** seconds an emote lasts (#406) */
+  emoteSecs: 3,
+  /** live emotes per player, apart from their flags: a new one replaces the oldest */
+  emotes: 2,
 } as const;
 
 const EVERY = Math.round(PING.every * TICK_HZ);
@@ -56,18 +75,25 @@ export function pingWait(w: World, p: number): number {
   return Math.max(0, w.pingTat[p] - w.tick - (PING.burst - 1) * EVERY);
 }
 
-/** Add p's flag. False if p is over the spam limit. Inputs are sanitized already. */
+/**
+ * Add p's flag, or emote (#406). False if p is over the spam limit, which
+ * flags and emotes share. Inputs are sanitized already.
+ */
 export function addPing(w: World, p: number, k: number, x: number, y: number, nest: number, unit: number): boolean {
   if (pingWait(w, p) > 0) return false;
   w.pingTat[p] = Math.max(w.pingTat[p], w.tick) + EVERY;
+  // An emote sits where it was put: it marks nothing.
+  const emote = isEmote(k);
+  if (emote) (nest = -1), (unit = 0);
   // Only a live unit is followed; a nest's flag sits on the nest.
   const s = unit > 0 ? w.uidToSlot.get(unit) : undefined;
   const n = nest >= 0 ? w.nests[nest] : undefined;
   if (s !== undefined) (x = w.x[s]), (y = w.y[s]);
   else if (n) (x = n.x), (y = n.y);
-  const mine = w.pings.filter((g) => g.p === p);
-  if (mine.length >= PING.live) w.pings.splice(w.pings.indexOf(mine[0]), 1);
-  const secs = k === 0 ? PING.pingSecs : PING.flagSecs;
+  // Flags and emotes each have their own cap, so a cheer never takes down a flag.
+  const mine = w.pings.filter((g) => g.p === p && isEmote(g.k) === emote);
+  if (mine.length >= (emote ? PING.emotes : PING.live)) w.pings.splice(w.pings.indexOf(mine[0]), 1);
+  const secs = emote ? PING.emoteSecs : k === 0 ? PING.pingSecs : PING.flagSecs;
   // One anchor: a flag following a unit doesn't also clear with a nest.
   const onNest = s === undefined && !!n;
   w.pings.push({
@@ -94,18 +120,21 @@ export function addPing(w: World, p: number, k: number, x: number, y: number, ne
  */
 export function ackPing(w: World, p: number, id: number, ok: boolean): boolean {
   const g = w.pings.find((q) => q.id === id);
-  if (!g || g.p === p || w.hostile(g.p, p)) return false;
+  if (!g || isEmote(g.k) || g.p === p || w.hostile(g.p, p)) return false;
   const bit = 1 << p;
   g.yes = ok ? g.yes | bit : g.yes & ~bit;
   g.no = ok ? g.no & ~bit : g.no | bit;
   return true;
 }
 
-/** Each tick: flags follow their unit, and drop when they expire, their nest changes hands, or their player is out. */
+/**
+ * Each tick: flags follow their unit, and drop when they expire or their nest
+ * changes hands. A player who goes out keeps theirs (#406).
+ */
 export function updatePings(w: World): void {
   if (w.pings.length === 0) return;
   w.pings = w.pings.filter((g) => {
-    if (g.until <= w.tick || w.factions[g.p].eliminated) return false;
+    if (g.until <= w.tick) return false;
     if (g.nest >= 0 && w.nests[g.nest].owner !== g.nestOwner) return false;
     if (g.unit) {
       const s = w.uidToSlot.get(g.unit);
@@ -116,8 +145,18 @@ export function updatePings(w: World): void {
   });
 }
 
-/** The flags `viewer` sees: their team's (#402: enemies never see yours). A spectator (-1) sees none. */
+/**
+ * What `viewer` sees: their team's flags (#402: enemies never see yours),
+ * and everyone's emotes (#406). A spectator with no seat (-1) sees only emotes.
+ */
 export function pingsFor(w: World, viewer: number): Ping[] {
-  if (viewer < 0 || viewer >= NEUTRAL) return [];
-  return w.pings.filter((g) => !w.hostile(g.p, viewer));
+  const seat = viewer >= 0 && viewer < NEUTRAL;
+  return w.pings.filter((g) => isEmote(g.k) || (seat && !w.hostile(g.p, viewer)));
 }
+
+/**
+ * A flag a bot may act on (#403, #406): not an emote, and from a player still
+ * in. Bots read flags only through this, so whatever a defeated player sends
+ * changes nothing a bot decides, and nothing in `worldHash`.
+ */
+export const heard = (w: World, g: Ping): boolean => !isEmote(g.k) && !w.factions[g.p].eliminated;

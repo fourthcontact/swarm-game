@@ -2,12 +2,13 @@
  * Map pings and flags on screen (#402): a burst and a chirp when an ally's
  * flag lands, a slow pulse on the map while it lasts, and where the HUD puts
  * its icon (by the flag, or in an edge arrow while it's off screen). Your
- * team's flags only. Client only.
+ * team's flags only, and everyone's emotes (#406) unless you muted them.
+ * Client only.
  */
 import type { Camera } from '../../render/camera';
 import type { Rings } from '../../render/particles';
 import type { Renderer } from '../../render/renderer';
-import { PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
+import { isEmote, PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
 import { TICK_HZ } from '../../sim/constants';
 import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
@@ -58,6 +59,12 @@ export class PingMarks {
   private readonly acks = new Map<number, number>();
   /** answers that arrived in the last `update` (1 yes, -1 no), newest last */
   readonly answers: number[] = [];
+  /**
+   * Others' emotes hidden and silent (#406); your own still show. For this
+   * match only: a mute kept for later would hide emotes where you can't
+   * turn it off (the toggle is on the spectator's bar).
+   */
+  muted = false;
 
   constructor(
     private readonly camera: Camera,
@@ -68,6 +75,7 @@ export class PingMarks {
   /** Announce flags that landed since the last call. Returns the kinds heard, newest last. */
   update(w: World, viewer: number): number[] {
     this.list = pingsFor(w, viewer);
+    if (this.muted) this.list = this.list.filter((g) => !isEmote(g.k) || g.p === viewer);
     const heard: number[] = [];
     const first = this.seen < 0;
     for (const g of this.list) {
@@ -137,6 +145,15 @@ export class PingMarks {
       });
     }
   }
+}
+
+/**
+ * Can this seat flag the map (#402)? Playing, or out and watching (#406);
+ * not while rejoining, handed to a bot, or once it's over. A seat a bot held
+ * when its faction went out stays the bot's, but its player watches and pings.
+ */
+export function pingAllowed(seat: number, watching: boolean, syncing: boolean, seatBot: boolean, over: boolean): boolean {
+  return seat >= 0 && !syncing && !over && (watching || !seatBot);
 }
 
 /** What a ping at (wx, wy) lands on, within `r` world units (#402). */

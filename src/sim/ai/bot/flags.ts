@@ -1,8 +1,9 @@
 // Flags (#403): bots answer their allies' flags (#402), a player's or a
 // bot's, and flag for help themselves, through the same `ping` and `ack`
-// commands a player sends.
+// commands a player sends. They read only `heard` flags: never an emote, nor
+// a flag from a player who is out (#406), so a defeated player steers no bot.
 import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
-import { PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
+import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
 import type { Nest, World } from '../../world';
 import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
@@ -137,7 +138,7 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.pings.length || !reads(b)) return;
   const { me, myTeam, mine, idle, used, total } = t;
   let fresh = false;
-  for (const g of w.pings) if (g.p !== me && !w.hostile(g.p, me) && !memo.answered.includes(g.id)) fresh = true;
+  for (const g of w.pings) if (g.p !== me && heard(w, g) && !w.hostile(g.p, me) && !memo.answered.includes(g.id)) fresh = true;
   if (!fresh) return;
   const diff = FLAG_DIFFICULTY[b.cfg.difficulty] ?? FLAG_DIFFICULTY[1];
   const pers = FLAG_PERSONALITY[b.cfg.personality];
@@ -156,7 +157,7 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
   const players = b.d.gentle ? playerMask(w) : 0;
 
   for (const g of w.pings) {
-    if (g.p === me || w.hostile(g.p, me) || memo.answered.includes(g.id)) continue;
+    if (g.p === me || !heard(w, g) || w.hostile(g.p, me) || memo.answered.includes(g.id)) continue;
     const attack = g.k === ATTACK || (g.k === GOING && onRival(w, me, g));
     if (!attack && g.k !== HELP && g.k !== DEFEND) {
       memo.answered.push(g.id);
@@ -212,7 +213,7 @@ export function flagValue(b: Bot, w: World, n: Nest): number {
   if (n.owner >= 0 && n.owner !== NEUTRAL) return 1;
   const r2 = FLAG_BOT.goingNear ** 2;
   for (const g of w.pings) {
-    if (g.k !== GOING || g.p === b.faction || w.hostile(g.p, b.faction)) continue;
+    if (g.k !== GOING || g.p === b.faction || !heard(w, g) || w.hostile(g.p, b.faction)) continue;
     if ((g.x - n.x) ** 2 + (g.y - n.y) ** 2 <= r2) return FLAG_BOT.going;
   }
   return 1;
@@ -222,7 +223,7 @@ export function flagValue(b: Bot, w: World, n: Nest): number {
 export function botFlagsOnTeam(w: World, team: number): number {
   let n = 0;
   for (const g of w.pings) {
-    if (g.k === 0 || w.teamOf[g.p] !== team) continue;
+    if (g.k === 0 || !heard(w, g) || w.teamOf[g.p] !== team) continue;
     if (w.bots.some((o) => o.faction === g.p && !o.cfg.standIn)) n++;
   }
   return n;
@@ -249,7 +250,7 @@ export function sendFlags(b: Bot, w: World, t: ThinkCtx, before: number): void {
   if (!audience) return;
   const memo = b.flags;
   if (memo.last >= 0 && w.tick - memo.last < FLAG_BOT.cooldown * TICK_HZ) return;
-  if (pingWait(w, me) > 0 || w.pings.some((g) => g.p === me && g.k !== 0)) return;
+  if (pingWait(w, me) > 0 || w.pings.some((g) => g.p === me && g.k !== 0 && heard(w, g))) return;
   if (!standIn && botFlagsOnTeam(w, myTeam) >= FLAG_BOT.teamCap) return;
   // Forget nests flagged long enough ago.
   const repeat = FLAG_BOT.repeat * TICK_HZ;
@@ -261,7 +262,7 @@ export function sendFlags(b: Bot, w: World, t: ThinkCtx, before: number): void {
     for (let k = 0; k < kept.length; k += 2) if (kept[k] === id) return true;
     // a teammate's flag is already there: one is enough
     const n = w.nests[id];
-    return w.pings.some((g) => g.k !== 0 && !w.hostile(g.p, me) && (g.x - n.x) ** 2 + (g.y - n.y) ** 2 <= near2);
+    return w.pings.some((g) => g.k !== 0 && heard(w, g) && !w.hostile(g.p, me) && (g.x - n.x) ** 2 + (g.y - n.y) ** 2 <= near2);
   };
 
   // Help: the nest losing worst that an ally could reach.

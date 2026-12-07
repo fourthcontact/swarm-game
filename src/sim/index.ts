@@ -10,5 +10,5 @@ export type { Command } from './commands';
 export { worldHash } from './hash';
 export { fullHash, restoreWorld, serializeWorld, snapshotWorld, type WorldSnap } from './snapshot';
 export { queryRadius } from './spatial';
-export { PING, PING_KINDS, pingWait, pingsFor, type Ping, type PingKind } from './pings';
+export { EMOTE_KINDS, PING, PING_KINDS, emoteKind, isEmote, pingWait, pingsFor, type EmoteKind, type Ping, type PingKind } from './pings';
 export { anchorable, gateAt, gateOf, gateOpen, gateSecs, warpEnd, warpPlan, warpWait, type Gate, type WarpEnd } from './gates';

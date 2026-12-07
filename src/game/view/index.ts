@@ -29,7 +29,7 @@ import { EdgeMarkers } from './markers';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
-import { ringPick, WarpAim } from './warp';
+import { WarpAim } from './warp';
 import { gateAt } from '../../sim/gates';
 import * as sel from './selection';
 
@@ -764,7 +764,7 @@ export class GameView {
     // near a ring on screen snaps onto it, so it's easy to hit zoomed out (#452)
     const near = this.nestAt(wx, wy);
     const onBody = !!near && (near.x - wx) ** 2 + (near.y - wy) ** 2 <= near.r * near.r;
-    const ring = ringPick(this.world, this.s.camera, this.s.renderer.dpr, wx, wy, onBody);
+    const ring = this.warp.ring(wx, wy, onBody);
     if (ring) [wx, wy] = ring;
     const n = near && gateAt(this.world, wx, wy) && (near.x - wx) ** 2 + (near.y - wy) ** 2 > near.r * near.r ? null : near;
     const tx = n ? n.x : wx, ty = n ? n.y : wy;

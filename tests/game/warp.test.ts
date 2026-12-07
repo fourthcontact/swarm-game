@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Services } from '../../src/game/view';
-import { RING_PICK, ringPick, WarpAim, warpEnds, warpState } from '../../src/game/view/warp';
+import { WarpAim, warpState } from '../../src/game/view/warp';
+import { RING_PICK, ringPick, warpEnds } from '../../src/game/view/warpArt';
 import type { Camera } from '../../src/render/camera';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { Kind, TICK_HZ, WARP } from '../../src/sim/constants';
@@ -34,6 +35,13 @@ function aim(w: World, center: [number, number] | null = null, selected: number[
 }
 
 describe('Warp aim (#407)', () => {
+  // the aim's clicks run in the art, which a Warp match loads on its own
+  beforeAll(async () => {
+    aim(field());
+    await vi.dynamicImportSettled();
+    await new Promise((r) => setTimeout(r));
+  });
+
   it('X arms it; a click near a team nest places the entry, the next the exit, and the order goes', () => {
     const w = field();
     const { a, orders } = aim(w);
@@ -88,7 +96,7 @@ describe('Warp aim (#407)', () => {
     expect(a.active).toBe(true);
   });
 
-  it('an order near a ring on screen snaps onto it, zoomed out too; a click on a nest stays the nest’s (#452)', () => {
+  it('an order near a ring on screen snaps onto it, zoomed out too (#452)', () => {
     const w = field();
     applyCommand(w, { t: 'warp', p: 0, x: 260, y: 400, tx: 1340, ty: 400, units: [] });
     const g = w.gates[0];
@@ -96,12 +104,11 @@ describe('Warp aim (#407)', () => {
     const cam = (z: number) => ({ toScreen: (x: number, y: number) => [x * z, y * z] }) as unknown as Camera;
     const off = (RING_PICK - 2) * 5;
     expect(off).toBeGreaterThan(WARP.ring);
-    expect(ringPick(w, cam(0.2), 1, g.bx, g.by - off, false)).toEqual([g.bx, g.by]);
+    expect(ringPick(w, cam(0.2), 1, g.bx, g.by - off)).toEqual([g.bx, g.by]);
     // zoomed in, that far is off the ring
-    expect(ringPick(w, cam(2), 1, g.bx, g.by - off, false)).toBeNull();
+    expect(ringPick(w, cam(2), 1, g.bx, g.by - off)).toBeNull();
     // inside the ring always counts
-    expect(ringPick(w, cam(2), 1, g.ax + WARP.ring - 1, g.ay, false)).toEqual([g.ax, g.ay]);
-    expect(ringPick(w, cam(0.2), 1, g.bx, g.by - off, true)).toBeNull();
+    expect(ringPick(w, cam(2), 1, g.ax + WARP.ring - 1, g.ay)).toEqual([g.ax, g.ay]);
   });
 
   it('a click on an edge arrow picks its nest', () => {

@@ -18,8 +18,7 @@ import { Lazy } from '../../app/lazy';
 import { TICK_HZ, WARP } from '../../sim/constants';
 import type { Command } from '../../sim/commands';
 import { POWER_LOCK } from '../../sim/mods';
-import { warpAfford, warpEnd, warpWait, type WarpEnd } from '../../sim/gates';
-import type { Camera } from '../../render/camera';
+import { warpAfford, warpEnd, warpWait } from '../../sim/gates';
 import type { FxEvent, World } from '../../sim/world';
 import type { Services } from './index';
 
@@ -47,31 +46,6 @@ export interface WarpArrow {
 /** an edge arrow is picked by a click or tap within this many CSS px of it */
 export const ARROW_PICK = 26;
 
-/** an order lands on a gate's ring within this many CSS px of its centre, however far out the camera is (#452) */
-export const RING_PICK = 30;
-
-/**
- * The centre of the gate ring an order at world (wx, wy) is meant for, or
- * null: the nearest end within its ring, or within RING_PICK CSS px on
- * screen, so a ring stays easy to hit zoomed out. A click on a nest's body is
- * the nest's (`onNest`).
- */
-export function ringPick(w: World, cam: Camera, dpr: number, wx: number, wy: number, onNest: boolean): [number, number] | null {
-  if (!w.gates.length || onNest) return null;
-  const [sx, sy] = cam.toScreen(wx, wy);
-  const pick = RING_PICK * dpr;
-  let best: [number, number] | null = null, bd = Infinity;
-  for (const g of w.gates) {
-    for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]] as const) {
-      const [gx, gy] = cam.toScreen(x, y);
-      const ds = (gx - sx) ** 2 + (gy - sy) ** 2;
-      const inRing = (x - wx) ** 2 + (y - wy) ** 2 <= WARP.ring * WARP.ring;
-      if ((inRing || ds <= pick * pick) && ds < bd) (bd = ds), (best = [x, y]);
-    }
-  }
-  return best;
-}
-
 /** Is Warp on for p in this match: Large or Giant, and not locked or Feral? */
 export function warpOn(w: World, p: number): boolean {
   const m = w.factions[p]?.mods;
@@ -85,21 +59,10 @@ export function warpState(w: World, p: number): { show: boolean; ready: boolean;
   return { show: true, ready: wait === 0, open: wait < 0, secs: wait > 0 ? Math.ceil(wait / TICK_HZ) : 0 };
 }
 
-/** Both ends of a gate aimed from point a to point b, or null with no nest to anchor to. */
-export function warpEnds(w: World, p: number, a: AimPoint, b: AimPoint): [WarpEnd, WarpEnd] | null {
-  const ea = warpEnd(w, p, a.x, a.y, b.x, b.y), eb = warpEnd(w, p, b.x, b.y, a.x, a.y);
-  return ea && eb ? [ea, eb] : null;
-}
-
 /** A point clicked while aiming. */
 export interface AimPoint {
   x: number;
   y: number;
-}
-
-/** Can a gate open from a to b: two nests, far enough apart to walk? */
-export function warpFits(w: World, a: WarpEnd, b: WarpEnd): boolean {
-  return a.nest !== b.nest && w.terrain.pathDist(a.x, a.y, b.x, b.y, w.tick) >= WARP.apart;
 }
 
 const art = new Lazy(() => import('./warpArt'));
@@ -114,6 +77,16 @@ export class WarpAim {
 
   constructor(readonly s: Services, readonly h: WarpHost) {
     if (h.world.warpOn) art.prefetch();
+  }
+
+  /**
+   * The centre of the gate ring an order at (wx, wy) is meant for, or null
+   * (`ringPick`). A click on a nest's body (`onNest`) is the nest's. Gates
+   * exist only with Warp on, which loads the art up front.
+   */
+  ring(wx: number, wy: number, onNest: boolean): [number, number] | null {
+    const w = this.h.world;
+    return w.gates.length && !onNest ? (art.value?.ringPick(w, this.s.camera, this.s.renderer.dpr, wx, wy) ?? null) : null;
   }
 
   /** X or the Warp button: arm it, or disarm it if it's armed. */
@@ -138,7 +111,8 @@ export class WarpAim {
 
   /**
    * A click or tap while armed, at world (wx, wy) and device px (sx, sy). An
-   * edge arrow under it picks its nest. True if the aim took it.
+   * edge arrow under it picks its nest. True if the aim took it. The rest is
+   * `aimAt` in the art, out of the main chunk.
    */
   click(wx: number, wy: number, sx: number, sy: number): boolean {
     if (!this.active) return false;
@@ -149,25 +123,8 @@ export class WarpAim {
       const d = (a.sx - sx) ** 2 + (a.sy - sy) ** 2;
       if (d <= bd) (bd = d), ([wx, wy] = [w.nests[a.nest].x, w.nests[a.nest].y]);
     }
-    const at = { x: wx, y: wy };
-    if (!this.entry) {
-      if (!warpEnd(w, p, wx, wy)) {
-        this.s.sfx.fail();
-        return true;
-      }
-      this.entry = at;
-      this.s.sfx.click();
-      return true;
-    }
-    const a = this.entry;
-    const ends = warpEnds(w, p, a, at);
-    if (!ends || !warpFits(w, ends[0], ends[1])) {
-      this.s.sfx.fail();
-      return true;
-    }
-    this.cancel();
-    this.h.order({ t: 'warp', p, x: a.x, y: a.y, tx: wx, ty: wy, units: this.h.selected() }, WARP.cost);
-    this.s.sfx.order();
+    // the art draws the aim, so it's loaded by the time anyone can see what they click
+    art.value?.aimAt(this, wx, wy);
     return true;
   }
 

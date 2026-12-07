@@ -197,7 +197,7 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `mix-probe.ts` (mixed armies, counter mixes, army size and formation against a typical blob), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
 `scripts/probes/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.
 

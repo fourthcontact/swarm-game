@@ -120,12 +120,86 @@ Ordered by agreement, cost and risk. Items that change `src/sim/constants.ts` or
 
 One ruleset with a room and skirmish preset instead of split designs: the clustered layout, a longer opening (about 10 s instead of 3), capture at about 0.6× (`mods.captureRate` already exists, `nests.ts:190`), and a pre-match doctrine. Ranked or fast rooms keep the defaults. Measure the "overwhelmed" rating by APM bracket in playtests.
 
+## Unit types barely matter
+
+A later playtest finding: none of the 6 testers feel any reason to select a type group (1 to 4, Tab, double-click) and move it on its own. Winners move everything together. The numbers say they are reading the rules correctly.
+
+### What the probes show
+
+`matchup-probe` (pure armies, equal production time) shows a hard rock-paper-scissors: every pairing is 100/0. Real armies are never pure, so a new probe, `scripts/probes/mix-probe.ts`, fights mixed armies against a typical blob (40% Swarmer, 20% each of the rest, by production time). 10 trials each, at about 75 and 190 dots:
+
+| Row army vs the typical blob | Win rate (75 / 190 dots) | Value margin |
+|---|---|---|
+| Pure Shield | 0% / 0% | −0.55 |
+| Pure Spear | 0% / 0% | −0.55 |
+| Pure Raider | 10% / 30% | −0.25 |
+| Shield 60 / Spear 40 | 80% / 90% | +0.33 |
+| Shield 50 / Spear 50 | 90% / 100% | +0.40 |
+| Shield 40 / Swarmer 30 / Spear 30 | 70% / 70% | +0.40 |
+| Typical blob, 35% bigger | 90% / 80% | +0.46 |
+| Typical blob, Shields 50 px forward and Spears 50 px back | 50% / 50% | ~0 |
+
+Value margin: the share of its starting value the row army keeps, minus the share its opponent keeps. +1 is a clean win.
+
+Three findings:
+
+1. **A pure counter army loses to any mix.** The rock-paper-scissors only works when one side has a single type, which never happens in play.
+2. **Composition is worth a lot: about as much as a 35% bigger army.** But players can't choose it. It is set by which nests they hold, and the capital, the naturals and Bastions all make Swarmers. Bots counter-pick nests (`ai/bot/targeting.ts:171`). Humans just capture everything, which is the better play anyway, because each nest is worth more than its type.
+3. **Nothing pays off for moving types separately.**
+   - Formation adds nothing. Taunt makes enemies treat a Shield as if it were at 0.45 of its real distance, anywhere within their notice range (`TRAITS.taunt`, `combat.ts:72`). Shields soak fire wherever they stand.
+   - Every unit shoots the nearest enemy, with taunt weighting (`scanTarget`, `combat.ts:34`). You can't send Swarmers to dive Spears, because they hit whatever is closest.
+   - Spears get no payoff for range. They keep full damage up close, so holding them back gains nothing.
+   - Powers cost the same however many dots are selected, so casting on a subgroup is worth less per energy point.
+   - Splitting the army loses to Lanchester's square law.
+
+So unit types matter in a decision players can't make (production), and they don't matter in the action the UI offers (selecting types in a fight).
+
+### What the reviewers want
+
+They agree on the diagnosis and split on where the skill should go.
+
+- **Ladder player: in the fight.**
+  - Taunt works only within about 40 px of the Shield.
+  - Target choice prefers what a unit counters: divide the distance score by `DAMAGE_VS[attacker][target]`.
+  - Spears get a payoff for range: less damage inside about 30 px, or more near their 52 px maximum.
+  - Type-specific powers: Fortify only on Shields, and Surge's damage bonus only on Swarmers and Raiders. Or Surge priced per dot.
+  - Then a Shield screen, kiting Spears and flanking Swarmers are each worth building, and 1 to 4 becomes the efficient way to cast.
+- **Casual player: at a slower pace.** Mid-fight type micro is the hardest thing to ask of a trackpad or phone player, and making it pay widens the APM gap.
+  - Let players set what a level-2 nest produces, with a short switch time while it doesn't spawn.
+  - Counter-aware rally: fresh spawns join the front where they counter.
+  - Show counters without text:
+    - a distinct spark when a counter hit lands;
+    - a small composition ring on each army;
+    - a green or red edge on the target while dragging an order.
+- **Strategist: give each kind its own job, not just a ratio.** Converting nests only to fix a ratio is bookkeeping, not a plan. A doctrine becomes a plan when each kind has a job somewhere else on the map:
+  - Shields hold ground (with local taunt).
+  - Spears siege, with bonus damage against nest control and turrets.
+  - Swarmers win the open field.
+  - Raiders stop fighting and become logistics: capture, pillage and scouting.
+  - Set bonuses from attunement then reward building toward a job.
+- **Party player: roles for teams.** Raiders already make a working teammate role: fast capture, triple count on supply drops, and Blink. A Shield and Spear "anchor" needs local taunt. Ally bonuses by type would help too: Swarmer pack bonus counting allied Swarmers, Bastion shields covering allied dots. Supporting a teammate's army then beats copying it. Risk: hard counters punish the friend who doesn't read the matchup, so keep them soft enough that a beginner's blob still works.
+
+### Recommendations
+
+These fold into the list above. Attunement (4) becomes a way to choose your mix, and is now backed by numbers: composition is worth about 35% army size.
+
+9. **Make positioning matter in the fight.** Local taunt (a radius on `TRAITS.taunt`), plus a mild counter preference in `scanTarget`, plus a payoff for Spear range. Start soft. Measure with `mix-probe`:
+   - the formation row should go from about 0 to a clear gain;
+   - add a flank case (Swarmers coming in from the side);
+   - the 50/50 Shield/Spear margin should fall below about +0.25, so composition no longer outweighs everything else.
+10. **Give each kind a job beyond fighting.** Spears get a multiplier against nest control and turrets (siege). Raiders lean further into capture and pillage. A split army then has two tasks in two places, which is where speed should go. Measure with a split-vs-blob probe: a Shield screen holds while a Spear group breaks a nest, against the same budget moving together. Target: the split wins 60% or more.
+11. **Type-specific powers.** Fortify only on Shields, and Surge strongest on Swarmers and Raiders, or Surge priced per dot (overlaps with 1.2). Selecting a type becomes how you cast well. Measure with `power-value-probe`, casting on the whole army vs on the right type.
+12. **Show counters without text** (#295 style): counter-hit sparks, an army composition ring, and an advantage tint on order targets. Presentation only. Do this with 9, or the change stays invisible.
+
+For players who don't want to micro, set what nests produce (4), counter-aware rally, and readable counters (12) carry the same idea at a slower pace. 9 to 11 serve the fast players. Both groups get a reason to care about type.
+
 ## Suggested order
 
 1. Proxy knobs and the baseline (0).
 2. Game speed (1.1): no sim change, so it can ship on its own.
 3. Density-scaling area damage and level value (1.2, 1.3): small constant changes, proposed with probe numbers.
 4. Attunement and doctrine drafts (4, 5): their own issues and design notes.
-5. Harass, bounty and Colossus (6 to 8) once the core loop is retested.
+5. Unit roles: positioning (9) and readable counters (12) first, then jobs (10) and type-specific powers (11). Re-run `mix-probe` after each.
+6. Harass, bounty and Colossus (6 to 8) once the core loop is retested.
 
 Each sim item changes outcomes. Old replays stop reproducing, and peers on another build are refused, so each PR should say that.

@@ -2518,3 +2518,483 @@ warrens clusters giant 12p fortress: 2655c982 2949x2269 nests 82 fill -
 warrens lanes giant 6p: 1ce5c29f 2487x1913 nests 85 fill -
 warrens lanes giant 9p keys 3: 5f891cbd 2730x2730 nests 82 fill -
 warrens lanes giant 12p fortress: 53f2a4f1 2200x2200 nests 107 fill -
+classic sides medium 2p teams 01: 785e1711 1684x1052 nests 13 fill sprinkle
+classic sides medium 4p teams 0011: 09235ccc 1527x1174 nests 25 fill sprinkle
+classic sides medium 6p teams 000111: 918dde0b 1757x1351 nests 25 fill sprinkle
+classic sides medium 4p teams 0123: 506fbaff 1458x1121 nests 29 fill noise
+classic sides medium 6p teams 001122 keys 3: 4fd6389f 1244x1244 nests 37 fill noise
+classic sides large 2p teams 01: 36012ea0 2300x1438 nests 13 fill sprinkle
+classic sides large 4p teams 0011: b5894a52 1742x1340 nests 29 fill sprinkle
+classic sides large 6p teams 000111: 183091eb 2173x1672 nests 31 fill noise
+classic sides large 4p teams 0123: 6b7e261c 2405x1503 nests 21 fill noise
+classic sides large 6p teams 001122 keys 3: ef8ea307 1557x1557 nests 43 fill noise
+classic sides giant 2p teams 01: cb7157ce 3662x1831 nests 63 fill sprinkle
+classic sides giant 4p teams 0011: cae44428 2953x2272 nests 65 fill sprinkle
+classic sides giant 6p teams 000111: e939eb98 2605x2003 nests 73 fill sprinkle
+classic sides giant 4p teams 0123: 16c7bc47 3135x2412 nests 61 fill noise
+classic sides giant 6p teams 001122 keys 3: ccf27a75 2994x2303 nests 67 fill sprinkle
+classic strip medium 2p teams 01: 5aa45bd3 2080x867 nests 15 fill noise
+classic strip medium 4p teams 0011: a049a3f8 2078x866 nests 27 fill noise
+classic strip medium 6p teams 000111: a1ca5098 2426x809 nests 31 fill sprinkle
+classic strip medium 4p teams 0123: 1f54f8af 1534x1534 nests 25 fill sprinkle
+classic strip medium 6p teams 001122 keys 3: 950e99b4 1354x1354 nests 28 fill sprinkle
+classic strip large 2p teams 01: 9ed54d5d 3362x1121 nests 13 fill sprinkle
+classic strip large 4p teams 0011: 0693fe3c 2716x905 nests 37 fill noise
+classic strip large 6p teams 000111: 1bd0c200 3009x1114 nests 37 fill noise
+classic strip large 4p teams 0123: d6e65069 1737x1737 nests 29 fill sprinkle
+classic strip large 6p teams 001122 keys 3: db9b709f 1857x1428 nests 31 fill sprinkle
+classic strip giant 2p teams 01: 8ad58812 3382x1409 nests 69 fill noise
+classic strip giant 4p teams 0011: 308c277f 4033x1494 nests 65 fill noise
+classic strip giant 6p teams 000111: 4c743056 4117x1716 nests 73 fill sprinkle
+classic strip giant 4p teams 0123: 123dbe44 3041x2339 nests 53 fill noise
+classic strip giant 6p teams 001122 keys 3: 5a22d6df 2517x2517 nests 58 fill sprinkle
+classic hubs medium 2p teams 01: b42a237b 1801x900 nests 16 fill noise
+classic hubs medium 4p teams 0011: 347d1a0b 1781x1113 nests 24 fill noise
+classic hubs medium 6p teams 000111: 1746a284 1238x1238 nests 42 fill noise
+classic hubs medium 4p teams 0123: 4164fbb8 1609x1005 nests 28 fill noise
+classic hubs medium 6p teams 001122 keys 3: a5fd4511 1522x1171 nests 42 fill noise
+classic hubs large 2p teams 01: 9d5cf349 2110x1623 nests 14 fill noise
+classic hubs large 4p teams 0011: a56221c5 1611x1611 nests 36 fill noise
+classic hubs large 6p teams 000111: e84351c0 1861x1431 nests 48 fill noise
+classic hubs large 4p teams 0123: 6a1b1a1e 2135x1335 nests 32 fill noise
+classic hubs large 6p teams 001122 keys 3: 4f3f4683 1812x1812 nests 42 fill noise
+classic hubs giant 2p teams 01: 5757d2e0 2566x2566 nests 48 fill noise
+classic hubs giant 4p teams 0011: 2cdeaa59 3025x2327 nests 64 fill noise
+classic hubs giant 6p teams 000111: 899a2692 2488x2488 nests 72 fill noise
+classic hubs giant 4p teams 0123: 3dc65e55 2786x2143 nests 72 fill noise
+classic hubs giant 6p teams 001122 keys 3: d2463584 2295x2295 nests 78 fill noise
+classic rim medium 2p teams 01: 649763d6 1657x1035 nests 14 fill noise
+classic rim medium 4p teams 0011: 7bb640fc 1447x1447 nests 24 fill sprinkle
+classic rim medium 6p teams 000111: 36913e75 1436x1436 nests 36 fill sprinkle
+classic rim medium 4p teams 0123: f63f2dec 1860x1162 nests 20 fill sprinkle
+classic rim medium 6p teams 001122 keys 3: d30d8d3a 1574x1211 nests 36 fill noise
+classic rim large 2p teams 01: 9e1f9baf 2097x1310 nests 16 fill noise
+classic rim large 4p teams 0011: 078ea0c7 1949x1499 nests 32 fill sprinkle
+classic rim large 6p teams 000111: f7a1794a 1728x1728 nests 48 fill sprinkle
+classic rim large 4p teams 0123: ab481b9d 1558x1558 nests 32 fill noise
+classic rim large 6p teams 001122 keys 3: 69931245 1846x1846 nests 42 fill sprinkle
+classic rim giant 2p teams 01: 0a3adaa7 2263x2263 nests 68 fill sprinkle
+classic rim giant 4p teams 0011: 60975bcd 2494x2494 nests 72 fill sprinkle
+classic rim giant 6p teams 000111: 8a13793e 2463x2463 nests 78 fill sprinkle
+classic rim giant 4p teams 0123: ea0191e1 3088x1930 nests 68 fill sprinkle
+classic rim giant 6p teams 001122 keys 3: 9c29bbe0 3130x2408 nests 72 fill noise
+ring sides medium 2p teams 01: 467b9b57 2130x1065 nests 10 fill sprinkle
+ring sides medium 4p teams 0011: 522a3b28 1231x1231 nests 28 fill sprinkle
+ring sides medium 6p teams 000111: 5c1bf50d 1431x1101 nests 36 fill noise
+ring sides medium 4p teams 0123: 7bc55741 1573x983 nests 28 fill noise
+ring sides medium 6p teams 001122 keys 3: c9b2b82e 1221x1221 nests 42 fill sprinkle
+ring sides large 2p teams 01: 921807fa 2101x1616 nests 12 fill sprinkle
+ring sides large 4p teams 0011: 3041a9ba 2200x1692 nests 20 fill sprinkle
+ring sides large 6p teams 000111: d3e2228f 2147x1651 nests 36 fill noise
+ring sides large 4p teams 0123: aec67b90 1931x1931 nests 20 fill sprinkle
+ring sides large 6p teams 001122 keys 3: c778bfa0 1561x1561 nests 48 fill noise
+ring sides giant 2p teams 01: b17494a2 2945x2265 nests 62 fill noise
+ring sides giant 4p teams 0011: 3564c63a 2243x2243 nests 72 fill sprinkle
+ring sides giant 6p teams 000111: 36c55b53 3041x2339 nests 66 fill sprinkle
+ring sides giant 4p teams 0123: cb6a1a7b 2770x1732 nests 72 fill sprinkle
+ring sides giant 6p teams 001122 keys 3: 3bc76e79 2696x2074 nests 78 fill noise
+ring strip medium 2p teams 01: 7112d03d 2457x910 nests 10 fill sprinkle
+ring strip medium 4p teams 0011: 1dcbba14 2384x993 nests 20 fill noise
+ring strip medium 6p teams 000111: 741f879b 2147x795 nests 42 fill sprinkle
+ring strip medium 4p teams 0123: 44108c8e 1687x1298 nests 24 fill noise
+ring strip medium 6p teams 001122 keys 3: 52d29849 1474x1474 nests 18 fill sprinkle
+ring strip large 2p teams 01: 25148a30 2847x949 nests 16 fill sprinkle
+ring strip large 4p teams 0011: 5ff7706c 2939x1224 nests 28 fill noise
+ring strip large 6p teams 000111: 9806d16d 2693x1122 nests 42 fill noise
+ring strip large 4p teams 0123: e51b7223 2125x1634 nests 24 fill sprinkle
+ring strip large 6p teams 001122 keys 3: ad219d6b 1990x1531 nests 21 fill sprinkle
+ring strip giant 2p teams 01: 7b1b0ea4 4340x1607 nests 58 fill sprinkle
+ring strip giant 4p teams 0011: de5f651c 4179x1393 nests 56 fill sprinkle
+ring strip giant 6p teams 000111: a7d9cd87 4233x1764 nests 60 fill sprinkle
+ring strip giant 4p teams 0123: e090b6b7 2497x2497 nests 52 fill sprinkle
+ring strip giant 6p teams 001122 keys 3: f8a49e97 2398x2398 nests 60 fill noise
+ring hubs medium 2p teams 01: bfe43433 1691x1057 nests 14 fill noise
+ring hubs medium 4p teams 0011: caca91ec 1322x1322 nests 28 fill noise
+ring hubs medium 6p teams 000111: deb09532 1578x1214 nests 42 fill noise
+ring hubs medium 4p teams 0123: 2f88f4ac 1582x1217 nests 24 fill noise
+ring hubs medium 6p teams 001122 keys 3: 2e0bbd80 1759x1353 nests 30 fill noise
+ring hubs large 2p teams 01: 9b59e300 1914x1914 nests 14 fill noise
+ring hubs large 4p teams 0011: 395206a3 1576x1576 nests 36 fill noise
+ring hubs large 6p teams 000111: 1befffa5 1898x1460 nests 48 fill noise
+ring hubs large 4p teams 0123: 93cbb04e 2449x1531 nests 24 fill noise
+ring hubs large 6p teams 001122 keys 3: eef671a5 1989x1530 nests 48 fill noise
+ring hubs giant 2p teams 01: cdcaf543 2760x2123 nests 48 fill noise
+ring hubs giant 4p teams 0011: afe300da 2413x2413 nests 72 fill noise
+ring hubs giant 6p teams 000111: e1b07f7b 2457x2457 nests 72 fill noise
+ring hubs giant 4p teams 0123: 2c13d43d 2734x2734 nests 52 fill noise
+ring hubs giant 6p teams 001122 keys 3: 304210c9 2724x2724 nests 66 fill noise
+ring rim medium 2p teams 01: fe88ef48 1496x1151 nests 16 fill noise
+ring rim medium 4p teams 0011: ecb35c94 1189x1189 nests 32 fill sprinkle
+ring rim medium 6p teams 000111: 7303bbed 1516x1166 nests 42 fill sprinkle
+ring rim medium 4p teams 0123: 29346510 1454x1119 nests 32 fill sprinkle
+ring rim medium 6p teams 001122 keys 3: 9d5c0657 1511x1162 nests 42 fill sprinkle
+ring rim large 2p teams 01: 25c2214e 2191x1095 nests 16 fill sprinkle
+ring rim large 4p teams 0011: 1ce4c260 2405x1503 nests 28 fill sprinkle
+ring rim large 6p teams 000111: 6716f6f5 1806x1806 nests 42 fill sprinkle
+ring rim large 4p teams 0123: 72be3ea1 1920x1920 nests 24 fill noise
+ring rim large 6p teams 001122 keys 3: 57ec4a2f 1743x1743 nests 42 fill sprinkle
+ring rim giant 2p teams 01: af77c3c1 3255x2035 nests 64 fill sprinkle
+ring rim giant 4p teams 0011: 5aca3249 2519x1937 nests 72 fill sprinkle
+ring rim giant 6p teams 000111: 8a3933e9 3005x2312 nests 66 fill sprinkle
+ring rim giant 4p teams 0123: 95a5663a 2866x2205 nests 68 fill sprinkle
+ring rim giant 6p teams 001122 keys 3: 605602c5 2848x2190 nests 72 fill sprinkle
+river sides medium 2p teams 01: e0bd6786 1402x1402 nests 13 fill sprinkle
+river sides medium 4p teams 0011: 64369eca 1491x1147 nests 25 fill noise
+river sides medium 6p teams 000111: f017a00b 1334x1334 nests 37 fill sprinkle
+river sides medium 4p teams 0123: ad5657b8 1506x1158 nests 25 fill sprinkle
+river sides medium 6p teams 001122 keys 3: 804dbd87 1746x1343 nests 25 fill sprinkle
+river sides large 2p teams 01: 2467a99c 1788x1376 nests 17 fill sprinkle
+river sides large 4p teams 0011: 25102dba 1777x1367 nests 33 fill noise
+river sides large 6p teams 000111: ff31e262 1970x1515 nests 37 fill sprinkle
+river sides large 4p teams 0123: 7d0bd9af 2291x1432 nests 25 fill sprinkle
+river sides large 6p teams 001122 keys 3: d81f444e 1709x1709 nests 43 fill noise
+river sides giant 2p teams 01: 36f86517 2584x2584 nests 63 fill noise
+river sides giant 4p teams 0011: 3e7a77db 2938x1836 nests 69 fill sprinkle
+river sides giant 6p teams 000111: 65a7ae66 2745x2112 nests 73 fill sprinkle
+river sides giant 4p teams 0123: b9de5276 3065x2357 nests 61 fill sprinkle
+river sides giant 6p teams 001122 keys 3: 2f9bdd90 2856x2197 nests 67 fill noise
+river strip medium 2p teams 01: bf96dd1d 2387x796 nests 15 fill sprinkle
+river strip medium 4p teams 0011: ec3d577b 2283x761 nests 29 fill sprinkle
+river strip medium 6p teams 000111: 5444ee37 2021x842 nests 43 fill sprinkle
+river strip medium 4p teams 0123: 1b75a0c2 1672x1045 nests 29 fill noise
+river strip medium 6p teams 001122 keys 3: 4fbbac71 1645x1266 nests 22 fill sprinkle
+river strip large 2p teams 01: 187e1807 2850x1056 nests 17 fill noise
+river strip large 4p teams 0011: 5614131c 3322x1107 nests 25 fill sprinkle
+river strip large 6p teams 000111: ab23a8d3 2797x1036 nests 49 fill noise
+river strip large 4p teams 0123: 8cfc093a 1931x1931 nests 25 fill sprinkle
+river strip large 6p teams 001122 keys 3: fcc040de 1534x1534 nests 37 fill sprinkle
+river strip giant 2p teams 01: 183033b5 4315x1438 nests 67 fill sprinkle
+river strip giant 4p teams 0011: eef9bf6b 3804x1409 nests 73 fill sprinkle
+river strip giant 6p teams 000111: b895db05 4141x1534 nests 57 fill noise
+river strip giant 4p teams 0123: a9a371bb 2285x2285 nests 57 fill sprinkle
+river strip giant 6p teams 001122 keys 3: d2e4363d 2703x2080 nests 61 fill sprinkle
+river hubs medium 2p teams 01: 709e0193 1606x1236 nests 12 fill noise
+river hubs medium 4p teams 0011: 5144976a 1499x1499 nests 20 fill noise
+river hubs medium 6p teams 000111: 5dcf319d 1671x1285 nests 30 fill noise
+river hubs medium 4p teams 0123: da1785a8 1682x1051 nests 28 fill noise
+river hubs medium 6p teams 001122 keys 3: ee04d7e1 1446x1446 nests 30 fill noise
+river hubs large 2p teams 01: 069c6728 2043x1572 nests 16 fill noise
+river hubs large 4p teams 0011: 993d90da 2008x1544 nests 32 fill noise
+river hubs large 6p teams 000111: 4f82eae3 1640x1640 nests 48 fill noise
+river hubs large 4p teams 0123: fd3875c8 1792x1792 nests 28 fill noise
+river hubs large 6p teams 001122 keys 3: c59894dd 1720x1720 nests 48 fill noise
+river hubs giant 2p teams 01: 040dcaa1 2530x2530 nests 50 fill noise
+river hubs giant 4p teams 0011: 6f5e24ff 2788x2144 nests 52 fill noise
+river hubs giant 6p teams 000111: 98c9b9a1 2703x2703 nests 60 fill noise
+river hubs giant 4p teams 0123: e1cd33cb 3185x1990 nests 68 fill noise
+river hubs giant 6p teams 001122 keys 3: f2ddd477 3083x2372 nests 66 fill noise
+river rim medium 2p teams 01: c8595126 1381x1381 nests 14 fill sprinkle
+river rim medium 4p teams 0011: b706215a 1433x1433 nests 24 fill sprinkle
+river rim medium 6p teams 000111: bc281cd8 1388x1388 nests 36 fill noise
+river rim medium 4p teams 0123: a7393421 1697x1061 nests 28 fill noise
+river rim medium 6p teams 001122 keys 3: d3749c48 1607x1236 nests 36 fill sprinkle
+river rim large 2p teams 01: c81c9ade 2152x1345 nests 16 fill noise
+river rim large 4p teams 0011: 00561a27 1667x1667 nests 32 fill sprinkle
+river rim large 6p teams 000111: 2cc3b21f 2175x1673 nests 36 fill sprinkle
+river rim large 4p teams 0123: 4b1b6ab7 1920x1477 nests 32 fill sprinkle
+river rim large 6p teams 001122 keys 3: 4b82c56b 2016x1551 nests 42 fill noise
+river rim giant 2p teams 01: 9561b999 3623x1811 nests 64 fill noise
+river rim giant 4p teams 0011: 1be6e89e 2747x2113 nests 68 fill sprinkle
+river rim giant 6p teams 000111: e27a430a 2931x2254 nests 66 fill noise
+river rim giant 4p teams 0123: 538a21f7 2401x2401 nests 72 fill noise
+river rim giant 6p teams 001122 keys 3: 5bab21f0 2712x2712 nests 72 fill sprinkle
+spiral sides medium 2p teams 01: 3cbba911 1464x1126 nests 13 fill sprinkle
+spiral sides medium 4p teams 0011: d32c5ea4 1363x1363 nests 25 fill sprinkle
+spiral sides medium 6p teams 000111: 0b5f5c4c 1577x1213 nests 25 fill noise
+spiral sides medium 4p teams 0123: 206e6aac 1694x1059 nests 25 fill noise
+spiral sides medium 6p teams 001122 keys 3: 50eb932a 1583x1217 nests 28 fill sprinkle
+spiral sides large 2p teams 01: d6623aec 2388x1194 nests 15 fill noise
+spiral sides large 4p teams 0011: 292b81e9 2328x1455 nests 21 fill sprinkle
+spiral sides large 6p teams 000111: 325dc1b8 1922x1922 nests 31 fill sprinkle
+spiral sides large 4p teams 0123: 3abf337d 1547x1547 nests 33 fill sprinkle
+spiral sides large 6p teams 001122 keys 3: e6fc96d4 1665x1665 nests 31 fill sprinkle
+spiral sides giant 2p teams 01: 2f383bc7 3615x1807 nests 49 fill sprinkle
+spiral sides giant 4p teams 0011: d8851e0f 2325x2325 nests 53 fill sprinkle
+spiral sides giant 6p teams 000111: 115ca42b 2535x2535 nests 57 fill sprinkle
+spiral sides giant 4p teams 0123: 3f16676e 2913x2241 nests 49 fill sprinkle
+spiral sides giant 6p teams 001122 keys 3: 4109065b 2709x2084 nests 58 fill sprinkle
+spiral strip medium 2p teams 01: 6a0d0b9a 2561x854 nests 11 fill sprinkle
+spiral strip medium 4p teams 0011: 84b784ef 2333x778 nests 29 fill sprinkle
+spiral strip medium 6p teams 000111: 25a084c4 2283x951 nests 29 fill noise
+spiral strip medium 4p teams 0123: fcf2658e 1714x1071 nests 25 fill noise
+spiral strip medium 6p teams 001122 keys 3: 5a6b2f8b 1425x1096 nests 31 fill sprinkle
+spiral strip large 2p teams 01: 50c9649d 2946x982 nests 17 fill sprinkle
+spiral strip large 4p teams 0011: f9f61013 2892x1205 nests 25 fill noise
+spiral strip large 6p teams 000111: 5f959877 3163x1172 nests 31 fill sprinkle
+spiral strip large 4p teams 0123: 5c1a44c3 2259x1412 nests 29 fill noise
+spiral strip large 6p teams 001122 keys 3: 4f3abb89 2153x1656 nests 31 fill sprinkle
+spiral strip giant 2p teams 01: 65b043f2 4347x1610 nests 59 fill noise
+spiral strip giant 4p teams 0011: a3cb54be 3910x1629 nests 57 fill noise
+spiral strip giant 6p teams 000111: 95f9c873 4678x1559 nests 61 fill sprinkle
+spiral strip giant 4p teams 0123: 156823c4 3009x1881 nests 69 fill sprinkle
+spiral strip giant 6p teams 001122 keys 3: 32d36666 2517x1936 nests 67 fill noise
+spiral hubs medium 2p teams 01: b06d4f13 1725x1078 nests 12 fill noise
+spiral hubs medium 4p teams 0011: 9e133526 1870x1169 nests 20 fill noise
+spiral hubs medium 6p teams 000111: 5772c7e9 1297x1297 nests 42 fill noise
+spiral hubs medium 4p teams 0123: 05943133 1300x1300 nests 28 fill noise
+spiral hubs medium 6p teams 001122 keys 3: 4f39f768 1373x1373 nests 42 fill noise
+spiral hubs large 2p teams 01: 07cc9a92 2012x1548 nests 14 fill noise
+spiral hubs large 4p teams 0011: b6b011e0 1886x1886 nests 24 fill noise
+spiral hubs large 6p teams 000111: f795168c 1911x1470 nests 48 fill noise
+spiral hubs large 4p teams 0123: adf98ade 2387x1492 nests 24 fill noise
+spiral hubs large 6p teams 001122 keys 3: 8e14468f 1901x1462 nests 54 fill noise
+spiral hubs giant 2p teams 01: 1a78b5f2 2605x2605 nests 64 fill noise
+spiral hubs giant 4p teams 0011: 5d66e410 2302x2302 nests 72 fill noise
+spiral hubs giant 6p teams 000111: ef81604d 2350x2350 nests 72 fill noise
+spiral hubs giant 4p teams 0123: 4dfafb20 3087x1929 nests 68 fill noise
+spiral hubs giant 6p teams 001122 keys 3: b985bb9c 2760x2760 nests 66 fill noise
+spiral rim medium 2p teams 01: f8ab84b0 1536x960 nests 14 fill sprinkle
+spiral rim medium 4p teams 0011: c728925a 1431x1431 nests 20 fill sprinkle
+spiral rim medium 6p teams 000111: bae03b9c 1455x1455 nests 36 fill sprinkle
+spiral rim medium 4p teams 0123: fdd69273 1672x1286 nests 20 fill sprinkle
+spiral rim medium 6p teams 001122 keys 3: 0e5f1750 1435x1435 nests 36 fill noise
+spiral rim large 2p teams 01: 715c132a 2350x1469 nests 14 fill sprinkle
+spiral rim large 4p teams 0011: ffe1d158 2165x1353 nests 32 fill sprinkle
+spiral rim large 6p teams 000111: af216d6f 1982x1525 nests 48 fill sprinkle
+spiral rim large 4p teams 0123: adfd5acb 1749x1346 nests 36 fill sprinkle
+spiral rim large 6p teams 001122 keys 3: 4af62d94 1795x1795 nests 42 fill sprinkle
+spiral rim giant 2p teams 01: df98360f 3220x1610 nests 66 fill sprinkle
+spiral rim giant 4p teams 0011: bd385717 3214x2009 nests 60 fill sprinkle
+spiral rim giant 6p teams 000111: 12940fd5 2296x2296 nests 84 fill noise
+spiral rim giant 4p teams 0123: 252aa357 2349x2349 nests 68 fill noise
+spiral rim giant 6p teams 001122 keys 3: 73fd6a6c 2343x2343 nests 78 fill sprinkle
+caves sides medium 2p teams 01: f3bc715b 1865x1166 nests 11 fill -
+caves sides medium 4p teams 0011: 1d159bcb 1318x1318 nests 25 fill -
+caves sides medium 6p teams 000111: bac8d8c8 1697x1305 nests 25 fill -
+caves sides medium 4p teams 0123: 8f3650d5 1275x1275 nests 25 fill -
+caves sides medium 6p teams 001122 keys 3: f5671f63 1625x1250 nests 31 fill -
+caves sides large 2p teams 01: 9d7bf84a 2137x1644 nests 13 fill -
+caves sides large 4p teams 0011: ff1e5c84 2121x1631 nests 25 fill -
+caves sides large 6p teams 000111: c8382cfe 2030x1562 nests 37 fill -
+caves sides large 4p teams 0123: a6e112a6 1519x1519 nests 33 fill -
+caves sides large 6p teams 001122 keys 3: 21c6949f 2205x1696 nests 31 fill -
+caves sides giant 2p teams 01: 4be7e1d8 2873x2210 nests 63 fill -
+caves sides giant 4p teams 0011: a21c8825 2921x2247 nests 65 fill -
+caves sides giant 6p teams 000111: 6c401245 2393x2393 nests 73 fill -
+caves sides giant 4p teams 0123: 6a1a243e 2491x1916 nests 69 fill -
+caves sides giant 6p teams 001122 keys 3: 51cf6ea8 2747x2747 nests 67 fill -
+caves strip medium 2p teams 01: 89fc2954 2206x735 nests 17 fill -
+caves strip medium 4p teams 0011: 5d21a3d7 2411x804 nests 25 fill -
+caves strip medium 6p teams 000111: 022ca183 2138x713 nests 49 fill -
+caves strip medium 4p teams 0123: 02b98dac 1285x1285 nests 29 fill -
+caves strip medium 6p teams 001122 keys 3: 73eab63c 1321x1321 nests 28 fill -
+caves strip large 2p teams 01: be165d35 2512x1047 nests 17 fill -
+caves strip large 4p teams 0011: d464c7bb 3062x1134 nests 29 fill -
+caves strip large 6p teams 000111: c66b886c 2715x1131 nests 43 fill -
+caves strip large 4p teams 0123: a296cb85 2166x1354 nests 33 fill -
+caves strip large 6p teams 001122 keys 3: 783607d7 1890x1454 nests 31 fill -
+caves strip giant 2p teams 01: 54615045 4689x1563 nests 63 fill -
+caves strip giant 4p teams 0011: 09896f4f 3739x1385 nests 59 fill -
+caves strip giant 6p teams 000111: 63b5df52 3925x1308 nests 79 fill -
+caves strip giant 4p teams 0123: f43cd776 2782x2140 nests 53 fill -
+caves strip giant 6p teams 001122 keys 3: bc51afdb 2762x2125 nests 61 fill -
+caves hubs medium 2p teams 01: e50bbc27 1963x981 nests 12 fill -
+caves hubs medium 4p teams 0011: 13d24c4b 1507x1159 nests 28 fill -
+caves hubs medium 6p teams 000111: ad57c966 1311x1311 nests 42 fill -
+caves hubs medium 4p teams 0123: a451b9fc 1513x1164 nests 28 fill -
+caves hubs medium 6p teams 001122 keys 3: d02a3ad5 1456x1456 nests 36 fill -
+caves hubs large 2p teams 01: 181085fe 2351x1175 nests 16 fill -
+caves hubs large 4p teams 0011: 1fa3a155 2112x1624 nests 28 fill -
+caves hubs large 6p teams 000111: 9afd21bf 1727x1727 nests 48 fill -
+caves hubs large 4p teams 0123: 349e8f3d 1845x1845 nests 28 fill -
+caves hubs large 6p teams 001122 keys 3: 8c037db6 1775x1366 nests 54 fill -
+caves hubs giant 2p teams 01: c222fbea 2932x2255 nests 48 fill -
+caves hubs giant 4p teams 0011: b2d28e05 2702x2078 nests 72 fill -
+caves hubs giant 6p teams 000111: 09b3a72f 2680x2680 nests 60 fill -
+caves hubs giant 4p teams 0123: 2da8e7e4 2572x1979 nests 76 fill -
+caves hubs giant 6p teams 001122 keys 3: eddc464b 2620x2620 nests 72 fill -
+caves rim medium 2p teams 01: afe72148 1993x996 nests 12 fill -
+caves rim medium 4p teams 0011: 48f790c2 1510x1162 nests 28 fill -
+caves rim medium 6p teams 000111: 2de9a09a 1490x1490 nests 36 fill -
+caves rim medium 4p teams 0123: 77915385 1754x1350 nests 20 fill -
+caves rim medium 6p teams 001122 keys 3: d182cd6e 1491x1491 nests 36 fill -
+caves rim large 2p teams 01: 4b59a96a 2529x1264 nests 14 fill -
+caves rim large 4p teams 0011: e719433e 2091x1608 nests 28 fill -
+caves rim large 6p teams 000111: 7d1d7d8c 1780x1780 nests 42 fill -
+caves rim large 4p teams 0123: 47e041dd 1930x1485 nests 32 fill -
+caves rim large 6p teams 001122 keys 3: 2af5137e 1889x1453 nests 48 fill -
+caves rim giant 2p teams 01: 7aaceda8 3278x1639 nests 66 fill -
+caves rim giant 4p teams 0011: 97d0850f 2810x1756 nests 76 fill -
+caves rim giant 6p teams 000111: 1f7d779e 2654x2654 nests 66 fill -
+caves rim giant 4p teams 0123: 0b4f76f4 2887x2221 nests 68 fill -
+caves rim giant 6p teams 001122 keys 3: da71fdfd 2208x2208 nests 78 fill -
+regions sides medium 2p teams 01: b3ca7a3b 2060x1030 nests 11 fill -
+regions sides medium 4p teams 0011: 8f78dace 1478x1478 nests 17 fill -
+regions sides medium 6p teams 000111: 58c30fb2 1397x1075 nests 37 fill -
+regions sides medium 4p teams 0123: fd8426e3 1425x1096 nests 25 fill -
+regions sides medium 6p teams 001122 keys 3: 8936fac6 1543x1187 nests 37 fill -
+regions sides large 2p teams 01: 58caa355 1975x1235 nests 17 fill -
+regions sides large 4p teams 0011: 53c8456c 1569x1569 nests 29 fill -
+regions sides large 6p teams 000111: e8fe6463 2101x1616 nests 31 fill -
+regions sides large 4p teams 0123: 7264ac46 1972x1517 nests 29 fill -
+regions sides large 6p teams 001122 keys 3: df693299 1821x1821 nests 37 fill -
+regions sides giant 2p teams 01: c10ed141 3274x2046 nests 63 fill -
+regions sides giant 4p teams 0011: 1449510a 2861x1788 nests 69 fill -
+regions sides giant 6p teams 000111: 6ef787df 2512x2512 nests 73 fill -
+regions sides giant 4p teams 0123: 7b3034ea 2811x2162 nests 69 fill -
+regions sides giant 6p teams 001122 keys 3: f5e92817 2565x2565 nests 67 fill -
+regions strip medium 2p teams 01: 615e889c 2134x790 nests 15 fill -
+regions strip medium 4p teams 0011: 63874afa 2260x942 nests 25 fill -
+regions strip medium 6p teams 000111: a7b3d649 2071x767 nests 43 fill -
+regions strip medium 4p teams 0123: a931682f 1368x1368 nests 25 fill -
+regions strip medium 6p teams 001122 keys 3: 8a74a3f0 1496x1496 nests 22 fill -
+regions strip large 2p teams 01: b41e464a 2763x921 nests 17 fill -
+regions strip large 4p teams 0011: 42caa119 3149x1166 nests 25 fill -
+regions strip large 6p teams 000111: e990824f 3100x1148 nests 37 fill -
+regions strip large 4p teams 0123: 027746d6 2216x1385 nests 25 fill -
+regions strip large 6p teams 001122 keys 3: ad32ff19 1844x1844 nests 28 fill -
+regions strip giant 2p teams 01: fc75381a 3784x1577 nests 67 fill -
+regions strip giant 4p teams 0011: 67f5203a 3986x1476 nests 71 fill -
+regions strip giant 6p teams 000111: 9dc016f2 4461x1652 nests 67 fill -
+regions strip giant 4p teams 0123: 524d8962 2466x2466 nests 53 fill -
+regions strip giant 6p teams 001122 keys 3: fe412787 2167x2167 nests 61 fill -
+regions hubs medium 2p teams 01: 2b1ec8c8 1459x1122 nests 16 fill -
+regions hubs medium 4p teams 0011: 5f3de490 1379x1379 nests 24 fill -
+regions hubs medium 6p teams 000111: 3c99536d 1591x1224 nests 36 fill -
+regions hubs medium 4p teams 0123: 92f6cd49 1853x1158 nests 24 fill -
+regions hubs medium 6p teams 001122 keys 3: 66d7967c 1420x1092 nests 48 fill -
+regions hubs large 2p teams 01: 7a5a33a9 1575x1575 nests 18 fill -
+regions hubs large 4p teams 0011: 9aa87ad1 1719x1719 nests 28 fill -
+regions hubs large 6p teams 000111: a1601566 1559x1559 nests 48 fill -
+regions hubs large 4p teams 0123: 45355894 2356x1472 nests 28 fill -
+regions hubs large 6p teams 001122 keys 3: 60320281 2051x1578 nests 42 fill -
+regions hubs giant 2p teams 01: 3da8be96 2723x2723 nests 48 fill -
+regions hubs giant 4p teams 0011: d3829fff 2573x1979 nests 72 fill -
+regions hubs giant 6p teams 000111: f060c845 2550x1961 nests 84 fill -
+regions hubs giant 4p teams 0123: 0c90f74a 3223x2014 nests 68 fill -
+regions hubs giant 6p teams 001122 keys 3: b73f6892 2971x2285 nests 72 fill -
+regions rim medium 2p teams 01: 7715e081 1372x1372 nests 14 fill -
+regions rim medium 4p teams 0011: 7fc6476f 1718x1074 nests 24 fill -
+regions rim medium 6p teams 000111: 6c801656 1349x1349 nests 42 fill -
+regions rim medium 4p teams 0123: 3e584e58 1875x1172 nests 24 fill -
+regions rim medium 6p teams 001122 keys 3: db073167 1236x1236 nests 42 fill -
+regions rim large 2p teams 01: a1bb66b1 2314x1446 nests 14 fill -
+regions rim large 4p teams 0011: 72eab362 1944x1495 nests 32 fill -
+regions rim large 6p teams 000111: 09576408 1784x1784 nests 48 fill -
+regions rim large 4p teams 0123: 9e9c9d2b 2105x1315 nests 36 fill -
+regions rim large 6p teams 001122 keys 3: fbc0d9e7 1853x1853 nests 42 fill -
+regions rim giant 2p teams 01: 7f947c22 2344x2344 nests 66 fill -
+regions rim giant 4p teams 0011: 202c6c0c 3377x2111 nests 64 fill -
+regions rim giant 6p teams 000111: c73ac18b 2884x2218 nests 72 fill -
+regions rim giant 4p teams 0123: bd494f05 2603x2002 nests 72 fill -
+regions rim giant 6p teams 001122 keys 3: 27db3ebe 2827x2174 nests 72 fill -
+islands sides medium 2p teams 01: 0b3f3df1 1626x1251 nests 11 fill -
+islands sides medium 4p teams 0011: 3644dca4 1678x1291 nests 21 fill -
+islands sides medium 6p teams 000111: b2656ed9 1449x1114 nests 37 fill -
+islands sides medium 4p teams 0123: 1e015324 1420x1420 nests 21 fill -
+islands sides medium 6p teams 001122 keys 3: 12e39605 1471x1131 nests 37 fill -
+islands sides large 2p teams 01: 3c3f9679 2023x1264 nests 15 fill -
+islands sides large 4p teams 0011: ae54005e 2000x1250 nests 33 fill -
+islands sides large 6p teams 000111: eb1c377a 1621x1621 nests 49 fill -
+islands sides large 4p teams 0123: 0ddf8df3 1687x1687 nests 29 fill -
+islands sides large 6p teams 001122 keys 3: 94eb7ff7 1776x1776 nests 37 fill -
+islands sides giant 2p teams 01: 49a80aaf 2467x2467 nests 65 fill -
+islands sides giant 4p teams 0011: 00a70c69 2554x2554 nests 61 fill -
+islands sides giant 6p teams 000111: c0fb3d25 2998x2306 nests 67 fill -
+islands sides giant 4p teams 0123: 0d515225 2516x2516 nests 65 fill -
+islands sides giant 6p teams 001122 keys 3: d8b3dbf3 2918x2244 nests 67 fill -
+islands strip medium 2p teams 01: 5972a61d 1880x783 nests 17 fill -
+islands strip medium 4p teams 0011: 3cd9d1f7 2125x886 nests 29 fill -
+islands strip medium 6p teams 000111: 7bd68a6d 2093x775 nests 43 fill -
+islands strip medium 4p teams 0123: 8984bf3d 1604x1002 nests 29 fill -
+islands strip medium 6p teams 001122 keys 3: e3f6336c 1521x1521 nests 31 fill -
+islands strip large 2p teams 01: b067bc39 3178x1177 nests 15 fill -
+islands strip large 4p teams 0011: 1dc42ec8 2829x1179 nests 25 fill -
+islands strip large 6p teams 000111: 9ffb2c41 2716x1006 nests 49 fill -
+islands strip large 4p teams 0123: aaf8e040 2256x1410 nests 29 fill -
+islands strip large 6p teams 001122 keys 3: cfa9739d 1932x1487 nests 49 fill -
+islands strip giant 2p teams 01: 325c0e50 3762x1568 nests 67 fill -
+islands strip giant 4p teams 0011: c369d737 4574x1694 nests 65 fill -
+islands strip giant 6p teams 000111: 81d1e375 4191x1397 nests 79 fill -
+islands strip giant 4p teams 0123: 2093025f 3267x2042 nests 69 fill -
+islands strip giant 6p teams 001122 keys 3: 68d12d48 2724x2724 nests 67 fill -
+islands hubs medium 2p teams 01: ee4c9b4a 1727x1079 nests 14 fill -
+islands hubs medium 4p teams 0011: 3195e84b 1680x1292 nests 24 fill -
+islands hubs medium 6p teams 000111: 44862ba0 1501x1501 nests 30 fill -
+islands hubs medium 4p teams 0123: 4daae80b 1369x1053 nests 32 fill -
+islands hubs medium 6p teams 001122 keys 3: 8c458137 1459x1122 nests 42 fill -
+islands hubs large 2p teams 01: 967593f3 1909x1468 nests 16 fill -
+islands hubs large 4p teams 0011: adfcf060 1776x1366 nests 32 fill -
+islands hubs large 6p teams 000111: 2be2af7d 1824x1403 nests 48 fill -
+islands hubs large 4p teams 0123: d2abe8f1 1971x1517 nests 28 fill -
+islands hubs large 6p teams 001122 keys 3: 95b71b66 1616x1616 nests 54 fill -
+islands hubs giant 2p teams 01: 407b64d5 3142x1964 nests 66 fill -
+islands hubs giant 4p teams 0011: e618e821 3257x2036 nests 68 fill -
+islands hubs giant 6p teams 000111: 3272e031 2800x2154 nests 78 fill -
+islands hubs giant 4p teams 0123: 24676141 3219x2012 nests 68 fill -
+islands hubs giant 6p teams 001122 keys 3: 6b57d312 2686x2686 nests 66 fill -
+islands rim medium 2p teams 01: a9411261 2028x1014 nests 12 fill -
+islands rim medium 4p teams 0011: 1ebfce10 1616x1243 nests 24 fill -
+islands rim medium 6p teams 000111: e52f110f 1419x1092 nests 36 fill -
+islands rim medium 4p teams 0123: bd8f9db2 1837x1148 nests 24 fill -
+islands rim medium 6p teams 001122 keys 3: 5c715762 1610x1238 nests 36 fill -
+islands rim large 2p teams 01: 3a92955c 2561x1281 nests 16 fill -
+islands rim large 4p teams 0011: a54a7843 1596x1596 nests 32 fill -
+islands rim large 6p teams 000111: 8612ab47 1620x1620 nests 48 fill -
+islands rim large 4p teams 0123: fa2febc7 1749x1345 nests 36 fill -
+islands rim large 6p teams 001122 keys 3: 85fe4b58 2222x1709 nests 36 fill -
+islands rim giant 2p teams 01: e4eead4d 2711x2085 nests 66 fill -
+islands rim giant 4p teams 0011: 40843579 2571x1978 nests 76 fill -
+islands rim giant 6p teams 000111: 7af80efb 2905x2234 nests 66 fill -
+islands rim giant 4p teams 0123: 8fb5993d 3024x2326 nests 68 fill -
+islands rim giant 6p teams 001122 keys 3: eda6ef7b 2445x2445 nests 78 fill -
+warrens sides medium 2p teams 01: 9570f2ba 1497x1152 nests 13 fill -
+warrens sides medium 4p teams 0011: d7253ba7 1567x979 nests 29 fill -
+warrens sides medium 6p teams 000111: ffdf6d33 1306x1306 nests 37 fill -
+warrens sides medium 4p teams 0123: a6c1d72e 1572x1209 nests 21 fill -
+warrens sides medium 6p teams 001122 keys 3: 4083b584 1227x1227 nests 43 fill -
+warrens sides large 2p teams 01: fd4c831c 2178x1675 nests 13 fill -
+warrens sides large 4p teams 0011: a03e6fdc 2015x1259 nests 29 fill -
+warrens sides large 6p teams 000111: 7595c6bc 2113x1625 nests 37 fill -
+warrens sides large 4p teams 0123: 69cf8fb9 2421x1513 nests 25 fill -
+warrens sides large 6p teams 001122 keys 3: b34f8caf 2157x1659 nests 31 fill -
+warrens sides giant 2p teams 01: fac195ba 2257x2257 nests 65 fill -
+warrens sides giant 4p teams 0011: 94f3dab0 2922x2247 nests 65 fill -
+warrens sides giant 6p teams 000111: a7e5fdba 2263x2263 nests 79 fill -
+warrens sides giant 4p teams 0123: 75ade06a 2568x2568 nests 61 fill -
+warrens sides giant 6p teams 001122 keys 3: 12706cbe 2541x2541 nests 67 fill -
+warrens strip medium 2p teams 01: 58500129 1905x794 nests 15 fill -
+warrens strip medium 4p teams 0011: 91bae1be 2157x719 nests 33 fill -
+warrens strip medium 6p teams 000111: e5b4ae6a 2332x972 nests 37 fill -
+warrens strip medium 4p teams 0123: c8a40d0b 1632x1255 nests 29 fill -
+warrens strip medium 6p teams 001122 keys 3: 73abd037 1644x1265 nests 43 fill -
+warrens strip large 2p teams 01: df21be5e 3077x1140 nests 15 fill -
+warrens strip large 4p teams 0011: a6cf9970 2636x1098 nests 33 fill -
+warrens strip large 6p teams 000111: 28167603 2982x1104 nests 43 fill -
+warrens strip large 4p teams 0123: fb1d5c5f 2149x1653 nests 25 fill -
+warrens strip large 6p teams 001122 keys 3: 2f9b126a 1938x1491 nests 49 fill -
+warrens strip giant 2p teams 01: 155d06a8 3587x1495 nests 67 fill -
+warrens strip giant 4p teams 0011: c731873a 3733x1383 nests 73 fill -
+warrens strip giant 6p teams 000111: 7c97b33d 4554x1518 nests 73 fill -
+warrens strip giant 4p teams 0123: 9c5e3652 2589x1991 nests 77 fill -
+warrens strip giant 6p teams 001122 keys 3: 7e423e40 2539x2539 nests 79 fill -
+warrens hubs medium 2p teams 01: bff69031 1615x1242 nests 12 fill -
+warrens hubs medium 4p teams 0011: 7b5f6056 1537x1182 nests 24 fill -
+warrens hubs medium 6p teams 000111: b8512e81 1364x1364 nests 42 fill -
+warrens hubs medium 4p teams 0123: 2c7c3acb 1369x1369 nests 24 fill -
+warrens hubs medium 6p teams 001122 keys 3: d1326688 1655x1273 nests 36 fill -
+warrens hubs large 2p teams 01: f53a4715 1771x1771 nests 14 fill -
+warrens hubs large 4p teams 0011: 52466373 1806x1389 nests 36 fill -
+warrens hubs large 6p teams 000111: 2c08f4f7 1656x1656 nests 48 fill -
+warrens hubs large 4p teams 0123: 13e30ea2 1721x1721 nests 32 fill -
+warrens hubs large 6p teams 001122 keys 3: 23be5cf4 1829x1829 nests 42 fill -
+warrens hubs giant 2p teams 01: c89ef746 3256x2035 nests 64 fill -
+warrens hubs giant 4p teams 0011: fa8b4d14 3003x2310 nests 64 fill -
+warrens hubs giant 6p teams 000111: ea072bb2 2773x2133 nests 78 fill -
+warrens hubs giant 4p teams 0123: 5d8f79a7 2771x1732 nests 72 fill -
+warrens hubs giant 6p teams 001122 keys 3: ac44e636 2628x2628 nests 66 fill -
+warrens rim medium 2p teams 01: 318586eb 1339x1339 nests 14 fill -
+warrens rim medium 4p teams 0011: 2b88515b 1659x1037 nests 28 fill -
+warrens rim medium 6p teams 000111: ca652d31 1484x1142 nests 48 fill -
+warrens rim medium 4p teams 0123: 1f1aae6a 1644x1028 nests 28 fill -
+warrens rim medium 6p teams 001122 keys 3: 36ca821f 1727x1329 nests 36 fill -
+warrens rim large 2p teams 01: 475261b8 2017x1261 nests 16 fill -
+warrens rim large 4p teams 0011: 5ed8663c 1934x1934 nests 24 fill -
+warrens rim large 6p teams 000111: a1e40f68 1586x1586 nests 48 fill -
+warrens rim large 4p teams 0123: da2a38a4 2362x1476 nests 28 fill -
+warrens rim large 6p teams 001122 keys 3: 27c3bd72 2094x1611 nests 42 fill -
+warrens rim giant 2p teams 01: c77a63fc 2674x2057 nests 66 fill -
+warrens rim giant 4p teams 0011: 53925486 2186x2186 nests 76 fill -
+warrens rim giant 6p teams 000111: e7d9ef9a 2160x2160 nests 84 fill -
+warrens rim giant 4p teams 0123: 986ab8eb 2530x2530 nests 68 fill -
+warrens rim giant 6p teams 001122 keys 3: 48f9cdce 2221x2221 nests 84 fill -

@@ -17,4 +17,4 @@ export const PERSONALITY_LABEL: Record<Personality | 'random', string> = {
   expander: 'Expander',
   opportunist: 'Opportunist',
 };
-export const LAYOUT_LABEL: Record<MapLayout | 'random', string> = { random: 'Random', classic: 'Classic', open: 'Open center', core: 'Core', clusters: 'Clusters', lanes: 'Lanes' };
+export const LAYOUT_LABEL: Record<MapLayout | 'random', string> = { random: 'Random', classic: 'Classic', open: 'Open center', core: 'Core', clusters: 'Clusters', lanes: 'Lanes', sides: 'Sides', strip: 'Strip', hubs: 'Hubs', rim: 'Rim' };

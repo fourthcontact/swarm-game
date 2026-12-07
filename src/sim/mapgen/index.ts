@@ -7,12 +7,14 @@ import { generateEvents } from './events';
 import type { Frame } from './frame';
 import { fieldGrid } from './grids/field';
 import { ASPECTS, LAYOUTS, attempt, expansionSpread, markKeys, pickForm, pickLayout, type AttemptCtx, type LayoutCtx } from './layout';
+import { teamSectors } from './shapes';
 import { CAVE_FORMS, CAVE_PRESETS, DEFAULT_TYPE_WEIGHTS, MAP_SIZES, basePerSector, bigMap, caveParams, eventParams, terrainParams, type CaveTopology, type MapFill, type MapParams, type MapSpec } from './params';
 import { generateTerrain } from './terrain';
 
 export {
   CAVE_LEVELS,
   CAVE_PRESETS,
+  CLASSIC_LAYOUTS,
   DEFAULT_TYPE_WEIGHTS,
   EVENT_LEVELS,
   EVENT_PRESETS,
@@ -41,29 +43,39 @@ export {
   type TerrainParams,
 } from './params';
 export { expansionSpread } from './layout';
+export { teamSectors } from './shapes';
 export { groundHeight } from './terrain';
 
 /**
  * Rotationally symmetric map: nests and terrain are generated in player 0's
  * sector (in polar coordinates on the map's ellipse) and copied into every
  * other sector, so each start has the same options. The layout, nest count,
- * spacing and start placement vary by seed (#38).
+ * spacing and start placement vary by seed (#38). A layout that starts teams
+ * together (#409) gives each team one sector, its players side by side in it,
+ * so the teams get the same options and teammates are neighbours.
  */
 export function generateMap(p: MapParams): MapSpec {
   const rng = new Rng(p.seed ^ 0xa5a5a5);
   const dims = MAP_SIZES[p.size];
-  const layout = !p.layout || p.layout === 'random' ? pickLayout(rng) : p.layout;
+  const players = p.players;
+  const groups = teamSectors(p.teams, players);
+  const layout = !p.layout || p.layout === 'random' ? pickLayout(rng, bigMap(p.size) && !p.classicOnly, !!groups, (groups ? groups.length : Math.max(2, players)) === 2) : p.layout;
   const L = LAYOUTS[layout];
   const weights = p.typeWeights ?? DEFAULT_TYPE_WEIGHTS;
-  const players = p.players;
-  const P = Math.max(2, players);
+  const teamed = L.sides && groups ? groups : null;
+  /** sectors, starts in each, and the player at each start (sector by sector) */
+  const P = teamed ? teamed.length : Math.max(2, players);
+  const m = teamed ? teamed[0].length : 1;
+  const order = teamed ? teamed.flat() : Array.from({ length: P }, (_, i) => i);
+  const caps = P * m;
   const sector = TAU / P;
 
   // The map's shape and density come from the seed alone, never the screen
   // (#98): every player sees the same map, and the camera turns it to fit.
   // On its own stream, so the nest draws don't shift with it.
   const shape = new Rng(p.seed ^ 0x5a9e01);
-  const aspect = shape.pick(ASPECTS[Math.min(P, 6)]);
+  // Team sectors (#409) take the shapes their player count would: a wide one stretches teammates apart.
+  const aspect = shape.pick(L.long && P === 2 ? L.long : ASPECTS[Math.min(caps, 6)]);
   const density = shape.next();
   // Sparse maps spread the same nests over more ground: long crossings.
   const area = dims.w * dims.h * (1.35 - 0.5 * density) * shape.range(0.95, 1.05);
@@ -71,7 +83,7 @@ export function generateMap(p: MapParams): MapSpec {
   // The form suits the terrain: cave forms need full caves, ring and river need something to build with.
   const tp = terrainParams(p.terrain);
   let cp = caveParams(p.caves);
-  const form = p.form && p.form !== 'random' ? p.form : pickForm(shape, cp, tp);
+  const form = p.form && p.form !== 'random' ? p.form : pickForm(shape, cp, tp, L.forms);
   // Islands are a cave form on a caves map; elsewhere they sit in a rift sea.
   const sea = form === 'islands' && cp?.mode !== 'full';
   if (sea) cp = null;
@@ -91,12 +103,14 @@ export function generateMap(p: MapParams): MapSpec {
       ? p.fill
       : cp
         ? undefined
-        : tp.walls > 0 && shape.next() < 0.35
+        : tp.walls > 0 && (L.rocky || shape.next() < 0.35)
           ? 'noise'
           : 'sprinkle';
   if (fill === 'noise') {
     const kind = shape.next() < 0.6 ? 'fbm' : 'ridged';
     cp = { mode: 'noise', chamber: 36, tunnel: [26, 34], loops: 0.7, field: { kind, threshold: kind === 'fbm' ? shape.range(0.6, 0.66) : shape.range(0.84, 0.9), scale: shape.range(3, 5), warp: shape.range(0, 0.6) } };
+    // Hubs (#409): more rock, and fewer, narrower paths through it.
+    if (L.rocky) cp = { ...cp, chamber: 44, tunnel: [22, 28], loops: 0.35, field: { ...cp.field!, threshold: cp.field!.threshold - (kind === 'fbm' ? 0.1 : 0.12) } };
   }
   const ring = form === 'ring', spiral = form === 'spiral';
   const cx = w / 2, cy = h / 2;
@@ -105,16 +119,21 @@ export function generateMap(p: MapParams): MapSpec {
   // more nests, packed; sparse: fewer, far apart), starts a little in or out
   // and turned, and a slightly squashed or stretched ellipse.
   const roll = Math.max(-1, Math.min(2, Math.round(-1 + 3 * density + rng.range(-0.5, 0.5))));
-  const base0 = basePerSector(p.size, P);
+  const base0 = basePerSector(p.size, caps);
   let perSector = p.nestsPerSector ?? Math.max(2, base0 + (L.extra ?? 0) + roll);
   // A 1v1 has only two sectors to fill: never sparser than the size's
   // default (one more each when there's no center nest), and only varies upward.
-  if (!p.nestsPerSector && P === 2) perSector = Math.max(perSector, base0 + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
+  if (!p.nestsPerSector && caps === 2) perSector = Math.max(perSector, base0 + (L.center === 'crystal' ? 1 : 0) + Math.max(0, roll));
+  // A team's sector (#409) holds each of its players' share.
+  perSector *= m;
   const spacing = L.spacing * (1.35 - 0.6 * density) * rng.range(0.92, 1.08);
   const capR = rng.range(0.76, 0.9);
   // Spiral: each sector's nests follow one arm, curling `twist` (radians) from the middle out.
   const arm = spiral ? { dir: rng.next() < 0.5 ? -1 : 1, twist: rng.range(0.55, 0.9) * sector } : null;
   const base = PI + rng.range(-0.15, 0.15) * sector; // player 0 starts on the left
+  // A team's starts (#409): side by side, closer than a sector each apart, so the team holds one side.
+  const tight = m > 1 ? rng.range(0.5, 0.7) : 0;
+  const slots = Array.from({ length: m }, (_, j) => (j - (m - 1) / 2) * tight * (sector / m));
   const ax = w * 0.5 * 0.88 * rng.range(0.96, 1.04), ay = h * 0.5 * 0.84 * rng.range(0.96, 1.04);
   const pos = (r: number, a: number): [number, number] => [cx + dcos(a) * r * ax, cy + dsin(a) * r * ay];
   /** pos's inverse: polar radius and angle from `base`, in [-PI, PI) */
@@ -124,7 +143,7 @@ export function generateMap(p: MapParams): MapSpec {
     a -= TAU * Math.floor((a + PI) / TAU);
     return [Math.sqrt(u * u + v * v), a];
   };
-  const ctx: LayoutCtx = { sector, capR, unit: Math.min(w * 0.44, h * 0.42), river: form === 'river' };
+  const ctx: LayoutCtx = { sector, capR, unit: Math.min(w * 0.44, h * 0.42), river: form === 'river', base };
   const minDist = (p.size === 'small' ? 100 : 110) * spacing;
   const islands = form === 'islands';
   // Warrens: grow the caverns first, so nests can spread through them out to the edges.
@@ -149,22 +168,22 @@ export function generateMap(p: MapParams): MapSpec {
     const n = 1 + rng.int(2);
     for (let tries = 0; tries < 20 && gulfs.length < n; tries++) {
       const r = rng.range(0.35, 0.85), da = rng.range(-0.45, 0.45) * sector, R = rng.range(90, 160) * (bigMap(p.size) ? 1.15 : 1);
-      const [gx, gy] = pos(r, base + da), [kx, ky] = pos(capR, base);
-      // Never over the start, the middle, or its natural expansion.
-      if ((gx - kx) ** 2 + (gy - ky) ** 2 < (R + 140) ** 2 || (gx - cx) ** 2 + (gy - cy) ** 2 < (R + 60) ** 2) continue;
+      const [gx, gy] = pos(r, base + da);
+      // Never over a start, the middle, or a natural expansion.
+      if (slots.some((a) => { const [kx, ky] = pos(capR, base + a); return (gx - kx) ** 2 + (gy - ky) ** 2 < (R + 140) ** 2; }) || (gx - cx) ** 2 + (gy - cy) ** 2 < (R + 60) ** 2) continue;
       gulfs.push([gx, gy, R]);
     }
   }
   const inGulf = (x: number, y: number) => gulfs.some(([gx, gy, R]) => (gx - x) ** 2 + (gy - y) ** 2 < R * R);
 
-  const ac: AttemptCtx = { P, players, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size: p.size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf };
+  const ac: AttemptCtx = { P, players, slots, order, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size: p.size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf };
 
   // The ellipse stretches each sector differently, so with 3+ players one
   // start can end up with nearer expansions. Try a few and keep the fairest.
-  let best = attempt(rng, ac), bestSpread = expansionSpread(best.nests, P);
+  let best = attempt(rng, ac), bestSpread = expansionSpread(best.nests, caps, m);
   for (let k = 0; k < 6 && bestSpread > 1.08; k++) {
     const next = attempt(new Rng(rng.int(0x7fffffff)), ac);
-    const spread = expansionSpread(next.nests, P);
+    const spread = expansionSpread(next.nests, caps, m);
     if (spread < bestSpread) {
       best = next;
       bestSpread = spread;
@@ -173,7 +192,7 @@ export function generateMap(p: MapParams): MapSpec {
   const { nests, polar, isl } = best;
 
   // Terrain gets its own stream so tuning it never reshuffles the nests.
-  const frame: Frame = { w, h, P, sector, base, pos, polarOf, nests, polar, size: p.size, centerCrystal: L.center === 'crystal' && !ring, form, arm, unit: ctx.unit, islands: isl, caverns, density };
+  const frame: Frame = { w, h, P, m, caps, sector, base, pos, polarOf, nests, polar, size: p.size, centerCrystal: L.center === 'crystal' && !ring, form, arm, unit: ctx.unit, islands: isl, caverns, density };
   const terrain = generateTerrain(new Rng(p.seed ^ 0x7e4a1c), tp, cp, frame);
   const events = generateEvents(new Rng(p.seed ^ 0x3c9d17), eventParams(p.events), terrain, frame);
   const spec: MapSpec = { width: w, height: h, nests, terrain, events, layout, aspect: w / h, density, form, topology: cp?.topology, fill };
@@ -189,6 +208,6 @@ export function generateMap(p: MapParams): MapSpec {
     for (const c of spec.terrain.walls) if (!before.has(c)) built.add(c);
     if (i === 0) spec.fortress = info;
   });
-  if (p.keys) markKeys(spec, P, p.keys);
+  if (p.keys) markKeys(spec, caps, p.keys);
   return spec;
 }

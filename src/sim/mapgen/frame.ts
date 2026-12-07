@@ -6,7 +6,11 @@ import type { MapForm, MapSize, NestSpec } from './params';
 export interface Frame {
   w: number;
   h: number;
+  /** sectors: one per player, or one per team (#409) */
   P: number;
+  /** capitals per sector (#409: a team's players share its sector), and in all (nests[0..caps)) */
+  m: number;
+  caps: number;
   sector: number;
   base: number;
   pos: (r: number, a: number) => [number, number];
@@ -66,4 +70,21 @@ export interface PolarCapsule {
   r2: number;
   a2: number;
   rad: number;
+}
+
+/**
+ * How unevenly a measure serves the capitals (#409): max over min across
+ * capitals that the rotation maps onto each other (capital i and i + m), the
+ * worst of the m slots. With one capital per sector, max over min of all.
+ * Teammates in one sector stand in different places, so only their
+ * counterparts on the other teams are compared.
+ */
+export function slotSpread(vals: readonly number[], m: number): number {
+  let worst = 0;
+  for (let j = 0; j < m; j++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = j; i < vals.length; i += m) (lo = Math.min(lo, vals[i])), (hi = Math.max(hi, vals[i]));
+    worst = Math.max(worst, hi / lo);
+  }
+  return worst;
 }

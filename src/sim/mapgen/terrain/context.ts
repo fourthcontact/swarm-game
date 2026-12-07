@@ -61,7 +61,7 @@ export interface TerrainCtx {
  * noise grid's seed.
  */
 export function terrainContext(rng: Rng, tp: TerrainParams, cp: CaveParams | null, f: Frame, spec: TerrainSpec): TerrainCtx {
-  const { P, sector, nests } = f;
+  const { sector, nests } = f;
   const scale = f.size === 'small' ? 0.9 : bigMap(f.size) ? 1.15 : 1;
   const material = (): 'wall' | 'rift' | 'nebula' | null => (tp.walls > 0 ? 'wall' : tp.rifts > 0 ? 'rift' : tp.nebula > 0 ? 'nebula' : null);
   const R = 30 * scale;
@@ -90,7 +90,7 @@ export function terrainContext(rng: Rng, tp: TerrainParams, cp: CaveParams | nul
 
   return {
     rng, tp, cp, f, spec, scale, R,
-    capitals: nests.slice(0, P),
+    capitals: nests.slice(0, f.caps),
     points: nests.map((n): [number, number] => [n.x, n.y]),
     ring, river, spiralGap, grid,
     crystalPolar: [],

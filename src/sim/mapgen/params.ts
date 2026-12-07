@@ -161,6 +161,14 @@ export interface MapParams {
   form?: MapForm | 'random';
   /** what fills an open form (default: picked by the seed); cave forms ignore it, and noise replaces a cave belt */
   fill?: MapFill | 'random';
+  /**
+   * each player's team (#409), for the layouts that start teams together
+   * (`sides`, `strip`). Without it, or with uneven teams, every player gets
+   * a sector of their own.
+   */
+  teams?: readonly number[];
+  /** a random layout is one of CLASSIC_LAYOUTS whatever the size (#409: the campaign's finale keeps its maps) */
+  classicOnly?: boolean;
 }
 
 /**
@@ -231,6 +239,14 @@ export function terrainParams(t: MapParams['terrain']): TerrainParams {
  * - core: nests crowd toward the middle around a small center Hive
  * - clusters: a few tight pockets of nests with open ground between them
  * - lanes: nests strung along routes from each start to the center and the neighbors
+ *
+ * The rest (#409) change the map's shape, not just where its nests go:
+ * - sides: each team starts together on its own side; one sector per team, not per player
+ * - strip: sides on a long map, one team at each end, nests in lanes along it
+ * - hubs: dense pockets of nests, rock between them crossed by narrow paths
+ * - rim: an empty middle and a crowded edge
  */
-export type MapLayout = 'classic' | 'open' | 'core' | 'clusters' | 'lanes';
-export const MAP_LAYOUTS: readonly MapLayout[] = ['classic', 'open', 'core', 'clusters', 'lanes'];
+export type MapLayout = 'classic' | 'open' | 'core' | 'clusters' | 'lanes' | 'sides' | 'strip' | 'hubs' | 'rim';
+export const MAP_LAYOUTS: readonly MapLayout[] = ['classic', 'open', 'core', 'clusters', 'lanes', 'sides', 'strip', 'hubs', 'rim'];
+/** the layouts before #409: what Small and Medium maps pick from when the seed picks */
+export const CLASSIC_LAYOUTS: readonly MapLayout[] = ['classic', 'open', 'core', 'clusters', 'lanes'];

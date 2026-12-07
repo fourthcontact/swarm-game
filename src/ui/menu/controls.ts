@@ -2,9 +2,6 @@ import { POWER, TICK_HZ, WARP } from '../../sim/constants';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
-/** The Alt key as a Mac's keyboard labels it (#402). */
-const ALT = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌥ Option' : 'Alt';
-
 const CONTROLS_HTML = `
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
@@ -19,7 +16,7 @@ const CONTROLS_HTML = `
     <dt>U</dt><dd>Upgrade the selected nest (feeds it nearby dots)</dd>
     <dt>N</dt><dd>Send the selected dots to your nearest nest (double-tap to look there)</dd>
     <dt>Ctrl+5–9, 5–9</dt><dd>Save / recall control groups</dd>
-    <dt>${ALT}+click / V</dt><dd>Ping the map for your allies · ${ALT}+drag, or hold the right button and click one, picks a flag: Attack, Going, Danger, Defend, Help</dd>
+    <dt>V</dt><dd>Ping the map for your allies · hold V and move the mouse, or hold the right button and click one, to pick a flag: Attack, Going, Danger, Defend, Help</dd>
     <dt>WASD / arrows</dt><dd>Pan · wheel zooms · middle-drag pans · 0 fits the map · C centers on selection · H goes home</dd>
     <dt>Touch</dt><dd>Drag selects, tap sends, two fingers pan and zoom, long-press flags the map for your allies</dd>
   </dl>`;

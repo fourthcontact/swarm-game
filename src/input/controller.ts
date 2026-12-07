@@ -1,4 +1,4 @@
-import { PingWheel, rightHoldOpens, WHEEL_DEAD } from './pingwheel';
+import { keyWheelOpens, PingWheel, rightHoldOpens } from './pingwheel';
 import { snapNest } from './snap';
 import type { GameView } from '../game/view';
 import type { Camera } from '../render/camera';
@@ -28,8 +28,6 @@ export const PINCH_PAN = 30;
 /** Has a pinch whose midpoint moved `drift` device px in all become a pan of the player's own (#406)? */
 export const pinchPans = (drift: number, dpr: number): boolean => drift > PINCH_PAN * dpr;
 
-/** ms Alt+mouse is held before the flag wheel opens, without a drag (#402) */
-const ALT_HOLD = 200;
 /** `lastGroup` marker for the N key (control groups use 1-9) */
 const NEAREST = -2;
 
@@ -41,8 +39,9 @@ const NEAREST = -2;
  * middle-drag / wheel camera.
  * Touch: one-finger drag box-selects, tap orders when something is
  * selected (or selects own stuff when nothing is), two fingers pan + pinch.
- * Pings (#402): Alt+click or V pings, Alt+drag opens the flag wheel, and a
- * right-click held down opens it for a click; on touch, a long press opens it.
+ * Pings (#402): tap V to ping; hold V and move the mouse to pick a flag on
+ * the wheel, then let go. A right-click held down opens the wheel for a click;
+ * on touch, a long press opens it.
  * Warp (#407): X arms it; click (tap) the entry, then the exit; Esc or a
  * right-click cancels.
  */
@@ -70,7 +69,13 @@ export class InputController {
   private hoverPos: [number, number] | null = null;
   /** the flag wheel (#402) */
   private readonly flagWheel = new PingWheel();
-  /** the pointer pinging, and when it went down (ms) */
+  /**
+   * V held down (#402): where the cursor was (CSS px and world), when, and
+   * whether the wheel is open. Not Alt+drag: on some browsers Alt focuses
+   * the browser's menu bar and the game never sees the drag.
+   */
+  private keyPing: { t: number; cx: number; cy: number; wx: number; wy: number; wheel: boolean } | null = null;
+  /** the touch pinging, and when it went down (ms) */
   private pinger: { id: number; t: number; wheel: boolean } | null = null;
   /** a pointer whose ping was cancelled: the rest of its press does nothing */
   private swallow = -1;
@@ -97,6 +102,7 @@ export class InputController {
       this.keys.delete(e.key.toLowerCase());
       this.codes.delete(e.code);
       if (e.code === 'Space') this.stopPaint();
+      if (e.code === 'KeyV') this.endKeyPing(true);
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
@@ -104,6 +110,7 @@ export class InputController {
       this.stopPaint();
       // Alt+Tab mid-gesture: the release may never come
       this.endPing(false);
+      this.endKeyPing(false);
       this.dropHeld();
       this.swallow = -1;
       this.rightHold = null;
@@ -144,8 +151,9 @@ export class InputController {
       } else if (!this.game.aim && !this.game.warp.active && this.game.canPing) this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
       return;
     }
-    if (e.button === 0 && e.altKey && !this.game.aim && !this.game.warp.active && this.game.canPing) {
-      this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
+    // With V held, a click doesn't select: letting go of the left button sends the ping, like letting go of V.
+    if (this.keyPing) {
+      this.swallow = e.pointerId;
       return;
     }
     if (e.button === 2) {
@@ -178,6 +186,11 @@ export class InputController {
   private move(e: PointerEvent): void {
     if (!this.game) return;
     const [x, y] = this.dev(e);
+    const kp = this.keyPing;
+    if (kp && e.pointerType === 'mouse') {
+      if (kp.wheel) this.flagWheel.hover(e.clientX, e.clientY);
+      else if (keyWheelOpens(0, e.clientX - kp.cx, e.clientY - kp.cy)) this.openKeyWheel(e.clientX, e.clientY);
+    }
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
       if (e.pointerType === 'mouse') this.hoverPos = [x, y];
@@ -195,11 +208,7 @@ export class InputController {
       // a right button pressed mid-drag (a chorded move, not a pointerdown) drops the ping
       if (e.buttons & 2) return void this.endPing(false);
       if (pg.wheel) return void this.flagWheel.hover(e.clientX, e.clientY);
-      // Alt+drag opens the wheel at once; a finger that moves before the long press was a drag after all.
-      if (p.type === 'mouse') {
-        if (Math.hypot(x - p.sx, y - p.sy) > WHEEL_DEAD * 0.5 * this.renderer.dpr) this.openWheel(p, e.clientX, e.clientY);
-        return;
-      }
+      // a finger that moves before the long press was a drag after all
       if (p.moved) this.pinger = null;
     }
 
@@ -265,10 +274,11 @@ export class InputController {
 
     if (p.id === this.swallow) {
       this.swallow = -1;
+      if (p.button === 0) this.endKeyPing(true);
       return;
     }
     const pg = this.pinger;
-    if (pg && pg.id === p.id && (pg.wheel || p.type === 'mouse')) {
+    if (pg && pg.id === p.id && pg.wheel) {
       this.endPing(true, p);
       return;
     }
@@ -354,6 +364,28 @@ export class InputController {
     this.flagWheel.hover(cx, cy);
   }
 
+  /** Open the flag wheel where V went down (#402); (cx, cy) is the cursor now, in CSS px. */
+  private openKeyWheel(cx: number, cy: number): void {
+    const kp = this.keyPing;
+    if (!kp || kp.wheel) return;
+    kp.wheel = true;
+    this.flagWheel.show(kp.cx, kp.cy);
+    this.flagWheel.hover(cx, cy);
+  }
+
+  /**
+   * End a V ping (#402): send it (`send`) or drop it. A tap pings by what's
+   * there; with the wheel open, the flag picked. True if one was going.
+   */
+  private endKeyPing(send: boolean): boolean {
+    const kp = this.keyPing;
+    if (!kp) return false;
+    this.keyPing = null;
+    if (kp.wheel) this.flagWheel.hide();
+    if (send) this.game?.ping(kp.wx, kp.wy, this.pickRadius(), kp.wheel ? this.flagWheel.pick : undefined);
+    return true;
+  }
+
   /** Close the wheel held open by a right-click (#402). True if it was open. */
   private dropHeld(): boolean {
     if (!this.flagWheel.held) return false;
@@ -363,8 +395,7 @@ export class InputController {
 
   /**
    * End a ping gesture: send it (`send`, with the pointer `p`) or drop it.
-   * With the wheel open the flag is the one picked; an Alt+click pings by
-   * what's there. True if a gesture was going.
+   * With the wheel open the flag is the one picked. True if a gesture was going.
    */
   private endPing(send: boolean, p?: Ptr): boolean {
     const pg = this.pinger;
@@ -400,7 +431,7 @@ export class InputController {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === 'escape') {
-      if (this.endPing(false) || this.dropHeld()) return;
+      if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld()) return;
       // an emote picked while watching (#453)
       if (this.game.watch?.disarm()) return;
       if (this.game.warp.active) this.game.warp.cancel();
@@ -466,10 +497,16 @@ export class InputController {
       return;
     }
     if (mod) return;
-    // Ping at the cursor (#402): Attack on an enemy, else a plain ping. By the
-    // physical key, so Option+V on a Mac (which types "√") still pings.
+    // Ping at the cursor (#402), sent when V comes up: a tap pings by what's
+    // there (Attack on an enemy), held with the mouse moved it picks a flag.
+    // By the physical key, so Option+V on a Mac (which types "√") still pings.
     if (e.code === 'KeyV') {
-      if (g.cursor && !e.repeat) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
+      const hp = this.hoverPos;
+      if (!e.repeat && !this.keyPing && g.cursor && hp && g.canPing) {
+        const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
+        const [wx, wy] = g.cursor;
+        this.keyPing = { t: performance.now(), cx: hp[0] / d + r.left, cy: hp[1] / d + r.top, wx, wy, wheel: false };
+      }
       return;
     }
     // Warp (#407): X arms it (again: disarms). By the letter, so Dvorak's Q
@@ -555,10 +592,12 @@ export class InputController {
     if (c.has('ArrowDown') || c.has('KeyS')) dy -= sp;
     if (dx || dy) this.camera.pan(dx, dy);
 
-    // The flag wheel opens on a long press, or Alt held down a moment (#402).
+    // The flag wheel opens on a long press (#402), or V held down a moment.
+    const kp = this.keyPing;
+    if (kp && !kp.wheel && keyWheelOpens(performance.now() - kp.t, 0, 0)) this.openKeyWheel(kp.cx, kp.cy);
     const pg = this.pinger;
     const pp = pg && !pg.wheel ? this.ptrs.get(pg.id) : undefined;
-    const hold = pp?.type === 'mouse' ? ALT_HOLD : this.game.selection.empty ? LONG_PRESS : LONG_PRESS_SELECTED;
+    const hold = this.game.selection.empty ? LONG_PRESS : LONG_PRESS_SELECTED;
     if (pg && pp && !pp.moved && performance.now() - pg.t >= hold) {
       const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
       this.openWheel(pp, pp.x / d + r.left, pp.y / d + r.top);
@@ -589,6 +628,7 @@ export class InputController {
 
   reset(): void {
     this.endPing(false);
+    this.endKeyPing(false);
     this.dropHeld();
     this.swallow = -1;
     this.rightHold = null;

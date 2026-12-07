@@ -24,7 +24,8 @@ The wheel shows Attack at the top, then clockwise Going, Danger, Defend, Help. L
 
 ## Input
 
-- **Desktop:** Alt+click, or V at the cursor, pings by context: Attack on an enemy's nest or dots, a plain ping anywhere else. Alt+drag, or Alt held down for 200 ms, opens the wheel.
+- **Desktop:** Alt+click (⌥ Option+click on a Mac), or V at the cursor, pings by context: Attack on an enemy's nest or dots, a plain ping anywhere else. Alt+drag, or Alt held down for 200 ms, opens the wheel. V is matched by its physical key, since Option+V types "√" on a Mac.
+- **Right-click held still for 300 ms** opens the wheel and leaves it open after the release. A left click on a flag sends it at the spot where the right button went down; any other click (or Escape) closes the wheel and does nothing else. To make room for the hold, a right-click order is now sent when the button comes up instead of when it goes down, which adds the length of the click (usually under 0.1 s).
 - **Touch (`body.mobile`):** a long press (450 ms, or 750 ms with dots selected, where a slow tap is an order) without moving opens the wheel. Slide to a flag and lift, or lift without sliding for a plain ping. Moving before the long press is a normal drag-select.
 - Escape or a second finger cancels the wheel.
 

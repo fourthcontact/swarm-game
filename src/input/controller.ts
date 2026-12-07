@@ -1,4 +1,4 @@
-import { PingWheel, WHEEL_DEAD } from './pingwheel';
+import { PingWheel, rightHoldOpens, WHEEL_DEAD } from './pingwheel';
 import { snapNest } from './snap';
 import type { GameView } from '../game/view';
 import type { Camera } from '../render/camera';
@@ -35,8 +35,8 @@ const NEAREST = -2;
  * middle-drag / wheel camera.
  * Touch: one-finger drag box-selects, tap orders when something is
  * selected (or selects own stuff when nothing is), two fingers pan + pinch.
- * Pings (#402): Alt+click or V pings, Alt+drag opens the flag wheel; on
- * touch, a long press opens it.
+ * Pings (#402): Alt+click or V pings, Alt+drag opens the flag wheel, and a
+ * right-click held down opens it for a click; on touch, a long press opens it.
  */
 export class InputController {
   game: GameView | null = null;
@@ -64,6 +64,8 @@ export class InputController {
   private pinger: { id: number; t: number; wheel: boolean } | null = null;
   /** a pointer whose ping was cancelled: the rest of its press does nothing */
   private swallow = -1;
+  /** a right button down (#402): an order on release, or the flag wheel if held */
+  private rightHold: { id: number; t: number; wx: number; wy: number } | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -92,7 +94,9 @@ export class InputController {
       this.stopPaint();
       // Alt+Tab mid-gesture: the release may never come
       this.endPing(false);
+      this.dropHeld();
       this.swallow = -1;
+      this.rightHold = null;
     });
     canvas.addEventListener('lostpointercapture', (e) => {
       if (this.pinger?.id === e.pointerId) this.endPing(false);
@@ -139,7 +143,9 @@ export class InputController {
       if (this.game.aim) this.game.aim = null;
       else {
         const [wx, wy] = this.world(x, y);
-        this.game.commandAt(wx, wy);
+        // The order waits for the release, so a hold can open the flag wheel instead (#402).
+        if (this.game.canPing) this.rightHold = { id: e.pointerId, t: performance.now(), wx, wy };
+        else this.game.commandAt(wx, wy);
       }
     } else if (e.button === 1) {
       this.panning = true;
@@ -268,6 +274,13 @@ export class InputController {
       this.panning = false;
       return;
     }
+    if (p.button === 2) {
+      // a right-click let go before the hold: the order, where it was pressed
+      const rh = this.rightHold;
+      this.rightHold = null;
+      if (rh && rh.id === p.id) this.game.commandAt(rh.wx, rh.wy);
+      return;
+    }
     if (p.button !== 0) return;
     if (this.boxing) return this.endBox(true, p, additive);
 
@@ -323,6 +336,13 @@ export class InputController {
     this.flagWheel.hover(cx, cy);
   }
 
+  /** Close the wheel held open by a right-click (#402). True if it was open. */
+  private dropHeld(): boolean {
+    if (!this.flagWheel.held) return false;
+    this.flagWheel.hide();
+    return true;
+  }
+
   /**
    * End a ping gesture: send it (`send`, with the pointer `p`) or drop it.
    * With the wheel open the flag is the one picked; an Alt+click pings by
@@ -362,7 +382,7 @@ export class InputController {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === 'escape') {
-      if (this.endPing(false)) return;
+      if (this.endPing(false) || this.dropHeld()) return;
       if (this.game.aim) this.game.aim = null;
       else this.onPause();
       return;
@@ -423,6 +443,12 @@ export class InputController {
       return;
     }
     if (mod) return;
+    // Ping at the cursor (#402): Attack on an enemy, else a plain ping. By the
+    // physical key, so Option+V on a Mac (which types "√") still pings.
+    if (e.code === 'KeyV') {
+      if (g.cursor && !e.repeat) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
+      return;
+    }
     switch (k) {
       case 'z':
         g.selectAll();
@@ -450,10 +476,6 @@ export class InputController {
         else g.startAim(power);
         break;
       }
-      // Ping at the cursor (#402): Attack on an enemy, else a plain ping.
-      case 'v':
-        if (g.cursor && !e.repeat) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
-        break;
       case 'c':
         if (!this.centerOnSelection()) this.camera.focus(...g.homePoint());
         break;
@@ -511,6 +533,15 @@ export class InputController {
       const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
       this.openWheel(pp, pp.x / d + r.left, pp.y / d + r.top);
     }
+    // A right-click held still: the wheel opens and stays for a click (#402).
+    const rh = this.rightHold;
+    const rp = rh ? this.ptrs.get(rh.id) : undefined;
+    if (rh && !rp) this.rightHold = null;
+    else if (rh && rp && rightHoldOpens(performance.now() - rh.t, rp.moved)) {
+      this.rightHold = null;
+      const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
+      this.flagWheel.hold(rp.sx / d + r.left, rp.sy / d + r.top, (k) => this.game?.ping(rh.wx, rh.wy, this.pickRadius(), k));
+    }
 
     if (this.hoverPos) {
       const [wx, wy] = this.world(this.hoverPos[0], this.hoverPos[1]);
@@ -528,7 +559,9 @@ export class InputController {
 
   reset(): void {
     this.endPing(false);
+    this.dropHeld();
     this.swallow = -1;
+    this.rightHold = null;
     this.stopPaint();
     this.ptrs.clear();
     this.keys.clear();

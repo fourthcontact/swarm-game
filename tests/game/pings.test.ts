@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
-import { wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
+import { heldPick, RIGHT_HOLD, rightHoldOpens, wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
 import type { Renderer } from '../../src/render/renderer';
@@ -37,6 +37,21 @@ describe('the flag wheel (#402)', () => {
     expect(at(350)).toBe(K('attack'));
     // every flag but the plain ping is on the wheel once
     expect([...WHEEL].sort()).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe('the wheel held open by a right-click (#402)', () => {
+  it('a quick right-click is an order; held still, it opens the wheel; dragged, it stays an order', () => {
+    expect(rightHoldOpens(80, false)).toBe(false);
+    expect(rightHoldOpens(RIGHT_HOLD, false)).toBe(true);
+    expect(rightHoldOpens(RIGHT_HOLD * 3, true)).toBe(false);
+  });
+
+  it('a left click on a flag sends it; any other click only closes the wheel', () => {
+    expect(heldPick(0, K('danger'))).toBe(K('danger'));
+    expect(heldPick(0, 0)).toBe(0); // the middle: a plain ping
+    expect(heldPick(0, null)).toBeNull(); // off the wheel
+    expect(heldPick(2, K('attack'))).toBeNull(); // a right click on a flag
   });
 });
 

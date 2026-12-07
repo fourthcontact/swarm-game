@@ -2,6 +2,9 @@
  * The flag wheel (#402): hold Alt and drag (desktop) or long-press (touch)
  * on the map, slide toward a flag and let go. Letting go in the middle sends
  * a plain ping. The wheel names the flag under the pointer, nothing else.
+ *
+ * Held open (a right-click held down): the wheel stays after the release,
+ * a left click on a flag sends it, and any other click only closes it.
  */
 import { PING_KINDS } from '../sim/pings';
 import { pingIcon, PING_CSS, WHEEL } from '../ui/common/pingicons';
@@ -26,6 +29,18 @@ export function wheelPick(dx: number, dy: number, dead = WHEEL_DEAD): number {
   return WHEEL[Math.round(a / step) % WHEEL.length];
 }
 
+/** ms the right button is held still before the wheel opens and stays open. A shorter right-click is an order. */
+export const RIGHT_HOLD = 300;
+
+/** A right button let go (or still down) after `ms`, moved or not: does it open the held wheel? */
+export const rightHoldOpens = (ms: number, moved: boolean): boolean => !moved && ms >= RIGHT_HOLD;
+
+/**
+ * A click while the wheel is held open: the flag it sends (a kind), or null
+ * to only close the wheel. Only a left click on one of the wheel's flags sends.
+ */
+export const heldPick = (button: number, onFlag: number | null): number | null => (button === 0 && onFlag !== null ? onFlag : null);
+
 export class PingWheel {
   private readonly el: HTMLDivElement;
   private readonly label: HTMLSpanElement;
@@ -34,6 +49,8 @@ export class PingWheel {
   private y = 0;
   /** the kind the pointer is on */
   pick = 0;
+  /** held open: the flag clicked goes here */
+  private onPick: ((k: number) => void) | null = null;
 
   constructor() {
     this.el = document.createElement('div');
@@ -48,6 +65,34 @@ export class PingWheel {
     for (const b of this.el.querySelectorAll<HTMLElement>('b')) this.items.set(Number(b.dataset.k), b);
     this.label = this.el.querySelector('.ping-name')!;
     document.body.appendChild(this.el);
+    for (const [k, b] of this.items) b.addEventListener('pointerenter', () => this.light(k));
+    // the right button that held it open is let go over it
+    this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Held open, a click goes to the wheel first: a flag sends it; anywhere else only closes the wheel.
+    window.addEventListener('pointerdown', (e) => this.clickAway(e), true);
+  }
+
+  /** held open, waiting for a click */
+  get held(): boolean {
+    return this.onPick !== null;
+  }
+
+  /** Show it at (x, y) CSS px and leave it open: a left click on a flag calls `onPick`. */
+  hold(x: number, y: number, onPick: (k: number) => void): void {
+    this.show(x, y);
+    this.onPick = onPick;
+    this.el.classList.add('held');
+  }
+
+  private clickAway(e: PointerEvent): void {
+    const pick = this.onPick;
+    if (!pick) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const b = (e.target as Element | null)?.closest?.('.ping-wheel b') as HTMLElement | null;
+    const k = heldPick(e.button, b && this.el.contains(b) ? Number(b.dataset.k) : null);
+    this.hide();
+    if (k !== null) pick(k);
   }
 
   get open(): boolean {
@@ -70,7 +115,11 @@ export class PingWheel {
 
   /** The pointer is at (x, y) CSS px: light the flag it picks. */
   hover(x: number, y: number): number {
-    const k = wheelPick(x - this.x, y - this.y);
+    this.light(wheelPick(x - this.x, y - this.y));
+    return this.pick;
+  }
+
+  private light(k: number): void {
     if (k !== this.pick || !this.label.textContent) {
       this.items.get(this.pick)?.classList.remove('lit');
       this.items.get(k)?.classList.add('lit');
@@ -78,10 +127,10 @@ export class PingWheel {
       this.label.style.color = PING_CSS[k];
     }
     this.pick = k;
-    return k;
   }
 
   hide(): void {
-    this.el.classList.remove('on');
+    this.el.classList.remove('on', 'held');
+    this.onPick = null;
   }
 }

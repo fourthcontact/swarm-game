@@ -48,6 +48,8 @@
   font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 3px #000;
 }
 @keyframes wheel-in { from { scale: 0.6; opacity: 0; } }
+/* Held open (a right-click held down): the flags take clicks. */
+.ping-wheel.held b { pointer-events: auto; cursor: pointer; }
 body.mobile .ping-badge { width: 34px; height: 34px; }
 body.mobile .ping-badge .ping-ico { width: 22px; height: 22px; }
 /* A finger covers the middle: on touch the wheel is bigger, its name above it. */

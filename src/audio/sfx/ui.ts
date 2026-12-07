@@ -2,6 +2,9 @@
 
 import type { SfxCore } from './core';
 
+/** A ping's two notes by kind (PING_KINDS): ping, help, attack, defend, going, danger. */
+const PING_NOTES: readonly (readonly [number, number])[] = [[19, 24], [24, 19], [24, 31], [12, 19], [19, 26], [7, 0]];
+
 export const uiSfx = (c: SfxCore) => ({
   click(): void {
     if (!c.ctx || !c.throttle('click', 45)) return;
@@ -29,6 +32,18 @@ export const uiSfx = (c: SfxCore) => ({
   left(): void {
     if (!c.ctx || !c.throttle('left', 200)) return;
     [7, 0].forEach((st, i) => c.tone(c.ui, c.note(st), 0.22, 'triangle', 0.03, { delay: i * 0.09 }));
+  },
+
+  /**
+   * An ally's map ping or flag (#402): a bright two-note chirp, its pitch by
+   * kind so the ear tells a Danger (low, falling) from a plain ping. Throttled,
+   * so a burst of flags sounds once.
+   */
+  ping(kind: number): void {
+    if (!c.ctx || !c.throttle('ping', 250)) return;
+    const [a, b] = PING_NOTES[kind] ?? PING_NOTES[0];
+    c.tone(c.ui, c.note(a), 0.12, 'sine', 0.06);
+    c.tone(c.ui, c.note(b), 0.16, 'triangle', 0.045, { delay: 0.07 });
   },
 
   /** Start's countdown (#184): a tick for 3, 2, 1, and a higher one at go. */

@@ -1,0 +1,155 @@
+/**
+ * Map pings and flags on screen (#402): a burst and a chirp when an ally's
+ * flag lands, a slow pulse on the map while it lasts, and where the HUD puts
+ * its icon (by the flag, or in an edge arrow while it's off screen). Your
+ * team's flags only. Client only.
+ */
+import type { Camera } from '../../render/camera';
+import type { Rings } from '../../render/particles';
+import type { Renderer } from '../../render/renderer';
+import { PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
+import { TICK_HZ } from '../../sim/constants';
+import type { World } from '../../sim/world';
+import { PING_RGB } from '../../ui/common/pingicons';
+import { edgeAt, type Edge } from './markers';
+
+/** Where the HUD shows one flag. Positions in CSS px. */
+export interface PingSpot {
+  id: number;
+  k: number;
+  /** who flagged it */
+  p: number;
+  x: number;
+  y: number;
+  /** off screen: the icon sits in an edge arrow pointing `rot` (radians, 0 up) */
+  edge: boolean;
+  rot: number;
+  /** 1 while fresh, falling to 0 as it expires */
+  life: number;
+  /** seconds since it landed */
+  age: number;
+}
+
+/** Seconds a flag takes to fade at the end of its life. */
+const FADE = 1.2;
+/** How far in from the screen's sides, top and bottom an off-screen flag sits (CSS px): clear of the HUD bars. */
+const EDGE_X = 34;
+const EDGE_TOP = 76;
+const EDGE_BOTTOM = 120;
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export class PingMarks {
+  /** the newest flag already announced (-1: none yet, so a rejoin doesn't replay old ones) */
+  private seen = -1;
+  private readonly edge: Edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
+  private readonly pt = new Float64Array(2);
+  private list: Ping[] = [];
+  /** this frame's spots, reused */
+  readonly spots: PingSpot[] = [];
+
+  constructor(
+    private readonly camera: Camera,
+    private readonly renderer: Renderer,
+    private readonly rings: Rings,
+  ) {}
+
+  /** Announce flags that landed since the last call. Returns the kinds heard, newest last. */
+  update(w: World, viewer: number): number[] {
+    this.list = pingsFor(w, viewer);
+    const heard: number[] = [];
+    const first = this.seen < 0;
+    for (const g of this.list) {
+      if (g.id <= this.seen) continue;
+      this.seen = g.id;
+      if (first) continue;
+      heard.push(g.k);
+      const c = PING_RGB[g.k];
+      this.rings.add({ x: g.x, y: g.y, r0: 6, r1: 70, dur: 0.7, c, thick: 3 });
+      this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 40, dur: 0.5, c, thick: 2 });
+    }
+    if (first) this.seen = Math.max(0, w.pingSeq - 1);
+    return heard;
+  }
+
+  /** The pulse under each flag on the map, and the HUD's spots. */
+  draw(w: World, time: number): void {
+    const { camera, renderer } = this;
+    const d = renderer.dpr;
+    const spots = this.spots;
+    spots.length = 0;
+    for (const g of this.list) {
+      const age = (w.tick - g.t0) / TICK_HZ;
+      const life = Math.max(0, Math.min(1, (g.until - w.tick) / TICK_HZ / FADE));
+      const c = PING_RGB[g.k];
+      // A ring that breathes, a size on screen whatever the zoom.
+      const r = ((16 + 4 * Math.sin(time * 6 + g.id)) * d) / camera.zoom;
+      renderer.shape(true, g.x, g.y, r, 0, 1, 0, (2.2 * d) / camera.zoom / r, c, Math.round(200 * life));
+      const p = camera.toScreenInto(g.x, g.y, this.pt);
+      const off = edgeAt(camera.viewW, camera.viewH, p[0], p[1], this.edge, EDGE_X * d);
+      // Off screen, keep clear of the HUD's top and bottom bars.
+      const vw = camera.viewW / d, vh = camera.viewH / d;
+      spots.push({
+        id: g.id,
+        k: g.k,
+        p: g.p,
+        x: off ? clamp(this.edge.x / d, EDGE_X, vw - EDGE_X) : p[0] / d,
+        y: off ? clamp(this.edge.y / d, EDGE_TOP, Math.max(EDGE_TOP, vh - EDGE_BOTTOM)) : p[1] / d,
+        edge: off,
+        rot: off ? this.edge.rot : 0,
+        life,
+        age,
+      });
+    }
+  }
+}
+
+/** What a ping at (wx, wy) lands on, within `r` world units (#402). */
+export interface PingTarget {
+  x: number;
+  y: number;
+  /** a nest under the point (-1: none) */
+  nest: number;
+  /** the nearest enemy dot near the point, when there's no nest (uid; 0: none) */
+  unit: number;
+  /** the quick ping's kind: Attack on an enemy's nest or dots, else a plain ping */
+  kind: number;
+}
+
+/**
+ * Pick what a ping at (wx, wy) sits on: a nest first, else the nearest
+ * enemy dot within `r`, which the flag then follows. Wild swarms count as
+ * enemies; your own and allied dots don't (flag the ground by them instead).
+ */
+export function pingTarget(w: World, viewer: number, wx: number, wy: number, r: number, nest: { id: number; owner: number } | null): PingTarget {
+  const hostile = (f: number) => f >= 0 && w.hostile(f, viewer);
+  if (nest) return { x: wx, y: wy, nest: nest.id, unit: 0, kind: hostile(nest.owner) ? ATTACK : 0 };
+  let best = -1, bd = r * r;
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.ghost[i] || !hostile(w.owner[i])) continue;
+    const d = (w.x[i] - wx) ** 2 + (w.y[i] - wy) ** 2;
+    if (d < bd) (bd = d), (best = i);
+  }
+  return best < 0 ? { x: wx, y: wy, nest: -1, unit: 0, kind: 0 } : { x: wx, y: wy, nest: -1, unit: w.uid[best], kind: ATTACK };
+}
+
+const ATTACK = PING_KINDS.indexOf('attack');
+
+/**
+ * The sim's ping limit (a burst, then one per PING.every) kept by the sender
+ * in wall-clock seconds (#402). Online, the world a client sees lags its own
+ * sends by the input delay, so the sim's own count can't stop a fast burst in
+ * time: this does, and the buzz comes at once.
+ */
+export class PingBudget {
+  /** when the budget is next full (s) */
+  private tat = -Infinity;
+
+  /** Spend one ping at `now` (s); false if over the limit. */
+  take(now: number): boolean {
+    const t = Math.max(this.tat, now);
+    if (t - now > (PING.burst - 1) * PING.every) return false;
+    this.tat = t + PING.every;
+    return true;
+  }
+}

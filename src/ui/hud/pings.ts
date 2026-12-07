@@ -1,0 +1,49 @@
+/**
+ * Flag icons over the map (#402): one badge per flag your team holds, by the
+ * flag or, off screen, in an arrow at the edge. The ring is the color of who
+ * flagged it. Placed every frame, after the camera moves.
+ */
+import type { PingSpot } from '../../game/view/pings';
+import { pingIcon } from '../common/pingicons';
+import { hex } from '../../game/view/feedback';
+
+export class PingLayer {
+  private readonly el: HTMLDivElement;
+  private readonly badges = new Map<number, HTMLDivElement>();
+
+  constructor(root: HTMLElement) {
+    this.el = document.createElement('div');
+    this.el.className = 'pings';
+    // under the HUD's panels and cards
+    root.prepend(this.el);
+  }
+
+  place(spots: readonly PingSpot[]): void {
+    const live = new Set<number>();
+    for (const s of spots) {
+      live.add(s.id);
+      let b = this.badges.get(s.id);
+      if (!b) {
+        b = document.createElement('div');
+        b.className = 'ping-badge';
+        b.innerHTML = `<i class="ping-arrow"></i>${pingIcon(s.k)}`;
+        b.style.setProperty('--c', hex(s.p));
+        this.el.appendChild(b);
+        this.badges.set(s.id, b);
+      }
+      b.classList.toggle('edge', s.edge);
+      b.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, ${s.edge ? '-50%' : '-130%'})`;
+      b.style.setProperty('--rot', `${s.rot.toFixed(3)}rad`);
+      b.style.opacity = s.life.toFixed(2);
+    }
+    for (const [id, b] of this.badges) {
+      if (live.has(id)) continue;
+      b.remove();
+      this.badges.delete(id);
+    }
+  }
+
+  clear(): void {
+    this.place([]);
+  }
+}

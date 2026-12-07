@@ -62,7 +62,7 @@ export class EdgeMarkers {
   }
 
   /** Arrows at the screen edge pointing to off-screen drops, Colossi and swarms. */
-  draw(w: World, human: number, warlord: number | undefined, you: { x: number; y: number } | null, time: number): void {
+  draw(w: World, human: number, warlord: number | undefined, you: { x: number; y: number } | null, time: number, mates: readonly { x: number; y: number; f: number }[] = []): void {
     const ev = w.events;
     const pulse = 0.6 + 0.4 * Math.sin(time * 5);
     // A stronghold's citadel (#100), while it's still the goal.
@@ -75,6 +75,8 @@ export class EdgeMarkers {
     for (const k of this.keyArrows(w, human)) this.mark(w.nests[k].x, w.nests[k].y, keyScoring(w, k) ? (FACTION_RGB[w.nests[k].owner] ?? KEY_RGB) : KEY_RGB, 4, pulse);
     // Your home, at the start (#235).
     if (you) this.mark(you.x, you.y, FACTION_RGB[human] ?? WHITE, 3, pulse);
+    // Your teammates' homes, at the start (#410).
+    for (const m of mates) this.mark(m.x, m.y, FACTION_RGB[m.f] ?? WHITE, 3, pulse);
     if (!ev) return;
     for (const d of ev.drops) this.mark(d.x, d.y, DROP_MARK, 3, pulse);
     for (const c of ev.colossi) {

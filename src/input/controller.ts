@@ -432,6 +432,8 @@ export class InputController {
     const k = e.key.toLowerCase();
     if (k === 'escape') {
       if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld()) return;
+      // an emote picked while watching (#453)
+      if (this.game.watch?.disarm()) return;
       if (this.game.warp.active) this.game.warp.cancel();
       else if (this.game.aim) this.game.aim = null;
       else this.onPause();

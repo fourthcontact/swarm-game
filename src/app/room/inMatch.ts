@@ -387,8 +387,8 @@ export class InMatchUi implements MatchUi {
     const h = this.app.state.hud;
     if (!h || (!this.spec && !g.spectating)) return;
     if (this.spec?.el.parentElement !== h.el) {
-      this.spec?.el.remove();
-      this.spec = new SpectateBar(h.el, this.app.camera);
+      this.spec?.dispose();
+      this.spec = new SpectateBar(h.el, this.app.camera, this.app.renderer);
       h.watchBar = this.spec.el;
     }
     this.spec.update(g);
@@ -396,7 +396,7 @@ export class InMatchUi implements MatchUi {
 
   /** The match is torn down: no menu or card is left open. */
   endGame(): void {
-    this.spec?.el.remove();
+    this.spec?.dispose();
     this.spec = null;
     this.desyncView = null;
     this.desyncNote = null;

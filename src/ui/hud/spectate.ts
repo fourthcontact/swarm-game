@@ -3,14 +3,18 @@
  * players still in (the camera follows), cheer or jeer, and mute others'
  * emotes. Icons only (#295): the eye takes the colour of whoever it follows,
  * with their dots and nests beside it.
+ *
+ * An emote goes where you put it (#453): tap its button, then the map; or
+ * drag the button onto the map. The picked emote rides under the cursor.
  */
 import type { GameView } from '../../game/view';
 import { hex } from '../../game/view/feedback';
 import { emoteKind, EMOTE_KINDS } from '../../sim/pings';
 import { pingIcon } from '../common/pingicons';
 import { setHtml, setStyle } from '../common/patch';
-import { Watch } from '../../game/view/watch';
+import { clientToWorld, EMOTE_DRAG, Watch } from '../../game/view/watch';
 import type { Camera } from '../../render/camera';
+import type { Renderer } from '../../render/renderer';
 import './spectate.css';
 
 const EYE = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-10,0 Q0,-9 10,0 Q0,9 -10,0 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle r="3.6" fill="currentColor"/></svg>';
@@ -22,11 +26,19 @@ export class SpectateBar {
   private readonly eye: HTMLButtonElement;
   private readonly count: HTMLElement;
   private readonly mute: HTMLButtonElement;
+  /** the picked or dragged emote, under the pointer (#453) */
+  private readonly ghost: HTMLDivElement;
   private game: GameView | null = null;
+  /** a press on an emote button: a tap picks it, a drag drops it where it's let go (#453) */
+  private press: { id: number; k: number; x: number; y: number; drag: boolean } | null = null;
+  /** the click after a drag isn't a tap on the button */
+  private dragged = false;
+  private readonly onMove = (e: PointerEvent) => this.moved(e);
 
   constructor(
     parent: HTMLElement,
     private readonly camera: Camera,
+    private readonly renderer: Renderer,
   ) {
     const el = (this.el = document.createElement('div'));
     el.className = 'spec-bar';
@@ -41,16 +53,22 @@ export class SpectateBar {
     this.eye = el.querySelector('.spec-eye')!;
     this.count = el.querySelector('.spec-count')!;
     this.mute = el.querySelector('.spec-mute')!;
+    const ghost = (this.ghost = document.createElement('div'));
+    ghost.className = 'spec-ghost';
+    ghost.hidden = true;
+    parent.appendChild(ghost);
+    addEventListener('pointermove', this.onMove);
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       const b = (e.target as Element).closest('button');
       const g = this.game, watch = g?.watch;
       if (!b || !g || !watch) return;
       b.blur();
-      // an emote where you're looking: a ping of an emote's kind (#406)
+      // an emote: a tap picks it for the next tap on the map, or puts it down (#453)
       if (b.dataset.e) {
-        const [x, y] = this.camera.middle([0, 0]);
-        return g.ping(x, y, 0, Number(b.dataset.e));
+        if (this.dragged) return void (this.dragged = false);
+        watch.arm(Number(b.dataset.e));
+        return void this.update(g);
       }
       const w = g.world;
       if (b.dataset.s === 'prev') watch.cycle(w, -1);
@@ -61,7 +79,62 @@ export class SpectateBar {
       this.update(g);
     });
     // Pointer events stop here: a tap on the bar isn't a tap on the map.
-    el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const b = (e.target as Element).closest<HTMLButtonElement>('button[data-e]');
+      this.dragged = false;
+      if (!b) return;
+      // held, so the drag's moves and its release come back here, not to the map
+      b.setPointerCapture(e.pointerId);
+      this.press = { id: e.pointerId, k: Number(b.dataset.e), x: e.clientX, y: e.clientY, drag: false };
+    });
+    el.addEventListener('pointerup', (e) => this.released(e));
+    el.addEventListener('pointercancel', () => this.endPress());
+  }
+
+  /** Window pointer moves: a press on an emote past EMOTE_DRAG is a drag; the ghost follows the pointer. */
+  private moved(e: PointerEvent): void {
+    const p = this.press;
+    if (p && p.id === e.pointerId && !p.drag && Math.hypot(e.clientX - p.x, e.clientY - p.y) > EMOTE_DRAG) p.drag = true;
+    const k = p?.drag ? p.k : e.pointerType === 'mouse' ? (this.game?.watch?.armed ?? -1) : -1;
+    this.showGhost(k, e.clientX, e.clientY);
+  }
+
+  /** A drag let go over the map drops its emote there (#453). Let go over the bar, it does nothing. */
+  private released(e: PointerEvent): void {
+    const p = this.press, g = this.game;
+    if (!p || p.id !== e.pointerId) return;
+    this.endPress();
+    if (!p.drag) return;
+    this.dragged = true;
+    if (!g || document.elementFromPoint(e.clientX, e.clientY) !== this.renderer.canvas) return;
+    const [x, y] = clientToWorld(this.camera, this.renderer.canvas.getBoundingClientRect(), this.renderer.dpr, e.clientX, e.clientY);
+    g.watch?.disarm();
+    g.ping(x, y, 0, p.k);
+    this.update(g);
+  }
+
+  private endPress(): void {
+    this.press = null;
+    this.showGhost(-1, 0, 0);
+  }
+
+  private showGhost(k: number, x: number, y: number): void {
+    const on = k >= 0 && !this.el.hidden;
+    if (this.ghost.hidden === on) this.ghost.hidden = !on;
+    if (!on) return;
+    if (this.ghost.dataset.k !== String(k)) {
+      this.ghost.dataset.k = String(k);
+      this.ghost.innerHTML = pingIcon(k);
+    }
+    this.ghost.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  /** The match is over: take the bar, its ghost and its listener away. */
+  dispose(): void {
+    removeEventListener('pointermove', this.onMove);
+    this.el.remove();
+    this.ghost.remove();
   }
 
   /** Shown while you watch, not once the match is over. Returns whether it shows. */
@@ -71,7 +144,14 @@ export class SpectateBar {
     if (g.spectating && !g.watch) g.watch = new Watch(this.camera);
     const on = g.spectating && !g.result;
     if (this.el.hidden === on) this.el.hidden = !on;
-    if (!on) return false;
+    if (!on) {
+      g.watch?.disarm();
+      this.showGhost(-1, 0, 0);
+      return false;
+    }
+    const armed = g.watch?.armed ?? -1;
+    for (const b of this.el.querySelectorAll<HTMLButtonElement>('button[data-e]')) b.classList.toggle('armed', Number(b.dataset.e) === armed);
+    if (armed < 0 && !this.press?.drag) this.showGhost(-1, 0, 0);
     const f = g.watch?.faction ?? -1, w = g.world;
     this.eye.classList.toggle('on', f >= 0);
     setStyle(this.eye, '--c', f >= 0 ? hex(f) : '');

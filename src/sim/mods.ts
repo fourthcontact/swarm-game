@@ -91,7 +91,7 @@ export interface FactionMods {
 }
 
 /** A bit per power, for `FactionMods.lockedPowers`. */
-export const POWER_LOCK = { surge: 1, nova: 2, fortify: 4, barrage: 8, blink: 16, lockdown: 32 } as const;
+export const POWER_LOCK = { surge: 1, nova: 2, fortify: 4, barrage: 8, blink: 16, lockdown: 32, warp: 64 } as const;
 
 export const defaultKindMods = (): KindMods => ({
   hp: 1,

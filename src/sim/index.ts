@@ -11,3 +11,4 @@ export { worldHash } from './hash';
 export { fullHash, restoreWorld, serializeWorld, snapshotWorld, type WorldSnap } from './snapshot';
 export { queryRadius } from './spatial';
 export { EMOTE_KINDS, PING, PING_KINDS, emoteKind, isEmote, pingWait, pingsFor, type EmoteKind, type Ping, type PingKind } from './pings';
+export { anchorable, gateAt, gateOf, gateOpen, gateSecs, warpEnd, warpPlan, warpWait, type Gate, type WarpEnd } from './gates';

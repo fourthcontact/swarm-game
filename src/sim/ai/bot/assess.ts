@@ -20,7 +20,8 @@ export function assess(b: Bot, w: World): ThinkCtx {
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.owner[i] !== me) continue;
     total++;
-    if (w.state[i] === UNIT_FEEDING || w.engaged[i]) continue;
+    // Dots queued at a gate (#407) sit by their order point, but aren't idle: they're on their way.
+    if (w.state[i] === UNIT_FEEDING || w.engaged[i] || w.via[i]) continue;
     const dx = w.ox[i] - w.x[i], dy = w.oy[i] - w.y[i];
     if (dx * dx + dy * dy <= (w.arrive[i] * 1.8 + 6) ** 2) idle.push(i);
   }
@@ -67,7 +68,7 @@ export function assess(b: Bot, w: World): ThinkCtx {
     if (slots.length === 0) return;
     b.issue(w, { t: 'move', p: me, units: slots.map((s) => w.uid[s]), x: nest.x, y: nest.y, nest: nest.id });
   };
-  return { me, myTeam, idle, total, hostile, friendly, mine, mouths, used, take, send, cit: null, threatened: false, hx: 0, hy: 0, opening: false, reserve: 0, guard: 0, keyFocus: -1, keyUrgency: 0 };
+  return { me, myTeam, idle, total, hostile, friendly, mine, mouths, used, take, send, cit: null, threatened: false, hx: 0, hy: 0, opening: false, reserve: 0, guard: 0, keyFocus: -1, keyUrgency: 0, warped: false };
 }
 
 /** 1) Defend threatened nests, the citadel first and from anywhere. */

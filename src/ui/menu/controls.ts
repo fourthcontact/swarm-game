@@ -1,4 +1,4 @@
-import { POWER, TICK_HZ } from '../../sim/constants';
+import { POWER, TICK_HZ, WARP } from '../../sim/constants';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
@@ -15,6 +15,7 @@ const CONTROLS_HTML = `
     <dt>Right-click</dt><dd>Send dots / set the rally point of selected nests</dd>
     <dt>Q / E</dt><dd>Surge / Nova on the selected dots</dd>
     <dt>R / F / G / T</dt><dd>Nest powers: Fortify, Barrage, Blink, Lockdown, at the cursor; G aims Blink first, showing its reach (click, or G again). They appear when you hold a Forge, Spire, Den or Bastion</dd>
+    <dt>X</dt><dd>Warp (Large and Giant maps): click near one of your team's nests for a gate's entry, then near another for its exit. With dots selected, the entry starts at the team nest nearest them. Esc or right-click cancels</dd>
     <dt>U</dt><dd>Upgrade the selected nest (feeds it nearby dots)</dd>
     <dt>N</dt><dd>Send the selected dots to your nearest nest (double-tap to look there)</dd>
     <dt>Ctrl+5–9, 5–9</dt><dd>Save / recall control groups</dd>
@@ -34,6 +35,7 @@ const TOUCH_CONTROLS_HTML = `
     <dt>✕</dt><dd>Clear the selection</dd>
     <dt>Type chips</dt><dd>Keep only that type from your group</dd>
     <dt>Powers</dt><dd>Surge and Nova fire at once · nest powers: tap the button, then tap the target</dd>
+    <dt>Warp</dt><dd>Large and Giant maps: tap Warp, then near a team nest for the entry, then near another for the exit</dd>
     <dt>Upgrade</dt><dd>Select one of your nests, then tap Upgrade to feed it nearby dots</dd>
   </dl>`;
 
@@ -66,6 +68,9 @@ const POWERS_HTML = `
     <div><dt><b>Lockdown</b> <kbd>T</kbd><span class="cost">${POWER.lockdownCost}</span><span class="from"><i class="n-oct"></i>Bastion</span></dt>
     <dd>A rival's nest stops spawning and can't repair itself for ${secs(POWER.lockdownTicks)} seconds.
       <i>Tip:</i> lock the nest you're about to attack so no fresh dots defend it, or lock a rival's best nest before a big fight.</dd></div>
+    <div><dt><b>Warp</b> <kbd>X</kbd><span class="cost">${WARP.cost}</span><span class="from">Large and Giant maps</span></dt>
+    <dd>Opens a gate between two nests your team holds, at least ${WARP.apart} px of walking apart. After ${secs(WARP.windup)} seconds it stays open for ${secs(WARP.open)}, carrying up to ${WARP.capacity} of your team's dots, a few a second. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${secs(WARP.cooldown)} seconds after it closes.
+      <i>Tip:</i> send help to a teammate across the map, or bring your army home to a far nest under attack.</dd></div>
   </dl>`;
 
 /** Shorter, touch-first How to play for mobile mode. */

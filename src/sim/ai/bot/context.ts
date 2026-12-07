@@ -42,4 +42,6 @@ export interface ThinkCtx {
   /** Domination (#401): the key nest to break an enemy's hold at (-1: none) and how urgently, 0–1, set by `contestKeys` */
   keyFocus: number;
   keyUrgency: number;
+  /** Warp (#407): this think already opened a gate */
+  warped: boolean;
 }

@@ -15,6 +15,7 @@ import { guardCitadel, keepHolders, takeObjective } from './objectives';
 import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
 import { attack } from './targeting';
+import { guardGates, warpDefend } from './warp';
 
 export {
   BEGINNER,
@@ -65,6 +66,8 @@ export class Bot {
   seen = new Set<number>();
   /** Flags answered and sent (#403). */
   flags: FlagMemo = newFlagMemo();
+  /** Gates opened by reason (WARP_WHY), for probes (#407): never read by the bot, so not part of its state. */
+  readonly warps = [0, 0, 0];
 
   constructor(faction: number, cfg: BotConfig, seed: number) {
     this.faction = faction;
@@ -123,7 +126,10 @@ export class Bot {
   /** One decision. The steps run in this order: each draws from the rng and issues commands in turn. */
   private think(w: World): void {
     const t = assess(this, w);
+    // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
+    if (w.warpOn) guardGates(this, w, t);
     defend(this, w, t);
+    if (w.warpOn) warpDefend(this, w, t);
     // Staged attacks: push once gathered; until then their dots stay out of other plans.
     if (this.staged.length) advanceStaged(this, w, t.used);
     keepHolders(w, t);

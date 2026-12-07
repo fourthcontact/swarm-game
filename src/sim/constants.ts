@@ -279,6 +279,37 @@ export const POWER = {
   lockdownTicks: 8 * TICK_HZ,
 };
 
+/**
+ * Warp (#407): a gate a player opens between two nests their team holds, on
+ * Large and Giant maps. The caster's team's move orders route through it when
+ * that's shorter; enemies go through only by ordering onto its entry ring.
+ * Numbers from the design note; they still need probe numbers and an OK.
+ */
+export const WARP = {
+  /** flat energy cost (no selection: a gate is for the team) */
+  cost: 40,
+  /** dots of the caster's team that may pass; enemies ride free */
+  capacity: 80,
+  /** dots passing per second, as an integer accumulator over TICK_HZ */
+  rate: 12,
+  /** ticks between the cast and the gate opening */
+  windup: 2 * TICK_HZ,
+  /** ticks the gate stays open */
+  open: 15 * TICK_HZ,
+  /** ticks after it closes before its caster can open another */
+  cooldown: 40 * TICK_HZ,
+  /** each end sits within this of the team nest it anchors to */
+  hop: 120,
+  /** the ends must be at least this far apart, walking */
+  apart: 600,
+  /** dots this close to either end pass; an order inside a ring goes through */
+  ring: 26,
+  /** dots come out this far outside the far ring, plus a little per dot */
+  spread: 14,
+  /** outward speed (px/s) a dot pops out of the exit with */
+  pop: 60,
+};
+
 /** Which nest type grants each power. */
 export const POWER_NEST = { fortify: 1, barrage: 2, blink: 3, lockdown: 4 } as const;
 export type NestPower = keyof typeof POWER_NEST;

@@ -356,3 +356,41 @@ export const FLAG_PERSONALITY: Record<Personality, { defend: number; attack: num
   expander: { defend: 1, attack: 0.9, calm: 1 },
   opportunist: { defend: 0.9, attack: 1.1, calm: 1.05 },
 };
+
+/**
+ * Warp (#407): when bots open a gate. Its own table, as FLAG_BOT, so the
+ * shipped knobs stay as they were. Distances are walking px (`pathDist`).
+ */
+export const WARP_BOT = {
+  /** fewest idle dots worth a gate */
+  group: 16,
+  /** a walk longer than this is worth a gate */
+  far: 900,
+  /** dots this close to a team nest count as a group at it, for the defend step */
+  gather: 260,
+  /** a threatened nest is covered when the bot's dots within this many px, and those ordered onto it, meet the need (as `defend`) */
+  cover: 480,
+  /** attack and ally help: the team nest the exit anchors to stands within this many px of the target */
+  near: 350,
+  /** the gate must save at least this much walking */
+  save: 300,
+  /** guard: an enemy gate exit this close to a bot's nest adds `guardShare` of the enemy dots headed into it (up to what it can still carry) to the threat there */
+  guardNear: 300,
+  guardShare: 0.5,
+};
+
+/** Why a bot opened a gate, for probes: `Bot.warps` counts casts by this index. */
+export const WARP_WHY = ['defend', 'ally', 'attack'] as const;
+export type WarpWhy = (typeof WARP_WHY)[number];
+
+/**
+ * By difficulty index (as DIFFICULTY): which casts a bot makes. `defend` also
+ * turns on the guard step, which casts nothing. Beginner and Easy never cast.
+ */
+export const WARP_DIFFICULTY: readonly Record<WarpWhy, boolean>[] = [
+  { defend: false, ally: false, attack: false }, // Easy
+  { defend: true, ally: false, attack: false }, // Normal
+  { defend: true, ally: true, attack: true }, // Hard
+  { defend: true, ally: true, attack: true }, // Brutal
+  { defend: false, ally: false, attack: false }, // Beginner
+];

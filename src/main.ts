@@ -421,6 +421,7 @@ class App implements DevContext {
       barrage: () => this.game?.startAim('barrage'),
       blink: () => this.game?.startAim('blink'),
       lockdown: () => this.game?.startAim('lockdown'),
+      warp: () => this.game?.startWarp(),
       skip: () => this.tutorial?.skipMission(),
       go: () => this.game?.skipRead(),
       next: () => this.game?.nextStep(),

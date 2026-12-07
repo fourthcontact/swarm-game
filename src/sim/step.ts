@@ -9,6 +9,7 @@ import { updateEvents } from './events';
 import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './world';
 import { queryRadius } from './spatial';
 import { updatePings } from './pings';
+import { updateGates } from './gates';
 
 export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus, type KeySide } from './modes/keys';
 
@@ -42,6 +43,7 @@ export function step(w: World, commands: readonly Command[]): void {
   updateCombat(w);
   resolveDamage(w);
   updateMovement(w);
+  updateGates(w);
   updateCrystals(w);
   expireGhosts(w);
   siphon(w);

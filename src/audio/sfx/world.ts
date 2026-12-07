@@ -123,6 +123,32 @@ export const worldSfx = (c: SfxCore) => ({
     [12, 7, 3, 0].forEach((s, i) => c.tone(out, c.note(s), 0.16, 'triangle', 0.05, { delay: i * 0.07 }));
     c.tone(out, c.note(-24), 0.9, 'sine', 0.12, { slide: 0.8, delay: 0.25 });
   },
+
+  /** Warp (#407): a hum that rises through the gate's wind-up (`secs`). */
+  warpHum(x: number, y: number, mine: boolean, secs: number): void {
+    if (!c.ctx) return;
+    const out = c.at(x, y, mine ? 1 : 0.7, secs, 0.04);
+    if (!out) return;
+    c.tone(out, c.note(-12), secs, 'sine', 0.09, { slide: 2, attack: secs * 0.8 });
+    c.tone(out, c.note(-5), secs, 'triangle', 0.025, { slide: 2, attack: secs * 0.9 });
+  },
+
+  /** A soft tick as a batch of dots comes through a gate. Throttled per gate. */
+  warpTick(x: number, y: number, gate: number): void {
+    if (!c.ctx || !c.throttle(`warp${gate}`, 220) || !c.room('minor')) return;
+    const out = c.at(x, y, 0.8, 0.1, 0.05);
+    if (!out) return;
+    c.tone(out, c.note(31), 0.06, 'sine', 0.025, { slide: 1.3 });
+  },
+
+  /** A gate closing: a soft pop. */
+  warpClose(x: number, y: number, mine: boolean): void {
+    if (!c.ctx) return;
+    const out = c.at(x, y, mine ? 1 : 0.6, 0.4, 0.05);
+    if (!out) return;
+    c.tone(out, c.note(14), 0.14, 'sine', 0.08, { slide: 0.35 });
+    c.noise(out, 0.08, 0.05, 'bandpass', 2400, 600);
+  },
 });
 
 export type WorldSfx = ReturnType<typeof worldSfx>;

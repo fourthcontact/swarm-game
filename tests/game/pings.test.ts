@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { PingMarks, pingTarget } from '../../src/game/view/pings';
+import { PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
 import { wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
 import type { Renderer } from '../../src/render/renderer';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind, NEUTRAL } from '../../src/sim/constants';
-import { PING_KINDS } from '../../src/sim/pings';
+import { PING, PING_KINDS } from '../../src/sim/pings';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { WHEEL } from '../../src/ui/common/pingicons';
 import { arena, nest } from '../helpers';
@@ -119,5 +119,19 @@ describe('pings on screen (#402)', () => {
     expect(there).toMatchObject({ edge: true, k: K('danger'), p: 1 });
     expect(there.x).toBeGreaterThan(700);
     expect(there.x).toBeLessThanOrEqual(800);
+  });
+});
+
+describe("the sender's own ping limit (#402)", () => {
+  it('matches the sim: a burst, then one per interval, in seconds', () => {
+    const b = new PingBudget();
+    for (let k = 0; k < PING.burst; k++) expect(b.take(10)).toBe(true);
+    expect(b.take(10)).toBe(false);
+    expect(b.take(10 + PING.every - 0.01)).toBe(false);
+    expect(b.take(10 + PING.every)).toBe(true);
+    expect(b.take(10 + PING.every)).toBe(false);
+    // a long quiet spell refills the burst, no more
+    for (let k = 0; k < PING.burst; k++) expect(b.take(100)).toBe(true);
+    expect(b.take(100)).toBe(false);
   });
 });

@@ -25,7 +25,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
-import { PingMarks, pingTarget } from './pings';
+import { PingBudget, PingMarks, pingTarget } from './pings';
 import * as sel from './selection';
 
 export { hex } from './feedback';
@@ -760,7 +760,11 @@ export class GameView {
     return this.world.nests[orders[0].nest];
   }
 
-  /** Holding the line (#67): take boon `k` of the offer. */
+  /** You can flag the map (#402): playing, not watching or handed to a bot. */
+  get canPing(): boolean {
+    return !this.spectating && !this.session.syncing && !this.session.seatBot && this.human >= 0 && !this.result;
+  }
+
   /**
    * Flag (wx, wy) for your allies (#402): kind `k` (PING_KINDS), or by what's
    * there when `k` is omitted (Attack on an enemy, else a plain ping). It sits
@@ -768,12 +772,17 @@ export class GameView {
    * pending marker, and the spam limit answers with a buzz.
    */
   ping(wx: number, wy: number, r: number, k?: number): void {
-    if (this.spectating || this.session.syncing || this.session.seatBot || this.human < 0) return;
-    if (this.waiting || pingWait(this.world, this.human) > 0) return void this.s.sfx.fail();
+    if (!this.canPing) return;
+    // Networked, the world is behind by the input delay: the sends still on their way count too.
+    if (this.waiting || pingWait(this.world, this.human) > 0 || !this.pingBudget.take(this.now)) return void this.s.sfx.fail();
     const t = pingTarget(this.world, this.human, wx, wy, r, this.nestAt(wx, wy));
     this.session.issue({ t: 'ping', p: this.human, k: k ?? t.kind, x: t.x, y: t.y, nest: t.nest, unit: t.unit });
   }
 
+  /** this client's own copy of the ping limit, in seconds (#402) */
+  private readonly pingBudget = new PingBudget();
+
+  /** Holding the line (#67): take boon `k` of the offer. */
   pickBoon(k: number): void {
     if (this.world.siege?.offer && !this.spectating) this.session.issue({ t: 'boon', p: this.human, k });
   }

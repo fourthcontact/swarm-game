@@ -16,8 +16,12 @@ interface Ptr {
 }
 
 const DRAG_PX = 6;
-/** ms a finger rests on the map before the flag wheel opens (#402) */
+/**
+ * ms a finger rests on the map before the flag wheel opens (#402). Longer
+ * with dots selected, where a slow tap is an order.
+ */
 const LONG_PRESS = 450;
+const LONG_PRESS_SELECTED = 750;
 /** ms Alt+mouse is held before the flag wheel opens, without a drag (#402) */
 const ALT_HOLD = 200;
 /** `lastGroup` marker for the N key (control groups use 1-9) */
@@ -86,6 +90,12 @@ export class InputController {
       this.keys.clear();
       this.codes.clear();
       this.stopPaint();
+      // Alt+Tab mid-gesture: the release may never come
+      this.endPing(false);
+      this.swallow = -1;
+    });
+    canvas.addEventListener('lostpointercapture', (e) => {
+      if (this.pinger?.id === e.pointerId) this.endPing(false);
     });
   }
 
@@ -117,15 +127,14 @@ export class InputController {
         // a second finger: a pinch, not a ping (the pinch handles both fingers from here)
         if (this.endPing(false)) this.swallow = -1;
         this.startPinch();
-      } else if (!this.game.aim) this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
+      } else if (!this.game.aim && this.game.canPing) this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
       return;
     }
-    if (e.button === 0 && e.altKey && !this.game.aim) {
+    if (e.button === 0 && e.altKey && !this.game.aim && this.game.canPing) {
       this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
       return;
     }
     if (e.button === 2) {
-      if (this.endPing(false)) return;
       // Right-click cancels a pending aim instead of ordering.
       if (this.game.aim) this.game.aim = null;
       else {
@@ -165,6 +174,8 @@ export class InputController {
     if (p.id === this.swallow) return;
     const pg = this.pinger;
     if (pg && pg.id === p.id) {
+      // a right button pressed mid-drag (a chorded move, not a pointerdown) drops the ping
+      if (e.buttons & 2) return void this.endPing(false);
       if (pg.wheel) return void this.flagWheel.hover(e.clientX, e.clientY);
       // Alt+drag opens the wheel at once; a finger that moves before the long press was a drag after all.
       if (p.type === 'mouse') {
@@ -441,7 +452,7 @@ export class InputController {
       }
       // Ping at the cursor (#402): Attack on an enemy, else a plain ping.
       case 'v':
-        if (g.cursor) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
+        if (g.cursor && !e.repeat) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
         break;
       case 'c':
         if (!this.centerOnSelection()) this.camera.focus(...g.homePoint());
@@ -495,7 +506,8 @@ export class InputController {
     // The flag wheel opens on a long press, or Alt held down a moment (#402).
     const pg = this.pinger;
     const pp = pg && !pg.wheel ? this.ptrs.get(pg.id) : undefined;
-    if (pg && pp && !pp.moved && performance.now() - pg.t >= (pp.type === 'mouse' ? ALT_HOLD : LONG_PRESS)) {
+    const hold = pp?.type === 'mouse' ? ALT_HOLD : this.game.selection.empty ? LONG_PRESS : LONG_PRESS_SELECTED;
+    if (pg && pp && !pp.moved && performance.now() - pg.t >= hold) {
       const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
       this.openWheel(pp, pp.x / d + r.left, pp.y / d + r.top);
     }

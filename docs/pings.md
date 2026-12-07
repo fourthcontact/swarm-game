@@ -25,7 +25,7 @@ The wheel shows Attack at the top, then clockwise Going, Danger, Defend, Help. L
 ## Input
 
 - **Desktop:** Alt+click, or V at the cursor, pings by context: Attack on an enemy's nest or dots, a plain ping anywhere else. Alt+drag, or Alt held down for 200 ms, opens the wheel.
-- **Touch (`body.mobile`):** a long press (450 ms) without moving opens the wheel. Slide to a flag and lift, or lift without sliding for a plain ping. Moving before the long press is a normal drag-select.
+- **Touch (`body.mobile`):** a long press (450 ms, or 750 ms with dots selected, where a slow tap is an order) without moving opens the wheel. Slide to a flag and lift, or lift without sliding for a plain ping. Moving before the long press is a normal drag-select.
 - Escape or a second finger cancels the wheel.
 
 ## In the sim
@@ -36,7 +36,7 @@ Pings go through the lockstep command log as a `ping` command, because bots must
 
 - `World.pings` holds live flags. A flag on a unit follows it each tick and stays where the unit died. A flag on a nest clears when the nest changes hands.
 - A plain ping lasts 4 seconds and a flag 10. A player who is out loses theirs.
-- **Spam limit:** a burst of 3, then one per 1.5 seconds (a GCRA per player in `World.pingTat`). At most 3 live flags per player; a new one replaces their oldest. An over-limit ping is refused ('needless'), and the client buzzes before sending.
+- **Spam limit:** a burst of 3, then one per 1.5 seconds (a GCRA per player in `World.pingTat`). At most 3 live flags per player; a new one replaces their oldest. An over-limit ping is refused ('needless'). The sender keeps its own copy of the limit in wall-clock time (`PingBudget`), so online, where its world lags its own sends, it buzzes at once instead of sending pings the sim will drop.
 - Pings are in snapshots and `fullHash`, so rejoins and desync checks cover them. They are not in `worldHash`, so saved recordings still reproduce.
 - New command, so the wire changed: `PROTOCOL_VERSION` 19.
 - Pings sent during the opening do nothing, like every other command.

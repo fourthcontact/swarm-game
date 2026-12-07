@@ -7,7 +7,7 @@
 import type { Camera } from '../../render/camera';
 import type { Rings } from '../../render/particles';
 import type { Renderer } from '../../render/renderer';
-import { PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
+import { PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
 import { TICK_HZ } from '../../sim/constants';
 import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
@@ -134,3 +134,22 @@ export function pingTarget(w: World, viewer: number, wx: number, wy: number, r: 
 }
 
 const ATTACK = PING_KINDS.indexOf('attack');
+
+/**
+ * The sim's ping limit (a burst, then one per PING.every) kept by the sender
+ * in wall-clock seconds (#402). Online, the world a client sees lags its own
+ * sends by the input delay, so the sim's own count can't stop a fast burst in
+ * time: this does, and the buzz comes at once.
+ */
+export class PingBudget {
+  /** when the budget is next full (s) */
+  private tat = -Infinity;
+
+  /** Spend one ping at `now` (s); false if over the limit. */
+  take(now: number): boolean {
+    const t = Math.max(this.tat, now);
+    if (t - now > (PING.burst - 1) * PING.every) return false;
+    this.tat = t + PING.every;
+    return true;
+  }
+}

@@ -9,6 +9,7 @@
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { NEUTRAL } from '../../sim/index';
 import type { World } from '../../sim/world';
+import { esc } from '../common/dom';
 import { teamLetter } from '../common/labels';
 
 /** the mark an ally wears in text: a shape, so it doesn't rely on colour */
@@ -73,28 +74,33 @@ export function teamName(w: World, human: number, f: number, layout: TeamLayout 
 export const verb = (t: { plural: boolean }, one: string, many: string): string => (t.plural ? many : one);
 export const possessive = (t: { name: string }): string => (t.name === 'You' ? 'Your' : `${t.name}'s`);
 
+/** A faction's name for text: a player's character in a room, else its colour (#410). */
+export type Names = (faction: number) => string;
+const colorName: Names = (f) => FACTION_NAMES[f];
+
 /** One faction in team text: a swatch and its name, ◆ for an ally, struck through once out. */
-function member(w: World, human: number, f: number): string {
+function member(w: World, human: number, f: number, names: Names): string {
   const out = w.factions[f].eliminated;
   const tag = f === human ? ' (you)' : isAlly(w, human, f) ? ` ${ALLY_MARK}` : '';
-  return `<span class="tm${out ? ' out' : ''}" style="--c:${FACTION_HEX[f]}"><i></i>${FACTION_NAMES[f]}${tag}</span>`;
+  // escaped: a player's name could hold anything once names are typed (#405)
+  return `<span class="tm${out ? ' out' : ''}" style="--c:${FACTION_HEX[f]}"><i></i>${esc(names(f))}${tag}</span>`;
 }
 
 /** The teams in one line, for the start banner: "Your team (A): … vs B: …". */
-export function teamsLine(w: World, human: number): string {
+export function teamsLine(w: World, human: number, names: Names = colorName): string {
   return teamLayout(w, human)
-    .groups.map((g) => `<span class="tg${g.mine ? ' mine' : ''}"><b>${g.mine ? `Your team (${g.letter})` : g.letter}:</b> ${g.members.map((f) => member(w, human, f)).join(' · ')}</span>`)
+    .groups.map((g) => `<span class="tg${g.mine ? ' mine' : ''}"><b>${g.mine ? `Your team (${g.letter})` : g.letter}:</b> ${g.members.map((f) => member(w, human, f, names)).join(' · ')}</span>`)
     .join('<em>vs</em>');
 }
 
 /** The teams as a list, for the pause menu and the strip's popover, with each side's army and nests. */
-export function teamsList(w: World, human: number): string {
+export function teamsList(w: World, human: number, names: Names = colorName): string {
   const nests = (f: number) => w.nests.filter((n) => n.owner === f).length;
   return `<ul class="teams">${teamLayout(w, human)
     .groups.map(
       (g) =>
         `<li class="${g.mine ? 'mine' : ''}"><b>${g.mine ? `Team ${g.letter} · you` : `Team ${g.letter}`}</b>${g.members
-          .map((f) => `<span>${member(w, human, f)} <small>${w.factions[f].eliminated ? 'out' : `${w.unitCount[f]} dots · ⬡${nests(f)}`}</small></span>`)
+          .map((f) => `<span>${member(w, human, f, names)} <small>${w.factions[f].eliminated ? 'out' : `${w.unitCount[f]} dots · ⬡${nests(f)}`}</small></span>`)
           .join('')}</li>`,
     )
     .join('')}</ul>`;

@@ -2,7 +2,7 @@ import { FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
 import { bastionRange, keyRates, keyScores, DAMAGE_VS, EVENTS, KEYS, Kind, NEUTRAL, NestType, POWER, TERRAIN, UNIT_FEEDING, UNIT_RETREAT, UNIT_STATS, UPGRADE_COST, VARIANTS } from '../sim/index';
 import { HEART, heartSlot, standingNests } from '../sim/modes/heart';
 import { SIEGE } from '../sim/modes/siege';
-import { WILD_HEART, type Drop, type World } from '../sim/world';
+import { WILD_HEART, type Drop, type Nest, type World } from '../sim/world';
 import type { Renderer } from './renderer';
 import { domThrob } from './throb';
 import { upX, upY, uprightFor } from './upright';
@@ -168,18 +168,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     }
 
     // An ally's nest (#74): a chevron above it, so it reads as friendly by shape, not just colour.
-    if (o.allies && n.owner >= 0 && o.allies[n.owner]) {
-      // Above the outermost ring (domination reaches R×1.85), and above a key nest's diamond.
-      const h = key ? R * 4.9 : R * 2.35, s = R * 0.48;
-      // Its tip and two arms, up the screen (#404).
-      const tx = upX(up, n.x, 0, -h), ty = upY(up, n.y, 0, -h);
-      const lx = upX(up, n.x, -s, s * 0.6 - h), ly = upY(up, n.y, -s, s * 0.6 - h);
-      const rx = upX(up, n.x, s, s * 0.6 - h), ry = upY(up, n.y, s, s * 0.6 - h);
-      r.beam(lx, ly, tx, ty, 255, 255, 255, 230, 3.4);
-      r.beam(tx, ty, rx, ry, 255, 255, 255, 230, 3.4);
-      r.beam(lx, ly, tx, ty, c[0], c[1], c[2], 255, 1.6);
-      r.beam(tx, ty, rx, ry, c[0], c[1], c[2], 255, 1.6);
-    }
+    if (o.allies && n.owner >= 0 && o.allies[n.owner]) allyChevron(r, w, n, c);
 
     // Capitals wear a second, slowly counter-rotating ring.
     if (n.capital && n.owner >= 0 && n.owner !== NEUTRAL) {
@@ -424,6 +413,25 @@ const STREAK_MIN_SP2 = STREAK_MIN_SP * STREAK_MIN_SP;
 const STREAK_FULL_SP = 50;
 const STREAK_SECS = 0.28;
 const STREAK_MAX_LEN = 40;
+
+/**
+ * An ally's nest (#74): a chevron above it, so it reads as friendly by shape,
+ * not just colour. Above the outermost ring (domination reaches R×1.85), and
+ * above a key nest's diamond; up the screen on a turned map (#404). `grow`
+ * scales it about its tip's row and `a` fades it: an order onto an ally's nest
+ * flashes a bigger one that settles onto this (#410).
+ */
+export function allyChevron(r: Renderer, w: World, n: Nest, c: RGB, grow = 1, a = 1): void {
+  const R = n.r * (1 + 0.1 * (n.level - 1));
+  const h = w.keys.includes(n.id) ? R * 4.9 : R * 2.35, s = R * 0.48 * grow;
+  const tx = upX(up, n.x, 0, -h), ty = upY(up, n.y, 0, -h);
+  const lx = upX(up, n.x, -s, s * 0.6 - h), ly = upY(up, n.y, -s, s * 0.6 - h);
+  const rx = upX(up, n.x, s, s * 0.6 - h), ry = upY(up, n.y, s, s * 0.6 - h);
+  r.beam(lx, ly, tx, ty, 255, 255, 255, Math.round(230 * a), 3.4 * grow);
+  r.beam(tx, ty, rx, ry, 255, 255, 255, Math.round(230 * a), 3.4 * grow);
+  r.beam(lx, ly, tx, ty, c[0], c[1], c[2], Math.round(255 * a), 1.6 * grow);
+  r.beam(tx, ty, rx, ry, c[0], c[1], c[2], Math.round(255 * a), 1.6 * grow);
+}
 
 /** A crown above a warlord's capital: three points over a band, laid out on the screen's axes (#404). */
 function crownAt(r: Renderer, x: number, y: number, s: number, c: RGB): void {

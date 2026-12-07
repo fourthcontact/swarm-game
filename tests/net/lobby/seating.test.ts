@@ -124,9 +124,10 @@ describe('lobby (#162)', () => {
     const ffa = buildNetSetup(h.lobby.state);
     expect(ffa.players.map((p) => [p.faction, p.team, p.human])).toEqual([[0, 0, true], [3, 3, false], [1, 1, true]]);
     expect(ffa.players[1].bot?.personality).not.toBe('random');
-    // two teams, dealt in join order (H, bot, A → A, B, A); the match lists team A first
+    // two teams, dealt in join order (H, bot, A → A, B, A); the match lists team A first.
+    // A moves from Magenta to Violet, team A's cool family; the bot's Amber is already warm (#410).
     h.lobby.setTeams(true);
-    expect(buildNetSetup(h.lobby.state).players.map((p) => [p.faction, p.team])).toEqual([[0, 0], [1, 0], [3, 1]]);
+    expect(buildNetSetup(h.lobby.state).players.map((p) => [p.faction, p.team])).toEqual([[0, 0], [4, 0], [3, 1]]);
   });
 
   it('every difficulty the host can pick reaches the guests (#246)', () => {

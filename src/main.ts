@@ -531,7 +531,7 @@ class App implements DevContext {
           }],
           audio: this.sfx,
           // Who's on your team (#74), in a team match.
-          teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human) : undefined,
+          teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human, this.hud?.names) : undefined,
         });
       this.setModal(menu());
     }

@@ -10,6 +10,7 @@ import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
+import { pingWait } from '../../sim/pings';
 import { placingOf, type Placing } from '../standing';
 import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
@@ -24,6 +25,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
+import { PingMarks, pingTarget } from './pings';
 import * as sel from './selection';
 
 export { hex } from './feedback';
@@ -145,6 +147,8 @@ export class GameView {
   private readonly bloom: BloomFx;
   /** the armed power's aim, and the Blink flash */
   private readonly aimMarks: AimMarks;
+  /** your team's map pings and flags (#402) */
+  readonly pings: PingMarks;
   private mask = new Uint8Array(MAX_UNITS);
   private spawnSeen: number[] = [];
   private domSecs = -1;
@@ -180,6 +184,7 @@ export class GameView {
     this.feedback = new Feedback(s);
     this.bloom = new BloomFx(s.particles);
     this.aimMarks = new AimMarks(s.renderer);
+    this.pings = new PingMarks(s.camera, s.renderer, s.rings);
     // Networked, orders take a moment to run: show them on their way (#161).
     if (this.session.net) {
       this.session.onEffect = (id) => void this.pending.take(id);
@@ -208,6 +213,8 @@ export class GameView {
     this.pending.expire(this.now);
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
+    const heard = this.pings.update(this.world, this.human);
+    if (heard.length) this.s.sfx.ping(heard[heard.length - 1]);
     this.selection.prune(this.world, this.human);
     const w = this.world;
     this.rec?.frame(w, this.s.camera);
@@ -446,6 +453,7 @@ export class GameView {
     this.aimMarks.draw(this, time);
     this.aimMarks.drawBlinkFlash(time);
     this.markers.draw(this.world, this.human, this.warlord?.faction, this.youAt, time);
+    this.pings.draw(this.world, time);
     if (this.brush) {
       const b = this.brush;
       this.s.renderer.shape(true, b.x, b.y, b.r, 0, 1, 0, 1.5 / b.r, WHITE, 120);
@@ -753,6 +761,19 @@ export class GameView {
   }
 
   /** Holding the line (#67): take boon `k` of the offer. */
+  /**
+   * Flag (wx, wy) for your allies (#402): kind `k` (PING_KINDS), or by what's
+   * there when `k` is omitted (Attack on an enemy, else a plain ping). It sits
+   * on a nest or follows an enemy dot within `r`. A ping isn't an order: no
+   * pending marker, and the spam limit answers with a buzz.
+   */
+  ping(wx: number, wy: number, r: number, k?: number): void {
+    if (this.spectating || this.session.syncing || this.session.seatBot || this.human < 0) return;
+    if (this.waiting || pingWait(this.world, this.human) > 0) return void this.s.sfx.fail();
+    const t = pingTarget(this.world, this.human, wx, wy, r, this.nestAt(wx, wy));
+    this.session.issue({ t: 'ping', p: this.human, k: k ?? t.kind, x: t.x, y: t.y, nest: t.nest, unit: t.unit });
+  }
+
   pickBoon(k: number): void {
     if (this.world.siege?.offer && !this.spectating) this.session.issue({ t: 'boon', p: this.human, k });
   }

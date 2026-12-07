@@ -1,3 +1,4 @@
+import { PingWheel, WHEEL_DEAD } from './pingwheel';
 import { snapNest } from './snap';
 import type { GameView } from '../game/view';
 import type { Camera } from '../render/camera';
@@ -15,6 +16,10 @@ interface Ptr {
 }
 
 const DRAG_PX = 6;
+/** ms a finger rests on the map before the flag wheel opens (#402) */
+const LONG_PRESS = 450;
+/** ms Alt+mouse is held before the flag wheel opens, without a drag (#402) */
+const ALT_HOLD = 200;
 /** `lastGroup` marker for the N key (control groups use 1-9) */
 const NEAREST = -2;
 
@@ -26,6 +31,8 @@ const NEAREST = -2;
  * middle-drag / wheel camera.
  * Touch: one-finger drag box-selects, tap orders when something is
  * selected (or selects own stuff when nothing is), two fingers pan + pinch.
+ * Pings (#402): Alt+click or V pings, Alt+drag opens the flag wheel; on
+ * touch, a long press opens it.
  */
 export class InputController {
   game: GameView | null = null;
@@ -47,6 +54,12 @@ export class InputController {
   /** physical key codes, so WASD panning works on any keyboard layout */
   private codes = new Set<string>();
   private hoverPos: [number, number] | null = null;
+  /** the flag wheel (#402) */
+  private readonly flagWheel = new PingWheel();
+  /** the pointer pinging, and when it went down (ms) */
+  private pinger: { id: number; t: number; wheel: boolean } | null = null;
+  /** a pointer whose ping was cancelled: the rest of its press does nothing */
+  private swallow = -1;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -101,11 +114,18 @@ export class InputController {
     if (e.pointerType === 'touch') {
       if (this.touches().length === 2) {
         this.endBox(false);
+        // a second finger: a pinch, not a ping (the pinch handles both fingers from here)
+        if (this.endPing(false)) this.swallow = -1;
         this.startPinch();
-      }
+      } else if (!this.game.aim) this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
+      return;
+    }
+    if (e.button === 0 && e.altKey && !this.game.aim) {
+      this.pinger = { id: e.pointerId, t: performance.now(), wheel: false };
       return;
     }
     if (e.button === 2) {
+      if (this.endPing(false)) return;
       // Right-click cancels a pending aim instead of ordering.
       if (this.game.aim) this.game.aim = null;
       else {
@@ -141,6 +161,18 @@ export class InputController {
     p.y = y;
     if (!p.moved && Math.hypot(x - p.sx, y - p.sy) > DRAG_PX * this.renderer.dpr) p.moved = true;
     if (e.pointerType === 'mouse') this.hoverPos = [x, y];
+
+    if (p.id === this.swallow) return;
+    const pg = this.pinger;
+    if (pg && pg.id === p.id) {
+      if (pg.wheel) return void this.flagWheel.hover(e.clientX, e.clientY);
+      // Alt+drag opens the wheel at once; a finger that moves before the long press was a drag after all.
+      if (p.type === 'mouse') {
+        if (Math.hypot(x - p.sx, y - p.sy) > WHEEL_DEAD * 0.5 * this.renderer.dpr) this.openWheel(p, e.clientX, e.clientY);
+        return;
+      }
+      if (p.moved) this.pinger = null;
+    }
 
     const ts = this.touches();
     if (e.pointerType === 'touch' && ts.length >= 2) {
@@ -199,6 +231,17 @@ export class InputController {
     }
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
 
+    if (p.id === this.swallow) {
+      this.swallow = -1;
+      return;
+    }
+    const pg = this.pinger;
+    if (pg && pg.id === p.id && (pg.wheel || p.type === 'mouse')) {
+      this.endPing(true, p);
+      return;
+    }
+    if (pg && pg.id === p.id) this.pinger = null;
+
     if (p.type === 'touch') {
       if (this.touches().length > 0) {
         // finished a pinch; ignore the lifted finger
@@ -256,7 +299,40 @@ export class InputController {
     }
   }
 
+  /**
+   * The flag wheel at pointer `p`'s start (#402), pinned to where it went
+   * down; (cx, cy) is the pointer now, in CSS px.
+   */
+  private openWheel(p: Ptr, cx: number, cy: number): void {
+    const pg = this.pinger;
+    if (!pg || pg.wheel) return;
+    pg.wheel = true;
+    const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
+    this.flagWheel.show(p.sx / d + r.left, p.sy / d + r.top);
+    this.flagWheel.hover(cx, cy);
+  }
+
+  /**
+   * End a ping gesture: send it (`send`, with the pointer `p`) or drop it.
+   * With the wheel open the flag is the one picked; an Alt+click pings by
+   * what's there. True if a gesture was going.
+   */
+  private endPing(send: boolean, p?: Ptr): boolean {
+    const pg = this.pinger;
+    if (!pg) return false;
+    this.pinger = null;
+    this.flagWheel.hide();
+    if (!send) this.swallow = pg.id;
+    if (send && p && this.game) {
+      const [wx, wy] = this.world(p.sx, p.sy);
+      this.game.ping(wx, wy, this.pickRadius(), pg.wheel ? this.flagWheel.pick : undefined);
+    }
+    return true;
+  }
+
   private cancel(e: PointerEvent): void {
+    if (this.pinger?.id === e.pointerId) this.endPing(false);
+    if (this.swallow === e.pointerId) this.swallow = -1;
     this.ptrs.delete(e.pointerId);
     this.endBox(false);
     this.panning = false;
@@ -275,6 +351,7 @@ export class InputController {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === 'escape') {
+      if (this.endPing(false)) return;
       if (this.game.aim) this.game.aim = null;
       else this.onPause();
       return;
@@ -362,6 +439,10 @@ export class InputController {
         else g.startAim(power);
         break;
       }
+      // Ping at the cursor (#402): Attack on an enemy, else a plain ping.
+      case 'v':
+        if (g.cursor) g.ping(g.cursor[0], g.cursor[1], this.pickRadius());
+        break;
       case 'c':
         if (!this.centerOnSelection()) this.camera.focus(...g.homePoint());
         break;
@@ -411,6 +492,14 @@ export class InputController {
     if (c.has('ArrowDown') || c.has('KeyS')) dy -= sp;
     if (dx || dy) this.camera.pan(dx, dy);
 
+    // The flag wheel opens on a long press, or Alt held down a moment (#402).
+    const pg = this.pinger;
+    const pp = pg && !pg.wheel ? this.ptrs.get(pg.id) : undefined;
+    if (pg && pp && !pp.moved && performance.now() - pg.t >= (pp.type === 'mouse' ? ALT_HOLD : LONG_PRESS)) {
+      const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
+      this.openWheel(pp, pp.x / d + r.left, pp.y / d + r.top);
+    }
+
     if (this.hoverPos) {
       const [wx, wy] = this.world(this.hoverPos[0], this.hoverPos[1]);
       this.game.cursor = [wx, wy];
@@ -426,6 +515,8 @@ export class InputController {
   }
 
   reset(): void {
+    this.endPing(false);
+    this.swallow = -1;
     this.stopPaint();
     this.ptrs.clear();
     this.keys.clear();

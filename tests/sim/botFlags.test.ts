@@ -119,6 +119,19 @@ describe('bots answer flags (#403)', () => {
     expect(sentTo(w, 1, rival)).toBeGreaterThanOrEqual(FLAG_BOT.minSend);
   });
 
+  it("a Beginner bot doesn't join an attack on a player's dots outside its turn (#117)", () => {
+    const { w } = allies(30);
+    w.bots = [new Bot(1, { difficulty: 4, personality: 'expander' }, 9)];
+    w.factions[2].human = true;
+    let enemy = -1;
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 2) enemy = i;
+    // a flag following the player's dots: no nest to read the owner from
+    applyCommand(w, { t: 'ping', p: 0, k: K('attack'), x: w.x[enemy], y: w.y[enemy], nest: -1, unit: w.uid[enemy] });
+    runTicks(w, 120);
+    expect(w.pings[0].unit).toBe(w.uid[enemy]);
+    expect(w.pings[0].yes).toBe(0);
+  });
+
   it("answers each flag once, and never an enemy's", () => {
     const { w, theirs } = allies(30);
     applyCommand(w, flag(2, 'help', theirs));

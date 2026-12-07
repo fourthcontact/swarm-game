@@ -5,7 +5,7 @@ import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
 import type { Nest, World } from '../../world';
-import { FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
+import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
 import { scratch, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
 import type { Bot } from './index';
@@ -33,16 +33,36 @@ export function responders(w: World, g: Ping): number[] {
 
 /**
  * Is it bot `me`'s turn to answer g? The first responder's at once; a later
- * one's once all before it said no, or after `handoff` seconds each with no
- * yes (they were too busy to answer).
+ * one's once all before it said no, or after a wait per bot ahead of it with
+ * no yes (they were too busy to answer). The wait is `handoff` seconds, or
+ * the slowest of those bots' think intervals, so each has had a look first.
  */
 function myTurn(w: World, g: Ping, me: number): boolean {
   const order = responders(w, g);
   const rank = order.indexOf(me);
   if (rank <= 0) return rank === 0;
-  let declined = true;
-  for (let k = 0; k < rank; k++) if (!(g.no & (1 << order[k]))) declined = false;
-  return declined || w.tick - g.t0 >= rank * FLAG_BOT.handoff * TICK_HZ;
+  let declined = true, wait = FLAG_BOT.handoff * TICK_HZ;
+  for (let k = 0; k < rank; k++) {
+    if (!(g.no & (1 << order[k]))) declined = false;
+    const o = w.bots.find((x) => x.faction === order[k]);
+    if (o) wait = Math.max(wait, o.d.think);
+  }
+  return declined || w.tick - g.t0 >= rank * wait;
+}
+
+/**
+ * Does flag g point at a player (#117)? Its unit's owner, its nest's owner,
+ * or on open ground any player's dots or nest within `FLAG_BOT.near`.
+ */
+function atPlayer(w: World, g: Ping, players: number): boolean {
+  const slot = g.unit ? w.uidToSlot.get(g.unit) : undefined;
+  if (slot !== undefined) return isPlayer(players, w.owner[slot]);
+  if (g.nest >= 0) return isPlayer(players, w.nests[g.nest].owner);
+  const r2 = FLAG_BOT.near ** 2;
+  for (const n of w.nests) if (isPlayer(players, n.owner) && (n.x - g.x) ** 2 + (n.y - g.y) ** 2 <= r2) return true;
+  queryRadius(w, g.x, g.y, FLAG_BOT.near, scratch);
+  for (const s of scratch) if (isPlayer(players, w.owner[s])) return true;
+  return false;
 }
 
 const kind = (k: PingKind): number => PING_KINDS.indexOf(k);
@@ -156,10 +176,7 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
     memo.answered.push(g.id);
     let ok = spare >= FLAG_BOT.minSend;
     // A gentle bot (#117) doesn't join an attack on a player outside its turn.
-    if (ok && attack && b.d.gentle) {
-      const owner = g.nest >= 0 ? w.nests[g.nest].owner : -1;
-      if (isPlayer(players, owner) && !playersOpen(b, w, players)) ok = false;
-    }
+    if (ok && attack && b.d.gentle && atPlayer(w, g, players) && !playersOpen(b, w, players)) ok = false;
     if (ok && w.terrain.pathDist(hx, hy, g.x, g.y, w.tick) > FLAG_BOT.reach) ok = false;
     let count = 0;
     if (ok) {
@@ -188,7 +205,7 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
  * army to the same place. A rival's nest is excluded: `answerFlags` follows those.
  */
 export function flagValue(b: Bot, w: World, n: Nest): number {
-  if (!w.pings.length || !FLAG_BOT.read || b.cfg.standIn) return 1;
+  if (!w.pings.length || !reads(b)) return 1;
   if (n.owner >= 0 && n.owner !== NEUTRAL) return 1;
   const r2 = FLAG_BOT.goingNear ** 2;
   for (const g of w.pings) {
@@ -267,8 +284,10 @@ export function sendFlags(b: Bot, w: World, t: ThinkCtx, before: number): void {
   }
   let flag: [number, Nest] | null = help ? [HELP, help] : null;
 
-  // Attack: a big enough group just sent at a rival's nest.
-  if (!flag && b.focus >= 0 && t.used.size - before >= FLAG_BOT.attackMin) {
+  // Attack: a big enough group just sent at a rival's nest. Not one staged
+  // outside a mouth: allies would walk in alone while it gathers.
+  const staged = b.staged.some((st) => st.target === b.focus && st.until === w.tick + CHOKE_BOT.stageTicks);
+  if (!flag && !staged && b.focus >= 0 && t.used.size - before >= FLAG_BOT.attackMin) {
     const n = w.nests[b.focus];
     if (n.owner >= 0 && n.owner !== NEUTRAL && w.hostile(n.owner, me) && !recent(n.id)) flag = [ATTACK, n];
   }

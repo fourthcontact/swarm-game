@@ -99,19 +99,20 @@ export function room() {
     const others = [...routers.keys()].filter((o) => o !== id);
     for (const other of lastFirst ? others.reverse() : others) routers.get(id)!.transport.onPeer?.(other, true);
   };
-  const host = (o: Partial<{ prefs: SetupPrefs; char: number; build: string; mobile: boolean; id: string }> = {}) => {
+  const host = (o: Partial<{ prefs: SetupPrefs; char: number; build: string; mobile: boolean; id: string; name: string }> = {}) => {
     const id = o.id ?? 'H';
     const r = link(id);
-    const lobby = new HostLobby(r.view(LOBBY_KINDS), { build: o.build ?? 'test', char: o.char ?? 1, prefs: o.prefs ?? prefs(), seed: 'ember-tide-7', clock: () => clock.now, readyMs: 5000, mobile: o.mobile, ownToken: tokenOf(id), roomKey: ROOM_KEY });
+    const lobby = new HostLobby(r.view(LOBBY_KINDS), { build: o.build ?? 'test', char: o.char ?? 1, name: o.name, prefs: o.prefs ?? prefs(), seed: 'ember-tide-7', clock: () => clock.now, readyMs: 5000, mobile: o.mobile, ownToken: tokenOf(id), roomKey: ROOM_KEY });
     arrived(id);
     return { r, lobby };
   };
   /** `askMs`: how long the page hears "who hosts?" answers out (#208); 0 here, so it decides as they come */
-  const guest = (id: string, o: Partial<{ char: number; build: string; token: string; mobile: boolean; told: string[]; askMs: number }> = {}) => {
+  const guest = (id: string, o: Partial<{ char: number; build: string; token: string; mobile: boolean; told: string[]; askMs: number; name: string }> = {}) => {
     const r = link(id);
     const lobby = new GuestLobby(r.view(LOBBY_KINDS), {
       build: o.build ?? 'test',
       char: o.char ?? id.charCodeAt(0) * 1000,
+      name: o.name,
       mobile: o.mobile ?? false,
       token: o.token ?? tokenOf(id),
       told: o.told,

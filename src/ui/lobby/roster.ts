@@ -9,7 +9,7 @@
 import { creatureCanvas } from '../../art/creature';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { characterCreature, playerCharacter, type Character } from '../../game/character';
-import { holderSeat, rosterOrder, seatCount, seated, teamsOf, type LobbyState, type SeatRow } from '../../net/lobby';
+import { holderSeat, MAX_PLAYER_NAME, playerName, rosterOrder, seatCount, seated, teamsOf, type LobbyState, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport/transport';
 import { DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES } from '../../sim/ai/bot/config';
 
@@ -73,7 +73,12 @@ export function seatHtml(c: SeatCtx, r: SeatRow, i: number): string {
     const ch = playerCharacter(r.char);
     const tags = [mine ? 'you' : '', r.peer === state.host ? 'host' : ''].filter(Boolean).join(', ');
     const face = `<span class="portrait" data-p="${i}"></span>`;
-    who = `${can('char') ? `<button class="face" data-a="char" title="Change character">${face}</button>` : face}<b>${esc(ch.name)}</b>${tags ? ` <small>(${tags})</small>` : ''}`;
+    // your own name is a field while the room allows custom names (#405): your character's shows until you type
+    const name =
+      mine && state.names && state.phase === 'lobby'
+        ? `<input class="pname" data-a="name" value="${esc(r.name ?? '')}" placeholder="${esc(ch.name)}" maxlength="${MAX_PLAYER_NAME}" aria-label="Your name" spellcheck="false" autocomplete="off" enterkeyhint="done">`
+        : `<b>${esc(playerName(state, r)!)}</b>`;
+    who = `${can('char') ? `<button class="face" data-a="char" title="Change character">${face}</button>` : face}${name}${tags ? ` <small>(${tags})</small>` : ''}`;
     status = `${r.peer !== state.host ? `<span class="rdy${r.ready ? ' on' : ''}" title="${r.ready ? 'Ready' : 'Not ready yet'}">${r.ready ? '✓ Ready' : ''}</span>` : ''}<span class="net" data-net="${esc(r.peer)}">${mine ? '' : netHtml(c.links, r.peer)}</span>`;
   } else if (r.k === 'bot') {
     who = `<span class="bot-tag">Bot</span>${can('bot') ? `<button class="small bot-set" data-a="bot">${botLabel(r)} <span aria-hidden="true">▾</span></button>` : `<span class="bot-set">${botLabel(r)}</span>`}`;
@@ -148,7 +153,7 @@ export function panelHtml(c: SeatCtx, i: number, want: PanelPart[], chars: Chara
   const r = s.rows[i];
   const parts = editable(c, i).filter((p) => want.includes(p));
   const out: string[] = [];
-  const title = r.k === 'human' ? esc(playerCharacter(r.char).name) : r.k === 'bot' ? 'Bot' : '';
+  const title = r.k === 'human' ? esc(playerName(s, r)!) : r.k === 'bot' ? 'Bot' : '';
   out.push(`<div class="pop-head"><i class="sw on" style="--c:${FACTION_HEX[i]}"></i><b>${title}</b><span class="grow"></span><button class="small icon" data-a="pop-close" aria-label="Close">✕</button></div>`);
   if (parts.includes('colour')) {
     const offered = seatCount(s);
@@ -161,7 +166,8 @@ export function panelHtml(c: SeatCtx, i: number, want: PanelPart[], chars: Chara
     out.push(`<div class="pop-sec"><label>Colour</label><div class="swatches">${sw}</div></div>`);
   }
   if (parts.includes('char') && r.k === 'human') {
-    const taken = new Set(s.rows.filter((o, k) => k !== i && o.k === 'human').map((o) => playerCharacter((o as { char: number }).char).name));
+    // every name the others may show as, typed or their character's (#405): the host refuses a character that reads like one
+    const taken = new Set(s.rows.flatMap((o, k) => (k === i || o.k !== 'human' ? [] : [playerCharacter(o.char).name, ...(o.name ? [o.name] : [])])));
     const list = chars.some((ch) => ch.seed === r.char) ? chars : [playerCharacter(r.char), ...chars];
     out.push(
       `<div class="pop-sec"><label>Character</label><div class="chars">${list

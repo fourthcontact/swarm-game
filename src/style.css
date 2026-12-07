@@ -271,6 +271,10 @@ button.crown.on { background: rgba(255, 209, 102, 0.16); }
 .seat .who { min-width: 0; display: flex; gap: 8px; align-items: center; white-space: nowrap; overflow: hidden; }
 .seat .who b { overflow: hidden; text-overflow: ellipsis; }
 .seat .who small { color: var(--muted); }
+/* your own name, typed (#405): reads as the name, shows it's a field; 16px on phones so iOS doesn't zoom in */
+.seat .who .pname { flex: 0 1 11em; min-width: 4em; padding: 3px 7px; font-weight: 700; background: rgba(10, 12, 26, 0.6); }
+.seat .who .pname::placeholder { color: var(--muted); font-weight: 700; }
+body.mobile .seat .who .pname { font-size: 16px; }
 .seat .face { padding: 0; border: 0; background: transparent; border-radius: 50%; display: inline-flex; }
 .seat .face:hover { box-shadow: 0 0 0 2px var(--accent); }
 .seat .status { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }

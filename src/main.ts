@@ -600,7 +600,10 @@ class App implements DevContext {
     // A match left within seconds with no orders tells us nothing.
     if (!log.length && g.world.tick < 15 * TICK_HZ) return;
     const ctrl = 'ctrlLog' in g.session ? (g.session.ctrlLog as Recording['ctrl']) : undefined;
-    void saveRecording(g.rec.finish(g.world, log, reason, ctrl));
+    const rec = g.rec.finish(g.world, log, reason, ctrl);
+    const net = this.net;
+    if (net?.room) rec.names = Object.fromEntries(rec.setup.players.map((p) => [p.faction, net.seatName(p.faction)]));
+    void saveRecording(rec);
     if (final) this.recSaved = true;
   }
 

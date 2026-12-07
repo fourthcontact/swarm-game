@@ -215,6 +215,7 @@ export class RoomLifecycle {
         new mp.HostLobby(router.view(mp.LOBBY_KINDS), {
           build: BUILD,
           char: choices[0].seed,
+          name: mp.loadName(),
           prefs: loadPrefs(),
           seed: hosted?.seed ?? randomSeed(),
           clock,
@@ -229,7 +230,7 @@ export class RoomLifecycle {
       room.seen = structuredClone(room.lobby.state);
       view.status('Send the link to your friends. They appear here as they join.');
     } else {
-      room.lobby = this.wireGuestLobby(new mp.GuestLobby(router.view(mp.LOBBY_KINDS), { build: BUILD, char: choices[0].seed, mobile: isMobile(), cell: onCellData(), token, told: loadTold(id), clock }));
+      room.lobby = this.wireGuestLobby(new mp.GuestLobby(router.view(mp.LOBBY_KINDS), { build: BUILD, char: choices[0].seed, name: mp.loadName(), mobile: isMobile(), cell: onCellData(), token, told: loadTold(id), clock }));
       view.status('Looking for the host…');
     }
     room.linkPoll = setInterval(() => this.pollLinks(room), 3000);
@@ -259,11 +260,11 @@ export class RoomLifecycle {
     for (const seat of joined) {
       const row = st.rows[seat];
       if (row.k !== 'human' || row.peer === self) continue;
-      r.view.notice(`${mp.playerCharacter(row.char).name} joined`, FACTION_HEX[seat]);
+      r.view.notice(`${mp.playerName(st, row)} joined`, FACTION_HEX[seat]);
       this.app.sfx.joined();
     }
     for (const l of left) {
-      r.view.notice(`${mp.playerCharacter(l.char).name} left`, FACTION_HEX[l.seat]);
+      r.view.notice(`${l.name} left`, FACTION_HEX[l.seat]);
       this.app.sfx.left();
     }
   }
@@ -276,6 +277,13 @@ export class RoomLifecycle {
       retry: () => void this.openRoom(room.id, room.secret, room.host),
       tick: (n) => this.app.sfx.countTick(n),
       ready: (on) => (room.lobby instanceof mp.GuestLobby ? room.lobby.mark(on) : undefined),
+      name: (text) => {
+        const name = mp.cleanName(text);
+        mp.saveName(name);
+        const l = room.lobby;
+        if (l instanceof mp.HostLobby) l.nameOwn(name);
+        else l?.rename(name);
+      },
       pick: (seat, team, char) => {
         mp.saveCharacter(mp.playerCharacter(char));
         const l = room.lobby;
@@ -302,6 +310,7 @@ export class RoomLifecycle {
             fillBots: () => hostLobby()?.fillBots(),
             randomMap: (on) => hostLobby()?.setRandomMap(on),
             runner: (peer) => hostLobby()?.setRunner(peer),
+            names: (on) => hostLobby()?.setCustomNames(on),
           }
         : undefined,
     });
@@ -375,7 +384,7 @@ export class RoomLifecycle {
     lobby.onPass = (to, mine, tokens) => {
       if (mine) return this.becomeLobbyHost(tokens);
       const row = lobby.state?.rows.find((r) => r.k === 'human' && r.peer === to);
-      if (row?.k === 'human' && this.mp) this.room?.view.notice(`${this.mp.playerCharacter(row.char).name} is hosting the room now`);
+      if (row?.k === 'human' && this.mp && lobby.state) this.room?.view.notice(`${this.mp.playerName(lobby.state, row)} is hosting the room now`);
     };
     return lobby;
   }
@@ -411,7 +420,7 @@ export class RoomLifecycle {
     r.host = false;
     r.view.destroy();
     r.view = this.roomView(mp, r);
-    const lobby = this.wireGuestLobby(new mp.GuestLobby(r.router.view(mp.LOBBY_KINDS), { build: BUILD, char: this.ownChar(old.state), mobile: isMobile(), cell: onCellData(), token: r.token, told: loadTold(r.id), clock: () => performance.now() }));
+    const lobby = this.wireGuestLobby(new mp.GuestLobby(r.router.view(mp.LOBBY_KINDS), { build: BUILD, char: this.ownChar(old.state), name: mp.loadName(), mobile: isMobile(), cell: onCellData(), token: r.token, told: loadTold(r.id), clock: () => performance.now() }));
     lobby.follow(leader);
     lobby.state = { ...old.state, host: leader };
     r.lobby = lobby;
@@ -650,10 +659,11 @@ export class RoomLifecycle {
     return { ...spec, buttons: spec.buttons.map((b) => ({ ...b, on: b.id === 'lobby' ? () => this.backToRoom() : leave })) };
   }
 
-  /** Who sits in a seat: their character's name in a room, else the colour's. */
+  /** Who sits in a seat: in a room, the name they show as (#405), else the colour's. */
   seatName(seat: number): string {
-    const row = this.room?.lobby?.state?.rows[seat];
-    return row?.k === 'human' && this.mp ? this.mp.playerCharacter(row.char).name : FACTION_NAMES[seat];
+    const st = this.room?.lobby?.state;
+    const row = st?.rows[seat];
+    return row?.k === 'human' && this.mp ? this.mp.playerName(st!, row)! : FACTION_NAMES[seat];
   }
 
   /** The host left, never answered, or its link dropped for good. */

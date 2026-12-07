@@ -37,6 +37,7 @@ export function settingsHtml(s: LobbyState): string {
           ['Layout', LAYOUT_LABEL[s.map.layout]],
         ] as [string, string][])),
     ['Events', cap(s.map.events)],
+    ['Names', s.names ? 'Custom' : 'Characters'],
     ...(s.randomMap ? [] : [['Seed', s.seed] as [string, string]]),
   ];
   return `<dl class="summary-list">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;

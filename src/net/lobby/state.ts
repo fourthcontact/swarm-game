@@ -1,4 +1,3 @@
-import { playerCharacter } from '../../game/character';
 import { applyMode, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, seedOf, WAVE_NAMES, type MatchMode } from '../../game/matchSetup';
 import { PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../../sim/mapgen';
@@ -7,6 +6,7 @@ import { MAX_DEFENDERS, type MatchSetup } from '../../sim/setup';
 import type { MatchPeer } from '../match';
 import { MAX_SEATS } from '../wire/protocol';
 import { isSeal } from '../wire/seal';
+import { isCleanName, playerName } from './names';
 
 /**
  * The multiplayer lobby (#162): who sits where, the map, and the start. No
@@ -29,9 +29,11 @@ export type SeatRow =
   | { k: 'bot'; team: number; difficulty: number; personality: Personality | 'random'; order?: number }
   /**
    * `seal`: the player's seat token, sealed (#192): whoever hosts the room
-   * checks a rejoining player against it, without ever learning the token
+   * checks a rejoining player against it, without ever learning the token.
+   * `name`: the name they typed (#405), cleaned and unique in the room; shown
+   * only while the room allows custom names
    */
-  | { k: 'human'; team: number; peer: string; char: number; mobile: boolean; ready?: boolean; cell?: boolean; seal?: string; order?: number };
+  | { k: 'human'; team: number; peer: string; char: number; mobile: boolean; ready?: boolean; cell?: boolean; seal?: string; order?: number; name?: string };
 
 export interface LobbyMap {
   size: MapSize;
@@ -69,6 +71,8 @@ export interface LobbyState {
   holder?: number;
   /** Hold the line: the waves' level (an index into WAVE_NAMES); absent: Normal */
   waves?: number;
+  /** Custom names (#405): players show the names they typed; off or absent, their characters' */
+  names?: boolean;
 }
 
 /** The match types a room offers (#222): all of them, Hold the line in co-op (#228). */
@@ -146,7 +150,6 @@ export function smallestTeam(s: LobbyState, except = -1): number {
   });
   return size.indexOf(Math.min(...size));
 }
-export const nameOf = (r: SeatRow) => (r.k === 'human' ? playerCharacter(r.char).name : null);
 
 /**
  * The rows in the match's `players` order (#392): by team, then by when they
@@ -231,9 +234,10 @@ export function parseLobby(json: string): LobbyState | null {
       (o.mode === undefined || ROOM_MODES.includes(o.mode)) &&
       (o.holder === undefined || (Number.isInteger(o.holder) && o.holder >= 0 && o.holder < MAX_SEATS)) &&
       (o.waves === undefined || (Number.isInteger(o.waves) && o.waves >= 0 && o.waves < WAVE_NAMES.length)) &&
+      (o.names === undefined || typeof o.names === 'boolean') &&
       uniqueSeals(o.rows);
     if (!ok) return null;
-    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}) };
+    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}), ...(o.names ? { names: true } : {}) };
   } catch {
     return null;
   }
@@ -257,7 +261,7 @@ export function validRow(r: SeatRow): boolean {
     case 'bot':
       return validDifficulty(r.difficulty) && (r.personality === 'random' || PERSONALITIES.includes(r.personality));
     case 'human':
-      return typeof r.peer === 'string' && r.peer.length <= 64 && Number.isInteger(r.char) && r.char >= 0 && r.char <= 0xffffffff && typeof r.mobile === 'boolean' && (r.ready === undefined || typeof r.ready === 'boolean') && (r.cell === undefined || typeof r.cell === 'boolean') && (r.seal === undefined || isSeal(r.seal));
+      return typeof r.peer === 'string' && r.peer.length <= 64 && Number.isInteger(r.char) && r.char >= 0 && r.char <= 0xffffffff && typeof r.mobile === 'boolean' && (r.ready === undefined || typeof r.ready === 'boolean') && (r.cell === undefined || typeof r.cell === 'boolean') && (r.seal === undefined || isSeal(r.seal)) && (r.name === undefined || isCleanName(r.name));
     default:
       return false;
   }
@@ -282,10 +286,10 @@ export function matchPeers(s: LobbyState, setup: MatchSetup): MatchPeer[] {
  * client works out its own join and leave notices, so the wire carries none.
  * A player who only moved seats is neither.
  */
-export function rosterChanges(prev: LobbyState | null, next: LobbyState): { joined: number[]; left: { seat: number; char: number }[] } {
+export function rosterChanges(prev: LobbyState | null, next: LobbyState): { joined: number[]; left: { seat: number; char: number; name: string }[] } {
   const peersOf = (s: LobbyState | null) => {
-    const m = new Map<string, { seat: number; char: number }>();
-    s?.rows.forEach((r, i) => r.k === 'human' && m.set(r.peer, { seat: i, char: r.char }));
+    const m = new Map<string, { seat: number; char: number; name: string }>();
+    s?.rows.forEach((r, i) => r.k === 'human' && m.set(r.peer, { seat: i, char: r.char, name: playerName(s, r)! }));
     return m;
   };
   const a = peersOf(prev), b = peersOf(next);

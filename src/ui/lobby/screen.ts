@@ -3,10 +3,10 @@
  * `app/room/lifecycle.ts` wires the two.
  */
 
-import { playerCharacter, type Character } from '../../game/character';
+import { type Character } from '../../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, playerName, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport/transport';
 import type { Personality } from '../../sim/ai/bot/config';
 import { relayOnly } from '../../net/transport/ice';
@@ -21,6 +21,8 @@ export interface LobbyHandlers {
   leave: () => void;
   /** your seat (colour), team and character */
   pick: (seat: number, team: number, char: number) => void;
+  /** the name you typed (#405), '' for your character's */
+  name: (text: string) => void;
   /** a guest: ready for the next match, or not (#184) */
   ready?: (on: boolean) => void;
   /** after a failed join: try the same link again */
@@ -58,6 +60,8 @@ export interface LobbyHandlers {
     randomMap: (on: boolean) => void;
     /** "Runs the match" (#190): a player by peer id, or null for Auto */
     runner: (peer: string | null) => void;
+    /** Custom names on or off (#405) */
+    names: (on: boolean) => void;
   };
 }
 
@@ -170,7 +174,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
             <div class="field">
               <label>Runs the match</label>
               <select data-a="runner" title="Whose browser keeps the match’s clock. You keep pause, restart and the room either way."></select>
-            </div>`
+            </div>
+            <label class="check"><input type="checkbox" data-a="names"> Custom names</label>`
                 : ''
             }
           </details>
@@ -195,6 +200,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   const randomBox = $<HTMLInputElement>('[data-a=random]');
   const botBox = m.querySelector('[data-a=botsecs]') as HTMLSelectElement | null;
   const runnerBox = m.querySelector('[data-a=runner]') as HTMLSelectElement | null;
+  const namesBox = m.querySelector('[data-a=names]') as HTMLInputElement | null;
   const roomBox = $<HTMLDetailsElement>('details.room');
   const toasts = $<HTMLDivElement>('.toasts');
   const countdown = $<HTMLDivElement>('.countdown');
@@ -379,6 +385,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     const rowEl = (e.target as HTMLElement).closest('[data-seat]') as HTMLElement | null;
     if (!state) return;
     const a = t?.dataset.a;
+    // typing your name (#405): the row's tap opens nothing
+    if (a === 'name') return;
     if (a === 'join') return h.pick(myRow(), Number(t!.dataset.team), myChar());
     if (a === 'addbot') return addBot(t!.dataset.team === undefined ? undefined : Number(t!.dataset.team));
     if (a === 'shuffle') return h.host?.shuffle();
@@ -400,6 +408,20 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     else if (a === 'char') openPanel(i, ['char'], t!);
     else if (a === 'bot') openPanel(i, ['bot'], t!);
     else if (a === 'more') openPanel(i, ['team', 'acts'], t!);
+  });
+  // your name (#405): sent when it's done, Enter or leaving the field; Escape puts it back
+  seats.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.dataset.a === 'name') h.name(t.value);
+  });
+  seats.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.dataset.a !== 'name') return;
+    if (e.key === 'Enter') t.blur();
+    else if (e.key === 'Escape') {
+      t.value = t.defaultValue;
+      t.blur();
+    }
   });
   // the host drags a seat onto another team (#392)
   roster.addEventListener('dragstart', (e) => {
@@ -443,6 +465,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   randomBox.addEventListener('change', () => h.host?.randomMap(randomBox.checked));
   botBox?.addEventListener('change', () => h.host?.botSecs(Number(botBox.value) as BotSecs));
   runnerBox?.addEventListener('change', () => h.host?.runner(runnerBox.value || null));
+  namesBox?.addEventListener('change', () => h.host?.names(namesBox.checked));
   seedInput.addEventListener('change', () => h.host?.seed(seedInput.value));
   m.querySelector('[data-a=dice]')?.addEventListener('click', () => {
     seedInput.value = randomSeed();
@@ -547,7 +570,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     if (!s) return;
     if (!isHost) {
       const host = s.rows.find((r) => r.k === 'human' && r.peer === s.host);
-      $('h2').textContent = host?.k === 'human' ? `${playerCharacter(host.char).name}’s room` : 'The room';
+      $('h2').textContent = host?.k === 'human' ? `${playerName(s, host)}’s room` : 'The room';
       $('.pill.in').hidden = myRow() < 0;
     }
     $('.lobby-sum').textContent = summaryLine(s);
@@ -557,7 +580,16 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     const seatsHere = s.rows.filter((r, i) => seated(r) || (r.k === 'open' && i < offered)).length;
     m.querySelectorAll('.count').forEach((c) => (c.textContent = `${sides}/${seatsHere}`));
     const c = ctx();
+    // the room changed while you type your name (#405): the new row gets what you typed, and the caret
+    const typing = seats.querySelector<HTMLInputElement>('input[data-a=name]');
+    const kept = typing && document.activeElement === typing ? { v: typing.value, a: typing.selectionStart, b: typing.selectionEnd } : null;
     seats.innerHTML = rosterHtml(c);
+    const field = seats.querySelector<HTMLInputElement>('input[data-a=name]');
+    if (kept && field) {
+      field.value = kept.v;
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(kept.a, kept.b);
+    }
     seats.classList.toggle('teams', s.teams);
     slots.innerHTML = slotsHtml(c);
     paintPortraits(seats, s.rows);
@@ -611,10 +643,11 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       b.disabled = !open && !on;
     });
     if (botBox && document.activeElement !== botBox) botBox.value = String(s.botSecs);
+    if (namesBox) namesBox.checked = !!s.names;
     if (runnerBox && document.activeElement !== runnerBox) {
       // Auto, then each player in the room
       const opts = [`<option value="">Auto: the best-connected player</option>`];
-      for (const r of s.rows) if (r.k === 'human') opts.push(`<option value="${esc(r.peer)}">${esc(playerCharacter(r.char).name)}${r.peer === me ? ' (you)' : ''}</option>`);
+      for (const r of s.rows) if (r.k === 'human') opts.push(`<option value="${esc(r.peer)}">${esc(playerName(s, r)!)}${r.peer === me ? ' (you)' : ''}</option>`);
       runnerBox.innerHTML = opts.join('');
       runnerBox.value = s.runner && s.rows.some((r) => r.k === 'human' && r.peer === s.runner) ? s.runner : '';
     }

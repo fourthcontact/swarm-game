@@ -3,6 +3,7 @@ import { netNote, short } from '../lockstep/netlog';
 import { PROTOCOL_VERSION, type Msg } from '../wire/protocol';
 import { parseStartSetup } from '../startSetup';
 import type { Transport } from '../transport/transport';
+import { cleanName } from './names';
 import { parseLobby, seatOf, type LobbyState, type StartInfo } from './state';
 
 // ---- guest ------------------------------------------------------------------
@@ -10,6 +11,8 @@ import { parseLobby, seatOf, type LobbyState, type StartInfo } from './state';
 export interface GuestLobbyOptions {
   build: string;
   char: number;
+  /** the name this player typed last time (#405), if any: the host shows it when the room allows */
+  name?: string;
   mobile: boolean;
   /** on mobile data, where the browser says (#190) */
   cell?: boolean;
@@ -60,6 +63,8 @@ export class GuestLobby {
    */
   onPass: ((to: string, mine: boolean, tokens: string[]) => void) | null = null;
   private dropped = false;
+  /** the name we asked for (#405): a new host, or one that freed our seat, hears it with our hello */
+  private name: string;
   private readonly t: Transport;
   private readonly o: GuestLobbyOptions;
   private readonly since: number;
@@ -97,6 +102,7 @@ export class GuestLobby {
     this.o = o;
     this.since = o.clock();
     this.told = new Set(o.told ?? []);
+    this.name = cleanName(o.name ?? '');
     this.quietSince = this.since;
     t.onPeer = (peer, up) => {
       // a new peer may be the host: ask who is, without our token (#202); the players' answers decide who gets it
@@ -172,8 +178,15 @@ export class GuestLobby {
         this.onTold?.(peer);
       }
     }
-    const who = withToken ? { token: o.token } : { token: '', query: true as const };
+    // our name only goes with our token, to the host: a peer we're only asking needs neither
+    const who = withToken ? { token: o.token, ...(this.name ? { name: this.name } : {}) } : { token: '', query: true as const };
     this.send(peer, { k: 'hello', proto: PROTOCOL_VERSION, build: o.build, mobile: o.mobile, char: o.char >>> 0, ...who, ...(o.cell ? { cell: true } : {}) });
+  }
+
+  /** The name to show (#405), '' for our character's: the host cleans it and keeps it unique. */
+  rename(name: string): void {
+    this.name = cleanName(name);
+    if (this.host) this.send(this.host, { k: 'name', name: this.name });
   }
 
   /** Ready for the next match, or not (#184): the host sees it in the roster. */

@@ -1,5 +1,5 @@
 /**
- * The flag wheel (#402): hold Alt and drag (desktop) or long-press (touch)
+ * The flag wheel (#402): hold V and move the mouse (desktop) or long-press (touch)
  * on the map, slide toward a flag and let go. Letting go in the middle sends
  * a plain ping. The wheel names the flag under the pointer, nothing else.
  *
@@ -28,6 +28,15 @@ export function wheelPick(dx: number, dy: number, dead = WHEEL_DEAD): number {
   if (a < 0) a += Math.PI * 2;
   return WHEEL[Math.round(a / step) % WHEEL.length];
 }
+
+/** ms V is held before the wheel opens without the mouse moving. A shorter tap is a plain ping. */
+export const KEY_HOLD = 200;
+
+/**
+ * V held for `ms` with the mouse moved (dx, dy) CSS px since: is it time to
+ * open the wheel? A move past half the dead zone opens it at once.
+ */
+export const keyWheelOpens = (ms: number, dx: number, dy: number): boolean => ms >= KEY_HOLD || Math.hypot(dx, dy) > WHEEL_DEAD * 0.5;
 
 /** ms the right button is held still before the wheel opens and stays open. A shorter right-click is an order. */
 export const RIGHT_HOLD = 300;

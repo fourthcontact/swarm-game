@@ -204,7 +204,9 @@ export class GameView {
       get world() { return view.world; },
       human: this.human,
       order: (cmd, cost) => this.order(cmd, cost),
-      selectionCenter: () => (this.selection.units.size ? this.selectionCenter() : null),
+      // the dots alone (#452): with their nest selected too, its centre would pull the entry onto it
+      selectionCenter: () => (this.selection.units.size ? sel.selectionCenter(this.world, this.selection.units, new Set()) : null),
+      selected: () => [...this.selection.units],
       get idle() { return view.spectating || view.session.syncing || view.session.seatBot || !!view.result; },
     });
     // Networked, orders take a moment to run: show them on their way (#161).
@@ -758,8 +760,12 @@ export class GameView {
   commandAt(wx: number, wy: number): boolean {
     const sel = this.selection;
     if (sel.empty) return false;
-    // onto a gate's entry ring (#407): the ring, not the nest beside it, unless the click is on the nest's body
+    // onto a gate's ring (#407): the ring, not the nest beside it, unless the click is on the nest's body;
+    // near a ring on screen snaps onto it, so it's easy to hit zoomed out (#452)
     const near = this.nestAt(wx, wy);
+    const onBody = !!near && (near.x - wx) ** 2 + (near.y - wy) ** 2 <= near.r * near.r;
+    const ring = this.warp.ring(wx, wy, onBody);
+    if (ring) [wx, wy] = ring;
     const n = near && gateAt(this.world, wx, wy) && (near.x - wx) ** 2 + (near.y - wy) ** 2 > near.r * near.r ? null : near;
     const tx = n ? n.x : wx, ty = n ? n.y : wy;
     let sent = false;

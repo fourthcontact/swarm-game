@@ -297,13 +297,13 @@ export const WARP = {
   /** ticks the gate stays open */
   open: 15 * TICK_HZ,
   /** ticks after it closes before its caster can open another */
-  cooldown: 40 * TICK_HZ,
+  cooldown: 20 * TICK_HZ,
   /** each end sits within this of the team nest it anchors to */
   hop: 120,
   /** the ends must be at least this far apart, walking */
   apart: 600,
-  /** dots this close to either end pass; an order inside a ring goes through */
-  ring: 26,
+  /** dots this close to either end pass; an order inside a ring goes through (bigger to hit, #452) */
+  ring: 36,
   /** dots come out this far outside the far ring, plus a little per dot */
   spread: 14,
   /** outward speed (px/s) a dot pops out of the exit with */

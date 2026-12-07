@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, type Command } from '../../src/sim/commands';
+import { applyCommand, groupArrive, type Command } from '../../src/sim/commands';
 import { Kind, TICK_HZ, WARP } from '../../src/sim/constants';
 import { gateOf, warpAfford, warpEnd, warpWait } from '../../src/sim/gates';
 import { worldHash } from '../../src/sim/hash';
@@ -29,7 +29,7 @@ function field(): World {
 }
 
 /** Faction 0's gate from just right of nest 0 to just left of nest 1. */
-const warp = (p = 0, x = 300, y = 400, tx = 1300, ty = 400): Command => ({ t: 'warp', p, x, y, tx, ty });
+const warp = (p = 0, x = 300, y = 400, tx = 1300, ty = 400): Command => ({ t: 'warp', p, x, y, tx, ty, units: [] });
 
 /** n dots of `owner` around (x, y), ordered to stay there. Returns their uids. */
 function dots(w: World, owner: number, n: number, x: number, y: number): number[] {
@@ -192,6 +192,60 @@ describe('warp gates (#407)', () => {
     expect(gateOf(w, 0)!.left).toBe(WARP.capacity - back.length);
   });
 
+  it('an end never sits on its nest: a point on the nest puts it beside the nest, facing the other end (#452)', () => {
+    const w = field();
+    const n = w.nests[1];
+    for (const [x, y] of [[1400, 400], [1405, 398]]) {
+      const e = warpEnd(w, 0, x, y, 300, 400)!;
+      expect(e.nest).toBe(1);
+      expect(Math.hypot(e.x - n.x, e.y - n.y)).toBeGreaterThanOrEqual(n.r + WARP.ring);
+      // just beside it, toward the other end at x 300
+      expect(e.x).toBeLessThan(n.x - n.r);
+      expect(Math.hypot(e.x - n.x, e.y - n.y)).toBeLessThan(n.r + WARP.ring + 10);
+    }
+    // just off the body: pushed out along the same line
+    const e = warpEnd(w, 0, 1400, 400 + n.r + 2, 300, 400)!;
+    expect(e.x).toBeCloseTo(1400);
+    expect(e.y - n.y).toBeGreaterThanOrEqual(n.r + WARP.ring);
+    // a cast aimed at both nests' centres opens off both
+    expect(applyCommand(w, warp(0, 200, 400, 1400, 400))).toBeNull();
+    const g = gateOf(w, 0)!;
+    expect(g.ax - 200).toBeGreaterThanOrEqual(w.nests[0].r + WARP.ring);
+    expect(1400 - g.bx).toBeGreaterThanOrEqual(n.r + WARP.ring);
+  });
+
+  it('the dots given with the cast go in, come out packed on the side away from the exit nest, and gather there (#452)', () => {
+    const w = field();
+    const q = dots(w, 0, 30, 300, 600);
+    expect(applyCommand(w, { ...warp(), units: q } as Command)).toBeNull();
+    for (const u of q) expect(w.via[slot(w, u)]).toBe(1);
+    // as they come out: one side of the exit, close together
+    const first: number[][] = [];
+    runTicks(w, WARP.windup + 8 * TICK_HZ, {
+      each: (v) => {
+        for (const u of q) {
+          const s = slot(v, u);
+          if (!v.via[s] && first.length < q.length && !first.some((p) => p[2] === u)) first.push([v.x[s], v.y[s], u]);
+        }
+      },
+    });
+    expect(first).toHaveLength(q.length);
+    // the exit is at x 1300, its nest at 1400: they come out to the left, clear of the ring
+    for (const [x, y] of first) {
+      expect(x).toBeLessThan(1300 - WARP.ring);
+      expect(Math.abs(y - 400)).toBeLessThan(25);
+    }
+    // and gather round one spot, as a group ordered there would
+    const ar = groupArrive(q.length);
+    const cx = q.reduce((a, u) => a + w.x[slot(w, u)], 0) / q.length, cy = q.reduce((a, u) => a + w.y[slot(w, u)], 0) / q.length;
+    for (const u of q) {
+      const s = slot(w, u);
+      expect([w.ox[s], w.oy[s]]).toEqual([w.ox[slot(w, q[0])], w.oy[slot(w, q[0])]]);
+      expect(Math.hypot(w.x[s] - cx, w.y[s] - cy)).toBeLessThan(ar + 6);
+    }
+    expect(Math.hypot(cx - 1300, cy - 400)).toBeGreaterThan(WARP.ring + ar * 0.5);
+  });
+
   it("dots that come out aren't drawn back in: they land outside the far ring, and an order onto its ring holds them there", () => {
     const w = field();
     applyCommand(w, warp());
@@ -296,7 +350,7 @@ describe('warp gates (#407)', () => {
     const home = w.nests.find((n) => n.owner === 0)!;
     const far = w.nests.find((n) => n.owner === 1)!;
     w.factions[0].energy = 100;
-    expect(applyCommand(w, { t: 'warp', p: 0, x: home.x, y: home.y, tx: far.x, ty: far.y })).toBeNull();
+    expect(applyCommand(w, { t: 'warp', p: 0, x: home.x, y: home.y, tx: far.x, ty: far.y, units: [] })).toBeNull();
     const mine: number[] = [];
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0) mine.push(w.uid[i]);
     applyCommand(w, { t: 'move', p: 0, units: mine, x: far.x + 60, y: far.y, nest: -1 });
@@ -328,6 +382,6 @@ describe('warp gates (#407)', () => {
     const w = field();
     expect(sanitizeCommand(w, { t: 'warp', p: 0, x: NaN, y: 1, tx: 2, ty: 3 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'warp', p: 0, x: 1, y: 1, tx: 2 })).toBeNull();
-    expect(sanitizeCommand(w, { t: 'warp', p: 0, x: -5, y: 1, tx: 9999, ty: 3 })).toEqual({ t: 'warp', p: 0, x: 0, y: 1, tx: 2400, ty: 3 });
+    expect(sanitizeCommand(w, { t: 'warp', p: 0, x: -5, y: 1, tx: 9999, ty: 3 })).toEqual({ t: 'warp', p: 0, x: 0, y: 1, tx: 2400, ty: 3, units: [] });
   });
 });

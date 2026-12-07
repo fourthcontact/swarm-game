@@ -1,5 +1,5 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
-import { openGate, routeMove, warpPlan } from './gates';
+import { openGate, routeMove, sendInto, warpPlan } from './gates';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
@@ -39,7 +39,7 @@ export type Command =
   /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't */
   | { t: 'ack'; p: number; id: number; ok: boolean }
   /** Warp (#407): p opens a gate from near (x, y) to near (tx, ty), each end by a nest p's team holds */
-  | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number };
+  | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -433,7 +433,9 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const plan = warpPlan(w, c.p, c.x, c.y, c.tx, c.ty);
       if (typeof plan === 'string') return plan;
       if (!pay(w, c.p, WARP.cost, null, 1, plan[0].x, plan[0].y)) return 'cost';
-      openGate(w, c.p, plan[0], plan[1]);
+      const g = openGate(w, c.p, plan[0], plan[1]);
+      // the dots selected when it was cast go in (#452)
+      sendInto(w, g, resolve(w, c.p, c.units));
       return null;
     }
   }

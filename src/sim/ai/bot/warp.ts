@@ -7,7 +7,7 @@
 // and Medium maps play as they did.
 import { WARP } from '../../constants';
 import { POWER_LOCK } from '../../mods';
-import { anchorable, warpAfford, warpEnd, warpWait, type WarpEnd } from '../../gates';
+import { anchorable, warpAfford, warpEnd, warpWait } from '../../gates';
 import type { Nest, World } from '../../world';
 import { WARP_BOT, WARP_DIFFICULTY, WARP_WHY, type WarpWhy } from './config';
 import type { ThinkCtx } from './context';
@@ -31,32 +31,19 @@ function cast(b: Bot, w: World, t: ThinkCtx, why: WarpWhy, cx: number, cy: numbe
   const tr = w.terrain;
   const walk = tr.pathDist(cx, cy, x, y, w.tick);
   if (walk <= WARP_BOT.far) return false;
-  const a0 = warpEnd(w, b.faction, cx, cy), e0 = warpEnd(w, b.faction, x, y);
-  if (!a0 || !e0 || a0.nest === e0.nest) return false;
-  const a = offNest(w, b.faction, a0, e0.x, e0.y), e = offNest(w, b.faction, e0, a0.x, a0.y);
+  // as the sim will place them from these two points: each beside its nest, facing the other (#452)
+  const a = warpEnd(w, b.faction, cx, cy, x, y), e = warpEnd(w, b.faction, x, y, cx, cy);
+  if (!a || !e || a.nest === e.nest) return false;
   const exitNest = w.nests[e.nest];
   if ((exitNest.x - x) ** 2 + (exitNest.y - y) ** 2 > nearX * nearX) return false;
   const via = tr.pathDist(cx, cy, a.x, a.y, w.tick) + tr.pathDist(e.x, e.y, x, y, w.tick);
   if (via > walk - WARP_BOT.save || tr.pathDist(a.x, a.y, e.x, e.y, w.tick) < WARP.apart) return false;
   const before = w.gates.length;
-  b.issue(w, { t: 'warp', p: b.faction, x: a.x, y: a.y, tx: e.x, ty: e.y });
+  b.issue(w, { t: 'warp', p: b.faction, x: cx, y: cy, tx: x, ty: y, units: [] });
   if (w.gates.length === before) return false;
   t.warped = true;
   b.warps[WARP_WHY.indexOf(why)]++;
   return true;
-}
-
-/**
- * A gate end on its nest's body moved out toward (tx, ty), to the hop's
- * edge: a click on the nest then still reaches the nest, and the ring stays
- * clear of it. The end as it was if that would anchor elsewhere.
- */
-function offNest(w: World, p: number, end: WarpEnd, tx: number, ty: number): WarpEnd {
-  const n = w.nests[end.nest];
-  const dx = tx - n.x, dy = ty - n.y, d = Math.sqrt(dx * dx + dy * dy);
-  if ((end.x - n.x) ** 2 + (end.y - n.y) ** 2 > (n.r + WARP.ring) ** 2 || d < 1) return end;
-  const o = warpEnd(w, p, n.x + (dx / d) * WARP.hop, n.y + (dy / d) * WARP.hop);
-  return o && o.nest === end.nest ? o : end;
 }
 
 /** The middle of some units. */

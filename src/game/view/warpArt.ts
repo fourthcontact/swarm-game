@@ -7,11 +7,13 @@
 import { FACTION_RGB, WHITE, type RGB } from '../../content/factions';
 import { drawGates } from '../../render/gates';
 import { TICK_HZ, WARP } from '../../sim/constants';
-import { anchorable, warpEnd } from '../../sim/gates';
+import { anchorable, warpEnd, type WarpEnd } from '../../sim/gates';
 import type { FxEvent, World } from '../../sim/world';
 import { isNearMine } from './feedback';
 import { edgeAt, type Edge } from './markers';
-import { ARROW_PICK, warpFits, type WarpAim } from './warp';
+import { ARROW_PICK, type AimPoint, type WarpAim } from './warp';
+
+import type { Camera } from '../../render/camera';
 
 const BAD: RGB = [255, 93, 115];
 const DIM: RGB = [150, 155, 175];
@@ -36,6 +38,58 @@ function glyph(aim: WarpAim, e: Edge, c: readonly number[], a: number): void {
   renderer.shape(true, p[0], p[1], 9 * k, 0, 1, 0, 0.22, c, a);
   p = camera.toWorldInto(e.x + Math.sin(e.rot) * 15 * renderer.dpr, e.y - Math.cos(e.rot) * 15 * renderer.dpr, pt);
   renderer.shape(true, p[0], p[1], 7 * k, 3, 0, -e.rot, 0.6, c, a);
+}
+
+/** an order lands on a gate's ring within this many CSS px of its centre, however far out the camera is (#452) */
+export const RING_PICK = 30;
+
+/**
+ * The centre of the gate ring an order at world (wx, wy) is meant for, or
+ * null: the nearest end within its ring, or within RING_PICK CSS px on
+ * screen, so a ring stays easy to hit zoomed out. Here, not in warp.ts, to
+ * keep it out of the main chunk.
+ */
+export function ringPick(w: World, cam: Camera, dpr: number, wx: number, wy: number): [number, number] | null {
+  const [sx, sy] = cam.toScreen(wx, wy);
+  const pick = RING_PICK * dpr;
+  let best: [number, number] | null = null, bd = Infinity;
+  for (const g of w.gates) {
+    for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]] as const) {
+      const [gx, gy] = cam.toScreen(x, y);
+      const ds = (gx - sx) ** 2 + (gy - sy) ** 2;
+      const inRing = (x - wx) ** 2 + (y - wy) ** 2 <= WARP.ring * WARP.ring;
+      if ((inRing || ds <= pick * pick) && ds < bd) (bd = ds), (best = [x, y]);
+    }
+  }
+  return best;
+}
+
+/** Both ends of a gate aimed from point a to point b, or null with no nest to anchor to. */
+export function warpEnds(w: World, p: number, a: AimPoint, b: AimPoint): [WarpEnd, WarpEnd] | null {
+  const ea = warpEnd(w, p, a.x, a.y, b.x, b.y), eb = warpEnd(w, p, b.x, b.y, a.x, a.y);
+  return ea && eb ? [ea, eb] : null;
+}
+
+/** Can a gate open from a to b: two nests, far enough apart to walk? */
+export function warpFits(w: World, a: WarpEnd, b: WarpEnd): boolean {
+  return a.nest !== b.nest && w.terrain.pathDist(a.x, a.y, b.x, b.y, w.tick) >= WARP.apart;
+}
+
+/** The aim's click at world (wx, wy): the entry, then the exit, which casts the gate. */
+export function aimAt(aim: WarpAim, wx: number, wy: number): void {
+  const { world: w, human: p } = aim.h;
+  const at = { x: wx, y: wy };
+  const a = aim.entry;
+  if (!a) {
+    if (!warpEnd(w, p, wx, wy)) return aim.s.sfx.fail();
+    aim.entry = at;
+    return aim.s.sfx.click();
+  }
+  const ends = warpEnds(w, p, a, at);
+  if (!ends || !warpFits(w, ends[0], ends[1])) return aim.s.sfx.fail();
+  aim.cancel();
+  aim.h.order({ t: 'warp', p, x: a.x, y: a.y, tx: wx, ty: wy, units: aim.h.selected() }, WARP.cost);
+  aim.s.sfx.order();
 }
 
 /** Is (x, y) close to p's dots or nests? */
@@ -80,12 +134,14 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
     aim.arrows.push({ nest: n.id, sx: e.x, sy: e.y });
     glyph(aim, e, c, 190);
   }
-  const a = aim.entry;
+  // both ends as the sim would place them, the entry facing the cursor
+  const raw = aim.entry;
+  const a = raw ? warpEnd(w, p, raw.x, raw.y, cursor ? cursor[0] : raw.x, cursor ? cursor[1] : raw.y) : null;
   if (a) {
     r.shape(true, a.x, a.y, WARP.ring, 0, 1, 0, 0.12, c, 230);
     r.shape(true, a.x, a.y, WARP.ring * 1.3, 7, 1, 0, 0, c, 40);
   }
-  const at = cursor ? warpEnd(w, p, cursor[0], cursor[1]) : null;
+  const at = cursor ? warpEnd(w, p, cursor[0], cursor[1], raw ? raw.x : cursor[0], raw ? raw.y : cursor[1]) : null;
   if (!at) return;
   const ok = !a || warpFits(w, a, at);
   const col = ok ? c : a ? BAD : DIM;

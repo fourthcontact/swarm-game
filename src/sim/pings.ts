@@ -42,6 +42,9 @@ export interface Ping {
   unit: number;
   t0: number;
   until: number;
+  /** allies who answered it (#403), as faction bitmasks: yes, help is coming; no, it isn't */
+  yes: number;
+  no: number;
 }
 
 /**
@@ -78,7 +81,23 @@ export function addPing(w: World, p: number, k: number, x: number, y: number, ne
     unit: s !== undefined ? unit : 0,
     t0: w.tick,
     until: w.tick + Math.round(secs * TICK_HZ),
+    yes: 0,
+    no: 0,
   });
+  return true;
+}
+
+/**
+ * p answers flag `id` (#403): yes or no. Only an ally of the flagger can, not
+ * the flagger, and a later answer replaces p's earlier one. False if there's
+ * no such live flag.
+ */
+export function ackPing(w: World, p: number, id: number, ok: boolean): boolean {
+  const g = w.pings.find((q) => q.id === id);
+  if (!g || g.p === p || w.hostile(g.p, p)) return false;
+  const bit = 1 << p;
+  g.yes = ok ? g.yes | bit : g.yes & ~bit;
+  g.no = ok ? g.no & ~bit : g.no | bit;
   return true;
 }
 

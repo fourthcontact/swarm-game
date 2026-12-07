@@ -39,6 +39,10 @@ export interface BotConfig {
   citadel?: boolean;
   /** false: plays Domination without the key-nest plan (#401), as bots did before it (A/B probes) */
   keyPlan?: false;
+  /** probes only (#403): stands in for a human ally. It sends flags as a player would and never answers them */
+  standIn?: boolean;
+  /** probes only (#403): false, it neither answers nor sends flags */
+  flags?: false;
 }
 
 export interface DifficultyKnobs {
@@ -280,4 +284,73 @@ export const KEY_PLAN_PERSONALITY: Record<Personality, { hold: number; contest: 
   turtler: { hold: 1.4, contest: 0.8 },
   expander: { hold: 1, contest: 1 },
   opportunist: { hold: 0.9, contest: 1.1 },
+};
+
+/**
+ * Flags (#403): bots answer their allies' flags and flag for help themselves.
+ * Separate tables, not new columns in DIFFICULTY and PERSONALITY, so the
+ * shipped knobs stay as they were. `read` and `send` are switches for A/B probes.
+ */
+export const FLAG_BOT = {
+  read: true,
+  send: true,
+  /** farthest walk (px, from home) a bot goes to answer a flag */
+  reach: 1300,
+  /** px around a flag whose dots count as its fight */
+  near: 160,
+  /** a nest counts toward stress once enemies there are at least this strong */
+  riskMin: 4,
+  /** how much dots on the move elsewhere (not idle, not fighting) add to stress */
+  committed: 0.6,
+  /** share of its home reserve a bot keeps back when it answers a flag */
+  keep: 0.5,
+  /** one teammate answers a flag; the next in line steps in after this many seconds each with no yes */
+  handoff: 3,
+  /** once a teammate said yes, others still come when the enemies at the flag are at least this strong */
+  more: 30,
+  /** fewest dots worth sending: a bot that can't spare this many says no */
+  minSend: 6,
+  /** a Help or Defend with no enemies there yet still gets this many */
+  guard: 8,
+  /** Going: a nest an ally is heading to is worth this share to us, within `goingNear` px of the flag */
+  going: 0.3,
+  goingNear: 120,
+  /** a nest a bot can't hold alone: enemies at least this strong, and stronger than all its dots within `holdReach` */
+  helpMin: 8,
+  holdReach: 480,
+  /** an ally is in range to help with at least `allyMin` dots within `allyReach` px of the nest */
+  allyMin: 5,
+  allyReach: 1100,
+  /** an attack worth an Attack flag: at least this many dots, on a rival's nest */
+  attackMin: 12,
+  /** spam limits: seconds between one bot's flags, and before it flags the same nest again */
+  cooldown: 20,
+  repeat: 60,
+  /** live flags from bots, per team */
+  teamCap: 2,
+};
+
+/**
+ * By difficulty index (as DIFFICULTY): odds a bot answers a flag, the share of
+ * its spare dots it sends, and `calm`, the most stress (0..1, see `stressOf`)
+ * at which it still looks at a flag.
+ */
+export const FLAG_DIFFICULTY: readonly { answer: number; give: number; calm: number }[] = [
+  { answer: 0.5, give: 0.45, calm: 0.4 }, // Easy
+  { answer: 0.75, give: 0.6, calm: 0.5 }, // Normal
+  { answer: 0.9, give: 0.7, calm: 0.6 }, // Hard
+  { answer: 1, give: 0.75, calm: 0.7 }, // Brutal
+  { answer: 0.8, give: 0.5, calm: 0.55 }, // Beginner: a helpful teammate for a new player
+];
+
+/**
+ * By personality: how much likelier it answers a call to defend (Help, Defend)
+ * or to attack (Attack, Going onto a rival), and how much stress it shrugs off
+ * (a multiple of `calm`: a turtler minds its own nests sooner).
+ */
+export const FLAG_PERSONALITY: Record<Personality, { defend: number; attack: number; calm: number }> = {
+  rusher: { defend: 0.8, attack: 1.2, calm: 1.15 },
+  turtler: { defend: 1.2, attack: 0.7, calm: 0.85 },
+  expander: { defend: 1, attack: 0.9, calm: 1 },
+  opportunist: { defend: 0.9, attack: 1.1, calm: 1.05 },
 };

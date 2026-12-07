@@ -46,6 +46,17 @@ export const uiSfx = (c: SfxCore) => ({
     c.tone(c.ui, c.note(b), 0.16, 'triangle', 0.045, { delay: 0.07 });
   },
 
+  /**
+   * An ally answered your flag (#403): the ping's chirp, shorter. Yes rises
+   * (help is coming), no falls and is quieter.
+   */
+  pingAck(ok: boolean): void {
+    if (!c.ctx || !c.throttle('pingAck', 250)) return;
+    const [a, b] = ok ? [24, 31] : [12, 7];
+    c.tone(c.ui, c.note(a), 0.08, 'sine', ok ? 0.05 : 0.035);
+    c.tone(c.ui, c.note(b), 0.12, 'triangle', ok ? 0.04 : 0.025, { delay: 0.06 });
+  },
+
   /** Start's countdown (#184): a tick for 3, 2, 1, and a higher one at go. */
   countTick(n: number): void {
     if (!c.ctx) return;

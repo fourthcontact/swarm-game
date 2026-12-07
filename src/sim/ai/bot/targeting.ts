@@ -8,6 +8,7 @@ import type { Nest, World } from '../../world';
 import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import { keyPush } from './domination';
+import { flagValue } from './flags';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
@@ -211,6 +212,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     if (cit && (n.x - cit.x) ** 2 + (n.y - cit.y) ** 2 > CITADEL_BOT.home ** 2) value *= CITADEL_BOT.far;
     value *= 0.6 + 0.4 * n.level;
     value *= counterBonus[n.type];
+    value *= flagValue(b, w, n);
     const key = w.keys.includes(n.id);
     if (key) value *= w.keySealUntil > w.tick ? KEY_BOT.sealed : KEY_BOT.value;
     let margin = b.d.margin * b.p.margin * (capped ? SUPPLY_BOT.margin : 1);

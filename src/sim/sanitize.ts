@@ -108,6 +108,8 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       const unit = isInt(r.unit) && r.unit > 0 && r.unit <= 0xffffffff ? r.unit : 0;
       return { t: 'ping', p, k: r.k, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1, unit };
     }
+    case 'ack':
+      return isInt(r.id) && r.id > 0 && r.id <= 0xffffffff && typeof r.ok === 'boolean' ? { t: 'ack', p, id: r.id, ok: r.ok } : null;
     default:
       return null;
   }

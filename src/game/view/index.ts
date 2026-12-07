@@ -221,6 +221,7 @@ export class GameView {
     this.bloom.update(this.world, dt, time);
     const heard = this.pings.update(this.world, this.human);
     if (heard.length) this.s.sfx.ping(heard[heard.length - 1]);
+    else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
     this.selection.prune(this.world, this.human);
     const w = this.world;
     this.rec?.frame(w, this.s.camera);

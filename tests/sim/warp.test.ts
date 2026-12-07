@@ -162,16 +162,57 @@ describe('warp gates (#407)', () => {
     // an enemy order that would be shorter through it walks
     applyCommand(w, move(2, foes, 1600, 400));
     for (const u of foes) expect(w.via[slot(w, u)]).toBe(0);
-    // onto the ring: through, then on from the exit
+    // onto the ring: through, then they hold where they come out
     applyCommand(w, move(2, foes, 305, 405));
-    for (const u of foes) {
-      const s = slot(w, u);
-      expect(w.via[s]).toBe(1);
-      expect([w.viaX[s], w.viaY[s]]).toEqual([1300, 400]);
-    }
+    for (const u of foes) expect(w.via[slot(w, u)]).toBe(1);
     runTicks(w, 7 * TICK_HZ);
     for (const u of foes) expect(w.x[slot(w, u)]).toBeGreaterThan(1200);
     expect(gateOf(w, 0)!.left).toBe(WARP.capacity);
+  });
+
+  it('works both ways: an order onto the far ring comes back, and the team routes back when that is shorter', () => {
+    const w = field();
+    applyCommand(w, warp());
+    const back = dots(w, 0, 5, 1250, 600);
+    const ring = dots(w, 2, 5, 1250, 200);
+    // the team: to the left, through b then out at a
+    applyCommand(w, move(0, back, 100, 400));
+    // an enemy: onto ring b, out at a
+    applyCommand(w, move(2, ring, 1295, 395));
+    for (const u of back) {
+      const s = slot(w, u);
+      expect(w.via[s]).toBe(-1);
+      expect([w.ox[s], w.oy[s]]).toEqual([1300, 400]);
+    }
+    for (const u of ring) expect(w.via[slot(w, u)]).toBe(-1);
+    runTicks(w, WARP.windup + 5 * TICK_HZ);
+    for (const u of [...back, ...ring]) expect(w.x[slot(w, u)]).toBeLessThan(500);
+    for (const u of back) expect([w.ox[slot(w, u)], w.oy[slot(w, u)]]).toEqual([100, 400]);
+    // the team's dots count against its capacity, either way; enemies ride free
+    expect(gateOf(w, 0)!.left).toBe(WARP.capacity - back.length);
+  });
+
+  it("dots that come out aren't drawn back in: they land outside the far ring, and an order onto its ring holds them there", () => {
+    const w = field();
+    applyCommand(w, warp());
+    const q = dots(w, 0, 20, 300, 600);
+    applyCommand(w, move(0, q, 305, 405));
+    runTicks(w, WARP.windup + 5 * TICK_HZ);
+    const at = q.map((u) => [w.x[slot(w, u)], w.y[slot(w, u)]]);
+    for (const u of q) {
+      const s = slot(w, u);
+      expect(w.via[s]).toBe(0);
+      expect(Math.hypot(w.x[s] - 1300, w.y[s] - 400)).toBeGreaterThan(WARP.ring);
+      // holding where they came out, not walking onto ring b
+      expect(Math.hypot(w.ox[s] - 1300, w.oy[s] - 400)).toBeGreaterThan(WARP.ring);
+    }
+    // the gate stays open, and they stay on this side
+    runTicks(w, 5 * TICK_HZ);
+    expect(gateOf(w, 0)).not.toBeNull();
+    q.forEach((u, k) => expect(Math.hypot(w.x[slot(w, u)] - at[k][0], w.y[slot(w, u)] - at[k][1])).toBeLessThan(10));
+    // an order to a spot beside the ring routes nobody back
+    applyCommand(w, move(0, q, 1300, 470));
+    for (const u of q) expect(w.via[slot(w, u)]).toBe(0);
   });
 
   it(`carries ${WARP.capacity} of the team at ${WARP.rate} a second, then closes; the rest stay put`, () => {

@@ -405,9 +405,10 @@ export class World {
   /** a campaign brood's starting unit (#134): its brood id + 1, else 0 */
   readonly brood = new Int32Array(MAX_UNITS);
   /**
-   * Warp (#407): the gate (id) this unit is walking into, or 0. While set,
-   * (ox, oy) is the gate's entry, and (viaX, viaY) with viaArrive is the order
-   * it takes up at the exit.
+   * Warp (#407): the gate this unit is walking into, or 0: its id going in at
+   * end a, minus its id going in at end b. While set, (ox, oy) is the entry,
+   * and (viaX, viaY) with viaArrive is the order it takes up at the far end
+   * (viaArrive -1: hold where it comes out).
    */
   readonly via = new Int32Array(MAX_UNITS);
   readonly viaX = new Float64Array(MAX_UNITS);

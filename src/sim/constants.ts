@@ -302,9 +302,9 @@ export const WARP = {
   hop: 120,
   /** the ends must be at least this far apart, walking */
   apart: 600,
-  /** dots this close to the entry pass; an order inside it goes through */
+  /** dots this close to either end pass; an order inside a ring goes through */
   ring: 26,
-  /** exits land this far from the exit's centre, plus a little per dot */
+  /** dots come out this far outside the far ring, plus a little per dot */
   spread: 14,
   /** outward speed (px/s) a dot pops out of the exit with */
   pop: 60,

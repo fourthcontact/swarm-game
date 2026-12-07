@@ -78,23 +78,27 @@ export function warpFor(b: Bot, w: World, t: ThinkCtx, why: 'ally' | 'attack', s
 }
 
 /**
- * Guard: an enemy gate whose exit is near one of this bot's nests counts as a
+ * Guard: an end of an enemy gate near one of this bot's nests counts as a
  * threat there, so `defend` meets the arrivals at the ring: `guardShare` of
- * the enemy dots headed into it, up to what it can still carry. A gate nobody
- * is using is no threat. Runs before `defend`.
+ * the enemy dots headed out at that end, up to what it can still carry. A gate
+ * nobody is using is no threat. Gates work both ways, so each end is checked
+ * for the dots going in at the other. Runs before `defend`.
  */
 export function guardGates(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.gates.length || !(WARP_DIFFICULTY[b.cfg.difficulty] ?? WARP_DIFFICULTY[1]).defend) return;
   const r2 = WARP_BOT.guardNear ** 2;
   for (const g of w.gates) {
     if (!w.hostile(g.p, t.me) || g.left <= 0) continue;
-    let near = false;
-    for (const n of t.mine) if ((n.x - g.bx) ** 2 + (n.y - g.by) ** 2 <= r2) near = true;
-    if (!near) continue;
-    let coming = 0;
-    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.via[i] === g.id && w.teamOf[w.owner[i]] === g.team) coming++;
-    const threat = Math.min(coming, g.left) * WARP_BOT.guardShare;
-    for (const n of t.mine) if ((n.x - g.bx) ** 2 + (n.y - g.by) ** 2 <= r2) t.hostile[n.id] += threat;
+    // out at b: via +id; out at a: via -id
+    for (const [x, y, via] of [[g.bx, g.by, g.id], [g.ax, g.ay, -g.id]]) {
+      let near = false;
+      for (const n of t.mine) if ((n.x - x) ** 2 + (n.y - y) ** 2 <= r2) near = true;
+      if (!near) continue;
+      let coming = 0;
+      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.via[i] === via && w.teamOf[w.owner[i]] === g.team) coming++;
+      const threat = Math.min(coming, g.left) * WARP_BOT.guardShare;
+      for (const n of t.mine) if ((n.x - x) ** 2 + (n.y - y) ** 2 <= r2) t.hostile[n.id] += threat;
+    }
   }
 }
 

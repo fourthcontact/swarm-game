@@ -53,8 +53,8 @@ function play(size: MapSize, split: string, seed: number, on: boolean): Game {
     enemy.clear();
     for (let i = 0; i < w.n; i++) {
       if (!w.alive[i] || !w.via[i]) continue;
-      const g = w.gates.find((o) => o.id === w.via[i]);
-      if (g && g.team !== w.teamOf[w.owner[i]]) enemy.set(w.uid[i], { x: g.bx, y: g.by });
+      const g = w.gates.find((o) => o.id === Math.abs(w.via[i]));
+      if (g && g.team !== w.teamOf[w.owner[i]]) enemy.set(w.uid[i], w.via[i] > 0 ? { x: g.bx, y: g.by } : { x: g.ax, y: g.ay });
     }
     step(w, []);
     w.fx = [];

@@ -3,7 +3,7 @@ import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { takeBoon } from './modes/siege';
-import { addPing } from './pings';
+import { ackPing, addPing } from './pings';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type World } from './world';
 
@@ -32,7 +32,9 @@ export type Command =
    * A map ping or flag for p's allies (#402): kind `k` (PING_KINDS) at (x, y),
    * on nest `nest` (-1: none) or following unit uid `unit` (0: none).
    */
-  | { t: 'ping'; p: number; k: number; x: number; y: number; nest: number; unit: number };
+  | { t: 'ping'; p: number; k: number; x: number; y: number; nest: number; unit: number }
+  /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't */
+  | { t: 'ack'; p: number; id: number; ok: boolean };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -416,6 +418,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       return null;
     case 'ping':
       return addPing(w, c.p, c.k, c.x, c.y, c.nest, c.unit) ? null : 'needless';
+    case 'ack':
+      return ackPing(w, c.p, c.id, c.ok) ? null : 'target';
   }
   return null;
 }

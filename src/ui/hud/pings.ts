@@ -7,6 +7,9 @@ import type { PingSpot } from '../../game/view/pings';
 import { pingIcon } from '../common/pingicons';
 import { hex } from '../../game/view/feedback';
 
+/** An ally's answer on the badge (#403): a tick (help is coming) or a cross (it isn't). */
+const ACK = '<i class="ping-ack"><svg viewBox="-6 -6 12 12" aria-hidden="true"><path class="yes" d="M-3.4,0.2 L-1,2.8 L3.6,-2.6"/><path class="no" d="M-2.8,-2.8 L2.8,2.8 M2.8,-2.8 L-2.8,2.8"/></svg></i>';
+
 export class PingLayer {
   private readonly el: HTMLDivElement;
   private readonly badges = new Map<number, HTMLDivElement>();
@@ -26,12 +29,14 @@ export class PingLayer {
       if (!b) {
         b = document.createElement('div');
         b.className = 'ping-badge';
-        b.innerHTML = `<i class="ping-arrow"></i>${pingIcon(s.k)}`;
+        b.innerHTML = `<i class="ping-arrow"></i>${pingIcon(s.k)}${ACK}`;
         b.style.setProperty('--c', hex(s.p));
         this.el.appendChild(b);
         this.badges.set(s.id, b);
       }
       b.classList.toggle('edge', s.edge);
+      b.classList.toggle('yes', s.ack > 0);
+      b.classList.toggle('no', s.ack < 0);
       b.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, ${s.edge ? '-50%' : '-130%'})`;
       b.style.setProperty('--rot', `${s.rot.toFixed(3)}rad`);
       b.style.opacity = s.life.toFixed(2);

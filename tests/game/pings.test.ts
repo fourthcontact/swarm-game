@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
+import { ackOf, PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
 import { heldPick, RIGHT_HOLD, rightHoldOpens, wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
@@ -111,6 +111,39 @@ describe('pings on screen (#402)', () => {
     expect(marks.update(w, 0)).toEqual([]);
     // the enemy hears its own team's flag, not ours
     expect(enemy.update(w, 2)).toEqual([K('attack')]);
+  });
+
+  it("an ally's answer (#403): a pulse and a chirp once, and the badge's tick or cross", () => {
+    const { w, rings, marks } = rig();
+    marks.update(w, 0);
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
+    marks.update(w, 0);
+    const id = w.pings[0].id;
+    const ringsBefore = rings.list.length;
+    applyCommand(w, { t: 'ack', p: 1, id, ok: false });
+    marks.update(w, 0);
+    expect(marks.answers).toEqual([-1]);
+    expect(rings.list.length).toBeGreaterThan(ringsBefore);
+    marks.update(w, 0);
+    expect(marks.answers).toEqual([]); // once
+    applyCommand(w, { t: 'ack', p: 1, id, ok: true });
+    marks.update(w, 0);
+    expect(marks.answers).toEqual([1]);
+    marks.draw(w, 0);
+    expect(marks.spots[0].ack).toBe(1);
+    expect(ackOf({ yes: 0, no: 0 })).toBe(0);
+    expect(ackOf({ yes: 0, no: 4 })).toBe(-1);
+    expect(ackOf({ yes: 2, no: 4 })).toBe(1); // a single yes wins: help is coming
+    // an answer to a teammate's flag shows on its badge, without a pulse or a chirp
+    applyCommand(w, { t: 'ping', p: 1, k: K('help'), x: 300, y: 300, nest: -1, unit: 0 });
+    marks.update(w, 0);
+    const before = rings.list.length;
+    applyCommand(w, { t: 'ack', p: 0, id: w.pings[1].id, ok: true });
+    marks.update(w, 0);
+    expect(marks.answers).toEqual([]);
+    expect(rings.list.length).toBe(before);
+    marks.draw(w, 0);
+    expect(marks.spots[1].ack).toBe(1);
   });
 
   it("doesn't replay flags already up when it starts (a rejoin)", () => {

@@ -9,6 +9,7 @@ import { assess, defend } from './assess';
 import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
 import { feed } from './feeding';
+import { answerFlags, copyFlagMemo, newFlagMemo, sendFlags, type FlagMemo } from './flags';
 import { guardCitadel, keepHolders, takeObjective } from './objectives';
 import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
@@ -37,6 +38,7 @@ export interface BotState {
   focus: number;
   staged: Staged[];
   seen: number[];
+  flags?: FlagMemo;
 }
 
 /**
@@ -60,6 +62,8 @@ export class Bot {
   staged: Staged[] = [];
   /** Barrages already reacted to (by landing tick and spot). */
   seen = new Set<number>();
+  /** Flags answered and sent (#403). */
+  flags: FlagMemo = newFlagMemo();
 
   constructor(faction: number, cfg: BotConfig, seed: number) {
     this.faction = faction;
@@ -78,6 +82,7 @@ export class Bot {
       focus: this.focus,
       staged: this.staged.map((s) => ({ ...s, uids: s.uids.slice() })),
       seen: [...this.seen],
+      flags: copyFlagMemo(this.flags),
     };
   }
 
@@ -87,6 +92,7 @@ export class Bot {
     this.focus = s.focus;
     this.staged = s.staged.map((st) => ({ ...st, uids: st.uids.slice() }));
     this.seen = new Set(s.seen);
+    this.flags = s.flags ? copyFlagMemo(s.flags) : newFlagMemo();
   }
 
   /** Roll for choke play. Certain odds draw nothing, so bots that never roll keep their rng stream. */
@@ -120,7 +126,10 @@ export class Bot {
     // Staged attacks: push once gathered; until then their dots stay out of other plans.
     if (this.staged.length) advanceStaged(this, w, t.used);
     keepHolders(w, t);
+    answerFlags(this, w, t);
+    const before = t.used.size;
     attack(this, w, t);
+    sendFlags(this, w, t, before);
     takeObjective(this, w, t);
     guardCitadel(w, t);
     // No front rally: new spawns gather at home and join the next attack as a

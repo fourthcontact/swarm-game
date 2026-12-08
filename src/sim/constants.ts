@@ -311,10 +311,10 @@ export const WARP = {
 };
 
 /**
- * Map gates (#408): fixed gate pairs placed with the map on team-sided
- * layouts. Each end stands on its own in open ground and is taken like a weak
- * nest: no garrison, no defence, no production. It stays with whoever took it
- * last. Throughput is WARP.rate.
+ * Map gates (#408): fixed gate pairs placed with Large and Giant maps. Each
+ * end stands on its own in open ground and is taken like a weak nest: no
+ * garrison, no defence, no production. It stays with whoever took it last.
+ * Throughput is WARP.rate.
  */
 export const MAP_GATE = {
   /** ring radius: bigger than a cast gate's, so it reads as a place */

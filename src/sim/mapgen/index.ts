@@ -212,7 +212,6 @@ export function generateMap(p: MapParams): MapSpec {
   });
   if (p.keys) markKeys(spec, caps, p.keys);
   // Fixed gates (#408) last: their front ends seek the key nests, and they need the finished terrain.
-  // Only where a team holds a whole side: in a start's own wedge there's no walk long enough to be worth a gate.
-  if (p.gates && teamed) spec.gates = placeGates(spec, frame);
+  if (p.gates) spec.gates = placeGates(spec, frame);
   return spec;
 }

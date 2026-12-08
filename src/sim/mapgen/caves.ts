@@ -4,7 +4,7 @@ import { NEST_RADIUS } from '../constants';
 import { Rng } from '../rng';
 import { UnionFind, pushSectorCopies } from '../util';
 import { Terrain, capsuleDist, type Capsule, type CaveSpec } from '../terrain';
-import type { CrystalPlace, Frame } from './frame';
+import { slotSpread, type CrystalPlace, type Frame } from './frame';
 import { FIELD_CELL, fieldCaps, floodOpen, type FieldGrid } from './grids/polar';
 import { islandCaps } from './grids/islands';
 import type { CaveParams } from './params';
@@ -16,7 +16,7 @@ import type { CaveParams } from './params';
  * is the most alike (as a detour over the straight line).
  */
 export function fairestCave(rng: Rng, cp: CaveParams, f: Frame, crystals: CrystalPlace[], crystalR: number, scale: number, grid: FieldGrid | null): CaveSpec {
-  const { w, h, P, nests } = f;
+  const { w, h, m, caps, nests } = f;
   const center = { x: w / 2, y: h / 2 };
   // Noise and warrens rock is grown once (by the caller); the attempts only re-cut the tunnels.
   const field = grid && cp.mode === 'noise' ? fieldCaps(grid, f, (k) => grid.rock[k] === 1) : null;
@@ -24,15 +24,15 @@ export function fairestCave(rng: Rng, cp: CaveParams, f: Frame, crystals: Crysta
   for (let attempt = 0; attempt < 16 && bestSpread > 1.05; attempt++) {
     const cave = generateCaves(new Rng(rng.int(0x7fffffff)), cp, f, crystals, crystalR, scale, field, cp.mode === 'ca' ? grid : null);
     const t = new Terrain({ walls: [], fields: [], crystals: [], cave }, w, h);
-    let detours = nests.slice(0, P).map((n) => t.pathDist(n.x, n.y, center.x, center.y, 0) / Math.sqrt((n.x - center.x) ** 2 + (n.y - center.y) ** 2));
+    let detours = nests.slice(0, caps).map((n) => t.pathDist(n.x, n.y, center.x, center.y, 0) / Math.sqrt((n.x - center.x) ** 2 + (n.y - center.y) ** 2));
     // A middle left in rock (a ring's void): compare the walks to the next start instead.
     if (!detours.every(Number.isFinite)) {
-      detours = nests.slice(0, P).map((n, k) => {
-        const o = nests[(k + 1) % P];
+      detours = nests.slice(0, caps).map((n, k) => {
+        const o = nests[(k + 1) % caps];
         return t.pathDist(n.x, n.y, o.x, o.y, 0) / Math.sqrt((n.x - o.x) ** 2 + (n.y - o.y) ** 2);
       });
     }
-    const spread = Math.max(...detours) / Math.min(...detours);
+    const spread = slotSpread(detours, m);
     if (!best || spread < bestSpread) {
       bestSpread = spread;
       best = cave;

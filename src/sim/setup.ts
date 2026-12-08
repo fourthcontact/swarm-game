@@ -104,6 +104,10 @@ export function mapParamsOf(setup: MatchSetup): MapParams {
     layout: setup.layout,
     form: setup.form,
     fill: setup.fill,
+    // Layouts that start teams together read them (#409); FFA seats are teams of one.
+    teams: setup.players.map((p) => p.team),
+    // The campaign's Large finale (the heart) keeps the layouts its balance was tuned on.
+    classicOnly: !!setup.heart || undefined,
     keys: setup.keys,
     fortress: setup.stronghold?.player ?? (setup.siege ? siegeSeats(setup) : undefined),
   };

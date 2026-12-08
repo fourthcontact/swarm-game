@@ -71,7 +71,7 @@ export function generateEvents(rng: Rng, params: EventParams, terrain: TerrainSp
   }
 
   // Drop spots: open ground, scored by how evenly far it is from every start.
-  const capitals = nests.slice(0, P);
+  const capitals = nests.slice(0, f.caps);
   const cand: { x: number; y: number; spread: number }[] = [];
   for (let tries = 0; tries < 80 && cand.length < 24; tries++) {
     const x = rng.range(w * 0.12, w * 0.88), y = rng.range(h * 0.12, h * 0.88);
@@ -80,11 +80,22 @@ export function generateEvents(rng: Rng, params: EventParams, terrain: TerrainSp
     if (nests.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (NEST_RADIUS[n.type] + 70) ** 2)) continue;
     if (terrain.crystals.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < (c.r + 60) ** 2)) continue;
     const d = capitals.map((n) => t.pathDist(n.x, n.y, x, y, 0));
-    const spread = (Math.max(...d) - Math.min(...d)) / Math.max(1, Math.min(...d));
+    // With a team to a sector (#409), each start against its counterparts on the other teams.
+    const spread = f.m === 1 ? (Math.max(...d) - Math.min(...d)) / Math.max(1, Math.min(...d)) : slotGap(d, f.m);
     if (Number.isFinite(spread)) cand.push({ x, y, spread });
   }
   cand.sort((a, b) => a.spread - b.spread);
   for (const c of cand.slice(0, 6)) spec.dropSpots.push([c.x, c.y]);
   if (spec.dropSpots.length === 0) spec.dropSpots.push(mid);
   return spec;
+}
+
+/** As the drop spread, per slot of starts the rotation maps onto each other (#409): the worst. */
+function slotGap(d: readonly number[], m: number): number {
+  let worst = 0;
+  for (let j = 0; j < m; j++) {
+    const g = d.filter((_, i) => i % m === j);
+    worst = Math.max(worst, (Math.max(...g) - Math.min(...g)) / Math.max(1, Math.min(...g)));
+  }
+  return worst;
 }

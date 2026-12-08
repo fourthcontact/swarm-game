@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEST_RADIUS } from '../../src/sim/constants';
 import { T_RIFT, Terrain, capsuleDist, segDist2, type FieldSpec } from '../../src/sim/terrain';
-import { CAVE_LEVELS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapParams, type MapSize, type MapSpec } from '../../src/sim/mapgen';
+import { CAVE_LEVELS, CLASSIC_LAYOUTS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapParams, type MapSize, type MapSpec } from '../../src/sim/mapgen';
 import { fbm, ridged, vnoise } from '../../src/sim/mathx';
 
 /**
@@ -52,7 +52,8 @@ describe('map layouts (#38)', () => {
       counts.add(m.nests.length);
       starts.add(Math.round(Math.sqrt((m.nests[0].x - m.width / 2) ** 2 + (m.nests[0].y - m.height / 2) ** 2) / 20));
     }
-    expect(layouts.size).toBe(MAP_LAYOUTS.length);
+    // Small and Medium pick from the layouts before #409 (tests/sim/mapLayouts.test.ts has the rest).
+    expect(layouts.size).toBe(CLASSIC_LAYOUTS.length);
     expect(counts.size).toBeGreaterThanOrEqual(4);
     expect(starts.size).toBeGreaterThanOrEqual(4);
   });

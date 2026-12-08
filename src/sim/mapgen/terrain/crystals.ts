@@ -5,7 +5,7 @@
 import { NEST_RADIUS } from '../../constants';
 import { PI, datan2, dcos, dsin } from '../../mathx';
 import type { Capsule } from '../../terrain';
-import { islandDist } from '../frame';
+import { islandDist, slotSpread } from '../frame';
 import type { NestSpec } from '../params';
 import { heightAt, rotate, type TerrainCtx } from './context';
 
@@ -17,7 +17,7 @@ import { heightAt, rotate, type TerrainCtx } from './context';
  */
 export function placeCrystals(ctx: TerrainCtx, walk: (x: number, y: number, n: NestSpec) => number, open: (x: number, y: number) => boolean): void {
   const { rng, tp, cp, f, spec, scale, R, capitals, ring, river, crystalPolar } = ctx;
-  const { w, h, P, sector, polarOf, nests } = f;
+  const { w, h, P, m, caps, sector, polarOf, nests } = f;
   const want = Math.round(tp.crystals * (f.density > 0.6 || f.form === 'spiral' ? 2 : 1));
   // Open-center layouts put one more in the middle, shared by everyone.
   if (f.centerCrystal) spec.crystals.push({ x: w / 2, y: h / 2, r: 34 * scale });
@@ -91,7 +91,7 @@ export function placeCrystals(ctx: TerrainCtx, walk: (x: number, y: number, n: N
       const d0 = capitals.map((n, i) => ({ i, d: Math.sqrt((n.x - c0.x1) ** 2 + (n.y - c0.y1) ** 2) })).sort((p, q) => p.d - q.d || p.i - q.i);
       const [u, v] = d0;
       for (let k = 1; k < P; k++) {
-        const A = capitals[(u.i + k) % P], B = capitals[(v.i + k) % P], c = spots[k];
+        const A = capitals[(u.i + k * m) % caps], B = capitals[(v.i + k * m) % caps], c = spots[k];
         const dx = B.x - A.x, dy = B.y - A.y, d = Math.sqrt(dx * dx + dy * dy);
         if (d > u.d + v.d || d < Math.abs(u.d - v.d) || d < 1) continue;
         const t = (u.d * u.d - v.d * v.d + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, u.d * u.d - t * t));
@@ -107,7 +107,7 @@ export function placeCrystals(ctx: TerrainCtx, walk: (x: number, y: number, n: N
     }
     const all = [...spec.crystals.map((o) => [o.x, o.y]), ...spots.map((c) => [c.x1, c.y1])];
     const d = capitals.map((n) => Math.min(...all.map(([x, y]) => walk(x, y, n))));
-    return { spots, spread: Math.max(...d) / Math.min(...d) };
+    return { spots, spread: slotSpread(d, m) };
   };
   const roles: ('contested' | 'safe')[] = Array.from({ length: want }, (_, k) => (k === 1 ? 'safe' : 'contested'));
   // Islands share their ground, and a river's banks are narrow: there a crystal may sit closer to the nests.

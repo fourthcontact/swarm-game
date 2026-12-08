@@ -139,6 +139,7 @@ npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flaggin
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)
 npx vite-node scripts/probes/ffa-probe.ts                       # who attacks whom, knockout timing
 npx vite-node scripts/probes/key-probe.ts 2,3,4 medium 20       # Domination: how matches end, winner behind on key nests
+npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides large:2v2  # layouts in team matches: length, wins by team and by seat in a team (#409)
 npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 40   # Domination: bots with the key-nest plan (#401) vs without; PLAN=new,old, KEYPLAN='{"level":3,"hold":4}'
 npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses
 npx vite-node scripts/probes/kill-matrix.ts                     # winner vs loser kill shares
@@ -180,6 +181,8 @@ npx vite-node scripts/balance/army-probe.ts base,vet 40  # army size vs win rate
 npx vite-node scripts/maps/terrain-probe.ts heavy 40 7 3      # terrain amounts, connectivity, gen time (+ ASCII map)
 npx vite-node scripts/maps/map-variety.ts                     # layout stats and start fairness
 npx vite-node scripts/maps/map-sheet.ts out.svg medium 4      # SVG contact sheet, one row per layout
+npx vite-node scripts/maps/map-sheet.ts out.svg giant 6 000111 sides,strip  # teams as digits, chosen layouts (#409)
+npx vite-node scripts/maps/fairness.ts 30 giant sides,strip   # start fairness by walking distance: nests, middle, rivals (#409)
 CAVES=full npx vite-node scripts/maps/choke-sheet.ts out.svg  # SVG of each nest's tunnel mouths and staging points
 npx vite-node scripts/maps/map-mix.ts                         # nest-type mix across generated maps
 npx vite-node scripts/maps/bastion-probe.ts                   # stress test: every neutral nest is a Bastion
@@ -205,7 +208,7 @@ TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:
 - `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, a 12-player Giant map, forced map forms and a campaign heart. CI checks it.
-- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress, plus Giant maps at 6, 9 and 12 players. `npm test` checks every 7th map, except on CI, which checks all of them under Node and Bun. `mapdump.ts 2/4` prints part 2 of 4 (every 4th map from the 2nd); CI runs parts at once and joins them with `paste -d '\n'`.
+- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress, plus Giant maps at 6, 9 and 12 players, plus the #409 layouts with teams. `npm test` checks every 7th map, except on CI, which checks all of them under Node and Bun. `mapdump.ts 2/4` prints part 2 of 4 (every 4th map from the 2nd); CI runs parts at once and joins them with `paste -d '\n'`.
 - `rundump.txt`: `scripts/rundump.ts`, a hash of `newRun` and of every node's battle setup, for 12 seeds × 4 difficulties. `npm test` checks it.
 
 A change meant to alter outcomes regenerates them, so the change shows in the PR diff:
@@ -244,6 +247,13 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Rift** burns anything standing in it: a risky shortcut that Raiders cross fastest.
   - **Crystal** charges energy for the only team standing on it.
 - **Layout** (skirmish setup: Open / Cave belt / Caves): caves start from solid rock and carve chambers around every nest and crystal, joined by winding tunnels with a few alternative routes. **Cave belt** rings the center with rock crossed by tunnels; **Caves** makes the whole map a cave system, with tunnels in from the map edge where wild swarms emerge. Terrain features still go on top.
+- **Map** (skirmish setup and rooms: how the nests are spread, picked by the seed on Random):
+  - **Classic**, **Open center**, **Core**, **Clusters**, **Lanes**: every player gets the same wedge of a round map.
+  - **Sides**: each team starts together on its own side; teammates are neighbours and the teams get the same ground. With uneven teams or no teams it plays as Classic.
+  - **Strip**: a long map with one team at each end and nests in lanes between. Only with two sides (a 1v1 or two teams).
+  - **Hubs**: tight pockets of nests, with rock between them crossed by narrow paths when the map has rock.
+  - **Rim**: an empty middle and a crowded edge.
+  - Random picks the last four only on Large and Giant maps.
 - **Map events** (skirmish setup: Off / Calm / Normal / Wild, seeded like the map):
   - **Wild swarm:** a neutral red-gray swarm that hunts the biggest army nearby. It can contest nests but never capture them. Lure it into a rival.
   - **Supply drop:** lands at fair spots, usually near the weakest player. Hold it alone for energy plus a free nest upgrade; the biggest army only gets the energy.

@@ -4,9 +4,10 @@ import { KEYS, NestType } from '../constants';
 import { PI, TAU, dcos, dsin } from '../mathx';
 import type { Rng } from '../rng';
 import { weightedIndex } from '../util';
-import { islandDist, type Island, type Polar } from './frame';
+import { islandDist, slotSpread, type Island, type Polar } from './frame';
+import { shapeLayouts } from './shapes';
 import type { FieldGrid } from './grids/polar';
-import { MAP_LAYOUTS, bigMap, minPerSector, type CaveParams, type MapForm, type MapLayout, type MapSize, type MapSpec, type NestSpec, type TerrainParams } from './params';
+import { CLASSIC_LAYOUTS, MAP_LAYOUTS, bigMap, minPerSector, type CaveParams, type MapForm, type MapLayout, type MapSize, type MapSpec, type NestSpec, type TerrainParams } from './params';
 
 /**
  * The shapes a map can take (width over height), by player count: long maps
@@ -21,8 +22,10 @@ export const ASPECTS: Record<number, readonly number[]> = {
   6: [1, 1.3],
 };
 
-/** odds of each layout when the seed picks one */
+/** odds of each layout when the seed picks one: Small and Medium keep to the first five (CLASSIC_LAYOUTS) */
 const LAYOUT_ODDS: readonly number[] = [3, 2, 2, 2, 2];
+/** Large and Giant (#409): sides only with even teams, strip only with two sides */
+const BIG_ODDS = (teamed: boolean, two: boolean): readonly number[] => [3, 2, 2, 2, 2, teamed ? 3 : 0, two ? 2 : 0, 2, 2];
 
 export interface LayoutCtx {
   sector: number;
@@ -32,6 +35,8 @@ export interface LayoutCtx {
   unit: number;
   /** a river runs along the sector borders: keep pockets off them */
   river: boolean;
+  /** player 0's start angle on the ellipse: `pos(r, base + a)` */
+  base: number;
 }
 
 export interface LayoutSpec {
@@ -42,6 +47,20 @@ export interface LayoutSpec {
   spacing: number;
   /** nests per sector beyond the size's default (tighter layouts fit more) */
   extra?: number;
+  /** one sector per team, its players' starts side by side in it (#409); otherwise one per player */
+  sides?: boolean;
+  /** the map's shapes (width over height) with two sides; otherwise the usual ASPECTS */
+  long?: readonly number[];
+  /** rock between the nests on a walled open map, crossed by narrow paths (#409: hubs) */
+  rocky?: boolean;
+  /**
+   * the open forms the seed may pick (#409; default all): spiral's arm would
+   * replace the layout's own spread, and a ring's void or a river can split a
+   * layout's pockets unevenly
+   */
+  forms?: readonly MapForm[];
+  /** px no two nests come closer than, however crowded (#409: hubs packs its pockets) */
+  minGap?: number;
   /** Set up one placement attempt; returns a sampler of candidate spots (radius, angle offset). */
   sampler: (rng: Rng, c: LayoutCtx) => () => [number, number];
 }
@@ -105,27 +124,32 @@ export const LAYOUTS: Record<MapLayout, LayoutSpec> = {
       };
     },
   },
+  ...shapeLayouts((rng, c) => LAYOUTS.lanes.sampler(rng, c)),
 };
 
+
 /** A form that suits the map's caves and terrain, weighted. */
-export function pickForm(rng: Rng, cp: CaveParams | null, tp: TerrainParams): MapForm {
+export function pickForm(rng: Rng, cp: CaveParams | null, tp: TerrainParams, only?: readonly MapForm[]): MapForm {
+  const ok = (f: MapForm, o: number): number => (!only || only.includes(f) ? o : 0);
   const odds: [MapForm, number][] =
     cp?.mode === 'full'
       ? [['caves', 2], ['regions', 3], ['islands', 2], ['warrens', 2]]
       : cp?.mode === 'belt'
-        ? [['classic', 3], ['spiral', 2]]
+        ? [['classic', 3], ['spiral', ok('spiral', 2)]]
         : [
             ['classic', 3],
-            ['ring', tp.walls > 0 || tp.rifts > 0 || tp.nebula > 0 ? 2 : 0],
-            ['river', tp.walls > 0 || tp.rifts > 0 ? 3 : 0],
-            ['spiral', 2],
-            ['islands', tp.rifts > 0 ? 2 : 0],
+            ['ring', ok('ring', tp.walls > 0 || tp.rifts > 0 || tp.nebula > 0 ? 2 : 0)],
+            ['river', ok('river', tp.walls > 0 || tp.rifts > 0 ? 3 : 0)],
+            ['spiral', ok('spiral', 2)],
+            ['islands', ok('islands', tp.rifts > 0 ? 2 : 0)],
           ];
   return odds[weightedIndex(rng, odds.map(([, o]) => o), 0)][0];
 }
 
-export function pickLayout(rng: Rng): MapLayout {
-  return MAP_LAYOUTS[weightedIndex(rng, LAYOUT_ODDS, 0)];
+/** `big`: Large or Giant; `teamed`: even teams, as teamSectors finds them; `two`: two sides (a 1v1, or two teams). */
+export function pickLayout(rng: Rng, big: boolean, teamed: boolean, two: boolean): MapLayout {
+  if (!big) return CLASSIC_LAYOUTS[weightedIndex(rng, LAYOUT_ODDS, 0)];
+  return MAP_LAYOUTS[weightedIndex(rng, BIG_ODDS(teamed, two), 0)];
 }
 
 function pickType(rng: Rng, weights: readonly number[]): number {
@@ -134,8 +158,13 @@ function pickType(rng: Rng, weights: readonly number[]): number {
 
 /** What one placement attempt reads from generateMap: the map's frame, its layout and the nest rules. */
 export interface AttemptCtx {
+  /** sectors */
   P: number;
   players: number;
+  /** each start's angle in its sector (#409: several with a team to a sector; else just 0) */
+  slots: readonly number[];
+  /** the player at each start, sector by sector (start k * slots.length + j) */
+  order: readonly number[];
   sector: number;
   base: number;
   capR: number;
@@ -161,14 +190,20 @@ export interface AttemptCtx {
 
 /** One placement attempt: all nests, in polar terms too. */
 export function attempt(rng: Rng, c: AttemptCtx) {
-  const { P, players, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf } = c;
+  const { P, players, slots, order, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf } = c;
+  const m = slots.length;
+  /** the angle each start has to itself: its sector's, split among its team (#409) */
+  const cell = sector / m;
   const nests: NestSpec[] = [];
   /** where each nest sits in polar terms: radius, angle from `base`, sector */
   const polar: Polar[] = [];
   for (let k = 0; k < P; k++) {
-    const [x, y] = pos(capR, base + k * sector);
-    nests.push({ x, y, type: NestType.Hive, level: 1, player: k < players ? k : -1, garrison: k < players ? 0 : 8 });
-    polar.push({ r: capR, a: k * sector, sec: k });
+    for (let j = 0; j < m; j++) {
+      const i = k * m + j;
+      const [x, y] = pos(capR, base + slots[j] + k * sector);
+      nests.push({ x, y, type: NestType.Hive, level: 1, player: i < players ? order[i] : -1, garrison: i < players ? 0 : 8 });
+      polar.push({ r: capR, a: slots[j] + k * sector, sec: k });
+    }
   }
   if (L.center !== 'crystal' && !ring) {
     const big = L.center === 'hive2';
@@ -178,7 +213,7 @@ export function attempt(rng: Rng, c: AttemptCtx) {
 
   // Islands: the home island round the start, one in the middle if there's
   // a center nest, and more spread through the sector with sea between.
-  const isl: Island[] | null = islands ? [{ r: capR, a: 0, R: rng.range(0.22, 0.27) }] : null;
+  const isl: Island[] | null = islands ? slots.map((a) => ({ r: capR, a, R: rng.range(0.22, 0.27) })) : null;
   if (isl) {
     if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
     const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
@@ -199,7 +234,7 @@ export function attempt(rng: Rng, c: AttemptCtx) {
     // A river keeps its banks clear: nests stay off the sector borders.
     if (form === 'river' && 0.5 * sector - Math.abs(da) < 75 / (r * ctx.unit)) return false;
     // Islands pack their nests close, but never closer than 70 px.
-    const md = isl ? Math.max(70, minDist * tight * 0.72) : minDist * tight;
+    const md = Math.max(L.minGap ?? 0, isl ? Math.max(70, minDist * tight * 0.72) : minDist * tight);
     for (let k = 0; k < P; k++) {
       const [x, y] = pos(r, base + da + k * sector);
       if (x < 60 || x > w - 60 || y < 60 || y > h - 60) return false;
@@ -220,9 +255,9 @@ export function attempt(rng: Rng, c: AttemptCtx) {
   };
 
   // Keep the mix varied: at most one Bastion and two of any other type per
-  // sector, so a seed can't produce a map that is mostly turrets.
+  // start, so a seed can't produce a map that is mostly turrets.
   const typeCount = new Map<number, number>();
-  const allowed = (t: number) => (typeCount.get(t) ?? 0) < (t === NestType.Bastion ? 1 : 2);
+  const allowed = (t: number) => (typeCount.get(t) ?? 0) < (t === NestType.Bastion ? 1 : 2) * m;
 
   let placed = 0;
   if (isl || caverns) {
@@ -230,27 +265,31 @@ export function attempt(rng: Rng, c: AttemptCtx) {
   } else if (L.naturals === 'one') {
     // A cheap "natural expansion" right next to each start: Hive, Forge or Spire.
     const naturalType = rng.pick([NestType.Hive, NestType.Forge, NestType.Spire]);
-    for (let tries = 0; tries < 40; tries++) {
-      const da = (rng.next() < 0.5 ? -1 : 1) * rng.range(0.12, 0.28) * sector;
-      const r = capR - rng.range(0.18, 0.31);
-      if (fits(r, da)) {
-        place(r, da, naturalType, 1, naturalType === NestType.Forge ? 6 : 4);
-        typeCount.set(naturalType, 1);
-        placed++;
-        break;
+    for (const a0 of slots) {
+      for (let tries = 0; tries < 40; tries++) {
+        const da = a0 + (rng.next() < 0.5 ? -1 : 1) * rng.range(0.12, 0.28) * cell;
+        const r = capR - rng.range(0.18, 0.31);
+        if (fits(r, da)) {
+          place(r, da, naturalType, 1, naturalType === NestType.Forge ? 6 : 4);
+          typeCount.set(naturalType, (typeCount.get(naturalType) ?? 0) + 1);
+          placed++;
+          break;
+        }
       }
     }
   } else if (rng.next() < 0.5) {
     // Two small Hives flanking the start, or none at all.
-    for (const side of [-1, 1]) {
-      for (let tries = 0; tries < 30; tries++) {
-        const da = side * rng.range(0.14, 0.26) * sector;
-        const r = capR - rng.range(0.16, 0.28);
-        if (fits(r, da)) {
-          place(r, da, NestType.Hive, 1, 3);
-          typeCount.set(NestType.Hive, (typeCount.get(NestType.Hive) ?? 0) + 1);
-          placed++;
-          break;
+    for (const a0 of slots) {
+      for (const side of [-1, 1]) {
+        for (let tries = 0; tries < 30; tries++) {
+          const da = a0 + side * rng.range(0.14, 0.26) * cell;
+          const r = capR - rng.range(0.16, 0.28);
+          if (fits(r, da)) {
+            place(r, da, NestType.Hive, 1, 3);
+            typeCount.set(NestType.Hive, (typeCount.get(NestType.Hive) ?? 0) + 1);
+            placed++;
+            break;
+          }
         }
       }
     }
@@ -347,9 +386,10 @@ export function markKeys(spec: MapSpec, P: number, count: number): void {
 
 /**
  * How unevenly the starts are served: each capital's walk (straight line) to
- * its 3 nearest neutral nests, as max over min across capitals.
+ * its 3 nearest neutral nests, as max over min across capitals. `m`: capitals
+ * per sector (#409); only those the rotation maps onto each other are compared.
  */
-export function expansionSpread(nests: readonly NestSpec[], P: number): number {
+export function expansionSpread(nests: readonly NestSpec[], P: number, m = 1): number {
   const reach: number[] = [];
   for (let k = 0; k < P; k++) {
     const c = nests[k];
@@ -359,5 +399,5 @@ export function expansionSpread(nests: readonly NestSpec[], P: number): number {
       .sort((a, b) => a - b);
     reach.push(d.slice(0, 3).reduce((s, v) => s + v, 0));
   }
-  return Math.max(...reach) / Math.max(1, Math.min(...reach));
+  return m === 1 ? Math.max(...reach) / Math.max(1, Math.min(...reach)) : slotSpread(reach, m);
 }

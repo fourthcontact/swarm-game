@@ -2,7 +2,7 @@
 // fixed spread of inputs, checked against tests/fixtures/golden/ by
 // tests/tools/golden.test.ts and CI, so a refactor that changes either fails. A
 // change meant to alter them regenerates the files (README > Tools > Golden outputs).
-import { generateMap, MAP_FORMS, MAP_LAYOUTS, type MapParams, type MapSize } from '../src/sim/mapgen';
+import { CLASSIC_LAYOUTS, generateMap, MAP_FORMS, MAP_LAYOUTS, type MapParams, type MapSize } from '../src/sim/mapgen';
 import { hashString } from '../src/sim/rng';
 import { nodeSetup } from '../src/campaign/battle';
 import { DIFFICULTIES, newRun } from '../src/campaign/run';
@@ -35,6 +35,15 @@ const SIZES: readonly MapSize[] = ['small', 'medium', 'large'];
 const GIANT: readonly { players: number; keys?: number; fortress?: number }[] = [{ players: 6 }, { players: 9, keys: 3 }, { players: 12, fortress: 0 }];
 
 /**
+ * The layouts #409 added, after the rest so their seeds leave those lines as
+ * they were: every form × new layout × size, for a 1v1, even teams (which
+ * these layouts read), a 4-player FFA and teams with key nests. 480 lines.
+ */
+const NEW_LAYOUTS = MAP_LAYOUTS.filter((l) => !CLASSIC_LAYOUTS.includes(l));
+const NEW_SIZES: readonly MapSize[] = ['medium', 'large', 'giant'];
+const TEAMED: readonly { teams: number[]; keys?: number }[] = [{ teams: [0, 1] }, { teams: [0, 0, 1, 1] }, { teams: [0, 0, 0, 1, 1, 1] }, { teams: [0, 1, 2, 3] }, { teams: [0, 0, 1, 1, 2, 2], keys: 3 }];
+
+/**
  * One line per map: every form × layout × size × player count × keys ×
  * fortress, then the GIANT ones. All of them take over a minute, so the vitest suite checks every
  * `every`th line (`every` > 1 leaves the others out); CI checks them all.
@@ -46,7 +55,7 @@ export function mapDump(every = 1, offset = 0): string[] {
   let seed = 0, line = 0;
   const dump = (p: MapParams) => {
     if (line++ % every !== offset) return;
-    const name = `${p.form} ${p.layout} ${p.size} ${p.players}p${p.keys ? ` keys ${p.keys}` : ''}${p.fortress !== undefined ? ' fortress' : ''}`;
+    const name = `${p.form} ${p.layout} ${p.size} ${p.players}p${p.teams ? ` teams ${p.teams.join('')}` : ''}${p.keys ? ` keys ${p.keys}` : ''}${p.fortress !== undefined ? ' fortress' : ''}`;
     try {
       const m = generateMap(p);
       out.push(`${name}: ${hashOf(m)} ${m.width}x${m.height} nests ${m.nests.length} fill ${m.fill ?? '-'}`);
@@ -55,15 +64,20 @@ export function mapDump(every = 1, offset = 0): string[] {
     }
   };
   for (const form of MAP_FORMS)
-    for (const layout of MAP_LAYOUTS)
+    for (const layout of CLASSIC_LAYOUTS)
       for (const size of SIZES)
         for (let players = 2; players <= 6; players++)
           for (const keys of [undefined, 3])
             for (const fortress of [undefined, 0]) dump({ seed: ++seed, size, players, terrain: 'standard', events: 'normal', form, layout, keys, fortress });
   seed = 100_000;
   for (const form of MAP_FORMS)
-    for (const layout of MAP_LAYOUTS)
+    for (const layout of CLASSIC_LAYOUTS)
       for (const g of GIANT) dump({ seed: ++seed, size: 'giant', terrain: 'standard', events: 'normal', form, layout, ...g });
+  seed = 200_000;
+  for (const form of MAP_FORMS)
+    for (const layout of NEW_LAYOUTS)
+      for (const size of NEW_SIZES)
+        for (const t of TEAMED) dump({ seed: ++seed, size, players: t.teams.length, terrain: 'standard', events: 'normal', form, layout, ...t });
   return out;
 }
 

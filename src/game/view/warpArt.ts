@@ -7,7 +7,7 @@
 import { FACTION_RGB, WHITE, type RGB } from '../../content/factions';
 import { drawGates } from '../../render/gates';
 import { TICK_HZ, WARP } from '../../sim/constants';
-import { anchorable, warpEnd, type WarpEnd } from '../../sim/gates';
+import { anchorable, ringOf, warpEnd, type WarpEnd } from '../../sim/gates';
 import type { FxEvent, World } from '../../sim/world';
 import { isNearMine } from './feedback';
 import { edgeAt, type Edge } from './markers';
@@ -54,10 +54,11 @@ export function ringPick(w: World, cam: Camera, dpr: number, wx: number, wy: num
   const pick = RING_PICK * dpr;
   let best: [number, number] | null = null, bd = Infinity;
   for (const g of w.gates) {
+    const R = ringOf(g);
     for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]] as const) {
       const [gx, gy] = cam.toScreen(x, y);
       const ds = (gx - sx) ** 2 + (gy - sy) ** 2;
-      const inRing = (x - wx) ** 2 + (y - wy) ** 2 <= WARP.ring * WARP.ring;
+      const inRing = (x - wx) ** 2 + (y - wy) ** 2 <= R * R;
       if ((inRing || ds <= pick * pick) && ds < bd) (bd = ds), (best = [x, y]);
     }
   }
@@ -177,6 +178,12 @@ export function warpFeedback(aim: WarpAim, e: FxEvent): void {
       rings.add({ x: e.x, y: e.y, r0: 4, r1: WARP.ring * 1.5, dur: 0.3, c, thick: 2 });
       particles.burst(e.x, e.y, c, 4 * e.r, 70, 1.8, 0.35);
       sfx.warpTick(e.x, e.y, e.nest);
+      break;
+    case 'warpTake':
+      // a map gate's end taken (#408)
+      rings.add({ x: e.x, y: e.y, r0: e.r * 0.4, r1: e.r * 2.6, dur: 0.6, c, thick: 2.5 });
+      particles.burst(e.x, e.y, c, 22, 110, 2.4, 0.7);
+      sfx.capture(e.x, e.y, mine);
       break;
     case 'warpClose':
       for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) rings.add({ x, y, r0: WARP.ring * 1.2, r1: 1, dur: 0.35, c, thick: 3 });

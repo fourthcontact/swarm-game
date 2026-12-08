@@ -3,12 +3,15 @@
 // Pathing never learns about gates: a move order routes through one when it
 // is given (`routeMove`), and `updateGates` carries the dots that reach an
 // entry over to the other end, a few a tick. Fixed map gates (#408) are
-// Gates too: placed with the map, always open, and owned by nobody. A team
-// enters one from an end whose nest it holds; the other end can be anyone's.
-import { NEUTRAL, PACTS, TICK_HZ, UNIT_STATS, WARP } from './constants';
+// Gates too: placed with the map out in open ground, always open, with no
+// caster. Each end is taken like a weak nest and stays with whoever took it
+// last. A team enters from an end it holds; the other end can be anyone's.
+import { DT, MAP_GATE, NEUTRAL, NUM_FACTIONS, PACTS, TICK_HZ, UNIT_STATS, WARP } from './constants';
 import { clamp, dcos, dsin } from './mathx';
 import { groupArrive } from './commands';
-import { pushFx, UNIT_FEEDING, type Nest, type World } from './world';
+import { captureRate } from './nests';
+import { queryRadius } from './spatial';
+import { inArmy, pushFx, UNIT_FEEDING, type Nest, type World } from './world';
 
 export interface Gate {
   /** from World.gateSeq: unique in the match, and the order gates are handled in */
@@ -34,29 +37,41 @@ export interface Gate {
   acc: number;
   /** dots carried so far, any side: spreads the exits */
   passed: number;
-  /** a map's gate (#408): no caster (p and team -1), never closes, no capacity */
+  /**
+   * A map's gate (#408): no caster (p and team -1), never closes, no
+   * capacity. na and nb are the nests its ends face, where arrivals gather.
+   */
   fixed?: boolean;
+  /** a fixed gate's ends, [a, b]: who holds each (-1: nobody), whose dots are taking it, and how far (0..1) */
+  hold?: [number, number];
+  taker?: [number, number];
+  ctl?: [number, number];
 }
+
+/** A gate's ring radius: a map gate's is bigger (#408). */
+export const ringOf = (g: Gate): number => (g.fixed ? MAP_GATE.ring : WARP.ring);
 
 /** A fixed gate never closes (#408): its `closes`, an int so the hash takes it as it is. */
 const NEVER = 0x7fffffff;
 
-/** A map's fixed gate (#408), open from the start. */
+/** A map's fixed gate (#408), open from the start, both ends held by nobody. `nest`: the nest each end faces. */
 export function fixedGate(w: World, a: WarpEnd, b: WarpEnd): Gate {
-  const g: Gate = { id: w.gateSeq++, p: -1, team: -1, ax: a.x, ay: a.y, na: a.nest, bx: b.x, by: b.y, nb: b.nest, t0: 0, opens: 0, closes: NEVER, left: 0, acc: 0, passed: 0, fixed: true };
+  const g: Gate = { id: w.gateSeq++, p: -1, team: -1, ax: a.x, ay: a.y, na: a.nest, bx: b.x, by: b.y, nb: b.nest, t0: 0, opens: 0, closes: NEVER, left: 0, acc: 0, passed: 0, fixed: true, hold: [-1, -1], taker: [-1, -1], ctl: [0, 0] };
   w.gates.push(g);
   return g;
 }
 
+/** Who holds the end of fixed gate g that `way` enters by (-1: nobody). */
+export const holderOf = (g: Gate, way: Way): number => g.hold![way > 0 ? 0 : 1];
+
 /**
  * Can `team` go into g at the end `way` enters by? A cast gate: its own team
- * while it can still carry. A fixed gate (#408): a team holding the entry's
- * nest, not under Lockdown.
+ * while it can still carry. A fixed gate (#408): a team holding that end.
  */
 export function canEnter(w: World, g: Gate, team: number, way: Way): boolean {
   if (!g.fixed) return g.team === team && g.left > 0;
-  const n = w.nests[way > 0 ? g.na : g.nb];
-  return n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] === team && n.lockedUntil <= w.tick;
+  const h = holderOf(g, way);
+  return h >= 0 && w.teamOf[h] === team;
 }
 
 /** A gate end: the nest it anchors to and where it stands. */
@@ -176,8 +191,8 @@ export const exitOf = (g: Gate, way: Way): [number, number] => (way > 0 ? [g.bx,
 
 /** The gate with a ring holding (x, y), any side's, and the way an order there goes through it; or null. */
 export function gateEnd(w: World, x: number, y: number): [Gate, Way] | null {
-  const r2 = WARP.ring * WARP.ring;
   for (const g of w.gates) {
+    const r2 = ringOf(g) ** 2;
     if ((g.ax - x) ** 2 + (g.ay - y) ** 2 <= r2) return [g, 1];
     if ((g.bx - x) ** 2 + (g.by - y) ** 2 <= r2) return [g, -1];
   }
@@ -330,9 +345,9 @@ function release(w: World, i: number): void {
 }
 
 /**
- * A fixed gate's end shuts the moment its team loses the nest (or it's locked
- * down, #408): dots still walking to it go on with their order on foot. Only
- * the dots headed into a fixed gate are checked.
+ * A fixed gate's end shuts to a team the moment the team loses it (#408):
+ * dots still walking to it go on with their order on foot. Only the dots
+ * headed into a fixed gate are checked.
  */
 function shutFixed(w: World): void {
   let any = false;
@@ -348,6 +363,67 @@ function shutFixed(w: World): void {
 
 const GOLDEN = 2.399963229728653;
 
+/** f's place among its team's factions, in faction order: 0 for the first. */
+function seatOf(w: World, f: number): number {
+  let k = 0;
+  for (let o = 0; o < f; o++) if (w.factions[o].active && w.teamOf[o] === w.teamOf[f]) k++;
+  return k;
+}
+
+const near: number[] = [];
+/** part-taken control fades this much a tick with nobody there, as a nest's */
+const DT_FADE = DT * 0.08;
+const counts = new Float64Array(NUM_FACTIONS);
+
+/**
+ * Fixed gate ends are taken like a weak nest (#408): dots of one team in the
+ * zone drain another team's hold, then build their own; MAP_GATE.capture
+ * times a level-1 nest's rate. Fighting there freezes it. No garrison, no
+ * defence, and with nobody there a held end stays held; part-taken control
+ * fades. Neutral dots never take one.
+ */
+function takeEnds(w: World): void {
+  for (const g of w.gates) {
+    if (!g.fixed) continue;
+    for (let e = 0; e < 2; e++) {
+      const x = e ? g.bx : g.ax, y = e ? g.by : g.ay;
+      counts.fill(0);
+      queryRadius(w, x, y, MAP_GATE.zone, near);
+      for (const s of near) if (inArmy(w, s) && w.owner[s] !== NEUTRAL) counts[w.owner[s]]++;
+      let team = -1, lead = -1, total = 0, fight = false;
+      for (let f = 0; f < NUM_FACTIONS; f++) {
+        if (!counts[f]) continue;
+        if (team < 0) (team = w.teamOf[f]), (lead = f), (total = counts[f]);
+        else if (w.teamOf[f] === team) {
+          total += counts[f];
+          if (counts[f] > counts[lead]) lead = f;
+        } else fight = true;
+      }
+      if (fight) continue;
+      const hold = g.hold![e], taker = g.taker![e];
+      if (team < 0) {
+        if (hold < 0) g.ctl![e] = Math.max(0, g.ctl![e] - DT_FADE);
+        continue;
+      }
+      if (hold >= 0 && w.teamOf[hold] === team) continue;
+      const rate = captureRate(total, 1) * MAP_GATE.capture * w.factions[lead].mods.captureRate;
+      if (hold >= 0 || (taker >= 0 && w.teamOf[taker] !== team && g.ctl![e] > 0)) {
+        // someone else's: drain it first
+        g.ctl![e] -= rate;
+        if (g.ctl![e] <= 0) (g.hold![e] = -1), (g.ctl![e] = 0), (g.taker![e] = lead);
+        continue;
+      }
+      g.taker![e] = lead;
+      g.ctl![e] += rate;
+      if (g.ctl![e] >= 1) {
+        g.ctl![e] = 1;
+        g.hold![e] = lead;
+        pushFx(w, 'warpTake', x, y, lead, MAP_GATE.ring, g.id, hold);
+      }
+    }
+  }
+}
+
 /**
  * Carry dot i through g going `way`: out at the other end, on the order it was
  * given. Dots come out packed together on one side of the exit (#452), not
@@ -361,11 +437,20 @@ function carry(w: World, g: Gate, way: Way, i: number): void {
   const hold = w.viaArrive[i] < 0;
   const ar = Math.abs(w.viaArrive[i]);
   const n = w.nests[way > 0 ? g.nb : g.na];
-  let dx = hold ? bx - n.x : w.viaX[i] - bx, dy = hold ? by - n.y : w.viaY[i] - by;
+  // A map gate's arrivals gather toward the nest its exit faces, the ground it links to (#408).
+  const s = g.fixed ? -1 : 1;
+  let dx = hold ? s * (bx - n.x) : w.viaX[i] - bx, dy = hold ? s * (by - n.y) : w.viaY[i] - by;
   const d = Math.sqrt(dx * dx + dy * dy);
   if (d < 1e-6) (dx = 1), (dy = 0);
   else (dx /= d), (dy /= d);
-  const out = WARP.ring + WARP.spread + ar;
+  // Each teammate's dots gather at a spot of their own, fanned round that side (#408).
+  const seat = seatOf(w, w.owner[i]);
+  if (seat) {
+    const turn = MAP_GATE.fan * ((seat + 1) >> 1) * (seat & 1 ? 1 : -1);
+    const c = dcos(turn), sn = dsin(turn);
+    [dx, dy] = [dx * c - dy * sn, dx * sn + dy * c];
+  }
+  const out = ringOf(g) + WARP.spread + ar;
   const tr = w.terrain;
   const [cx, cy] = tr.freePoint(clamp(bx + dx * out, 4, w.width - 4), clamp(by + dy * out, 4, w.height - 4));
   // a tight cluster round (cx, cy)
@@ -400,10 +485,11 @@ export function updateGates(w: World): void {
     else keep.push(g);
   }
   w.gates = keep;
+  takeEnds(w);
   shutFixed(w);
-  const r2 = WARP.ring * WARP.ring;
   for (const g of w.gates) {
     if (w.tick < g.opens) continue;
+    const r2 = ringOf(g) ** 2;
     if (w.tick === g.opens && !g.fixed) pushFx(w, 'warpOpen', g.bx, g.by, g.p, WARP.ring, g.id, -1, g.ax, g.ay);
     g.acc = Math.min(g.acc + WARP.rate, TICK_HZ + WARP.rate - 1);
     // dots carried a to b, and b to a
@@ -414,7 +500,7 @@ export function updateGates(w: World): void {
       const [ex, ey] = entryOf(g, way);
       if ((w.x[i] - ex) ** 2 + (w.y[i] - ey) ** 2 > r2) continue;
       if (g.fixed) {
-        // The entry's nest was lost (or locked down) on the way: walk on instead (#408).
+        // The entry was lost on the way: walk on instead (#408).
         if (!canEnter(w, g, w.teamOf[w.owner[i]], way)) {
           release(w, i);
           continue;
@@ -436,9 +522,9 @@ export function updateGates(w: World): void {
     // Nobody waiting: no more than one dot's worth banks up.
     if (ab + ba === 0) g.acc = Math.min(g.acc, TICK_HZ);
     // (x, y) is where they came out, (x0, y0) where they went in
-    // A fixed gate's passes wear the colour of whoever holds the entry's nest (#408).
-    if (ab) pushFx(w, 'warpPass', g.bx, g.by, g.fixed ? w.nests[g.na].owner : g.p, ab, g.id, -1, g.ax, g.ay);
-    if (ba) pushFx(w, 'warpPass', g.ax, g.ay, g.fixed ? w.nests[g.nb].owner : g.p, ba, g.id, -1, g.bx, g.by);
+    // A fixed gate's passes wear the colour of whoever holds the entry (#408).
+    if (ab) pushFx(w, 'warpPass', g.bx, g.by, g.fixed ? holderOf(g, 1) : g.p, ab, g.id, -1, g.ax, g.ay);
+    if (ba) pushFx(w, 'warpPass', g.ax, g.ay, g.fixed ? holderOf(g, -1) : g.p, ba, g.id, -1, g.bx, g.by);
   }
 }
 

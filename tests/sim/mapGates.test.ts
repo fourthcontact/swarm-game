@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
-import { Kind, NEST_RADIUS, NEUTRAL, WARP } from '../../src/sim/constants';
+import { Kind, MAP_GATE, NEUTRAL } from '../../src/sim/constants';
 import { canEnter, fixedGate } from '../../src/sim/gates';
 import { worldHash } from '../../src/sim/hash';
 import { generateMap, type MapSpec } from '../../src/sim/mapgen';
@@ -17,29 +17,23 @@ const d = (ax: number, ay: number, bx: number, by: number) => Math.sqrt((ax - bx
 describe('map gates in generation (#408)', () => {
   const teamsOf = (n: number, k: number) => Array.from({ length: n * k }, (_, i) => Math.floor(i / k));
 
-  it('sides and strip place a gate per start, every one between two neutral nests, far apart walking', () => {
+  it('sides and strip place gate ends on open ground, clear of nests and each other, a third of the map apart', () => {
     for (const layout of ['sides', 'strip'] as const) {
-      for (const [size, teams] of [['giant', teamsOf(2, 3)], ['giant', teamsOf(3, 4)], ['large', teamsOf(2, 3)]] as const) {
+      for (const [size, teams] of [['giant', teamsOf(2, 3)], ['large', teamsOf(2, 2)], ['large', teamsOf(2, 3)]] as const) {
         for (let s = 0; s < 3; s++) {
           const m = generateMap({ seed: 408 + s, size, players: teams.length, teams, layout, terrain: 'standard', gates: true });
           const gates = m.gates!;
-          // every team gets the same gates: a multiple of the team count
+          // every team gets the same gates: a multiple of the team count, and at least one each
           expect(gates.length % new Set(teams).size).toBe(0);
-          // at least one per team; on Giant, rarely fewer than one per start
           expect(gates.length).toBeGreaterThanOrEqual(new Set(teams).size);
           const t = new Terrain(m.terrain, m.width, m.height);
-          const ends = new Set<number>();
-          for (const g of gates) {
-            for (const [n, x, y] of [[g.a, g.ax, g.ay], [g.b, g.bx, g.by]]) {
-              expect(m.nests[n].player).toBe(-1);
-              expect(ends.has(n)).toBe(false);
-              ends.add(n);
-              // beside its nest, on open ground
-              expect(d(x, y, m.nests[n].x, m.nests[n].y)).toBeLessThan(NEST_RADIUS[m.nests[n].type] + WARP.ring + 60);
-              expect(t.clearance(x, y)).toBeGreaterThan(0);
-            }
-            expect(t.pathDist(g.ax, g.ay, g.bx, g.by, 0)).toBeGreaterThanOrEqual(WARP.apart);
+          const ends = gates.flatMap((g) => [[g.ax, g.ay], [g.bx, g.by]]);
+          for (const [x, y] of ends) {
+            expect(t.clearance(x, y)).toBeGreaterThan(MAP_GATE.ring * 0.5);
+            for (const n of m.nests) expect(d(x, y, n.x, n.y)).toBeGreaterThanOrEqual(MAP_GATE.clear - 1);
           }
+          ends.forEach(([x, y], i) => ends.forEach(([x2, y2], j) => j > i && expect(d(x, y, x2, y2)).toBeGreaterThanOrEqual(MAP_GATE.spacing - 1)));
+          for (const g of gates) expect(t.pathDist(g.ax, g.ay, g.bx, g.by, 0)).toBeGreaterThanOrEqual(MAP_GATE.apart * Math.max(m.width, m.height));
         }
       }
     }
@@ -83,20 +77,21 @@ describe('map gates in generation (#408)', () => {
 });
 
 /**
- * An open 2400 x 800 field: faction 0 (team 0) holds nest 0 at the left and
- * nest 1 next to it; nest 2 at the right is neutral; faction 1 (team 1) holds
- * nest 3 at the top. A fixed gate from beside nest 1 to beside nest 2.
+ * An open 2400 x 800 field: faction 0 and 2 (team 0) hold nests 0 and 1 at
+ * the left; nest 2 at the right is neutral; faction 1 (team 1) holds nest 3 at
+ * the top, out of the way, so the match goes on. A map gate stands on its own
+ * at (500, 400) and (2000, 400), facing nests 1 and 2.
  */
 function field(): World {
   const w = arena(9, 2400, 800);
-  w.factions[1].active = true;
+  for (const f of [1, 2]) w.factions[f].active = true;
   w.setTeam(1, 1);
+  w.setTeam(2, 0);
   nest(w, 0, 150, 400, { spawnAcc: -1e9 });
-  nest(w, 0, 300, 400, { spawnAcc: -1e9 });
+  nest(w, 2, 300, 400, { spawnAcc: -1e9 });
   nest(w, NEUTRAL, 2200, 400, { spawnAcc: -1e9 });
-  // faction 1 holds a nest out of the way, so the match goes on
   nest(w, 1, 1200, 60, { spawnAcc: -1e9 });
-  fixedGate(w, { nest: 1, x: 360, y: 400 }, { nest: 2, x: 2140, y: 400 });
+  fixedGate(w, { nest: 1, x: 500, y: 400 }, { nest: 2, x: 2000, y: 400 });
   return w;
 }
 function dots(w: World, owner: number, n: number, x: number, y: number): number[] {
@@ -105,20 +100,60 @@ function dots(w: World, owner: number, n: number, x: number, y: number): number[
   return out;
 }
 const move = (p: number, units: number[], x: number, y: number): Command => ({ t: 'move', p, units, x, y, nest: -1 });
-const xOf = (w: World, uid: number) => w.x[w.uidToSlot.get(uid)!];
+const at = (w: World, uid: number): [number, number] => [w.x[w.uidToSlot.get(uid)!], w.y[w.uidToSlot.get(uid)!]];
+const xOf = (w: World, uid: number) => at(w, uid)[0];
+const mid = (w: World, us: number[]): [number, number] => {
+  const ps = us.map((u) => at(w, u));
+  return [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length];
+};
 
 describe('map gates in play (#408)', () => {
-  it('a team goes in from an end whose nest it holds, and comes out at the other, however many', () => {
+  it('an end is taken like a weak nest, kept when its takers leave, and drained and retaken by the other team', () => {
     const w = field();
     const g = w.gates[0];
+    expect(g.hold).toEqual([-1, -1]);
+    expect(canEnter(w, g, 0, 1)).toBe(false);
+    const us = dots(w, 0, 8, 495, 395);
+    // faster than a level-1 nest: a few seconds for a handful of dots
+    runTicks(w, 6 * 30);
+    expect(g.hold![0]).toBe(0);
     expect(canEnter(w, g, 0, 1)).toBe(true);
-    // the far end's nest is neutral: nobody goes in there
+    // the far end is still nobody's
     expect(canEnter(w, g, 0, -1)).toBe(false);
-    expect(canEnter(w, g, 1, 1)).toBe(false);
-    const us = dots(w, 0, 120, 340, 400);
+    applyCommand(w, move(0, us, 300, 600));
+    runTicks(w, 6 * 30);
+    expect(g.hold![0]).toBe(0);
+    // the other team drains it to nobody, then takes it
+    dots(w, 1, 8, 495, 395);
+    runTicks(w, 4 * 30);
+    expect(g.hold![0]).not.toBe(0);
+    runTicks(w, 6 * 30);
+    expect(g.hold![0]).toBe(1);
+    expect(canEnter(w, g, 0, 1)).toBe(false);
+    expect(canEnter(w, g, 1, 1)).toBe(true);
+  });
+
+  it('fighting on an end freezes it', () => {
+    const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
+    dots(w, 0, 6, 490, 400);
+    dots(w, 1, 6, 510, 400);
+    runTicks(w, 3);
+    expect(g.ctl![0]).toBe(1);
+    expect(g.hold![0]).toBe(0);
+  });
+
+  it('a team goes in from an end it holds and comes out at the other, however many', () => {
+    const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
+    const us = dots(w, 0, 120, 480, 400);
     applyCommand(w, move(0, us, 2100, 300));
     runTicks(w, 20 * 30);
-    // all through (no capacity), far quicker than walking 1800 px
+    // all through (no capacity), far quicker than walking 1500 px
     expect(us.filter((u) => xOf(w, u) > 1900).length).toBe(120);
     expect(w.gates).toHaveLength(1);
     expect(g.closes).toBeGreaterThan(w.tick);
@@ -126,25 +161,42 @@ describe('map gates in play (#408)', () => {
 
   it("a team that doesn't hold the end walks, even ordered onto its ring", () => {
     const w = field();
-    const them = dots(w, 1, 20, 420, 300);
-    applyCommand(w, move(1, them, 360, 400));
+    const them = dots(w, 1, 20, 560, 300);
+    applyCommand(w, move(1, them, 500, 400));
     runTicks(w, 60);
-    expect(them.every((u) => xOf(w, u) < 600)).toBe(true);
+    expect(them.every((u) => xOf(w, u) < 700)).toBe(true);
   });
 
-  it('losing the entry nest, or a Lockdown on it, shuts that end; dots on their way walk on', () => {
+  it('losing the entry shuts that end; dots on their way walk on', () => {
     const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
     const us = dots(w, 0, 30, 150, 600);
     applyCommand(w, move(0, us, 2100, 300));
-    const headed = us.filter((u) => w.via[w.uidToSlot.get(u)!] !== 0).length;
-    expect(headed).toBeGreaterThan(0);
-    w.nests[1].owner = 1;
+    expect(us.filter((u) => w.via[w.uidToSlot.get(u)!] !== 0).length).toBeGreaterThan(0);
+    g.hold![0] = 1;
     runTicks(w, 3);
     expect(us.every((u) => w.via[w.uidToSlot.get(u)!] === 0)).toBe(true);
-    // a Lockdown shuts it too
-    w.nests[1].owner = 0;
-    w.nests[1].lockedUntil = w.tick + 100;
-    expect(canEnter(w, w.gates[0], 0, 1)).toBe(false);
+  });
+
+  it("each teammate's dots gather at a spot of their own past the exit, toward the ground it links to", () => {
+    const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
+    const a = dots(w, 0, 20, 470, 380), b = dots(w, 2, 20, 470, 420);
+    // both ordered onto the ring: through, then gather
+    applyCommand(w, move(0, a, 500, 400));
+    applyCommand(w, move(2, b, 500, 400));
+    runTicks(w, 10 * 30);
+    expect([...a, ...b].every((u) => xOf(w, u) > 1900)).toBe(true);
+    const [ax, ay] = mid(w, a), [bx, by] = mid(w, b);
+    // apart from each other, each in a tight group
+    expect(d(ax, ay, bx, by)).toBeGreaterThan(40);
+    for (const [us, cx, cy] of [[a, ax, ay], [b, bx, by]] as const) for (const u of us) expect(d(...at(w, u), cx, cy)).toBeLessThan(45);
+    // the first seat's spot lies toward the nest the exit faces (nest 2, to the right)
+    expect(ax).toBeGreaterThan(2000);
   });
 
   it('a match with map gates replays and snapshots alike', () => {

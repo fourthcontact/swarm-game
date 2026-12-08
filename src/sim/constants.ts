@@ -310,6 +310,29 @@ export const WARP = {
   pop: 60,
 };
 
+/**
+ * Map gates (#408): fixed gate pairs placed with the map on team-sided
+ * layouts. Each end stands on its own in open ground and is taken like a weak
+ * nest: no garrison, no defence, no production. It stays with whoever took it
+ * last. Throughput is WARP.rate.
+ */
+export const MAP_GATE = {
+  /** ring radius: bigger than a cast gate's, so it reads as a place */
+  ring: 50,
+  /** dots this close to an end count toward taking it */
+  zone: 70,
+  /** an end is taken this many times faster than a level-1 nest */
+  capture: 2,
+  /** the two ends are at least this share of the map's long side apart, walking */
+  apart: 1 / 3,
+  /** an end stands at least this far from any nest's centre */
+  clear: 150,
+  /** ends of different gates stand at least this far apart */
+  spacing: 260,
+  /** each teammate's arrivals gather at their own spot, fanned by this angle (radians) round the exit */
+  fan: 0.75,
+};
+
 /** Which nest type grants each power. */
 export const POWER_NEST = { fortify: 1, barrage: 2, blink: 3, lockdown: 4 } as const;
 export type NestPower = keyof typeof POWER_NEST;

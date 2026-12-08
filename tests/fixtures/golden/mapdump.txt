@@ -2998,63 +2998,63 @@ warrens rim giant 4p teams 0011: 53925486 2186x2186 nests 76 fill -
 warrens rim giant 6p teams 000111: e7d9ef9a 2160x2160 nests 84 fill -
 warrens rim giant 4p teams 0123: 986ab8eb 2530x2530 nests 68 fill -
 warrens rim giant 6p teams 001122 keys 3: 48f9cdce 2221x2221 nests 84 fill -
-any sides large 4p teams 0011 gates: 8d4a77b3 1941x1213 nests 32 fill noise gates 4
-any sides large 4p teams 0011 gates: 3266b6a4 1796x1796 nests 25 fill sprinkle gates 4
-any sides large 4p teams 0011 gates: ff0469b4 1586x1586 nests 33 fill - gates 4
-any sides large 4p teams 0011 gates: 24cb4077 1866x1866 nests 25 fill noise gates 4
-any sides large 4p teams 0011 gates: 22628d52 2047x1574 nests 25 fill sprinkle gates 4
-any sides large 4p teams 0011 gates: 525cb367 2430x1519 nests 21 fill noise gates 4
-any sides large 4p teams 0011 gates: ab71c723 1610x1610 nests 28 fill noise gates 4
-any sides large 4p teams 0011 gates: 844e7da3 2214x1384 nests 29 fill - gates 4
-any sides large 4p teams 0011 gates: 0529e716 1630x1630 nests 33 fill sprinkle gates 4
-any sides large 4p teams 0011 gates: afe214f9 2004x1252 nests 29 fill sprinkle gates 4
-any sides large 6p teams 000111 keys 3 gates: 494717f5 2186x1681 nests 31 fill sprinkle gates 6
-any sides large 6p teams 000111 keys 3 gates: fc840c46 1873x1873 nests 31 fill - gates 6
-any sides large 6p teams 000111 keys 3 gates: 03b8ac07 1854x1426 nests 42 fill sprinkle gates 6
-any sides large 6p teams 000111 keys 3 gates: c26cf9c5 2152x1656 nests 31 fill noise gates 6
-any sides large 6p teams 000111 keys 3 gates: fffc73c3 2078x1598 nests 31 fill sprinkle gates 6
-any sides large 6p teams 000111 keys 3 gates: b8c00dfc 2002x1540 nests 36 fill sprinkle gates 6
-any sides large 6p teams 000111 keys 3 gates: 1c948c8d 1663x1663 nests 43 fill sprinkle gates 6
-any sides large 6p teams 000111 keys 3 gates: dfb79351 2061x1585 nests 37 fill noise gates 6
-any sides large 6p teams 000111 keys 3 gates: f6ef6b77 2168x1667 nests 30 fill sprinkle gates 6
-any sides large 6p teams 000111 keys 3 gates: b654ad6c 1626x1626 nests 43 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: 63e11cbf 2551x1962 nests 79 fill noise gates 6
-any sides giant 6p teams 000111 gates: e8769d9b 2523x1941 nests 78 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: 06b2b628 3009x2315 nests 67 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: ec2f2d31 2524x2524 nests 67 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: 16562461 2877x2213 nests 67 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: df37cbe5 2591x2591 nests 67 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: 8ea440dc 2515x1935 nests 73 fill - gates 6
-any sides giant 6p teams 000111 gates: faad5a08 2494x2494 nests 67 fill noise gates 6
-any sides giant 6p teams 000111 gates: 5ce2e0a4 2252x2252 nests 79 fill sprinkle gates 6
-any sides giant 6p teams 000111 gates: 1650aee0 2700x2700 nests 67 fill noise gates 6
-any strip large 4p teams 0011 gates: fe38aa18 2749x1145 nests 29 fill - gates 4
-any strip large 4p teams 0011 gates: 3f188f3f 2895x1072 nests 33 fill sprinkle gates 4
-any strip large 4p teams 0011 gates: f1059c2c 2861x1192 nests 25 fill noise gates 4
-any strip large 4p teams 0011 gates: 48ff8fbe 2994x1109 nests 29 fill sprinkle gates 4
-any strip large 4p teams 0011 gates: 643781cd 2849x950 nests 37 fill noise gates 4
-any strip large 4p teams 0011 gates: 84dabc45 2627x1095 nests 33 fill sprinkle gates 4
-any strip large 4p teams 0011 gates: 3a1e2d27 2888x1069 nests 33 fill sprinkle gates 2
-any strip large 4p teams 0011 gates: c2f9b7b0 2658x1108 nests 33 fill - gates 4
-any strip large 4p teams 0011 gates: 1991bfbf 2916x972 nests 33 fill noise gates 4
-any strip large 4p teams 0011 gates: 422aed70 3097x1147 nests 25 fill sprinkle gates 4
-any strip large 6p teams 000111 keys 3 gates: de7b7d4e 2776x925 nests 47 fill noise gates 6
-any strip large 6p teams 000111 keys 3 gates: 9f85b26f 2898x1073 nests 41 fill noise gates 4
-any strip large 6p teams 000111 keys 3 gates: 55dfa96c 2881x1067 nests 43 fill noise gates 6
-any strip large 6p teams 000111 keys 3 gates: d66645b3 2835x1050 nests 43 fill sprinkle gates 6
-any strip large 6p teams 000111 keys 3 gates: a4c04835 2518x933 nests 49 fill - gates 4
-any strip large 6p teams 000111 keys 3 gates: 2ede8a37 2847x1186 nests 43 fill noise gates 6
-any strip large 6p teams 000111 keys 3 gates: 10f22b64 3068x1023 nests 41 fill noise gates 6
-any strip large 6p teams 000111 keys 3 gates: a97ce2ba 2871x1063 nests 43 fill - gates 6
-any strip large 6p teams 000111 keys 3 gates: 4e3b5e88 2892x1071 nests 41 fill noise gates 6
-any strip large 6p teams 000111 keys 3 gates: 044602c8 2722x907 nests 45 fill noise gates 4
-any strip giant 6p teams 000111 gates: 73d5530a 4351x1612 nests 53 fill noise gates 6
-any strip giant 6p teams 000111 gates: 5e903953 3940x1642 nests 57 fill noise gates 6
-any strip giant 6p teams 000111 gates: 34cb954c 4162x1541 nests 73 fill sprinkle gates 6
-any strip giant 6p teams 000111 gates: 6a98127d 4722x1574 nests 67 fill noise gates 6
-any strip giant 6p teams 000111 gates: 06f1265c 4050x1350 nests 63 fill noise gates 6
-any strip giant 6p teams 000111 gates: b3578fe5 3587x1328 nests 65 fill sprinkle gates 6
-any strip giant 6p teams 000111 gates: c637d7e8 3647x1520 nests 65 fill sprinkle gates 6
-any strip giant 6p teams 000111 gates: 0b061022 4069x1695 nests 73 fill sprinkle gates 6
-any strip giant 6p teams 000111 gates: 0853fc7d 4062x1354 nests 67 fill sprinkle gates 6
-any strip giant 6p teams 000111 gates: eac518e2 4407x1469 nests 61 fill sprinkle gates 6
+any sides large 4p teams 0011 gates: 1e48237b 1941x1213 nests 32 fill noise gates 2
+any sides large 4p teams 0011 gates: 8e592cbe 1796x1796 nests 25 fill sprinkle gates 4
+any sides large 4p teams 0011 gates: a0c4cef6 1586x1586 nests 33 fill - gates 4
+any sides large 4p teams 0011 gates: a3da8a40 1866x1866 nests 25 fill noise gates 4
+any sides large 4p teams 0011 gates: 605ed923 2047x1574 nests 25 fill sprinkle gates 4
+any sides large 4p teams 0011 gates: deda0dea 2430x1519 nests 21 fill noise gates 4
+any sides large 4p teams 0011 gates: dccc4b30 1610x1610 nests 28 fill noise gates 4
+any sides large 4p teams 0011 gates: 00b80927 2214x1384 nests 29 fill - gates 4
+any sides large 4p teams 0011 gates: c265d0d6 1630x1630 nests 33 fill sprinkle gates 4
+any sides large 4p teams 0011 gates: 9e4d1c92 2004x1252 nests 29 fill sprinkle gates 4
+any sides large 6p teams 000111 keys 3 gates: 6bdf16ff 2186x1681 nests 31 fill sprinkle gates 6
+any sides large 6p teams 000111 keys 3 gates: b0fc8f1d 1873x1873 nests 31 fill - gates 6
+any sides large 6p teams 000111 keys 3 gates: d2a1166d 1854x1426 nests 42 fill sprinkle gates 4
+any sides large 6p teams 000111 keys 3 gates: eb371740 2152x1656 nests 31 fill noise gates 6
+any sides large 6p teams 000111 keys 3 gates: 9229fdd4 2078x1598 nests 31 fill sprinkle gates 6
+any sides large 6p teams 000111 keys 3 gates: 05454988 2002x1540 nests 36 fill sprinkle gates 4
+any sides large 6p teams 000111 keys 3 gates: 2a4eb56b 1663x1663 nests 43 fill sprinkle gates 2
+any sides large 6p teams 000111 keys 3 gates: 13e4d753 2061x1585 nests 37 fill noise gates 6
+any sides large 6p teams 000111 keys 3 gates: 3eb6f93d 2168x1667 nests 30 fill sprinkle gates 6
+any sides large 6p teams 000111 keys 3 gates: 896e1e3f 1626x1626 nests 43 fill sprinkle gates 0
+any sides giant 6p teams 000111 gates: 63a30419 2551x1962 nests 79 fill noise gates 2
+any sides giant 6p teams 000111 gates: 71b1ed9b 2523x1941 nests 78 fill sprinkle gates 6
+any sides giant 6p teams 000111 gates: 1bef747d 3009x2315 nests 67 fill sprinkle gates 6
+any sides giant 6p teams 000111 gates: b2f5b514 2524x2524 nests 67 fill sprinkle gates 6
+any sides giant 6p teams 000111 gates: b7c93258 2877x2213 nests 67 fill sprinkle gates 6
+any sides giant 6p teams 000111 gates: d11297cb 2591x2591 nests 67 fill sprinkle gates 6
+any sides giant 6p teams 000111 gates: 65dfb239 2515x1935 nests 73 fill - gates 6
+any sides giant 6p teams 000111 gates: 0f0925c6 2494x2494 nests 67 fill noise gates 6
+any sides giant 6p teams 000111 gates: 9211503d 2252x2252 nests 79 fill sprinkle gates 4
+any sides giant 6p teams 000111 gates: bd2f84c0 2700x2700 nests 67 fill noise gates 4
+any strip large 4p teams 0011 gates: 812d7e9c 2749x1145 nests 29 fill - gates 4
+any strip large 4p teams 0011 gates: 000b4c8f 2895x1072 nests 33 fill sprinkle gates 2
+any strip large 4p teams 0011 gates: 11f98555 2861x1192 nests 25 fill noise gates 2
+any strip large 4p teams 0011 gates: 198157b5 2994x1109 nests 29 fill sprinkle gates 4
+any strip large 4p teams 0011 gates: 1e7a974a 2849x950 nests 37 fill noise gates 4
+any strip large 4p teams 0011 gates: 1dde8b12 2627x1095 nests 33 fill sprinkle gates 4
+any strip large 4p teams 0011 gates: a1ad5ea0 2888x1069 nests 33 fill sprinkle gates 2
+any strip large 4p teams 0011 gates: 0537a890 2658x1108 nests 33 fill - gates 4
+any strip large 4p teams 0011 gates: 25db6b25 2916x972 nests 33 fill noise gates 2
+any strip large 4p teams 0011 gates: d670ad9b 3097x1147 nests 25 fill sprinkle gates 4
+any strip large 6p teams 000111 keys 3 gates: fae1c7c4 2776x925 nests 47 fill noise gates 2
+any strip large 6p teams 000111 keys 3 gates: 95c7208d 2898x1073 nests 41 fill noise gates 2
+any strip large 6p teams 000111 keys 3 gates: 77bf66ba 2881x1067 nests 43 fill noise gates 2
+any strip large 6p teams 000111 keys 3 gates: c643bca3 2835x1050 nests 43 fill sprinkle gates 4
+any strip large 6p teams 000111 keys 3 gates: bf230fae 2518x933 nests 49 fill - gates 4
+any strip large 6p teams 000111 keys 3 gates: 1e89e536 2847x1186 nests 43 fill noise gates 4
+any strip large 6p teams 000111 keys 3 gates: 3905de30 3068x1023 nests 41 fill noise gates 0
+any strip large 6p teams 000111 keys 3 gates: 63f3ce39 2871x1063 nests 43 fill - gates 4
+any strip large 6p teams 000111 keys 3 gates: d382e467 2892x1071 nests 41 fill noise gates 6
+any strip large 6p teams 000111 keys 3 gates: dc666b19 2722x907 nests 45 fill noise gates 2
+any strip giant 6p teams 000111 gates: 529bad3a 4351x1612 nests 53 fill noise gates 6
+any strip giant 6p teams 000111 gates: 309637ed 3940x1642 nests 57 fill noise gates 6
+any strip giant 6p teams 000111 gates: 36b5898a 4162x1541 nests 73 fill sprinkle gates 6
+any strip giant 6p teams 000111 gates: 5fa971f6 4722x1574 nests 67 fill noise gates 4
+any strip giant 6p teams 000111 gates: 950eaa71 4050x1350 nests 63 fill noise gates 4
+any strip giant 6p teams 000111 gates: af3d41c7 3587x1328 nests 65 fill sprinkle gates 4
+any strip giant 6p teams 000111 gates: 10aec765 3647x1520 nests 65 fill sprinkle gates 4
+any strip giant 6p teams 000111 gates: 6a2b0750 4069x1695 nests 73 fill sprinkle gates 6
+any strip giant 6p teams 000111 gates: 6068700d 4062x1354 nests 67 fill sprinkle gates 6
+any strip giant 6p teams 000111 gates: 19d661e5 4407x1469 nests 61 fill sprinkle gates 4

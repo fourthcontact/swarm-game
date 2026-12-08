@@ -1,9 +1,9 @@
 // Map objectives (#344): units holding a crystal or a drop, squads sent for
 // crystals, supply drops and a weakened Colossus, and a warlord's citadel guard.
-import { EVENTS, NEUTRAL, UNIT_STATS } from '../../constants';
+import { EVENTS, MAP_GATE, NEUTRAL, UNIT_STATS } from '../../constants';
 import { queryRadius } from '../../spatial';
 import { WILD_COLOSSUS, type World } from '../../world';
-import { CITADEL_BOT, CRYSTAL, EVENT_BOT, OPENING } from './config';
+import { CITADEL_BOT, CRYSTAL, EVENT_BOT, OPENING, WARP_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
 
@@ -36,6 +36,16 @@ export function takeObjective(b: Bot, w: World, t: ThinkCtx): void {
   if ((!opening || mine.length >= OPENING.crystalNests || b.d.openReserve >= 1) && b.rng.next() < 0.6 * b.p.crystal) {
     for (const c of w.crystals) {
       if (c.holder < 0 || w.teamOf[c.holder] !== myTeam) objectives.push({ x: c.x, y: c.y, r: c.r, value: 1, trip: CRYSTAL.maxTrip, min: CRYSTAL.guard });
+    }
+  }
+  // Map gates (#408): an end the team doesn't hold is worth taking. Not in the opening.
+  if (!opening) {
+    for (const g of w.gates) {
+      if (!g.fixed) continue;
+      for (let e = 0; e < 2; e++) {
+        const h = g.hold![e];
+        if (h < 0 || w.teamOf[h] !== myTeam) objectives.push({ x: e ? g.bx : g.ax, y: e ? g.by : g.ay, r: MAP_GATE.zone, value: WARP_BOT.gateValue, trip: WARP_BOT.gateTrip, min: WARP_BOT.gateSquad });
+      }
     }
   }
   const ev = w.events;

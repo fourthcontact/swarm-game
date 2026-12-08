@@ -28,7 +28,8 @@ const counts = new Float64Array(NUM_FACTIONS);
 /** factions with Raiders on the nest this tick (Arsonist) */
 const raiders = new Uint8Array(NUM_FACTIONS);
 
-function captureRate(count: number, level: number): number {
+/** Control gained a tick by `count` dots on a nest of `level`; map gate ends use it too (#408). */
+export function captureRate(count: number, level: number): number {
   return (DT * (0.12 + 0.025 * Math.min(count, 24))) / (0.8 + 0.2 * level);
 }
 

@@ -119,6 +119,7 @@ export type FxType =
   | 'warpPass'
   /** gate `nest` closed: exit (x, y), entry (x0, y0) */
   | 'warpClose'
+  | 'warpTake'
   /** the command at index `r` of this tick's list did nothing; `nest` is its reason (an index into REJECTS) */
   | 'cmdFail';
 

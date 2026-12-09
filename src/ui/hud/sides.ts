@@ -1,6 +1,6 @@
 /**
  * The side colours switch (#410 trial), for the team list and Settings. Its
- * swatches show what it does: yellow you, blue allies, magenta enemies.
+ * swatches show what it does: violet you, aqua allies, coral enemies.
  */
 import { SIDE_HEX } from '../../render/palette';
 

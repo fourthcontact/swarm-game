@@ -14,6 +14,11 @@ export class SideColours {
   /** a team match with you in it: worked out once, teams don't change */
   private able: boolean | null = null;
 
+  /** Side colours show now. */
+  get on(): boolean {
+    return !!this.shown;
+  }
+
   /** Can this match show side colours? */
   allowed(w: World, human: number): boolean {
     return (this.able ??= human >= 0 && teamLayout(w, human).team);
@@ -31,7 +36,7 @@ export class SideColours {
   /** Y, or the team list's switch: flip the setting and say what shows now. */
   toggle(w: World, human: number, toast: (msg: string, color?: string) => void): void {
     if (!this.allowed(w, human)) {
-      toast('Side colours: team matches only', '#9aa4c7');
+      toast(human < 0 ? 'Side colours: not while watching' : 'Side colours: team matches only', '#9aa4c7');
       return;
     }
     const on = toggleSideColors();

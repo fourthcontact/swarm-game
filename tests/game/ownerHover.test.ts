@@ -89,6 +89,20 @@ describe('names on hover: a calm tag (#410)', () => {
     expect([t.f, t.x]).toEqual([2, 200]);
   });
 
+  it('keeps showing over a crowd of two others flickering, and moves to whoever is on top', () => {
+    const t = new HoverTag();
+    frames(t, hit(1), 0.3);
+    // owner 1 has left reach; 2 and 3 swap places every few frames
+    for (let k = 0; k < 6; k++) {
+      t.step(hit(2, 50), 1 / 60);
+      t.step(hit(3, 80), 1 / 60);
+    }
+    expect(t.alpha).toBe(1);
+    frames(t, hit(2, 50), SWITCH_AFTER);
+    expect(t.f).toBe(2);
+    expect(t.alpha).toBe(1);
+  });
+
   it('lingers a moment off target, then fades out', () => {
     const t = new HoverTag();
     frames(t, hit(1), 0.3);

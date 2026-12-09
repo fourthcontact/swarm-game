@@ -233,7 +233,7 @@ export class GameView {
   }
 
   /** Side colours (#410): you, allies and enemies in three colours, in team matches. */
-  private readonly sides = new SideColours();
+  readonly sides = new SideColours();
   private paint(): void {
     this.sides.sync(this.world, this.human);
   }

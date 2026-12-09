@@ -3,7 +3,7 @@ import { FACTION_HEX, FACTION_NAMES } from '../../src/content/factions';
 import { setSideColors, sideColors, toggleSideColors } from '../../src/game/sideColors';
 import { SideColours } from '../../src/game/view/sides';
 import { BLOOM_RGB } from '../../src/render/bloom';
-import { MATCH_HEX, MATCH_NAMES, MATCH_RGB, SIDE_HEX, paintPlayers, paintSides, paletteVersion, sidePalette, sidesShown } from '../../src/render/palette';
+import { MATCH_HEX, MATCH_NAMES, MATCH_RGB, SIDE_HEX, nameOf, namedYou, paintPlayers, paintSides, paletteVersion, setRoomNames, sidePalette, sidesShown } from '../../src/render/palette';
 import { BOON_RGB, KEY_RGB } from '../../src/render/scene';
 import { NEUTRAL } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
@@ -26,7 +26,10 @@ const giant = (teams = true): MatchSetup => ({
 });
 
 // put the palette back so other suites in this worker see player colours
-afterEach(() => paintPlayers());
+afterEach(() => {
+  paintPlayers();
+  setRoomNames(null);
+});
 
 describe('side colours (#410)', () => {
   it('draws you, your allies and your enemies in three colours, and names them by side', () => {
@@ -92,8 +95,12 @@ describe('side colours (#410)', () => {
     f.toggle(ffa, 0, (m) => toasts.push(m));
     expect(toasts).toEqual(['Side colours: team matches only']);
     expect(sideColors()).toBe(true);
-    // nor with no seat (watching)
-    expect(new SideColours().allowed(team, -1)).toBe(false);
+    // nor with no seat (watching), and Y says that instead
+    const watch = new SideColours();
+    expect(watch.allowed(team, -1)).toBe(false);
+    watch.toggle(team, -1, (m) => toasts.push(m));
+    expect(toasts.at(-1)).toBe('Side colours: not while watching');
+    expect(watch.on).toBe(false);
   });
 
   it('toggles on Y and says so', () => {
@@ -122,6 +129,18 @@ describe('side colours (#410)', () => {
     expect(teamName(w, 0, 1)).toEqual({ name: 'Team B', plural: false });
     paintPlayers();
     expect(teamName(w, 0, 1).name).toBe('Magenta + Violet + Yellow + Ice');
+  });
+
+  it('names room players by the room, whatever the colours, and keeps their (you)', () => {
+    const w = createWorld(giant());
+    paintSides(teamLayout(w, 0), 0);
+    expect(nameOf(1)).toBe('Enemy B1');
+    expect(namedYou()).toBe(true);
+    expect(teamsList(w, 0)).not.toContain('(you)');
+    setRoomNames((f) => (f === 0 ? 'Ada' : `Bot ${f}`));
+    expect(nameOf(1)).toBe('Bot 1');
+    expect(namedYou()).toBe(false);
+    expect(teamsList(w, 0)).toContain('Ada (you)');
   });
 
   it('marks the switch on or off', () => {

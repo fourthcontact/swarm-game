@@ -6,7 +6,7 @@
  * letter, never colour alone.
  */
 
-import { MATCH_HEX, MATCH_NAMES, sidesShown } from '../../render/palette';
+import { MATCH_HEX, nameOf, namedYou, sidesShown } from '../../render/palette';
 import { NEUTRAL } from '../../sim/index';
 import type { World } from '../../sim/world';
 import { esc } from '../common/dom';
@@ -70,7 +70,7 @@ export function teamName(w: World, human: number, f: number, layout: TeamLayout 
   const members = group?.members ?? [f];
   // side colours (#410): a team of enemies goes by its letter, not "Enemy B1 + Enemy B2 + …"
   if (sidesShown && group && members.length > 1) return { name: `Team ${group.letter}`, plural: false };
-  return { name: members.map((m) => MATCH_NAMES[m]).join(' + '), plural: members.length > 1 };
+  return { name: members.map((m) => nameOf(m)).join(' + '), plural: members.length > 1 };
 }
 
 /** "is"/"are", "leads"/"lead" and "Magenta's"/"Your" for a team name. */
@@ -79,14 +79,13 @@ export const possessive = (t: { name: string }): string => (t.name === 'You' ? '
 
 /** A faction's name for text: a player's character in a room, else its colour (#410). */
 export type Names = (faction: number) => string;
-const colorName: Names = (f) => MATCH_NAMES[f];
+const colorName: Names = nameOf;
 
 /** One faction in team text: a swatch and its name, ◆ for an ally, struck through once out. */
 function member(w: World, human: number, f: number, names: Names): string {
   const out = w.factions[f].eliminated;
   const name = names(f);
-  // "You" already says it (#410: side names)
-  const tag = f === human ? (name === 'You' ? '' : ' (you)') : isAlly(w, human, f) ? ` ${ALLY_MARK}` : '';
+  const tag = f === human ? (namedYou() ? '' : ' (you)') : isAlly(w, human, f) ? ` ${ALLY_MARK}` : '';
   // escaped: a player's name could hold anything once names are typed (#405)
   return `<span class="tm${out ? ' out' : ''}" style="--c:${MATCH_HEX[f]}"><i></i>${esc(name)}${tag}</span>`;
 }

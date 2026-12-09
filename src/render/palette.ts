@@ -29,6 +29,28 @@ export const MATCH_RGB: RGB[] = FACTION_RGB.map((c) => [...c] as RGB);
 export const MATCH_HEX: string[] = [...FACTION_HEX];
 export const MATCH_NAMES: string[] = [...FACTION_NAMES];
 
+/** A room's names for its seats (#405), set for a room match; null otherwise. */
+let roomNames: ((faction: number) => string) | null = null;
+
+/** Name players by the room's names (typed or bots' own) for this match, or by the match names (null). */
+export function setRoomNames(names: ((faction: number) => string) | null): void {
+  roomNames = names;
+}
+
+/**
+ * A faction's name in any in-match text (toasts, the team list, tags, the end
+ * screen): the room's name for the seat, else its colour, or its side with
+ * side colours on (#410). One source, so text never names a player two ways.
+ */
+export function nameOf(f: number): string {
+  return roomNames ? roomNames(f) : MATCH_NAMES[f];
+}
+
+/** Your name in text is already "You" (side colours, outside a room), so no "(you)" after it. */
+export function namedYou(): boolean {
+  return sidesShown && !roomNames;
+}
+
 /** Bumped whenever the colours change, so HUD parts built once can rebuild. */
 export let paletteVersion = 0;
 /** Side colours are showing: text names sides, not colours. */

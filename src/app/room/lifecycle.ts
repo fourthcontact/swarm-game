@@ -12,8 +12,8 @@ import { BUILD } from '../../game/replay/recording';
 import type { Character } from '../../game/character';
 import type { GameView } from '../../game/view';
 import { allMatches, deleteMatch, loadMatch, saveMatch } from '../../game/replay/store';
-import { FACTION_NAMES } from '../../content/factions';
-import { MATCH_HEX } from '../../render/palette';
+import { FACTION_HEX } from '../../content/factions';
+import { MATCH_NAMES } from '../../render/palette';
 import type { DesyncReport } from '../../net/lockstep/desync';
 import { relayOnly } from '../../net/transport/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
@@ -261,11 +261,11 @@ export class RoomLifecycle {
     for (const seat of joined) {
       const row = st.rows[seat];
       if (row.k !== 'human' || row.peer === self) continue;
-      r.view.notice(`${mp.playerName(st, row)} joined`, MATCH_HEX[seat]);
+      r.view.notice(`${mp.playerName(st, row)} joined`, FACTION_HEX[seat]);
       this.app.sfx.joined();
     }
     for (const l of left) {
-      r.view.notice(`${l.name} left`, MATCH_HEX[l.seat]);
+      r.view.notice(`${l.name} left`, FACTION_HEX[l.seat]);
       this.app.sfx.left();
     }
   }
@@ -660,11 +660,11 @@ export class RoomLifecycle {
     return { ...spec, buttons: spec.buttons.map((b) => ({ ...b, on: b.id === 'lobby' ? () => this.backToRoom() : leave })) };
   }
 
-  /** Who sits in a seat: in a room, the name they show as (#405), else the colour's. */
+  /** Who sits in a seat: in a room, the name they show as (#405), else the match's name for it (a colour, or a side with side colours on, #410). */
   seatName(seat: number): string {
     const st = this.room?.lobby?.state;
     const row = st?.rows[seat];
-    return row?.k === 'human' && this.mp ? this.mp.playerName(st!, row)! : FACTION_NAMES[seat];
+    return row?.k === 'human' && this.mp ? this.mp.playerName(st!, row)! : MATCH_NAMES[seat];
   }
 
   /** The host left, never answered, or its link dropped for good. */

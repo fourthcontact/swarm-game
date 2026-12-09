@@ -94,33 +94,31 @@ export class HoverTag {
   y = 0;
   r = 0;
   alpha = 0;
-  private pending = -1;
-  private pendingT = 0;
+  /** how long the cursor has been over someone else's, in a row */
+  private otherT = 0;
   private lostT = 0;
 
   /** Step by `dt` seconds with what's under the cursor now. */
   step(hit: OwnerHit | null, dt: number): void {
     if (hit && hit.f === this.f) {
-      this.pending = -1;
+      this.otherT = 0;
       this.lostT = 0;
       this.follow(hit, dt);
     } else if (hit) {
-      // a new owner: wait to be sure, unless nothing shows yet
-      if (hit.f !== this.pending) {
-        this.pending = hit.f;
-        this.pendingT = 0;
-      }
-      this.pendingT += dt;
-      if (this.f < 0 || this.alpha <= 0 || this.pendingT >= SWITCH_AFTER) {
+      // Someone else's: wait to be sure, unless nothing shows yet. The wait
+      // counts time over anyone else, so a crowd of two others flickering
+      // between them still moves the tag, to whoever is on top then.
+      this.otherT += dt;
+      this.lostT = 0;
+      if (this.f < 0 || this.alpha <= 0 || this.otherT >= SWITCH_AFTER) {
         this.f = hit.f;
         this.x = hit.x;
         this.y = hit.y;
         this.r = hit.r;
-        this.pending = -1;
-        this.lostT = 0;
-      } else this.lostT += dt;
+        this.otherT = 0;
+      }
     } else {
-      this.pending = -1;
+      this.otherT = 0;
       this.lostT += dt;
     }
     const showing = this.f >= 0 && this.lostT < LINGER;

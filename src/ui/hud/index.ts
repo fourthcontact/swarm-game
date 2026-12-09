@@ -14,8 +14,7 @@ import { PingLayer } from './pings';
 import { MateTags, OwnerTag } from './mates';
 import { syncWarp, warpHint } from './warp';
 import { WARP } from '../../sim/constants';
-import { MATCH_HEX, MATCH_NAMES, paletteVersion } from '../../render/palette';
-import { sideColors } from '../../game/sideColors';
+import { nameOf, paletteVersion } from '../../render/palette';
 import { sidesSwitch } from './sides';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
@@ -101,8 +100,8 @@ export class Hud {
   private bannerEl: HTMLDivElement;
   private bannerKey = '';
   /** a faction's name as players know it: their character's in a room, else the colour's */
-  /** a player's character in a room, else the match's name for them: a colour, or a side with side colours on (#410) */
-  names: (faction: number) => string = (f) => MATCH_NAMES[f];
+  /** a player's name in a room, else the match's name for them: a colour, or a side with side colours on (#410) */
+  names: (faction: number) => string = nameOf;
   private heartBar: HTMLDivElement;
   /** the heart bar's bottom needs measuring again for the toasts under it (#267) */
   private heartToastStale = true;
@@ -700,7 +699,9 @@ export class Hud {
   /** The team list, and the side colours switch under it (#410): on a phone it's the way to flip them mid-match. */
   private fillTeams(g: GameView): void {
     setHtml(this.teamPopList, teamsList(g.world, g.human, this.names));
-    const on = sideColors();
+    // marked by what shows, and gone where side colours can't (watching, #410)
+    this.sidesBtn.hidden = !g.sides.allowed(g.world, g.human);
+    const on = g.sides.on;
     this.sidesBtn.classList.toggle('on', on);
     this.sidesBtn.setAttribute('aria-pressed', String(on));
   }

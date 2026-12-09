@@ -1,4 +1,4 @@
-import { MATCH_HEX, MATCH_NAMES } from '../../render/palette';
+import { MATCH_HEX, nameOf, namedYou } from '../../render/palette';
 import type { World } from '../../sim/world';
 import { NEUTRAL } from '../../sim/constants';
 import { formatTime } from '../common/format';
@@ -12,12 +12,12 @@ export function endScreen(
   /** a networked match (#162): players' names (typed ones too, #405: escaped here), and its own buttons in place of rematch / new map / menu */
   net?: { names: Record<number, string>; buttons: { label: string; primary?: boolean; on: () => void }[]; note?: string; wait?: boolean },
 ): HTMLDivElement {
-  const nameOf = (id: number) => esc(net?.names[id] ?? MATCH_NAMES[id]);
+  const nameFor = (id: number) => esc(net?.names[id] ?? nameOf(id));
   const rows = w.factions
     .filter((f) => f.active && f.id !== NEUTRAL)
     .map(
       (f) => `<tr class="${f.id === human ? 'me' : ''}${f.eliminated ? ' dead' : ''}">
-        <td><i style="background:${MATCH_HEX[f.id]}"></i>${nameOf(f.id)}${f.id === human && nameOf(f.id) !== 'You' ? ' (you)' : ''}</td>
+        <td><i style="background:${MATCH_HEX[f.id]}"></i>${nameFor(f.id)}${f.id === human && !namedYou() ? ' (you)' : ''}</td>
         <td>${f.stats.spawned}</td><td>${f.stats.kills}</td><td>${f.stats.lost}</td><td>${f.stats.captured}</td><td>${f.stats.peak}</td>
         <td>${f.eliminated ? formatTime(f.eliminatedTick) + (f.resigned ? ' (resigned)' : '') : '—'}</td></tr>`,
     )
@@ -75,7 +75,7 @@ export function how(w: World, human: number): string {
   if (w.winnerTeam < 0 || !w.winReason) return w.factions[human]?.eliminated ? 'You were eliminated' : 'Match over';
   const mine = w.winnerTeam === w.teamOf[human];
   const face = w.factions.find((f) => f.active && f.id !== NEUTRAL && f.team === w.winnerTeam && !f.eliminated) ?? w.factions.find((f) => f.team === w.winnerTeam);
-  const who = mine ? (w.factions.filter((f) => f.active && f.team === w.winnerTeam).length > 1 ? 'Your team' : 'You') : face ? MATCH_NAMES[face.id] : 'A rival';
+  const who = mine ? (w.factions.filter((f) => f.active && f.team === w.winnerTeam).length > 1 ? 'Your team' : 'You') : face ? nameOf(face.id) : 'A rival';
   if (w.winReason === 'heart') return `${who} destroyed <b>the Bloom's heart</b>`;
   if (w.winReason === 'citadel') return `${who} took <b>the citadel</b>`;
   if (w.winReason === 'held') return `${who} <b>held the line</b>`;

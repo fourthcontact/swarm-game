@@ -518,6 +518,7 @@ body.mobile .seat .who .pname { font-size: 16px; }
 .sides-switch.on { opacity: 1; border-color: var(--accent); background: rgba(45, 226, 230, 0.16); }
 .sides-switch kbd { margin-left: 6px; }
 body.mobile .sides-switch { min-height: 44px; padding: 0 14px; }
+.sides-switch[hidden] { display: none; }
 /* names on hover (#410): a teammate-style tag, a little smaller; there's no hover on touch */
 .you-tag.owner { font-size: 11px; padding: 1px 7px; }
 body.mobile .you-tag.owner, body.mobile .mouse-only { display: none; }

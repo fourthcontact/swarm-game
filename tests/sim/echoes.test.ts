@@ -12,6 +12,7 @@ import { step } from '../../src/sim/step';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { seatToBot } from '../../src/sim/seats';
 import { arena as field, nest, runTicks } from '../helpers';
+import { echoOrder, onOmenSpot } from '../../src/game/view/echo';
 import { wipe } from '../rig';
 
 /**
@@ -277,5 +278,25 @@ describe('Echoes keep the sim deterministic (#443)', () => {
     }
     expect(fullHash(copy)).toBe(fullHash(w));
     expect(w.events!.drops.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Echoes on the client (#443)', () => {
+  it('a click near an Omen spot snaps onto it and counts as on it; one elsewhere moves the wisp there', () => {
+    const w = arena();
+    rollFor(w, false);
+    const [j] = openOmen(w);
+    const [x, y] = SPOTS[j];
+    expect(onOmenSpot(w, x + 30, y + 20, 40)).toBe(true);
+    expect(echoOrder(w, 0, true, x + 30, y + 20, 40)).toEqual({ t: 'echo', p: 0, x, y });
+    expect(onOmenSpot(w, 600, 500, 40)).toBe(false);
+    expect(echoOrder(w, 0, true, 600, 500, 40)).toEqual({ t: 'echo', p: 0, x: 600, y: 500 });
+  });
+
+  it('no order for a player who is still in, nor once the watching ends', () => {
+    const w = arena();
+    runTicks(w, 2);
+    expect(echoOrder(w, 1, true, 600, 500, 0)).toBeNull();
+    expect(echoOrder(w, 0, false, 600, 500, 0)).toBeNull();
   });
 });

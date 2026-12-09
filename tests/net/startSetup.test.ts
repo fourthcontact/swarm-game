@@ -56,7 +56,7 @@ describe('the setup a guest gets from its host (#317)', () => {
     h.lobby.setMode('hold');
     expect(buildNetSetup(h.lobby.state).echoes).toBeUndefined();
     // a setup a room never sends: Echoes with events off, or set to anything but true
-    for (const bad of [{ ...s, events: 'off' }, { ...s, echoes: false }, { ...s, echoes: 1 }]) expect(parseStartSetup(JSON.stringify(bad), 0)).toBeNull();
+    for (const bad of [{ ...s, events: 'off' }, { ...s, echoes: false }, { ...s, echoes: 1 }, { ...buildNetSetup(h.lobby.state), echoes: true }]) expect(parseStartSetup(JSON.stringify(bad), 0)).toBeNull();
   });
 
   it('a giant room’s twelve seats come through (#389)', () => {

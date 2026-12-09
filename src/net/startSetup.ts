@@ -84,7 +84,7 @@ export function parseStartSetup(json: string, seat: unknown): MatchSetup | null 
   if (o.opening !== undefined) s.opening = o.opening;
   // Echoes (#443): only on, and only with events (buildNetSetup)
   if (o.echoes !== undefined) {
-    if (o.echoes !== true || o.events === undefined || o.events === 'off') return null;
+    if (o.echoes !== true || o.events === undefined || o.events === 'off' || o.siege !== undefined) return null;
     s.echoes = true;
   }
   // the match types (applyMode): each adds only these, with these values

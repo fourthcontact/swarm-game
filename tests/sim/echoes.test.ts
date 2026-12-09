@@ -10,6 +10,7 @@ import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { step } from '../../src/sim/step';
 import { spawnUnit, type World } from '../../src/sim/world';
+import { seatToBot } from '../../src/sim/seats';
 import { arena as field, nest, runTicks } from '../helpers';
 import { wipe } from '../rig';
 
@@ -71,11 +72,12 @@ function openOmen(w: World): number[] {
   return w.echoes!.omen!.spots;
 }
 
-/** Park faction p's wisp on spot j at once. */
+/** Park faction p's wisp on spot j at once, as if its player had sent it there. */
 function park(w: World, p: number, j: number): void {
   const e = echoOf(w, p)!;
   e.x = e.tx = SPOTS[j][0];
   e.y = e.ty = SPOTS[j][1];
+  e.steered = true;
 }
 
 describe('Echoes (#443)', () => {
@@ -88,6 +90,23 @@ describe('Echoes (#443)', () => {
     expect(w.fx.some((e) => e.type === 'echoRise' && e.f === 0)).toBe(true);
     expect(applyCommand(w, echo(0, 300, 300))).toBeNull();
     for (const p of [1, 2, 3]) expect(applyCommand(w, echo(p, 300, 300))).toBe('invalid');
+  });
+
+  it('a seat a bot took over after its player dropped gets no Echo (#164)', () => {
+    const w = arena();
+    seatToBot(w, 0, { difficulty: 0, personality: 'expander' });
+    runTicks(w, 5);
+    expect(w.echoes!.echoes).toEqual([]);
+  });
+
+  it('a wisp its player never steered does not vote, even parked on a spot', () => {
+    const w = arena();
+    rollFor(w, false);
+    const spots = openOmen(w);
+    park(w, 0, spots[2]);
+    echoOf(w, 0)!.steered = false;
+    expect(omenVotes(w)).toEqual([0, 0, 0]);
+    expect(toDrop(w)).toBe(spots[0]);
   });
 
   it('is off unless the room turns it on: no Echo, and the command does nothing', () => {
@@ -195,12 +214,24 @@ describe('Echoes (#443)', () => {
     expect(held.echoes!.omen).toBeNull();
   });
 
-  it('a hold that starts after the Omen opened sets the vote aside: the first spot offered', () => {
-    const w = arena();
-    rollFor(w, false);
-    const spots = openOmen(w);
-    park(w, 0, spots[2]);
-    expect(toDrop(w, (w) => void (w.domTicks[1] = 1))).toBe(spots[0]);
+  it('a hold that starts after the Omen opened closes it, and the drop rolls as without Echoes', () => {
+    const run = (echoes: boolean, hold: boolean) => {
+      const w = arena({ echoes });
+      if (echoes) rollFor(w, false);
+      const spots = echoes ? openOmen(w) : [];
+      if (echoes) park(w, 0, spots[2]);
+      let closed = 0;
+      const at = toDrop(w, (w) => {
+        if (hold) w.domTicks[1] = 1;
+        closed += w.fx.filter((e) => e.type === 'omenClose').length;
+      });
+      return { at, closed, omen: w.echoes?.omen ?? null };
+    };
+    const held = run(true, true);
+    expect(held.closed).toBe(1);
+    expect(held.omen).toBeNull();
+    // the same drop as a match with Echoes off and the same hold
+    expect(held.at).toBe(run(false, true).at);
   });
 });
 

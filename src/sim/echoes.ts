@@ -14,7 +14,9 @@ import { pushFx, type World } from './world';
  * - One shared vote. Every Echo counts once, however many are out.
  * - Only the drop's random branch. The near-weakest share of drops
  *   (EVENTS.dropNearWeakest) is never offered, so the comeback rule holds.
- * - Nothing opens before `ECHO.from`, or while a side is close to winning.
+ * - Nothing opens before `ECHO.from`, or while a side is close to winning, and
+ *   an open Omen closes when a side starts holding for a win.
+ * - Only Echoes their players have steered vote.
  * - Resigned players get no Echo (they keep pings and emotes, #406).
  * - Bots never get one, and nothing here is read by a bot.
  *
@@ -46,6 +48,8 @@ export interface Echo {
   py: number;
   tx: number;
   ty: number;
+  /** its player has steered it at least once: only then does it vote, so an idle wisp at the middle never does */
+  steered: boolean;
 }
 
 /**
@@ -70,10 +74,13 @@ export function initEchoes(w: World): void {
   w.echoes = { rng: new Rng(w.seed ^ 0x0ec405), echoes: [], omen: null };
 }
 
-/** May faction p have an Echo: a human knocked out in play. */
+/**
+ * May faction p have an Echo: a human knocked out in play, and still there:
+ * a seat a bot took over after its player dropped (#164) gets none.
+ */
 export function echoEligible(w: World, p: number): boolean {
   const f = w.factions[p];
-  return !!f && p !== NEUTRAL && f.active && f.human && f.eliminated && !f.resigned;
+  return !!f && p !== NEUTRAL && f.active && f.human && f.eliminated && !f.resigned && !w.bots.some((b) => b.faction === p);
 }
 
 export function echoOf(w: World, p: number): Echo | null {
@@ -86,6 +93,7 @@ export function steerEcho(w: World, p: number, x: number, y: number): boolean {
   if (!e) return false;
   e.tx = x;
   e.ty = y;
+  e.steered = true;
   return true;
 }
 
@@ -100,7 +108,7 @@ export function updateEchoes(w: World): void {
     if (!echoEligible(w, p) || echoOf(w, p)) continue;
     // From the middle of the map: the void they fell into.
     const x = w.width / 2, y = w.height / 2;
-    st.echoes.push({ p, x, y, px: x, py: y, tx: x, ty: y });
+    st.echoes.push({ p, x, y, px: x, py: y, tx: x, ty: y, steered: false });
     pushFx(w, 'echoRise', x, y, p);
   }
   for (const e of st.echoes) {
@@ -118,6 +126,12 @@ export function updateEchoes(w: World): void {
   }
   const ev = w.events!;
   if (st.omen && st.omen.at < w.tick) st.omen = null;
+  // A side starts holding for a win: the Omen closes, so nobody is shown a vote that won't count.
+  // The drop then rolls its own branch, as without Echoes.
+  if (st.omen && winSoon(w)) {
+    if (st.omen.spots.length) pushFx(w, 'omenClose', 0, 0, NEUTRAL);
+    st.omen = null;
+  }
   if (!st.omen && st.echoes.length && w.tick >= ECHO.from && ev.nextDrop - w.tick === ECHO.lead && !winSoon(w)) openOmen(w);
 }
 
@@ -142,7 +156,8 @@ function openOmen(w: World): void {
   const spots: number[] = [];
   while (spots.length < ECHO.spots && pool.length) spots.push(pool.splice(st.rng.int(pool.length), 1)[0]);
   st.omen = { at, spots };
-  for (const j of spots) pushFx(w, 'omen', ev.spec.dropSpots[j][0], ev.spec.dropSpots[j][1], NEUTRAL, ECHO.voteRadius);
+  // `nest` carries the spot's place in the offer (0 first), so the client sounds the Omen once
+  spots.forEach((j, i) => pushFx(w, 'omen', ev.spec.dropSpots[j][0], ev.spec.dropSpots[j][1], NEUTRAL, ECHO.voteRadius, i));
 }
 
 /** A side close to winning: a share hold under way, or a key-nest race near its end. */
@@ -156,7 +171,7 @@ function winSoon(w: World): boolean {
   return false;
 }
 
-/** Votes per offered spot: each wisp within reach of a spot counts once, for the nearest one. */
+/** Votes per offered spot: each steered wisp within reach of a spot counts once, for the nearest one. */
 export function omenVotes(w: World): number[] {
   const st = w.echoes;
   const om = st?.omen;
@@ -165,6 +180,7 @@ export function omenVotes(w: World): number[] {
   const votes = om.spots.map(() => 0);
   const r2 = ECHO.voteRadius * ECHO.voteRadius;
   for (const e of st!.echoes) {
+    if (!e.steered) continue;
     let best = -1, bd = Infinity;
     om.spots.forEach((j, i) => {
       const d = (spots[j][0] - e.x) ** 2 + (spots[j][1] - e.y) ** 2;
@@ -182,14 +198,15 @@ export function omenVotes(w: World): number[] {
 /**
  * What the Omen says for the drop landing now (spawnDrop calls this): null if
  * there's no Omen for it, 'near' for a near-weakest drop, or the spot to use.
- * The most votes wins, ties to the first offered; with no votes, or a side
- * about to win, the first offered (a random one). The Omen closes either way.
+ * The most votes wins, ties to the first offered; with no votes, the first
+ * offered (a random one). The Omen closes either way. (One a win hold closed
+ * is gone already: updateEchoes runs first.)
  */
 export function takeOmen(w: World): 'near' | number | null {
   const st = w.echoes;
   const om = st?.omen;
   if (!om || om.at !== w.tick) return null;
-  const votes = winSoon(w) ? [] : omenVotes(w);
+  const votes = omenVotes(w);
   st!.omen = null;
   if (!om.spots.length) return 'near';
   let pick = 0;

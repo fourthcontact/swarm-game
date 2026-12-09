@@ -1,6 +1,6 @@
 import { FACTION_HEX } from '../../content/factions';
 import { CAVE_LEVELS, generateMap, MAP_FORMS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize } from '../../sim/mapgen';
-import type { MatchSetup } from '../../sim/setup';
+import { mapParamsOf, type MatchSetup } from '../../sim/setup';
 import { drawBattleMap } from '../campaign/fx';
 
 /**
@@ -33,7 +33,17 @@ export function mapGrid(play: (setup: MatchSetup) => void): HTMLDivElement {
     const grid = root.querySelector('.grid')!;
     for (let k = 0; k < 24; k++) {
       const seed = base + k;
-      const m = generateMap({ seed, size, players, terrain: 'standard', caves, form });
+      const setup: MatchSetup = {
+        seed,
+        size,
+        terrain: 'standard',
+        caves,
+        form,
+        events: 'calm',
+        players: Array.from({ length: players }, (_, k) => (k === 0 ? { faction: 0, team: 0, human: true } : { faction: k, team: k, human: false, bot: { difficulty: 1, personality: 'expander' } })),
+      };
+      // The match's own params, so the preview has the nests (and map gates, #408) the match will.
+      const m = generateMap(mapParamsOf(setup));
       const cell = document.createElement('figure');
       const cv = document.createElement('canvas');
       // Same scale for every map, so size and shape compare at a glance.
@@ -51,21 +61,11 @@ export function mapGrid(play: (setup: MatchSetup) => void): HTMLDivElement {
       }
       cell.appendChild(cv);
       const cap = document.createElement('figcaption');
-      cap.textContent = `${seed} · ${m.form}${m.topology && m.form !== 'caves' ? ` (${m.topology})` : ''}${m.fill === 'noise' ? ' + noise' : ''} · ${m.layout} · ${m.aspect!.toFixed(1)}:1 · density ${m.density!.toFixed(2)} · ${m.nests.length} nests`;
+      cap.textContent = `${seed} · ${m.form}${m.topology && m.form !== 'caves' ? ` (${m.topology})` : ''}${m.fill === 'noise' ? ' + noise' : ''} · ${m.layout} · ${m.aspect!.toFixed(1)}:1 · density ${m.density!.toFixed(2)} · ${m.nests.length} nests${m.gates?.length ? ` · ${m.gates.length} gates` : ''}`;
       cell.appendChild(cap);
       cell.style.cursor = 'pointer';
       cell.title = 'Play this map';
-      cell.addEventListener('click', () =>
-        play({
-          seed,
-          size,
-          terrain: 'standard',
-          caves,
-          form,
-          events: 'calm',
-          players: Array.from({ length: players }, (_, k) => (k === 0 ? { faction: 0, team: 0, human: true } : { faction: k, team: k, human: false, bot: { difficulty: 1, personality: 'expander' } })),
-        }),
-      );
+      cell.addEventListener('click', () => play(setup));
       grid.appendChild(cell);
     }
     root.querySelector('[data-a=reroll]')!.addEventListener('click', () => {

@@ -4,6 +4,7 @@ import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
 import { generateMap, type MapParams, type MapSpec, type CaveLevel, type CaveParams, type EventLevel, type EventParams, type MapFill, type MapForm, type MapLayout, type MapSize, type TerrainLevel, type TerrainParams } from './mapgen';
 import { bigMap } from './mapgen/params';
 import { initEvents } from './events';
+import { fixedGate } from './gates';
 import { initHeart } from './modes/heart';
 import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
@@ -108,6 +109,8 @@ export function mapParamsOf(setup: MatchSetup): MapParams {
     teams: setup.players.map((p) => p.team),
     // The campaign's Large finale (the heart) keeps the layouts its balance was tuned on.
     classicOnly: !!setup.heart || undefined,
+    // Fixed gates (#408) where Warp is on: Large and Giant, not the campaign's finale.
+    gates: (bigMap(setup.size) && !setup.heart) || undefined,
     keys: setup.keys,
     fortress: setup.stronghold?.player ?? (setup.siege ? siegeSeats(setup) : undefined),
   };
@@ -223,6 +226,9 @@ export function createWorld(setup: MatchSetup): World {
       }
     }
   });
+
+  // Fixed warp gates (#408), open from the start: ids 1.. before any cast gate.
+  for (const g of map.gates ?? []) fixedGate(w, { nest: g.a, x: g.ax, y: g.ay }, { nest: g.b, x: g.bx, y: g.by });
 
   initEvents(w, map.events);
   if (w.keys.length) w.keySealUntil = KEYS.seal;

@@ -406,7 +406,7 @@ export class Renderer {
     u.color(i, 0, r, g, b, a);
   }
 
-  /** shape: 0 ring, 1 hex, 2 square, 3 triangle, 4 diamond, 5 octagon, 7 disc */
+  /** shape: 0 ring, 1 hex, 2 square, 3 triangle, 4 diamond, 5 octagon, 7 disc, 8 map gate vortex (#408) */
   shape(
     over: boolean,
     x: number, y: number, rad: number,

@@ -314,6 +314,25 @@ void main(){
     float d = L - 1.0;
     float a = (1.0 - smoothstep(-0.4, 0.0, d)) * (0.4 + 0.6 * L);
     col = v_c1.rgb * a * v_c1.a;
+  } else if (shape == 8) {
+    // map gate (#408): a black hole. A dark core under a bright accretion
+    // ring, arms swooping in from a dark haze. rotation = spin, progress =
+    // how lit (1: the viewer's team can use it).
+    float c = cos(v_par.z), s = sin(v_par.z);
+    vec2 p = mat2(c, -s, s, c) * v_p;
+    float lit = v_par.y;
+    float ph = atan(p.y, p.x) * 3.0 + log(max(L, 0.05)) * 6.5;
+    float band = pow(0.5 + 0.5 * cos(ph), 5.0);
+    float arms = band * smoothstep(1.15, 0.7, L) * smoothstep(0.3, 0.5, L);
+    float rd = abs(L - 0.42) - 0.03;
+    float ring = 1.0 - smoothstep(0.0, aa, rd);
+    float glow = exp(-max(rd, 0.0) * 14.0) * 0.45;
+    float core = 1.0 - smoothstep(0.36, 0.42, L);
+    col = v_c1.rgb * v_c1.a * (arms * (0.3 + 0.55 * lit) + (ring + glow) * (0.45 + 0.55 * lit)) * (1.0 - core);
+    // premultiplied: alpha darkens what's under it
+    float dark = max(core * 0.9, smoothstep(1.25, 0.4, L) * 0.4);
+    o = vec4(col, dark * v_c1.a);
+    return;
   } else {
     float c = cos(v_par.z), s = sin(v_par.z);
     vec2 p = mat2(c, -s, s, c) * v_p;

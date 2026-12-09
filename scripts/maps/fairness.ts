@@ -8,6 +8,7 @@
 //   nests3  walk to the 3 nearest neutral nests (summed)
 //   middle  walk to the middle of the map
 //   rival   walk to the nearest enemy capital
+//   gate    walk to the nearest fixed gate's near end (#408; maps with gates only)
 // and `skew`: how often a team's summed nests3 is over 10% from the best team's.
 import { MAP_LAYOUTS, generateMap, teamSectors, type MapLayout, type MapSize } from '../../src/sim/mapgen';
 import { slotSpread } from '../../src/sim/mapgen/frame';
@@ -37,13 +38,14 @@ const fmt = (xs: number[]) => {
 };
 
 console.log(`${size}, ${SEEDS} seeds, terrain standard. mean/worst max-over-min across counterpart starts`);
-console.log('layout   teams          nests3     middle     rival      skew');
+console.log('layout   teams          nests3     middle     rival      gate       skew  gates/map');
 for (const layout of layouts) {
   for (const teams of SETUPS[size]) {
-    const near: number[] = [], mid: number[] = [], rival: number[] = [];
+    const near: number[] = [], mid: number[] = [], rival: number[] = [], gate: number[] = [];
+    let gates = 0;
     let skewed = 0;
     for (let s = 0; s < SEEDS; s++) {
-      const m = generateMap({ seed: 4090 + s, size, players: teams.length, layout, terrain: 'standard', teams });
+      const m = generateMap({ seed: 4090 + s, size, players: teams.length, layout, terrain: 'standard', teams, gates: size === 'large' || size === 'giant' });
       const t = new Terrain(m.terrain, m.width, m.height);
       const { order, m: per } = starts(teams, layout);
       // capitals by player, then put in layout order
@@ -56,12 +58,16 @@ for (const layout of layouts) {
       near.push(slotSpread(n3, per));
       mid.push(slotSpread(md, per));
       rival.push(slotSpread(rv, per));
+      if (m.gates?.length) {
+        gates += m.gates.length;
+        gate.push(slotSpread(caps.map((c) => Math.min(...m.gates!.map((g) => t.pathDist(c.x, c.y, g.ax, g.ay, 0)))), per));
+      }
       const byTeam = new Map<number, number>();
       caps.forEach((_, i) => byTeam.set(teams[order[i]], (byTeam.get(teams[order[i]]) ?? 0) + n3[i]));
       const sums = [...byTeam.values()];
       if (Math.max(...sums) / Math.min(...sums) > 1.1) skewed++;
     }
     const label = teams.length === new Set(teams).size ? `${teams.length} FFA` : [...new Set(teams)].map((k) => teams.filter((x) => x === k).length).join('v');
-    console.log(`${layout.padEnd(8)} ${label.padEnd(14)} ${fmt(near)}${fmt(mid)}${fmt(rival)}${((100 * skewed) / SEEDS).toFixed(0)}%`);
+    console.log(`${layout.padEnd(8)} ${label.padEnd(14)} ${fmt(near)}${fmt(mid)}${fmt(rival)}${gate.length ? fmt(gate) : '-'.padEnd(11)}${`${((100 * skewed) / SEEDS).toFixed(0)}%`.padEnd(6)}${(gates / SEEDS).toFixed(1)}`);
   }
 }

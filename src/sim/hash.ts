@@ -74,6 +74,8 @@ export function worldHash(w: World): number {
       mix(g.closes);
       mix(g.left);
       mix(g.acc);
+      // a map gate's ends (#408)
+      if (g.hold) for (let e = 0; e < 2; e++) (mix(g.hold[e]), mix(g.taker![e]), mix(Math.round(g.ctl![e] * 65536)));
     }
     for (let i = 0; i < w.n; i++) {
       if (!w.alive[i] || !w.via[i]) continue;

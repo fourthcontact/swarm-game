@@ -19,7 +19,7 @@ describe('golden outputs (#318)', () => {
 
   it.skipIf(ON_CI)('generated maps match mapdump.txt (a sample)', () => {
     const want = golden('mapdump.txt');
-    expect(want.length).toBe(3000);
+    expect(want.length).toBe(3060);
     expect(mapDump(MAP_EVERY)).toEqual(want.filter((_l, i) => i % MAP_EVERY === 0));
   }, 60_000);
 });

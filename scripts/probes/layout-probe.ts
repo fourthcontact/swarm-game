@@ -5,6 +5,7 @@
 // Usage: npx vite-node scripts/probes/layout-probe.ts [games] [difficulty] [layouts] [cases]
 //   e.g. npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides,strip large:2v2,large:3v3
 // MINUTES caps a game (default 30). TERRAIN, CAVES and EVENTS as in scripts/env.ts.
+// NOGATES=1 takes a map's fixed gates (#408) away, to compare with them.
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
@@ -37,10 +38,12 @@ for (const c of cases) {
   console.log('layout    minutes  ended  wins by team        seat in team: alive at end');
   for (const layout of layouts) {
     const wins = sizes.map(() => 0), seatAlive = Array.from({ length: Math.max(...sizes) }, () => 0);
-    let ended = 0, minutes = 0;
+    let ended = 0, minutes = 0, gates = 0;
     for (let g = 0; g < games; g++) {
       const setup = setupOf(size, split, 1000 + g, layout);
       const w = createWorld(setup);
+      if (process.env.NOGATES) w.gates = [];
+      gates += w.gates.length;
       while (!w.over && w.tick < MINUTES * 60 * TICK_HZ) {
         step(w, []);
         w.fx = [];
@@ -59,6 +62,6 @@ for (const c of cases) {
         if (!w.factions[p.faction].eliminated) seatAlive[k]++;
       }
     }
-    console.log(`${layout.padEnd(9)} ${(minutes / games).toFixed(1).padStart(7)}  ${`${ended}/${games}`.padEnd(5)}  ${wins.join(' / ').padEnd(18)}  ${seatAlive.join(' / ')}`);
+    console.log(`${layout.padEnd(9)} ${(minutes / games).toFixed(1).padStart(7)}  ${`${ended}/${games}`.padEnd(5)}  ${wins.join(' / ').padEnd(18)}  ${seatAlive.join(' / ')}${gates ? `  (${(gates / games).toFixed(1)} map gates)` : ''}`);
   }
 }

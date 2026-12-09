@@ -377,6 +377,10 @@ export const WARP_BOT = {
   /** guard: an enemy gate exit this close to a bot's nest adds `guardShare` of the enemy dots headed into it (up to what it can still carry) to the threat there */
   guardNear: 300,
   guardShare: 0.5,
+  /** map gates (#408): an end not the team's is an objective worth this (a crystal is 1), within this walk of home, taken by this many dots */
+  gateValue: 0.9,
+  gateTrip: 1100,
+  gateSquad: 6,
 };
 
 /** Why a bot opened a gate, for probes: `Bot.warps` counts casts by this index. */

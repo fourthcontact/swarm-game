@@ -76,7 +76,7 @@ export class WarpAim {
   readonly arrows: WarpArrow[] = [];
 
   constructor(readonly s: Services, readonly h: WarpHost) {
-    if (h.world.warpOn) art.prefetch();
+    if (h.world.warpOn || h.world.gates.length) art.prefetch();
   }
 
   /**

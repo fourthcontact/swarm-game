@@ -7,7 +7,7 @@
 // and Medium maps play as they did.
 import { WARP } from '../../constants';
 import { POWER_LOCK } from '../../mods';
-import { anchorable, warpAfford, warpEnd, warpWait } from '../../gates';
+import { anchorable, warpAfford, warpEnd, warpWait, type Gate, type WarpEnd } from '../../gates';
 import type { Nest, World } from '../../world';
 import { WARP_BOT, WARP_DIFFICULTY, WARP_WHY, type WarpWhy } from './config';
 import type { ThinkCtx } from './context';
@@ -75,6 +75,10 @@ export function guardGates(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.gates.length || !(WARP_DIFFICULTY[b.cfg.difficulty] ?? WARP_DIFFICULTY[1]).defend) return;
   const r2 = WARP_BOT.guardNear ** 2;
   for (const g of w.gates) {
+    if (g.fixed) {
+      guardFixed(w, t, g, r2);
+      continue;
+    }
     if (!w.hostile(g.p, t.me) || g.left <= 0) continue;
     // out at b: via +id; out at a: via -id
     for (const [x, y, via] of [[g.bx, g.by, g.id], [g.ax, g.ay, -g.id]]) {
@@ -86,6 +90,17 @@ export function guardGates(b: Bot, w: World, t: ThinkCtx): void {
       const threat = Math.min(coming, g.left) * WARP_BOT.guardShare;
       for (const n of t.mine) if ((n.x - x) ** 2 + (n.y - y) ** 2 <= r2) t.hostile[n.id] += threat;
     }
+  }
+}
+
+/** Guard a map's fixed gate (#408): any enemy dots headed out near this bot's nests, no capacity to cap them. */
+function guardFixed(w: World, t: ThinkCtx, g: Gate, r2: number): void {
+  for (const [x, y, via] of [[g.bx, g.by, g.id], [g.ax, g.ay, -g.id]]) {
+    if (!t.mine.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 <= r2)) continue;
+    let coming = 0;
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.via[i] === via && w.hostile(w.owner[i], t.me)) coming++;
+    if (!coming) continue;
+    for (const n of t.mine) if ((n.x - x) ** 2 + (n.y - y) ** 2 <= r2) t.hostile[n.id] += coming * WARP_BOT.guardShare;
   }
 }
 

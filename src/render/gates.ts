@@ -4,9 +4,14 @@
  * its end and coils into a ring that contracts and brightens, and a mote flies
  * from the entry to the exit. Open, each end is a bright spinning ring whose
  * arc counts down the time left, and the anchor nests pulse. Client only.
+ *
+ * A map's fixed gate (#408) is always open: each end a black hole in the
+ * colour of whoever holds it (grey while nobody does), bright and turning
+ * where your team can go in, dim where it can't. Both ends wear the same
+ * mark, so you can see which go together.
  */
 import { FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
-import { WARP } from '../sim/constants';
+import { MAP_GATE, WARP } from '../sim/constants';
 import type { Gate } from '../sim/gates';
 import type { World } from '../sim/world';
 import type { Renderer } from './renderer';
@@ -51,6 +56,73 @@ function openEnd(r: Renderer, x: number, y: number, left: number, time: number, 
   swirl(r, x, y, R * 0.8, 6, time * 5, c, 170, 1.8);
 }
 
+const GREY: RGB = [150, 156, 176];
+
+/**
+ * Pair marks (#408): both ends of a map gate wear the same symbol, so you can
+ * see which ends go together. Strokes in unit coordinates, y down; 'o' is a
+ * small ring.
+ */
+const MARKS: readonly (readonly (readonly number[])[] | 'o')[] = [
+  [[0, -1, 0.87, 0.5, -0.87, 0.5, 0, -1]], // triangle
+  [[-0.75, -0.75, 0.75, -0.75, 0.75, 0.75, -0.75, 0.75, -0.75, -0.75]], // square
+  'o', // ring
+  [[0, -1, 0.8, 0, 0, 1, -0.8, 0, 0, -1]], // diamond
+  [[0, -1, 0, 1], [-1, 0, 1, 0]], // plus
+  [[-0.8, -0.8, 0.8, 0.8], [-0.8, 0.8, 0.8, -0.8]], // cross
+  [[0, -1, 0, 1], [-0.87, -0.5, 0.87, 0.5], [-0.87, 0.5, 0.87, -0.5]], // star
+  [[-0.8, -0.4, 0.8, -0.4], [-0.8, 0.4, 0.8, 0.4]], // bars
+  [[-0.9, 0.5, 0, -0.5, 0.9, 0.5]], // chevron
+  [[-0.7, -0.8, 0.7, -0.8, -0.7, 0.8, 0.7, 0.8, -0.7, -0.8]], // hourglass
+  [[-0.9, 0, 0, -0.9, 0.9, 0], [-0.9, 0.9, 0, 0, 0.9, 0.9]], // double chevron
+  [[0, -1, 0, 1], [-0.8, -0.3, 0.8, -0.3]], // dagger
+];
+
+/** Pair mark k at (x, y), size s. */
+function mark(r: Renderer, x: number, y: number, s: number, k: number, c: RGB, a: number): void {
+  const m = MARKS[k % MARKS.length];
+  if (m === 'o') {
+    r.shape(true, x, y, s * 0.8, 0, 1, 0, 0.16, c, a);
+    return;
+  }
+  for (const line of m) {
+    for (let i = 2; i < line.length; i += 2) r.beam(x + line[i - 2] * s, y + line[i - 1] * s, x + line[i] * s, y + line[i + 1] * s, c[0], c[1], c[2], a, 1.8);
+  }
+}
+
+/** Each map gate end's power, 0 (nobody holds it) to 1, eased so a taken end visibly powers up. Keyed by gate id and end. */
+const power = new Map<number, number>();
+let lastTime = -1;
+
+/**
+ * One end of a map gate (#408): a black hole in its holder's colour (grey
+ * while nobody holds it), lit and turning fast where your team can go in, its
+ * pair's mark in the middle, and an arc while dots are taking it. Nobody's,
+ * it is small and still; taken, it swells to full size, and shrinks as it's
+ * drained. `dt`: seconds since the last frame.
+ */
+function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: number, dt: number, allies: Uint8Array | null): void {
+  const x = e ? g.bx : g.ax, y = e ? g.by : g.ay;
+  const hold = g.hold![e], taker = g.taker![e], ctl = g.ctl![e];
+  const c = FACTION_RGB[hold] ?? GREY;
+  const lit = !!allies && hold >= 0 && !!allies[hold];
+  const R = MAP_GATE.ring;
+  const key = g.id * 2 + e, want = hold >= 0 ? ctl : 0;
+  const was = power.get(key) ?? want;
+  // up fast, with a little overshoot from the ease; down as the drain goes
+  const p = was + (want - was) * Math.min(1, dt * (want > was ? 5 : 8));
+  power.set(key, p);
+  const spin = -time * (0.4 + (lit ? 1.2 : 0.3) * p) - g.id * 1.3 - e;
+  r.shape(false, x, y, R * (0.55 + 0.65 * p), 8, lit ? 1 : 0, spin, 0, c, 255);
+  r.shape(false, x, y, R * 1.2, 0, 1, 0, 0.02, c, lit ? 70 : 30);
+  // being taken (or drained): an arc of whoever's winning it
+  if (ctl > 0 && ctl < 1) {
+    const tc = FACTION_RGB[hold >= 0 ? hold : taker] ?? GREY;
+    r.shape(true, x, y, R * 1.05, 0, ctl, 0, 0.07, tc, 230);
+  }
+  mark(r, x, y, R * 0.2, k, mixRgb(c, WHITE, 0.6), lit ? 240 : 170);
+}
+
 /**
  * Every gate in play. `alpha`: the render's sub-tick, for a smooth wind-up;
  * `allies`: factions on the viewer's team (their gates wear the ally chevron).
@@ -58,7 +130,16 @@ function openEnd(r: Renderer, x: number, y: number, left: number, time: number, 
 export function drawGates(r: Renderer, w: World, alpha: number, time: number, allies: Uint8Array | null): void {
   if (!w.gates.length) return;
   const t = w.tick + alpha;
+  if (time < lastTime) power.clear();
+  const dt = lastTime < 0 ? 0 : Math.max(0, Math.min(0.1, time - lastTime));
+  lastTime = time;
+  let k = 0;
   for (const g of w.gates) {
+    if (g.fixed) {
+      fixedEnd(r, w, g, 0, k, time, dt, allies);
+      fixedEnd(r, w, g, 1, k++, time, dt, allies);
+      continue;
+    }
     const c = FACTION_RGB[g.p] ?? WHITE;
     if (t < g.opens) {
       const u = Math.max(0, Math.min(1, (t - g.t0) / WARP.windup));

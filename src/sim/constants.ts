@@ -291,7 +291,7 @@ export const WARP = {
   /** dots of the caster's team that may pass; enemies ride free */
   capacity: 80,
   /** dots passing per second, as an integer accumulator over TICK_HZ */
-  rate: 12,
+  rate: 36,
   /** ticks between the cast and the gate opening */
   windup: 2 * TICK_HZ,
   /** ticks the gate stays open */

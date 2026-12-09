@@ -7,6 +7,7 @@ import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../r
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el } from '../common/dom';
 import { setSideColors, sideColors } from '../../game/sideColors';
+import { ownerNames, setOwnerNames } from '../../game/ownerNames';
 import { sideSwatches } from '../hud/sides';
 
 const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', desktop: 'Desktop' };
@@ -22,9 +23,10 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
       <h3>Interface</h3>
       <div class="seg" data-a="mode">${UI_MODES.map((v) => `<button data-v="${v}">${MODE_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">Mobile mode uses bigger touch buttons and touch instructions. Auto picks it on phones and tablets.</p>
-      <h3>Match colours</h3>
+      <h3>Who's who</h3>
       <div class="seg" data-a="sides"><button data-v="0">Players</button><button data-v="1">${sideSwatches()}Sides</button></div>
-      <p class="hint">You, allies and enemies in three colours that stay apart with colour blindness. ${isMobile() ? 'In a match, tap the team strip to switch.' : 'Y switches in a match.'}</p>
+      <p class="hint">Side colours: team matches only. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
+      <label class="check mouse-only"><input type="checkbox" data-a="owners"> Names on hover</label>
       <h3>Resolution</h3>
       <div class="seg" data-a="res">${RESOLUTIONS.map((v) => `<button data-v="${v}">${RES_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">On a high-resolution screen, Balanced and Fast draw battles and the campaign map with fewer pixels. Try them if either stutters.</p>
@@ -67,6 +69,9 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
     }),
   );
   markSides();
+  const owners = m.querySelector('[data-a=owners]') as HTMLInputElement;
+  owners.checked = ownerNames();
+  owners.addEventListener('change', () => setOwnerNames(owners.checked));
   const res = [...m.querySelectorAll<HTMLButtonElement>('[data-a=res] button')];
   const markRes = () => res.forEach((b) => b.classList.toggle('on', b.dataset.v === resolution()));
   res.forEach((b) =>

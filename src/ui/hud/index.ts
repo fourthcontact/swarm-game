@@ -1,4 +1,3 @@
-import { FACTION_NAMES } from '../../content/factions';
 import { hex, type GameView } from '../../game/view';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
 import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeCost } from '../../sim/index';
@@ -12,10 +11,10 @@ import { KIND_ICON, SelectionCards } from './cards';
 import { Coach } from './coach';
 import { SiegePanel } from './siege';
 import { PingLayer } from './pings';
-import { MateTags } from './mates';
+import { MateTags, OwnerTag } from './mates';
 import { syncWarp, warpHint } from './warp';
 import { WARP } from '../../sim/constants';
-import { paletteVersion } from '../../render/palette';
+import { MATCH_HEX, MATCH_NAMES, paletteVersion } from '../../render/palette';
 import { sideColors } from '../../game/sideColors';
 import { sidesSwitch } from './sides';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
@@ -90,6 +89,7 @@ export class Hud {
   private popTick = 0;
   /** teammates' name tags at the start (#410) */
   private readonly mateTags: MateTags;
+  private readonly ownerTag: OwnerTag;
   private clock: HTMLSpanElement;
   /** networked: how long orders take (#161) */
   private ping: HTMLSpanElement;
@@ -101,7 +101,8 @@ export class Hud {
   private bannerEl: HTMLDivElement;
   private bannerKey = '';
   /** a faction's name as players know it: their character's in a room, else the colour's */
-  names: (faction: number) => string = (f) => FACTION_NAMES[f];
+  /** a player's character in a room, else the match's name for them: a colour, or a side with side colours on (#410) */
+  names: (faction: number) => string = (f) => MATCH_NAMES[f];
   private heartBar: HTMLDivElement;
   /** the heart bar's bottom needs measuring again for the toasts under it (#267) */
   private heartToastStale = true;
@@ -223,6 +224,7 @@ export class Hud {
     this.teamBanner = q('.team-banner');
     this.youTag = q('.you-tag');
     this.mateTags = new MateTags(this.youTag.parentElement!);
+    this.ownerTag = new OwnerTag(this.youTag.parentElement!);
     this.goBanner = q('.go-banner');
     this.pings = new PingLayer(this.el);
     this.teamPop = q('.team-pop');
@@ -447,6 +449,7 @@ export class Hud {
       this.goBanner.classList.toggle('on', go);
     }
     this.mateTags.place(g.matesAt, this.names);
+    this.ownerTag.place(g.ownerAt, this.names);
     const you = g.youAt;
     const t = this.youTag;
     t.classList.toggle('on', !!you);
@@ -579,6 +582,9 @@ export class Hud {
     if (hs >= 0 && !this.el.classList.contains('has-heart')) this.heartToastStale = true;
     this.el.classList.toggle('has-heart', hs >= 0);
     if (this.warlord >= 0) {
+      // side colours can switch mid-battle (#410)
+      const lc = hex(this.warlord);
+      if (this.warlordChip.style.getPropertyValue('--c') !== lc) this.warlordChip.style.setProperty('--c', lc);
       this.warlordChip.classList.toggle('below', hs >= 0);
       this.warlordChip.classList.toggle('down', !!w.factions[this.warlord]?.eliminated);
       // Your hold on the citadel, while you're taking it.

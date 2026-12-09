@@ -12,7 +12,8 @@ import { BUILD } from '../../game/replay/recording';
 import type { Character } from '../../game/character';
 import type { GameView } from '../../game/view';
 import { allMatches, deleteMatch, loadMatch, saveMatch } from '../../game/replay/store';
-import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { FACTION_NAMES } from '../../content/factions';
+import { MATCH_HEX } from '../../render/palette';
 import type { DesyncReport } from '../../net/lockstep/desync';
 import { relayOnly } from '../../net/transport/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
@@ -260,11 +261,11 @@ export class RoomLifecycle {
     for (const seat of joined) {
       const row = st.rows[seat];
       if (row.k !== 'human' || row.peer === self) continue;
-      r.view.notice(`${mp.playerName(st, row)} joined`, FACTION_HEX[seat]);
+      r.view.notice(`${mp.playerName(st, row)} joined`, MATCH_HEX[seat]);
       this.app.sfx.joined();
     }
     for (const l of left) {
-      r.view.notice(`${l.name} left`, FACTION_HEX[l.seat]);
+      r.view.notice(`${l.name} left`, MATCH_HEX[l.seat]);
       this.app.sfx.left();
     }
   }

@@ -1,7 +1,8 @@
 import type { TraitId } from '../../campaign/warlords';
 import { WHITE } from '../../content/factions';
-import { MATCH_RGB, SIDE_HEX, paintMatch } from '../../render/palette';
-import { sideColors, toggleSideColors } from '../sideColors';
+import { MATCH_RGB } from '../../render/palette';
+import { SideColours } from './sides';
+import { OwnerHover, type OwnerSpot } from './ownerHover';
 import { Selection } from '../../input/selection';
 import type { Camera } from '../../render/camera';
 import type { Particles, Rings } from '../../render/particles';
@@ -231,16 +232,21 @@ export class GameView {
     this.paint();
   }
 
-  /** Match colours (#410): player colours, or you / allies / enemies. */
+  /** Side colours (#410): you, allies and enemies in three colours, in team matches. */
+  private readonly sides = new SideColours();
   private paint(): void {
-    paintMatch(this.world.teamOf, this.human, sideColors());
+    this.sides.sync(this.world, this.human);
   }
 
   /** Y (or the switch in the team list): flip between player colours and side colours. */
   toggleSides(): void {
-    const on = toggleSideColors();
-    this.paint();
-    this.s.toast(on ? 'Side colours: you, allies, enemies' : 'Player colours', on ? SIDE_HEX.ally : '#ffffff');
+    this.sides.toggle(this.world, this.human, (m, c) => this.s.toast(m, c));
+  }
+
+  /** Names on hover (#410): whose dots or nest the cursor is over, for the HUD's tag. */
+  private readonly owners = new OwnerHover();
+  get ownerAt(): OwnerSpot | null {
+    return this.owners.at(this.world, this.cursor, this.human, this.now, this.s.camera, this.s.renderer.dpr);
   }
 
   get world(): World {

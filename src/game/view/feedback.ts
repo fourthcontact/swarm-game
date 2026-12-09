@@ -3,8 +3,8 @@
  * toasts for each fx event and death, and sparks where shots land. Client
  * only: none of it feeds back into the world. Split out of gameView.ts in #338.
  */
-import { FACTION_NAMES, WHITE, mixRgb } from '../../content/factions';
-import { MATCH_RGB } from '../../render/palette';
+import { WHITE, mixRgb } from '../../content/factions';
+import { MATCH_NAMES, MATCH_RGB } from '../../render/palette';
 import { BOON_RGB, FERAL } from '../../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB } from '../../render/bloom';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
@@ -163,7 +163,7 @@ export class Feedback {
         case 'eliminated':
           if (e.f === human) toast(w.factions[e.f].resigned ? 'You resigned' : 'You have been eliminated', '#ff5d73');
           else {
-            toast(`${FACTION_NAMES[e.f]} ${w.factions[e.f].resigned ? 'resigned' : 'eliminated'}`, hex(e.f));
+            toast(`${MATCH_NAMES[e.f]} ${w.factions[e.f].resigned ? 'resigned' : 'eliminated'}`, hex(e.f));
             sfx.eliminated();
           }
           break;
@@ -212,7 +212,7 @@ export class Feedback {
           if (e.f === human || (w.siege?.defenders.length ?? 1) === 1) {
             sfx.capitalAlarm();
             toast(`Your capital has fallen: retake it within ${SIEGE.retake / TICK_HZ} seconds!`, '#ff5d73');
-          } else toast(`${FACTION_NAMES[e.f]}'s capital has fallen: help retake it!`, hex(e.f));
+          } else toast(`${MATCH_NAMES[e.f]}'s capital has fallen: help retake it!`, hex(e.f));
           break;
         case 'boonOffer':
           sfx.boonOffer();
@@ -220,7 +220,7 @@ export class Feedback {
         case 'boonTaken': {
           const id = (Object.keys(BOONS) as (keyof typeof BOONS)[])[e.prev];
           const own = e.f === human;
-          if (id) toast(`${own ? '' : `${FACTION_NAMES[e.f]}: `}${BOONS[id].name}: ${BOONS[id].text.toLowerCase()}`, hex(e.f));
+          if (id) toast(`${own ? '' : `${MATCH_NAMES[e.f]}: `}${BOONS[id].name}: ${BOONS[id].text.toLowerCase()}`, hex(e.f));
           rings.add({ x: e.x, y: e.y, r0: e.r, r1: e.r * 3, dur: 0.6, c: MATCH_RGB[e.f], thick: 3 });
           sfx.levelUp(e.x, e.y, true);
           break;
@@ -232,7 +232,7 @@ export class Feedback {
           // Co-op (#228): a boon drops outside a defender's walls; capture it to take it.
           const id = (Object.keys(BOONS) as (keyof typeof BOONS)[])[e.prev];
           rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r, dur: 0.8, c: BOON_RGB, thick: 3 });
-          if (id) toast(`A boon drops${e.f === human ? ' outside your walls' : ` near ${FACTION_NAMES[e.f]}`}: ${BOONS[id].name}. Capture it!`, `rgb(${BOON_RGB.join(',')})`);
+          if (id) toast(`A boon drops${e.f === human ? ' outside your walls' : ` near ${MATCH_NAMES[e.f]}`}: ${BOONS[id].name}. Capture it!`, `rgb(${BOON_RGB.join(',')})`);
           sfx.boonOffer();
           break;
         }
@@ -262,7 +262,7 @@ export class Feedback {
           camera.shake = 1;
           sfx.heartDown(e.x, e.y, e.f === human);
           if (e.f === human) toast('You destroyed the heart of the Bloom!', hex(e.f));
-          else if (e.f >= 0 && e.f < NEUTRAL) toast(`${FACTION_NAMES[e.f]} destroyed the heart. Now beat them`, hex(e.f));
+          else if (e.f >= 0 && e.f < NEUTRAL) toast(`${MATCH_NAMES[e.f]} destroyed the heart. Now beat them`, hex(e.f));
           break;
         }
         case 'dropIncoming':
@@ -274,7 +274,7 @@ export class Feedback {
           particles.burst(e.x, e.y, c, 30, 110, 2.4, 0.8);
           sfx.dropTaken(e.x, e.y, e.f === human);
           if (e.f === human) toast(e.nest >= 0 ? 'Supply drop: +energy and a free upgrade' : 'Supply drop: +energy', hex(e.f));
-          else toast(`${FACTION_NAMES[e.f]} took the supply drop`, hex(e.f));
+          else toast(`${MATCH_NAMES[e.f]} took the supply drop`, hex(e.f));
           break;
         case 'colossusSpawn':
           rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r * 0.5, dur: 1.2, c: FERAL, thick: 4 });
@@ -296,7 +296,7 @@ export class Feedback {
           camera.shake = Math.min(1, camera.shake + 0.6);
           sfx.colossusDown(e.x, e.y, e.f === human);
           if (e.f === human) toast('You felled the Colossus! Full energy and a free upgrade', hex(e.f));
-          else if (e.f >= 0 && e.f < NEUTRAL) toast(`${FACTION_NAMES[e.f]} felled the Colossus`, hex(e.f));
+          else if (e.f >= 0 && e.f < NEUTRAL) toast(`${MATCH_NAMES[e.f]} felled the Colossus`, hex(e.f));
           break;
         }
         case 'domStart': {

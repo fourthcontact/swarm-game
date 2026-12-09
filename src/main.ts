@@ -1,8 +1,8 @@
 import './style.css';
 import { teamLayout, teamsList } from './ui/hud/teams';
 import { AudioEngine } from './audio/engine';
-import { FACTION_NAMES, FACTION_RGB } from './content/factions';
-import { MATCH_HEX, paintMatch } from './render/palette';
+import { FACTION_RGB } from './content/factions';
+import { MATCH_HEX, MATCH_NAMES, paintPlayers } from './render/palette';
 import { GameView, type Services } from './game/view';
 import type { EndReason, Recording } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
@@ -459,7 +459,7 @@ class App implements DevContext {
       type === 'domination'
         ? `Domination: hold the ${w.keys.length} gold-marked key nests to score`
         : type === 'stronghold'
-          ? `♛ Stronghold: take ${this.net?.seatName(holder) ?? FACTION_NAMES[holder]}'s citadel to win`
+          ? `♛ Stronghold: take ${this.net?.seatName(holder) ?? MATCH_NAMES[holder]}'s citadel to win`
           : (w.siege?.defenders.length ?? 1) > 1
             ? 'Hold the line together: keep every capital until the clock runs out'
             : 'Hold the line: keep your capital until the clock runs out';
@@ -670,7 +670,7 @@ class App implements DevContext {
       o.frame = this.frame;
       o.turn = this.camera.turn;
       // the menu's battle is nobody's: player colours, whatever the last match used (#410)
-      paintMatch(w.teamOf, -1, false);
+      paintPlayers();
       drawWorld(r, w, o);
     }
 

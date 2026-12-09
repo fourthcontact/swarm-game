@@ -6,7 +6,8 @@
  * letter, never colour alone.
  */
 
-import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { FACTION_NAMES } from '../../content/factions';
+import { MATCH_HEX } from '../../render/palette';
 import { NEUTRAL } from '../../sim/index';
 import type { World } from '../../sim/world';
 import { esc } from '../common/dom';
@@ -83,7 +84,7 @@ function member(w: World, human: number, f: number, names: Names): string {
   const out = w.factions[f].eliminated;
   const tag = f === human ? ' (you)' : isAlly(w, human, f) ? ` ${ALLY_MARK}` : '';
   // escaped: a player's name could hold anything once names are typed (#405)
-  return `<span class="tm${out ? ' out' : ''}" style="--c:${FACTION_HEX[f]}"><i></i>${esc(names(f))}${tag}</span>`;
+  return `<span class="tm${out ? ' out' : ''}" style="--c:${MATCH_HEX[f]}"><i></i>${esc(names(f))}${tag}</span>`;
 }
 
 /** The teams in one line, for the start banner: "Your team (A): … vs B: …". */

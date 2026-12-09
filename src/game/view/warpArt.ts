@@ -4,7 +4,8 @@
  * to your team's gate ends off screen and to an enemy gate opening on you,
  * and the rings, sparks and sounds of the `warp*` fx. Client only.
  */
-import { FACTION_RGB, WHITE, type RGB } from '../../content/factions';
+import { WHITE, type RGB } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
 import { drawGates } from '../../render/gates';
 import { TICK_HZ, WARP } from '../../sim/constants';
 import { anchorable, ringOf, warpEnd, type WarpEnd } from '../../sim/gates';
@@ -139,7 +140,7 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
     if (own) {
       for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]]) {
         const e = edgeOf(aim, x, y);
-        if (e) glyph(aim, e, FACTION_RGB[g.p] ?? WHITE, 200);
+        if (e) glyph(aim, e, MATCH_RGB[g.p] ?? WHITE, 200);
       }
     } else {
       // either end can let them out near you
@@ -152,7 +153,7 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
   }
   aim.arrows.length = 0;
   if (!aim.active) return;
-  const c = FACTION_RGB[p] ?? WHITE;
+  const c = MATCH_RGB[p] ?? WHITE;
   const pick = ARROW_PICK * r.dpr;
   // Every nest you can anchor to: a faint ring of its hop; those off screen, an edge arrow (one per spot on the edge).
   for (const n of w.nests) {
@@ -184,7 +185,7 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
 export function warpFeedback(aim: WarpAim, e: FxEvent): void {
   const { world: w, human } = aim.h;
   const { rings, particles, sfx, toast } = aim.s;
-  const c = FACTION_RGB[e.f] ?? WHITE;
+  const c = MATCH_RGB[e.f] ?? WHITE;
   const mine = e.f === human;
   switch (e.type) {
     case 'warp':

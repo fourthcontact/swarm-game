@@ -1,4 +1,5 @@
-import { FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
+import { WHITE, mixRgb, type RGB } from '../content/factions';
+import { MATCH_RGB } from './palette';
 import { bastionRange, keyRates, keyScores, DAMAGE_VS, EVENTS, KEYS, Kind, NEUTRAL, NestType, POWER, TERRAIN, UNIT_FEEDING, UNIT_RETREAT, UNIT_STATS, UPGRADE_COST, VARIANTS } from '../sim/index';
 import { HEART, heartSlot, standingNests } from '../sim/modes/heart';
 import { SIEGE } from '../sim/modes/siege';
@@ -67,7 +68,7 @@ function drawCrystals(r: Renderer, w: World, o: SceneOpts): void {
   for (let k = 0; k < w.crystals.length; k++) {
     const c = w.crystals[k];
     const held = c.holder >= 0;
-    const col = held ? mixRgb(FACTION_RGB[c.holder], WHITE, 0.25) : CRYSTAL_RGB;
+    const col = held ? mixRgb(MATCH_RGB[c.holder], WHITE, 0.25) : CRYSTAL_RGB;
     const pulse = 0.5 + 0.5 * Math.sin(o.time * 3 + k);
     // Zone ring: dim when free, the holder's color while charging.
     r.shape(false, c.x, c.y, c.r, 0, 1, 0, 0.025, col, held ? Math.round(110 + 70 * pulse) : 55);
@@ -84,7 +85,7 @@ function drawCrystals(r: Renderer, w: World, o: SceneOpts): void {
 }
 
 function nestColor(owner: number): RGB {
-  return owner < 0 ? UNOWNED : FACTION_RGB[owner];
+  return owner < 0 ? UNOWNED : MATCH_RGB[owner];
 }
 
 /** this frame's keyRates, for drawNests */
@@ -110,7 +111,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
       ringC = c;
     } else {
       progress = n.control;
-      ringC = n.controller >= 0 ? FACTION_RGB[n.controller] : UNOWNED;
+      ringC = n.controller >= 0 ? MATCH_RGB[n.controller] : UNOWNED;
     }
     let ringA = n.contested ? Math.round(120 + 135 * pulseT) : 235;
     if (n.owner === NEUTRAL && !n.contested) ringA = 110;
@@ -188,7 +189,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     const citadel = n.id === w.citadel;
     const lordCap = !!o.warlord && n.capital && n.owner === o.warlord.faction;
     if (citadel || lordCap) {
-      const lc = FACTION_RGB[o.warlord?.faction ?? n.owner] ?? c;
+      const lc = MATCH_RGB[o.warlord?.faction ?? n.owner] ?? c;
       if (lordCap && o.warlord!.trait === 'broodmother') {
         const beat = Math.pow(0.5 + 0.5 * Math.sin(o.time * 2.2), 2);
         r.shape(true, n.x, n.y, R * (1.35 + 0.12 * beat), 0, 1, 0, 0.06, lc, Math.round(60 + 100 * beat));
@@ -271,7 +272,7 @@ function drawBeams(r: Renderer, w: World, o: SceneOpts): void {
     }
     const x2 = w.px[t] + (w.x[t] - w.px[t]) * a;
     const y2 = w.py[t] + (w.y[t] - w.py[t]) * a;
-    let c = FACTION_RGB[owner] ?? UNOWNED;
+    let c = MATCH_RGB[owner] ?? UNOWNED;
     const lancer = s >= 0 && w.kind[s] === Kind.Lancer;
     let alpha = s < 0 || lancer ? 200 + Math.round(55 * hash01(k, flick)) : Math.round(50 + 170 * hash01(k, flick));
     // Counters read in the fight: strong hits are thick and hot, weak ones thin and dim.
@@ -294,11 +295,11 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
   const a = o.alpha;
   const sel = o.selected;
   const surgeGlow = 0.5 + 0.5 * Math.sin(o.time * 18);
-  const lit: RGB[] = FACTION_RGB.map((c) => mixRgb(c, WHITE, SELECT_MIX));
+  const lit: RGB[] = MATCH_RGB.map((c) => mixRgb(c, WHITE, SELECT_MIX));
   // The warlord's units (#100): a pale halo on all of them, and their trait's look.
   const lord = o.warlord?.faction ?? -1;
   const trait = o.warlord?.trait;
-  const halo = lord >= 0 ? mixRgb(FACTION_RGB[lord], WHITE, 0.55) : WHITE;
+  const halo = lord >= 0 ? mixRgb(MATCH_RGB[lord], WHITE, 0.55) : WHITE;
   const swarmBeat = 1 + 0.18 * Math.sin(o.time * 6);
   // The Bloom's wild units breathe together, with the heart while it lives (#94).
   const breath = bloomBreath(w, o.time);
@@ -315,7 +316,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
       drawHeartBody(r, w, x, y, HEART.size, o.time);
       continue;
     }
-    let c = sel && sel[i] ? lit[owner] : wild ? wildC : FACTION_RGB[owner];
+    let c = sel && sel[i] ? lit[owner] : wild ? wildC : MATCH_RGB[owner];
     let size = UNIT_STATS[kind].size;
     if (wild && kind !== Kind.Colossus) size *= 1 + 0.06 * breath;
     let alpha = owner === NEUTRAL ? 200 : 255;
@@ -485,7 +486,7 @@ function drawDrop(r: Renderer, w: World, o: SceneOpts, d: Drop, telegraph: numbe
     return;
   }
   const pulse = 0.5 + 0.5 * Math.sin(o.time * 4);
-  const hc = d.holder >= 0 ? FACTION_RGB[d.holder] : c;
+  const hc = d.holder >= 0 ? MATCH_RGB[d.holder] : c;
   r.shape(false, d.x, d.y, 11, 2, 0, o.time * 1.5, 0.5, c, 240);
   r.shape(false, d.x, d.y, R, 7, 1, 0, 0, c, Math.round(14 + 14 * pulse));
   r.shape(true, d.x, d.y, R, 0, 1, 0, 0.02, c, Math.round(70 + 60 * pulse));
@@ -537,7 +538,7 @@ function drawBurns(r: Renderer, w: World, o: SceneOpts): void {
   for (const b of w.burns) {
     const left = Math.max(0, (b.until - w.tick - o.alpha) / VARIANTS.scorch.ticks);
     const flick = 0.85 + 0.15 * Math.sin(o.time * 9 + b.x);
-    const c = mixRgb(EMBER, FACTION_RGB[b.owner] ?? WHITE, 0.3);
+    const c = mixRgb(EMBER, MATCH_RGB[b.owner] ?? WHITE, 0.3);
     r.shape(true, b.x, b.y, b.r, 0, 1, 0, 0, c, Math.round(55 * left * flick));
     r.shape(true, b.x, b.y, b.r, 0, 1, 0, 0.05, EMBER, Math.round(170 * left * flick));
   }
@@ -549,7 +550,7 @@ function drawBurns(r: Renderer, w: World, o: SceneOpts): void {
  */
 function drawBarrages(r: Renderer, w: World, o: SceneOpts): void {
   for (const b of w.barrages) {
-    const c = b.owner === NEUTRAL ? HEART_RGB : FACTION_RGB[b.owner] ?? WHITE;
+    const c = b.owner === NEUTRAL ? HEART_RGB : MATCH_RGB[b.owner] ?? WHITE;
     const left = Math.max(0, (b.impact - w.tick - o.alpha) / Math.max(1, b.impact - b.t0));
     const R = b.r;
     const k = 1 - left;

@@ -3,7 +3,7 @@
  * (#235), one on each teammate's home, in their colour but quieter than
  * yours, so a team sees who starts where.
  */
-import { FACTION_HEX } from '../../content/factions';
+import { MATCH_HEX } from '../../render/palette';
 import type { TagSpot } from '../../game/view/mates';
 import { setStyle, setText } from '../common/patch';
 
@@ -21,7 +21,7 @@ export class MateTags {
       if (!t) {
         t = document.createElement('div');
         t.className = 'you-tag mate';
-        t.style.setProperty('--c', FACTION_HEX[s.f]);
+        t.style.setProperty('--c', MATCH_HEX[s.f]);
         this.parent.appendChild(t);
         this.tags.set(s.f, t);
       }

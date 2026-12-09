@@ -331,6 +331,10 @@ export const MAP_GATE = {
   spacing: 260,
   /** each teammate's arrivals gather at their own spot, fanned by this angle (radians) round the exit */
   fan: 0.75,
+  /** at most this many gates on a map: a few to contest, not a rush lane per start */
+  most: 4,
+  /** this share of Large and Giant maps has none */
+  none: 0.15,
 };
 
 /** Which nest type grants each power. */

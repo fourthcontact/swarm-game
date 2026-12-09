@@ -4,6 +4,7 @@ import { Kind, MAP_GATE, NEUTRAL } from '../../src/sim/constants';
 import { canEnter, fixedGate } from '../../src/sim/gates';
 import { worldHash } from '../../src/sim/hash';
 import { generateMap, type MapSpec } from '../../src/sim/mapgen';
+import { gateCopies, gatesRolled } from '../../src/sim/mapgen/warps';
 import { createWorld, mapParamsOf, type MatchSetup } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { Terrain } from '../../src/sim/terrain';
@@ -16,12 +17,18 @@ const d = (ax: number, ay: number, bx: number, by: number) => Math.sqrt((ax - bx
 
 describe('map gates in generation (#408)', () => {
   const teamsOf = (n: number, k: number) => Array.from({ length: n * k }, (_, i) => Math.floor(i / k));
+  /** n seeds from `from` on that the roll gives gates (or, with false, leaves bare) */
+  const seedsFrom = (from: number, n: number, rolled = true) => {
+    const out: number[] = [];
+    for (let s = from; out.length < n; s++) if (gatesRolled(s) === rolled) out.push(s);
+    return out;
+  };
 
   it('sides and strip place gate ends on open ground, clear of nests and each other, a third of the map apart', () => {
     for (const layout of ['sides', 'strip'] as const) {
       for (const [size, teams] of [['giant', teamsOf(2, 3)], ['large', teamsOf(2, 2)], ['large', teamsOf(2, 3)]] as const) {
-        for (let s = 0; s < 3; s++) {
-          const m = generateMap({ seed: 408 + s, size, players: teams.length, teams, layout, terrain: 'standard', gates: true });
+        for (const seed of seedsFrom(408, 3)) {
+          const m = generateMap({ seed, size, players: teams.length, teams, layout, terrain: 'standard', gates: true });
           const gates = m.gates!;
           // every team gets the same gates: a multiple of the team count, and at least one each
           expect(gates.length % new Set(teams).size).toBe(0);
@@ -43,9 +50,9 @@ describe('map gates in generation (#408)', () => {
   });
 
   it('every team reaches its gates as its counterparts do', () => {
-    for (let s = 0; s < 4; s++) {
+    for (const seed of seedsFrom(30, 4)) {
       const teams = teamsOf(2, 3);
-      const m = generateMap({ seed: 30 + s, size: 'giant', players: 6, teams, layout: 'sides', terrain: 'standard', gates: true });
+      const m = generateMap({ seed, size: 'giant', players: 6, teams, layout: 'sides', terrain: 'standard', gates: true });
       const t = new Terrain(m.terrain, m.width, m.height);
       // each start's walk to its team's nearest back end, by seat in team
       const capOf = (p: number) => m.nests.find((n) => n.player === p)!;
@@ -55,7 +62,7 @@ describe('map gates in generation (#408)', () => {
   });
 
   it('every layout, with or without teams, only when asked', () => {
-    const plain = (o: object): MapSpec => generateMap({ seed: 5, size: 'giant', players: 6, terrain: 'standard', ...o });
+    const plain = (o: object): MapSpec => generateMap({ seed: seedsFrom(5, 1)[0], size: 'giant', players: 6, terrain: 'standard', ...o });
     for (const layout of ['classic', 'open', 'hubs', 'rim'] as const) {
       expect(plain({ layout, teams: teamsOf(2, 3), gates: true }).gates?.length).toBeGreaterThanOrEqual(2);
       expect(plain({ layout, teams: [0, 1, 2, 3, 4, 5], gates: true }).gates?.length).toBeGreaterThanOrEqual(2);
@@ -63,23 +70,51 @@ describe('map gates in generation (#408)', () => {
     expect(plain({ layout: 'sides', teams: teamsOf(2, 3) }).gates).toBeUndefined();
   });
 
+  it('a map has at most four gates; with many starts each pair has fewer copies, on ground as even as can be', () => {
+    expect(gateCopies(2)).toEqual([2]);
+    expect(gateCopies(4)).toEqual([4]);
+    expect(gateCopies(6)).toEqual([3, 2, 1]);
+    expect(gateCopies(12)).toEqual([4, 3, 2, 1]);
+    for (const players of [6, 8, 12]) {
+      const teams = Array.from({ length: players }, (_, i) => i);
+      let some = 0;
+      for (const seed of seedsFrom(700, 3)) {
+        const m = generateMap({ seed, size: 'giant', players, teams, terrain: 'standard', gates: true });
+        const n = m.gates?.length ?? 0;
+        expect(n).toBeLessThanOrEqual(MAP_GATE.most);
+        if (n >= 2) some++;
+      }
+      expect(some).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('some maps have none: about MAP_GATE.none of them, on a roll of their own', () => {
+    const N = 400;
+    const none = Array.from({ length: N }, (_, s) => s).filter((s) => !gatesRolled(s)).length;
+    expect(none / N).toBeGreaterThan(MAP_GATE.none - 0.05);
+    expect(none / N).toBeLessThan(MAP_GATE.none + 0.05);
+    // a seed the roll leaves bare gets no gates, and the same nests as without gates
+    const p = { seed: seedsFrom(0, 1, false)[0], size: 'giant' as const, players: 4, teams: [0, 1, 2, 3], terrain: 'standard' as const };
+    const on = generateMap({ ...p, gates: true }), off = generateMap(p);
+    expect(on.gates).toBeUndefined();
+    expect(on.nests).toEqual(off.nests);
+  });
+
   it('a nest gives way to an end, the same one in every sector, so starts stay alike', () => {
-    let gave = 0;
-    for (let s = 0; s < 6; s++) {
-      const p = { seed: 600 + s, size: 'giant' as const, players: 6, teams: [0, 1, 2, 3, 4, 5], terrain: 'standard' as const };
+    // seeds where open ground alone finds no pair (4 and 6 starts: a pair per start, and fewer copies than starts)
+    for (const [players, seed] of [[4, 608], [4, 623], [6, 607]]) {
+      const p = { seed, size: 'giant' as const, players, teams: Array.from({ length: players }, (_, i) => i), terrain: 'standard' as const };
       const off = generateMap(p), on = generateMap({ ...p, gates: true });
       const lost = off.nests.length - on.nests.length;
-      if (!lost) continue;
-      gave++;
+      expect(lost).toBeGreaterThan(0);
       // whole groups of copies: one per sector
-      expect(lost % 6).toBe(0);
+      expect(lost % players).toBe(0);
       // and the starts keep the same mix of nests
-      const mix = (n: MapSpec['nests']) => [...n].filter((x) => x.player < 0).map((x) => x.type).sort((a, b) => a - b).join();
-      const offMix = mix(off.nests).split(','), onMix = mix(on.nests).split(',');
-      for (const t of new Set(offMix)) expect((offMix.filter((x) => x === t).length - onMix.filter((x) => x === t).length) % 6).toBe(0);
+      const mix = (n: MapSpec['nests']) => n.filter((x) => x.player < 0).map((x) => x.type);
+      const offMix = mix(off.nests), onMix = mix(on.nests);
+      for (const t of new Set(offMix)) expect((offMix.filter((x) => x === t).length - onMix.filter((x) => x === t).length) % players).toBe(0);
       for (const g of on.gates!) for (const n of on.nests) for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]]) expect(d(x, y, n.x, n.y)).toBeGreaterThanOrEqual(MAP_GATE.clear - 1);
     }
-    expect(gave).toBeGreaterThan(0);
   });
 
   it('a match asks for them on Large and Giant, never on smaller maps or in the campaign finale', () => {

@@ -10,7 +10,7 @@ import { ASPECTS, LAYOUTS, attempt, expansionSpread, markKeys, pickForm, pickLay
 import { teamSectors } from './shapes';
 import { CAVE_FORMS, CAVE_PRESETS, DEFAULT_TYPE_WEIGHTS, MAP_SIZES, basePerSector, bigMap, caveParams, eventParams, terrainParams, type CaveTopology, type MapFill, type MapParams, type MapSpec } from './params';
 import { generateTerrain } from './terrain';
-import { placeGates } from './warps';
+import { gatesRolled, placeGates } from './warps';
 
 export {
   CAVE_LEVELS,
@@ -212,6 +212,6 @@ export function generateMap(p: MapParams): MapSpec {
   });
   if (p.keys) markKeys(spec, caps, p.keys);
   // Fixed gates (#408) last: their front ends seek the key nests, and they need the finished terrain.
-  if (p.gates) spec.gates = placeGates(spec, frame);
+  if (p.gates && gatesRolled(p.seed)) spec.gates = placeGates(spec, frame);
   return spec;
 }

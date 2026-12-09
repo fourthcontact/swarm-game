@@ -44,4 +44,13 @@ describe('balance harness early decision (#68)', () => {
       expect(early.won).toBe(call.team === 0);
     } else expect(early).toEqual(full);
   });
+
+  it('detects a runaway leader with visible bounty', () => {
+    const w = createWorld(setup);
+    // Simulate a player becoming a runaway leader
+    wipe(w, 1);
+    const leader = lead(w);
+    expect(leader.share).toBeGreaterThan(0.8); // Leader should have >80% share
+    expect(leader).toEqual({ team: 0, share: 1 });
+  });
 });

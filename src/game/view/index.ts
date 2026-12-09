@@ -1,5 +1,7 @@
 import type { TraitId } from '../../campaign/warlords';
-import { FACTION_RGB, WHITE } from '../../content/factions';
+import { WHITE } from '../../content/factions';
+import { MATCH_RGB, SIDE_HEX, paintMatch } from '../../render/palette';
+import { sideColors, toggleSideColors } from '../sideColors';
 import { Selection } from '../../input/selection';
 import type { Camera } from '../../render/camera';
 import type { Particles, Rings } from '../../render/particles';
@@ -226,6 +228,19 @@ export class GameView {
     s.camera.fit();
     s.particles.clear();
     s.rings.list = [];
+    this.paint();
+  }
+
+  /** Match colours (#410): player colours, or you / allies / enemies. */
+  private paint(): void {
+    paintMatch(this.world.teamOf, this.human, sideColors());
+  }
+
+  /** Y (or the switch in the team list): flip between player colours and side colours. */
+  toggleSides(): void {
+    const on = toggleSideColors();
+    this.paint();
+    this.s.toast(on ? 'Side colours: you, allies, enemies' : 'Player colours', on ? SIDE_HEX.ally : '#ffffff');
   }
 
   get world(): World {
@@ -370,7 +385,7 @@ export class GameView {
     if (n && (n.owner !== this.human || this.result || this.spectating)) this.beacon.clear();
     this.beacon.update(time, !this.session.held && !this.session.paused && !this.session.syncing);
     if (n && this.beacon.pulse(time)) {
-      this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 3, dur: 0.9, c: FACTION_RGB[this.human] ?? WHITE, thick: 3 });
+      this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 3, dur: 0.9, c: MATCH_RGB[this.human] ?? WHITE, thick: 3 });
       this.mates.pulse(this.world, this.s.rings);
       // Domination (#232): the key nests on screen ping in gold with it, so the opening shows what to fight for.
       for (const k of this.world.keys) {
@@ -449,6 +464,8 @@ export class GameView {
 
   render(time: number): void {
     this.frame++;
+    // Settings (in the pause menu) can change it too
+    this.paint();
     this.now = time;
     this.feedback.sparks(this.world, this.session.paused);
     const o = this.scene;
@@ -468,7 +485,7 @@ export class GameView {
       const { renderer, camera } = this.s;
       const po = this.pendingOpts;
       po.alpha = this.session.alpha;
-      po.color = FACTION_RGB[this.human];
+      po.color = MATCH_RGB[this.human];
       po.time = time;
       po.now = this.now;
       po.zoom = camera.zoom / renderer.dpr;
@@ -775,7 +792,7 @@ export class GameView {
     if (sel.nests.size) {
       sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;
     }
-    const c = FACTION_RGB[this.human];
+    const c = MATCH_RGB[this.human];
     this.s.rings.add({ x: tx, y: ty, r0: n ? n.r * 1.8 : 22, r1: n ? n.r * 1.1 : 4, dur: this.ringDur(), c, thick: 2 });
     // Onto an ally's nest: your dots help hold it, so its chevron answers (#410).
     if (sent && n && isAlly(this.world, this.human, n.owner)) this.allyFlash.add(n.id, n.owner, this.now);
@@ -794,7 +811,7 @@ export class GameView {
       this.s.toast('No nest to fall back to', '#9aa4c7');
       return null;
     }
-    const c = FACTION_RGB[this.human];
+    const c = MATCH_RGB[this.human];
     for (const o of orders) {
       const n = this.world.nests[o.nest];
       this.order({ t: 'move', p: this.human, units: o.units, x: n.x, y: n.y, nest: n.id });

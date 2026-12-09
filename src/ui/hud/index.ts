@@ -15,6 +15,9 @@ import { PingLayer } from './pings';
 import { MateTags } from './mates';
 import { syncWarp, warpHint } from './warp';
 import { WARP } from '../../sim/constants';
+import { paletteVersion } from '../../render/palette';
+import { sideColors } from '../../game/sideColors';
+import { sidesSwitch } from './sides';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
@@ -64,6 +67,9 @@ export class Hud {
   /** the spectator's bar (#406, ui/hud/spectate.ts), set by the room's UI while you watch: it takes the bottom bar's place */
   watchBar: HTMLElement | null = null;
   private chipKey = '';
+  /** the palette the nest share and the start banner were drawn in (#410) */
+  private shareVersion = -1;
+  private bannerVersion = -1;
   /** the start banner and the strip's popover (#74), and the match they were made for */
   private teamBanner: HTMLDivElement;
   /** "you are here" on your home nest at the start (#235) */
@@ -73,6 +79,9 @@ export class Hud {
   /** the opening's end (#235): everyone can move */
   private goBanner: HTMLDivElement;
   private teamPop: HTMLDivElement;
+  /** the list inside it, refreshed twice a second; the side colours switch under it stays put, so a tap can't land mid-refresh */
+  private teamPopList: HTMLDivElement;
+  private sidesBtn: HTMLButtonElement;
   private teamsGame: GameView | null = null;
   /** the match's teams, fixed at its start, and each faction's group (#74) */
   private layout: TeamLayout = { team: false, groups: [] };
@@ -147,7 +156,7 @@ export class Hud {
         <div class="nestshare" title="Nests held. Hold past the marker for 30s to win by domination"><div class="segs"></div><span class="mark"></span></div>
         <div class="keystrip" hidden><div class="ks-row"><span class="ks-pips"></span><div class="ks-bars"></div><span class="ks-eta"></span></div><span class="ks-text"></span></div>
         <div class="chips"></div>
-        <div class="team-pop"></div>
+        <div class="team-pop"><div class="tp-list"></div>${sidesSwitch(false)}</div>
       </div>
       <div class="team-banner" title="Tap to hide"></div>
       <div class="you-tag">YOU</div>
@@ -217,6 +226,8 @@ export class Hud {
     this.goBanner = q('.go-banner');
     this.pings = new PingLayer(this.el);
     this.teamPop = q('.team-pop');
+    this.teamPopList = q('.tp-list');
+    this.sidesBtn = q('.team-pop .sides-switch');
     // Who's on your team, at any time: tap the strip (#74). Watching (#406), a chip follows its player.
     this.chips.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -227,6 +238,13 @@ export class Hud {
     });
     this.teamPop.addEventListener('click', (e) => {
       e.stopPropagation();
+      // the side colours switch (#410) flips the colours and leaves the list open
+      const g = this.game;
+      if (g && (e.target as Element).closest('.sides-switch')) {
+        g.toggleSides();
+        this.fillTeams(g);
+        return;
+      }
       this.teamPop.classList.remove('on');
     });
     this.teamBanner.addEventListener('click', (e) => {
@@ -481,15 +499,19 @@ export class Hud {
       this.chipKey = '';
       this.popTick = 0;
       this.teamPop.classList.remove('on');
-      this.teamBanner.innerHTML = this.layout.team ? `<div>${teamsLine(w, g.human, this.names)}</div>` : '';
+      this.bannerVersion = -1;
       this.teamBanner.classList.toggle('on', this.layout.team);
+    }
+    if (this.bannerVersion !== paletteVersion) {
+      this.bannerVersion = paletteVersion;
+      this.teamBanner.innerHTML = this.layout.team ? `<div>${teamsLine(w, g.human, this.names)}</div>` : '';
     }
     const layout = this.layout;
     if (w.tick > 6 * TICK_HZ) this.teamBanner.classList.remove('on');
     // Refresh the open list twice a second (by ticks elapsed, so a frame that steps several can't skip it).
     if (this.teamPop.classList.contains('on') && w.tick - this.popTick >= 15) {
       this.popTick = w.tick;
-      setHtml(this.teamPop, teamsList(w, g.human, this.names));
+      this.fillTeams(g);
     }
 
     // Strength bar + chips.
@@ -497,7 +519,7 @@ export class Hud {
     const total = active.reduce((s, f) => s + w.unitCount[f.id], 0) || 1;
     const nestsOf = (f: number) => w.nests.filter((n) => n.owner === f).length;
     const order = layout.team ? layout.groups.flatMap((t) => t.members) : active.map((f) => f.id);
-    const key = `${layout.team ? 't' : ''}${order.join(',')}`;
+    const key = `${layout.team ? 't' : ''}${order.join(',')}|${paletteVersion}`;
     if (key !== this.chipKey) {
       this.chipKey = key;
       this.bar.innerHTML = order.map((f) => `<i style="background:${hex(f)}"></i>`).join('');
@@ -536,7 +558,8 @@ export class Hud {
     });
 
     // Nest share: one segment per faction, unheld nests left empty.
-    if (this.nestShare.children.length !== active.length) {
+    if (this.nestShare.children.length !== active.length || this.shareVersion !== paletteVersion) {
+      this.shareVersion = paletteVersion;
       this.nestShare.innerHTML = active.map((f) => `<i style="background:${hex(f.id)}"></i>`).join('');
     }
     // Your team's line (#213: in a team match each team has its own).
@@ -668,6 +691,14 @@ export class Hud {
     return true;
   }
 
+  /** The team list, and the side colours switch under it (#410): on a phone it's the way to flip them mid-match. */
+  private fillTeams(g: GameView): void {
+    setHtml(this.teamPopList, teamsList(g.world, g.human, this.names));
+    const on = sideColors();
+    this.sidesBtn.classList.toggle('on', on);
+    this.sidesBtn.setAttribute('aria-pressed', String(on));
+  }
+
   /** Open or close the team list (#74), filled in fresh when it opens. */
   private showTeams(on: boolean): void {
     const g = this.game;
@@ -675,7 +706,7 @@ export class Hud {
     this.teamPop.classList.toggle('on', on);
     if (on) {
       this.popTick = g.world.tick;
-      setHtml(this.teamPop, teamsList(g.world, g.human, this.names));
+      this.fillTeams(g);
     }
   }
 

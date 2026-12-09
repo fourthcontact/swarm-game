@@ -1,7 +1,8 @@
 import './style.css';
 import { teamLayout, teamsList } from './ui/hud/teams';
 import { AudioEngine } from './audio/engine';
-import { FACTION_HEX, FACTION_NAMES, FACTION_RGB } from './content/factions';
+import { FACTION_NAMES, FACTION_RGB } from './content/factions';
+import { MATCH_HEX, paintMatch } from './render/palette';
 import { GameView, type Services } from './game/view';
 import type { EndReason, Recording } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
@@ -462,7 +463,7 @@ class App implements DevContext {
           : (w.siege?.defenders.length ?? 1) > 1
             ? 'Hold the line together: keep every capital until the clock runs out'
             : 'Hold the line: keep your capital until the clock runs out';
-    this.hud?.toast(text, type === 'stronghold' ? FACTION_HEX[holder] : '#ffd166');
+    this.hud?.toast(text, type === 'stronghold' ? MATCH_HEX[holder] : '#ffd166');
     // seen apart from the campaign's: its briefings name the warlord, and a skirmish's mustn't use them up
     const seen = `skirmish:${type}`;
     if (g.session.net || g.human < 0 || briefsSeen().includes(seen)) return;
@@ -668,6 +669,8 @@ class App implements DevContext {
       o.time = this.time;
       o.frame = this.frame;
       o.turn = this.camera.turn;
+      // the menu's battle is nobody's: player colours, whatever the last match used (#410)
+      paintMatch(w.teamOf, -1, false);
       drawWorld(r, w, o);
     }
 

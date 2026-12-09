@@ -511,6 +511,13 @@ body.mobile .seat .who .pname { font-size: 16px; }
 .teams li > b { min-width: 86px; color: var(--muted); font-size: 12px; }
 .teams li.mine > b { color: var(--text); }
 .teams small { color: var(--muted); }
+/* side colours (#410): a switch under the team list, and in Settings */
+.side-sw { display: inline-flex; gap: 3px; margin-right: 7px; vertical-align: middle; }
+.side-sw i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 5px var(--c); }
+.sides-switch { display: flex; align-items: center; margin: 8px 0 0 auto; opacity: 0.7; }
+.sides-switch.on { opacity: 1; border-color: var(--accent); background: rgba(45, 226, 230, 0.16); }
+.sides-switch kbd { margin-left: 6px; }
+body.mobile .sides-switch { min-height: 44px; padding: 0 14px; }
 
 .hud-tr { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; }
 .clock { font: 14px ui-monospace, monospace; color: var(--muted); margin-right: 6px; }

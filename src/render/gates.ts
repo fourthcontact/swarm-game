@@ -90,19 +90,30 @@ function mark(r: Renderer, x: number, y: number, s: number, k: number, c: RGB, a
   }
 }
 
+/** Each map gate end's power, 0 (nobody holds it) to 1, eased so a taken end visibly powers up. Keyed by gate id and end. */
+const power = new Map<number, number>();
+let lastTime = -1;
+
 /**
  * One end of a map gate (#408): a black hole in its holder's colour (grey
  * while nobody holds it), lit and turning fast where your team can go in, its
- * pair's mark in the middle, and an arc while dots are taking it.
+ * pair's mark in the middle, and an arc while dots are taking it. Nobody's,
+ * it is small and still; taken, it swells to full size, and shrinks as it's
+ * drained. `dt`: seconds since the last frame.
  */
-function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: number, allies: Uint8Array | null): void {
+function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: number, dt: number, allies: Uint8Array | null): void {
   const x = e ? g.bx : g.ax, y = e ? g.by : g.ay;
   const hold = g.hold![e], taker = g.taker![e], ctl = g.ctl![e];
   const c = FACTION_RGB[hold] ?? GREY;
   const lit = !!allies && hold >= 0 && !!allies[hold];
   const R = MAP_GATE.ring;
-  const spin = -time * (lit ? 1.6 : 0.5) - g.id * 1.3 - e;
-  r.shape(false, x, y, R * 1.2, 8, lit ? 1 : 0, spin, 0, c, 255);
+  const key = g.id * 2 + e, want = hold >= 0 ? ctl : 0;
+  const was = power.get(key) ?? want;
+  // up fast, with a little overshoot from the ease; down as the drain goes
+  const p = was + (want - was) * Math.min(1, dt * (want > was ? 5 : 8));
+  power.set(key, p);
+  const spin = -time * (0.4 + (lit ? 1.2 : 0.3) * p) - g.id * 1.3 - e;
+  r.shape(false, x, y, R * (0.55 + 0.65 * p), 8, lit ? 1 : 0, spin, 0, c, 255);
   r.shape(false, x, y, R * 1.2, 0, 1, 0, 0.02, c, lit ? 70 : 30);
   // being taken (or drained): an arc of whoever's winning it
   if (ctl > 0 && ctl < 1) {
@@ -119,11 +130,14 @@ function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: nu
 export function drawGates(r: Renderer, w: World, alpha: number, time: number, allies: Uint8Array | null): void {
   if (!w.gates.length) return;
   const t = w.tick + alpha;
+  if (time < lastTime) power.clear();
+  const dt = lastTime < 0 ? 0 : Math.max(0, Math.min(0.1, time - lastTime));
+  lastTime = time;
   let k = 0;
   for (const g of w.gates) {
     if (g.fixed) {
-      fixedEnd(r, w, g, 0, k, time, allies);
-      fixedEnd(r, w, g, 1, k++, time, allies);
+      fixedEnd(r, w, g, 0, k, time, dt, allies);
+      fixedEnd(r, w, g, 1, k++, time, dt, allies);
       continue;
     }
     const c = FACTION_RGB[g.p] ?? WHITE;

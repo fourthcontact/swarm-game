@@ -1,3 +1,4 @@
+import { echoTarget, hasEcho } from './echo';
 import type { TraitId } from '../../campaign/warlords';
 import { FACTION_RGB, WHITE } from '../../content/factions';
 import { Selection } from '../../input/selection';
@@ -581,7 +582,9 @@ export class GameView {
     if (this.spectating) {
       // an emote picked in the bar lands where you tap (#453)
       if (this.watch?.dropAt(wx, wy, (x, y, k) => this.ping(x, y, 0, k))) return true;
-      return this.inspectAt(wx, wy, radius);
+      // Echoes (#443): a click on the map steers your wisp; it doesn't stop you inspecting what's there
+      const steered = this.echoAt(wx, wy, radius * 2);
+      return this.inspectAt(wx, wy, radius) || steered;
     }
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
@@ -757,7 +760,20 @@ export class GameView {
     this.s.toast(text, '#ffb627');
   }
 
+  /**
+   * Echoes (#443): out and watching with the room's Echoes on, a click sends
+   * your wisp there (onto an Omen's spot when near one). False when you have none.
+   */
+  echoAt(wx: number, wy: number, snap = 0): boolean {
+    if (!this.spectating || this.result || this.session.syncing || !hasEcho(this.world, this.human)) return false;
+    const [x, y] = echoTarget(this.world, wx, wy, snap);
+    this.session.issue({ t: 'echo', p: this.human, x, y });
+    this.s.rings.add({ x, y, r0: 26, r1: 6, dur: 0.5, c: FACTION_RGB[this.human] ?? WHITE, thick: 2 });
+    return true;
+  }
+
   commandAt(wx: number, wy: number): boolean {
+    if (this.echoAt(wx, wy)) return true;
     const sel = this.selection;
     if (sel.empty) return false;
     // onto a gate's ring (#407): the ring, not the nest beside it, unless the click is on the nest's body;

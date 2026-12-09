@@ -42,6 +42,23 @@ describe('the setup a guest gets from its host (#317)', () => {
     }
   });
 
+  it('Echoes (#443) come through when on with events, and never with events off or in co-op', () => {
+    const { h } = setupRoom();
+    expect(buildNetSetup(h.lobby.state).echoes).toBeUndefined();
+    h.lobby.setEchoes(true);
+    h.lobby.setMap({ events: 'normal' });
+    const s = buildNetSetup(h.lobby.state);
+    expect(s.echoes).toBe(true);
+    expect(roundTrip(s)).toEqual(s);
+    h.lobby.setMap({ events: 'off' });
+    expect(buildNetSetup(h.lobby.state).echoes).toBeUndefined();
+    h.lobby.setMap({ events: 'calm' });
+    h.lobby.setMode('hold');
+    expect(buildNetSetup(h.lobby.state).echoes).toBeUndefined();
+    // a setup a room never sends: Echoes with events off, or set to anything but true
+    for (const bad of [{ ...s, events: 'off' }, { ...s, echoes: false }, { ...s, echoes: 1 }]) expect(parseStartSetup(JSON.stringify(bad), 0)).toBeNull();
+  });
+
   it('a giant room’s twelve seats come through (#389)', () => {
     const { h } = setupRoom();
     h.lobby.setMap({ size: 'giant' });

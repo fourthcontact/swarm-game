@@ -311,6 +311,7 @@ export class RoomLifecycle {
             randomMap: (on) => hostLobby()?.setRandomMap(on),
             runner: (peer) => hostLobby()?.setRunner(peer),
             names: (on) => hostLobby()?.setCustomNames(on),
+            echoes: (on) => hostLobby()?.setEchoes(on),
           }
         : undefined,
     });

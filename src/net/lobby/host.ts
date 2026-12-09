@@ -337,6 +337,15 @@ export class HostLobby {
     });
   }
 
+  /** Echoes on or off (#443), while the room is open. */
+  setEchoes(on: boolean): void {
+    if (this.state.phase !== 'lobby' || !!this.state.echoes === on) return;
+    this.edit(() => {
+      if (on) this.state.echoes = true;
+      else delete this.state.echoes;
+    });
+  }
+
   /** the host's own name (#405); '' for its character's */
   nameOwn(name: string): void {
     this.rename(this.t.self, name);

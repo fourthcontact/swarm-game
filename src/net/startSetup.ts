@@ -21,7 +21,7 @@ const SIEGES = WAVE_NAMES.map((_, w) => JSON.stringify(skirmishSiege(w)));
  * refused, not dropped: dropping a field the host's sim uses would give the
  * guest a different match.
  */
-const SETUP_KEYS = new Set(['seed', 'size', 'players', 'terrain', 'caves', 'events', 'layout', 'opening', 'keys', 'domShare', 'stronghold', 'siege']);
+const SETUP_KEYS = new Set(['seed', 'size', 'players', 'terrain', 'caves', 'events', 'layout', 'opening', 'keys', 'domShare', 'stronghold', 'siege', 'echoes']);
 const PLAYER_KEYS = new Set(['faction', 'team', 'human', 'bot', 'prod']);
 const BOT_KEYS = new Set(['difficulty', 'personality', 'citadel']);
 const only = (o: object, keys: ReadonlySet<string>) => Object.keys(o).every((k) => keys.has(k));
@@ -82,6 +82,11 @@ export function parseStartSetup(json: string, seat: unknown): MatchSetup | null 
   if (o.events !== undefined) s.events = o.events;
   if (o.layout !== undefined) s.layout = o.layout;
   if (o.opening !== undefined) s.opening = o.opening;
+  // Echoes (#443): only on, and only with events (buildNetSetup)
+  if (o.echoes !== undefined) {
+    if (o.echoes !== true || o.events === undefined || o.events === 'off') return null;
+    s.echoes = true;
+  }
   // the match types (applyMode): each adds only these, with these values
   if (o.keys !== undefined) {
     if (o.keys !== skirmishKeys(players.length) || o.keys > MAX_KEYS || o.domShare !== DOMINATION_SHARE) return null;

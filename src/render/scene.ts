@@ -7,6 +7,7 @@ import type { Renderer } from './renderer';
 import { domThrob } from './throb';
 import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
+import { drawEchoes } from './echoes';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 
 export interface SceneOpts {
@@ -58,6 +59,7 @@ export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
   drawBurns(r, w, o);
   drawBarrages(r, w, o);
   drawEvents(r, w, o);
+  drawEchoes(r, w, o.alpha, o.time);
 }
 
 const CRYSTAL_RGB: RGB = [170, 225, 255];

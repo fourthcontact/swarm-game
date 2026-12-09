@@ -4,7 +4,7 @@
  */
 
 import { MATCH_MODE_LABEL, WAVE_NAMES } from '../../game/matchSetup';
-import { teamsOf, type LobbyState } from '../../net/lobby';
+import { echoesOn, teamsOf, type LobbyState } from '../../net/lobby';
 
 import { esc } from '../common/dom';
 import { CAVE_LABEL, LAYOUT_LABEL, SIZE_LABEL } from '../common/labels';
@@ -37,6 +37,7 @@ export function settingsHtml(s: LobbyState): string {
           ['Layout', LAYOUT_LABEL[s.map.layout]],
         ] as [string, string][])),
     ['Events', cap(s.map.events)],
+    ...(s.mode !== 'hold' ? [['Echoes', echoesOn(s) && s.map.events !== 'off' ? 'On' : 'Off'] as [string, string]] : []),
     ['Names', s.names ? 'Custom' : 'Characters'],
     ...(s.randomMap ? [] : [['Seed', s.seed] as [string, string]]),
   ];

@@ -3,8 +3,8 @@
  * toasts for each fx event and death, and sparks where shots land. Client
  * only: none of it feeds back into the world. Split out of gameView.ts in #338.
  */
-import { FACTION_NAMES, FACTION_RGB, WHITE, mixRgb, type RGB } from '../../content/factions';
-import { BOON_RGB, FERAL } from '../../render/scene';
+import { FACTION_NAMES, FACTION_RGB, WHITE, mixRgb } from '../../content/factions';
+import { BOON_RGB, FERAL, OMEN_RGB } from '../../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB } from '../../render/bloom';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
 import { DAMAGE_VS, TICK_HZ, NEST_NAMES, NEUTRAL } from '../../sim/index';
@@ -12,9 +12,6 @@ import type { World } from '../../sim/world';
 import { possessive, teamName, verb } from '../../ui/hud/teams';
 import type { BloomFx } from './bloom';
 import type { Services } from './index';
-
-/** the Omen's spots (#443): the drop's gold, paler */
-const OMEN_RING: RGB = [255, 236, 184];
 
 /** A faction's color as CSS. */
 export function hex(f: number): string {
@@ -271,9 +268,15 @@ export class Feedback {
         case 'echoRise':
           rings.add({ x: e.x, y: e.y, r0: 6, r1: 60, dur: 0.9, c, thick: 2 });
           particles.burst(e.x, e.y, c, 24, 70, 2, 1.1);
+          if (e.f === human) sfx.echoRise();
           break;
         case 'omen':
-          rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.8, c: OMEN_RING, thick: 2 });
+          rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.8, c: OMEN_RGB, thick: 2 });
+          particles.burst(e.x, e.y, OMEN_RGB, 14, 50, 1.8, 0.9);
+          // once per Omen, not per spot
+          if (e.nest === 0) sfx.echoOmen();
+          break;
+        case 'omenClose':
           break;
         case 'dropIncoming':
           sfx.dropIncoming();

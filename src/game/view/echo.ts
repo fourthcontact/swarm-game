@@ -1,4 +1,5 @@
 import { ECHO, echoOf } from '../../sim/echoes';
+import type { Command } from '../../sim/commands';
 import type { World } from '../../sim/world';
 
 /**
@@ -22,5 +23,19 @@ export function echoTarget(w: World, wx: number, wy: number, snap: number): [num
   return best;
 }
 
-/** Has this player an Echo to steer? */
-export const hasEcho = (w: World, p: number): boolean => !!echoOf(w, p);
+/** Is (wx, wy) on one of the open Omen's spots, within `snap`? */
+export function onOmenSpot(w: World, wx: number, wy: number, snap: number): boolean {
+  const [x, y] = echoTarget(w, wx, wy, snap);
+  return x !== wx || y !== wy;
+}
+
+/**
+ * The `echo` command for a click at (wx, wy) by player p, or null when p has
+ * no Echo to steer (still playing, or the room has Echoes off). `watching`:
+ * p is out and the match goes on.
+ */
+export function echoOrder(w: World, p: number, watching: boolean, wx: number, wy: number, snap: number): Extract<Command, { t: 'echo' }> | null {
+  if (!watching || !echoOf(w, p)) return null;
+  const [x, y] = echoTarget(w, wx, wy, snap);
+  return { t: 'echo', p, x, y };
+}

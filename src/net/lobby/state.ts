@@ -210,6 +210,9 @@ export function buildNetSetup(s: LobbyState): MatchSetup {
 /** Echoes (#443) apply: turned on, with map events, and not in co-op Hold the line (nobody there is knocked out alone). */
 export const echoesOn = (s: LobbyState): boolean => !!s.echoes && s.mode !== 'hold';
 
+/** Echoes can apply to this room's next match: not co-op, and with events (a Quick match always rolls some). */
+export const echoesPossible = (s: LobbyState): boolean => s.mode !== 'hold' && (s.randomMap || s.map.events !== 'off');
+
 /** A lobby state from JSON, or null if it isn't one (it came over the wire). */
 export function parseLobby(json: string): LobbyState | null {
   try {

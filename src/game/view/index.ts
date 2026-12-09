@@ -1,4 +1,4 @@
-import { echoTarget, hasEcho } from './echo';
+import { echoOrder, onOmenSpot } from './echo';
 import type { TraitId } from '../../campaign/warlords';
 import { FACTION_RGB, WHITE } from '../../content/factions';
 import { Selection } from '../../input/selection';
@@ -582,9 +582,9 @@ export class GameView {
     if (this.spectating) {
       // an emote picked in the bar lands where you tap (#453)
       if (this.watch?.dropAt(wx, wy, (x, y, k) => this.ping(x, y, 0, k))) return true;
-      // Echoes (#443): a click on the map steers your wisp; it doesn't stop you inspecting what's there
-      const steered = this.echoAt(wx, wy, radius * 2);
-      return this.inspectAt(wx, wy, radius) || steered;
+      // Echoes (#443): a click on an Omen's spot votes there; elsewhere it inspects what's under it, or else moves your wisp
+      if (onOmenSpot(this.world, wx, wy, radius * 2) && this.echoAt(wx, wy, radius * 2)) return true;
+      return this.inspectAt(wx, wy, radius) || this.echoAt(wx, wy, radius * 2);
     }
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
@@ -765,10 +765,10 @@ export class GameView {
    * your wisp there (onto an Omen's spot when near one). False when you have none.
    */
   echoAt(wx: number, wy: number, snap = 0): boolean {
-    if (!this.spectating || this.result || this.session.syncing || !hasEcho(this.world, this.human)) return false;
-    const [x, y] = echoTarget(this.world, wx, wy, snap);
-    this.session.issue({ t: 'echo', p: this.human, x, y });
-    this.s.rings.add({ x, y, r0: 26, r1: 6, dur: 0.5, c: FACTION_RGB[this.human] ?? WHITE, thick: 2 });
+    const c = echoOrder(this.world, this.human, this.spectating && !this.result && !this.session.syncing, wx, wy, snap);
+    if (!c) return false;
+    this.session.issue(c);
+    this.s.rings.add({ x: c.x, y: c.y, r0: 26, r1: 6, dur: 0.5, c: FACTION_RGB[this.human] ?? WHITE, thick: 2 });
     return true;
   }
 

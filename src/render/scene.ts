@@ -7,7 +7,6 @@ import type { Renderer } from './renderer';
 import { domThrob } from './throb';
 import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
-import { drawEchoes } from './echoes';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 
 export interface SceneOpts {
@@ -38,6 +37,17 @@ export const FERAL: RGB = BLOOM_RGB;
 /** Key nests (#87): gold, until someone holds one */
 export const KEY_RGB: RGB = [242, 196, 92];
 export const DROP_RGB: RGB = [255, 226, 140];
+/**
+ * Echoes' Omen (#443): a pale violet of its own, so its spots never read as
+ * drops (gold). Only Hold the line's boons use violet, and that mode has no Echoes.
+ */
+export const OMEN_RGB: RGB = [200, 184, 255];
+
+/**
+ * Drawing that loads with a lazy part (#197): Echoes (#443) come only in room
+ * matches, so the room chunk sets their drawer and the main chunk stays small.
+ */
+export const sceneHooks: { echoes: ((r: Renderer, w: World, alpha: number, time: number) => void) | null } = { echoes: null };
 const SELECT_MIX = 0.5;
 /** A key nest's diamond, top, right, bottom, left, in units of its half-width (#232). */
 const DIA_X = [0, 1, 0, -1], DIA_Y = [-1.3, 0, 1.3, 0];
@@ -59,7 +69,7 @@ export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
   drawBurns(r, w, o);
   drawBarrages(r, w, o);
   drawEvents(r, w, o);
-  drawEchoes(r, w, o.alpha, o.time);
+  if (w.echoes) sceneHooks.echoes?.(r, w, o.alpha, o.time);
 }
 
 const CRYSTAL_RGB: RGB = [170, 225, 255];

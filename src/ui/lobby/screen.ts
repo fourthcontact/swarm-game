@@ -6,7 +6,7 @@
 import { type Character } from '../../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, playerName, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, echoesPossible, playerName, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport/transport';
 import type { Personality } from '../../sim/ai/bot/config';
 import { relayOnly } from '../../net/transport/ice';
@@ -657,7 +657,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     if (namesBox) namesBox.checked = !!s.names;
     // Echoes (#443) need map events, and aren't for co-op
     if (echoesBox) {
-      const can = s.mode !== 'hold' && (s.randomMap || s.map.events !== 'off');
+      const can = echoesPossible(s);
       echoesBox.checked = can && !!s.echoes;
       echoesBox.disabled = !open || !can;
       ($('.check.echoes') as HTMLElement).hidden = s.mode === 'hold';

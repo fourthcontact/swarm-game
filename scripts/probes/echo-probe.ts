@@ -71,7 +71,7 @@ function play(g: number, arm: Arm): { win: boolean; drawn: boolean; minutes: num
   const echoes = arm.startsWith('out,') && arm !== 'out, off';
   const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events, seed: 9100 + g, size, players, ...(echoes ? { echoes: true } : {}) });
   const pick = new Rng(0xec0 + g);
-  let drops = 0, voted = -1, omens = 0;
+  let drops = 0, voted = -1, omens = 0, counted = -1;
   while (!w.over && w.tick < CAP) {
     const cmds: Command[] = [];
     if (w.tick === OUT_AT && arm !== 'alive') {
@@ -85,6 +85,7 @@ function play(g: number, arm: Arm): { win: boolean; drawn: boolean; minutes: num
       }
     }
     const om = w.echoes?.omen;
+    if (om && om.spots.length && om.at !== counted) (counted = om.at), omens++;
     if (om && om.spots.length && voted !== om.at && echoOf(w, 0) && arm !== 'out, no vote') {
       voted = om.at;
       const j =
@@ -95,7 +96,6 @@ function play(g: number, arm: Arm): { win: boolean; drawn: boolean; minutes: num
       cmds.push({ t: 'echo', p: 0, x, y });
     }
     step(w, cmds);
-    for (const e of w.fx) if (e.type === 'omen') omens += 1 / ECHO.spots;
     for (const e of w.fx) if (e.type === 'dropTaken' && e.f >= 0 && e.f < NEUTRAL && w.factions[e.f].team === 0) drops++;
     w.fx = [];
   }

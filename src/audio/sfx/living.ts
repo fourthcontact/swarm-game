@@ -77,6 +77,18 @@ export const livingSfx = (c: SfxCore) => ({
     [24, 19, 16, 12].forEach((s, i) => c.tone(c.ui, c.note(s), 0.5, 'sine', 0.035, { delay: i * 0.09 }));
   },
 
+  /** Echoes (#443): an Omen opens. A soft, hollow chord that swells, unlike the drop's chime. */
+  echoOmen(): void {
+    if (!c.ctx) return;
+    [0, 7, 14, 19].forEach((s, i) => c.tone(c.reverbIn, c.note(s), 1.6, 'sine', 0.03, { attack: 0.5, delay: i * 0.06 }));
+  },
+
+  /** Echoes: your wisp rises. A quiet glide upward. */
+  echoRise(): void {
+    if (!c.ctx) return;
+    c.tone(c.reverbIn, c.note(7), 1.2, 'sine', 0.035, { attack: 0.2, slide: 1.5 });
+  },
+
   dropTaken(x: number, y: number, mine: boolean): void {
     if (!c.ctx) return;
     const out = c.at(x, y, mine ? 1.2 : 0.6, 1.2, 0.03);

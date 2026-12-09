@@ -2,14 +2,14 @@ import { FACTION_RGB, WHITE } from '../content/factions';
 import { ECHO } from '../sim/echoes';
 import type { World } from '../sim/world';
 import type { Renderer } from './renderer';
+import { OMEN_RGB } from './scene';
 
-/** The Omen's colour: the supply drop's gold, paler. */
-const OMEN_RGB = [255, 236, 184] as const;
 
 /**
  * Echoes (#443): each defeated player's wisp, and while an Omen is open, the
  * spots it offers. Everyone sees both. A wisp near a spot hangs a pip of its
- * colour on that spot's ring, so the vote reads at a glance.
+ * colour on that spot's ring, so the vote reads at a glance. Loaded with the
+ * room chunk, which hands it to the scene (sceneHooks).
  */
 export function drawEchoes(r: Renderer, w: World, alpha: number, time: number): void {
   const st = w.echoes;
@@ -22,6 +22,8 @@ export function drawEchoes(r: Renderer, w: World, alpha: number, time: number): 
     const fill = Math.min(1, Math.max(0, 1 - (om.at - w.tick - alpha) / ECHO.lead));
     const pips = om.spots.map(() => 0);
     for (const e of st.echoes) {
+      // only a wisp its player steered votes (omenVotes)
+      if (!e.steered) continue;
       let best = -1, bd = R * R;
       om.spots.forEach((j, i) => {
         const d = (spots[j][0] - e.x) ** 2 + (spots[j][1] - e.y) ** 2;

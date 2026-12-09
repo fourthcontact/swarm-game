@@ -44,7 +44,11 @@ export function takeObjective(b: Bot, w: World, t: ThinkCtx): void {
       if (!g.fixed) continue;
       for (let e = 0; e < 2; e++) {
         const h = g.hold![e];
-        if (h < 0 || w.teamOf[h] !== myTeam) objectives.push({ x: e ? g.bx : g.ax, y: e ? g.by : g.ay, r: MAP_GATE.zone, value: WARP_BOT.gateValue, trip: WARP_BOT.gateTrip, min: WARP_BOT.gateSquad });
+        if (h >= 0 && w.teamOf[h] === myTeam) continue;
+        // Aim beside the end, on the side toward home: in its zone, so the squad takes it, but off its ring,
+        // as an order onto the ring goes through once the end is ours.
+        const x = e ? g.bx : g.ax, y = e ? g.by : g.ay, d = Math.sqrt((hx - x) ** 2 + (hy - y) ** 2) || 1, off = (MAP_GATE.ring + MAP_GATE.zone) / 2;
+        objectives.push({ x: x + ((hx - x) / d) * off, y: y + ((hy - y) / d) * off, r: MAP_GATE.zone, value: WARP_BOT.gateValue, trip: WARP_BOT.gateTrip, min: WARP_BOT.gateSquad });
       }
     }
   }

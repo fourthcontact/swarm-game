@@ -321,6 +321,8 @@ export const MAP_GATE = {
   ring: 50,
   /** dots this close to an end count toward taking it */
   zone: 70,
+  /** dots go through only this close to an end's centre: into the black hole, not just the ring */
+  enter: 22,
   /** an end is taken this many times faster than a level-1 nest */
   capture: 2,
   /** the two ends are at least this share of the map's long side apart, walking */

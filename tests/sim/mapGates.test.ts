@@ -218,12 +218,48 @@ describe('map gates in play (#408)', () => {
     expect(g.closes).toBeGreaterThan(w.tick);
   });
 
-  it("a team that doesn't hold the end walks, even ordered onto its ring", () => {
+  it("ordered onto an end the team doesn't hold, dots wait in it, take it, then go through on their own", () => {
     const w = field();
+    const g = w.gates[0];
     const them = dots(w, 1, 20, 560, 300);
     applyCommand(w, move(1, them, 500, 400));
-    runTicks(w, 60);
+    runTicks(w, 30);
+    // not theirs yet: nobody through
+    expect(g.hold![0]).toBe(-1);
     expect(them.every((u) => xOf(w, u) < 700)).toBe(true);
+    runTicks(w, 15 * 30);
+    expect(g.hold![0]).toBe(1);
+    expect(them.every((u) => xOf(w, u) > 1900)).toBe(true);
+  });
+
+  it('dots go through only near the middle of an end, not anywhere in its ring', () => {
+    const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
+    // in the ring, outside the black hole
+    const us = dots(w, 0, 1, 500 + MAP_GATE.ring - 10, 400);
+    applyCommand(w, move(0, us, 500, 400));
+    runTicks(w, 1);
+    expect(xOf(w, us[0])).toBeLessThan(700);
+    runTicks(w, 3 * 30);
+    expect(xOf(w, us[0])).toBeGreaterThan(1900);
+  });
+
+  it('each dot out of a gate leaves a landing fx: where it landed, from the exit', () => {
+    const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
+    const us = dots(w, 0, 10, 480, 400);
+    applyCommand(w, move(0, us, 500, 400));
+    const lands: { x: number; y: number; x0: number; y0: number }[] = [];
+    runTicks(w, 5 * 30, { each: (w) => void lands.push(...w.fx.filter((e) => e.type === 'warpLand')) });
+    expect(lands).toHaveLength(10);
+    for (const e of lands) {
+      expect([e.x0, e.y0]).toEqual([g.bx, g.by]);
+      expect(d(e.x, e.y, g.bx, g.by)).toBeGreaterThan(MAP_GATE.ring);
+    }
   });
 
   it('losing the entry shuts that end; dots on their way walk on', () => {

@@ -269,11 +269,8 @@ export function routeMove(w: World, p: number, slots: number[], x: number, y: nu
   const ring = onNest ? null : gateEnd(w, x, y);
   if (ring) {
     const [g, way] = ring;
-    // A fixed gate (#408) takes only a team holding this end's nest, as many as come.
-    if (g.fixed) {
-      if (canEnter(w, g, team, way)) enter(w, g, way, slots.slice(), slots.length, x, y, HOLD);
-      return;
-    }
+    // A fixed gate (#408) takes as many as come, once their team holds the end: till then they wait in it, taking it.
+    if (g.fixed) return enter(w, g, way, slots.slice(), slots.length, x, y, HOLD);
     // Enemies ride free; the gate's own side is held to what it can still carry.
     const room = g.team === team ? g.left - headed(w, g) : slots.length;
     return enter(w, g, way, slots.slice(), room, x, y, HOLD);
@@ -346,15 +343,16 @@ function release(w: World, i: number): void {
 
 /**
  * A fixed gate's end shuts to a team the moment the team loses it (#408):
- * dots still walking to it go on with their order on foot. Only the dots
- * headed into a fixed gate are checked.
+ * dots still walking to it go on with their order on foot. Dots ordered onto
+ * the end itself stay, to take it back and go through. Only the dots headed
+ * into a fixed gate are checked.
  */
 function shutFixed(w: World): void {
   let any = false;
   for (const g of w.gates) if (g.fixed) any = true;
   if (!any) return;
   for (let i = 0; i < w.n; i++) {
-    if (!w.alive[i] || !w.via[i]) continue;
+    if (!w.alive[i] || !w.via[i] || w.viaArrive[i] < 0) continue;
     const id = Math.abs(w.via[i]);
     const g = w.gates.find((o) => o.id === id);
     if (g?.fixed && !canEnter(w, g, w.teamOf[w.owner[i]], w.via[i] > 0 ? 1 : -1)) release(w, i);
@@ -469,6 +467,8 @@ function carry(w: World, g: Gate, way: Way, i: number): void {
   w.tgt[i] = -1;
   w.engaged[i] = 0;
   g.passed++;
+  // render only: a beam from the exit to where the dot landed, so the eye can follow it
+  pushFx(w, 'warpLand', nx, ny, w.owner[i], 0, g.id, -1, bx, by);
 }
 
 /**
@@ -489,7 +489,8 @@ export function updateGates(w: World): void {
   shutFixed(w);
   for (const g of w.gates) {
     if (w.tick < g.opens) continue;
-    const r2 = ringOf(g) ** 2;
+    // A map gate takes dots only near its middle, in the black hole, not anywhere in its ring.
+    const r2 = (g.fixed ? MAP_GATE.enter : ringOf(g)) ** 2;
     if (w.tick === g.opens && !g.fixed) pushFx(w, 'warpOpen', g.bx, g.by, g.p, WARP.ring, g.id, -1, g.ax, g.ay);
     g.acc = Math.min(g.acc + WARP.rate, TICK_HZ + WARP.rate - 1);
     // dots carried a to b, and b to a
@@ -500,9 +501,10 @@ export function updateGates(w: World): void {
       const [ex, ey] = entryOf(g, way);
       if ((w.x[i] - ex) ** 2 + (w.y[i] - ey) ** 2 > r2) continue;
       if (g.fixed) {
-        // The entry was lost on the way: walk on instead (#408).
         if (!canEnter(w, g, w.teamOf[w.owner[i]], way)) {
-          release(w, i);
+          // Ordered onto the end: wait in it till the team holds it, then go through.
+          // Otherwise the entry was lost on the way: walk on instead (#408).
+          if (w.viaArrive[i] >= 0) release(w, i);
           continue;
         }
         carry(w, g, way, i);

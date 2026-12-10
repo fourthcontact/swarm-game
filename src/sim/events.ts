@@ -430,6 +430,8 @@ function regrow(w: World, every: number): void {
       n.owner = NEUTRAL;
       n.controller = NEUTRAL;
       n.control = 1;
+      // Gone wild, it's a neutral nest again: no player's to lose a level (#460).
+      if (n.heldBy !== undefined) delete n.heldBy;
       n.garrison = Math.max(EVENTS.revertGarrison, Math.min(n.garrison, EVENTS.revertGarrison * 2));
       pushFx(w, 'neutralize', n.x, n.y, NEUTRAL, n.r, n.id, -1);
     }

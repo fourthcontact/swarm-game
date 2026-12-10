@@ -106,6 +106,10 @@ export class Feedback {
             toast(`${NEST_NAMES[nest.type]} upgraded to level ${nest.level}`, hex(e.f));
           }
           break;
+        case 'leveldown':
+          // A captured nest loses a level (#460): a ring shrinks in, the reverse of a level-up.
+          rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.6, c: WHITE, thick: 2 });
+          break;
         case 'nova': {
           rings.add({ x: e.x, y: e.y, r0: 6, r1: e.r, dur: 0.55, c: WHITE, thick: 5 });
           rings.add({ x: e.x, y: e.y, r0: 4, r1: e.r * 1.15, dur: 0.8, c, thick: 3 });

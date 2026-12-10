@@ -40,6 +40,11 @@ export interface Nest {
   garrison: number;
   /** last tick anyone stood on it (unowned nests go wild again when left alone) */
   visited: number;
+  /**
+   * The player who last held it, while it's unowned (#460). Only set under
+   * LEVEL.handover 'capture'; with it off, nests snapshot as they did before.
+   */
+  heldBy?: number;
 }
 
 export interface FactionStats {
@@ -77,6 +82,7 @@ export type FxType =
   | 'capture'
   | 'neutralize'
   | 'levelup'
+  | 'leveldown'
   | 'nova'
   | 'surge'
   | 'upgradeFail'

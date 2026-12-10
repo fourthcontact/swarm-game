@@ -151,6 +151,8 @@ export interface ProxyOptions {
   wardBlob?: number;
 }
 
+const NO_SKIP: number[] = [];
+
 /** Is a unit in the second group (#457)? A fixed hash of its uid, so membership never changes. */
 const inWing = (uid: number, share: number) => (Math.imul(uid, 0x9e3779b1) >>> 0) / 2 ** 32 < share;
 
@@ -203,7 +205,7 @@ export class Proxy {
   /** the second group's and the raiders' goals (#457) */
   private readonly wing: Group = { goal: -1, lastOrder: -1e9 };
   private readonly raid: Group = { goal: -1, lastOrder: -1e9 };
-  /** uids of the raiding detachment (#457): members stay in it, so it doesn't reshuffle every decision */
+  /** uids of the raiding detachment (#457): members stay in it while it raids, so it doesn't reshuffle every decision */
   private raiders = new Set<number>();
   /**
    * The tick think() last saw. Its periodic decisions fire when a multiple
@@ -474,18 +476,28 @@ export class Proxy {
       // Other plans (#457), off by default: a raiding detachment and a second
       // group leave the blob, each with its own goal.
       let main = blob, mx = bx, my = by;
-      const raided = this.raid.goal >= 0;
-      const raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
-      const wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
+      const before = this.raiders;
+      let raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
+      let wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
       if (raiders.length || wing.length) {
         const gone = new Set([...raiders, ...wing]);
         const rest = blob.filter((s) => !gone.has(s));
         if (rest.length) {
           main = rest;
           [mx, my] = centre(w, main);
+        } else {
+          // Too few to split: everyone stays in the blob.
+          (raiders = []), (wing = []);
+          this.endRaid();
         }
       }
-      goal = this.choose(w, sc, main, mx, my, this.goal, -1);
+      goal = this.choose(w, sc, main, mx, my, this.goal, NO_SKIP);
+      // The blob picked the raid's nest for itself: the raid joins it.
+      if (raiders.length && goal && goal.id === this.raid.goal) {
+        raiders = [];
+        this.endRaid();
+      }
+      let moved: number[] = [];
       if (goal && this.hostile(w, goal.owner)) {
         mode = 'counter';
         if (this.mode !== 'counter' || this.pushFrom === 0) this.pushFrom = mySize;
@@ -502,13 +514,15 @@ export class Proxy {
         const g = goal;
         const units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > 40 ** 2);
         if (units.length) out.push({ t: 'move', p: me, units: units.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
+        moved = units;
         if (mine.length && goal.id !== this.goal) out.push({ t: 'rally', p: me, nests: mine.map((n) => n.id), x: goal.x, y: goal.y });
         this.goal = goal.id;
         this.lastOrder = w.tick;
       }
-      // A raid that ran out of targets rejoins the blob now, not at its next refresh.
-      if (raided && !raiders.length && goal) {
-        const back = main.filter((s) => this.raiders.has(w.uid[s]));
+      // A raid that just ended rejoins the blob now, not at the blob's next refresh.
+      if (before.size && !raiders.length && goal) {
+        const sent = new Set(moved);
+        const back = blob.filter((s) => before.has(w.uid[s]) && !sent.has(s));
         if (back.length) out.push({ t: 'move', p: me, units: back.map((s) => w.uid[s]), x: goal.x, y: goal.y, nest: goal.id });
       }
       if (main !== blob) {
@@ -516,7 +530,7 @@ export class Proxy {
         if (wing.length) {
           // The second group takes what it can elsewhere, or joins the blob's goal.
           const [wx, wy] = centre(w, wing);
-          const own = this.choose(w, sc, wing, wx, wy, this.wing.goal, goal ? goal.id : -1) ?? goal;
+          const own = this.choose(w, sc, wing, wx, wy, this.wing.goal, goal ? [goal.id, this.raid.goal] : [this.raid.goal]) ?? goal;
           if (own) this.send(w, wing, own, this.wing, out);
         }
       }
@@ -531,15 +545,15 @@ export class Proxy {
    * The nest a group of `units` centred at (x, y) should go for, or null.
    * Neutrals always; enemy nests when we clearly outweigh their owner, when
    * they sit on our border, or when their owner is about to win by domination.
-   * `sticky`: the group's current goal, which it prefers; `skip`: a nest it
-   * leaves to another group (#457), or -1.
+   * `sticky`: the group's current goal, which it prefers; `skip`: nests it
+   * leaves to the other groups (#457).
    */
-  private choose(w: World, sc: Scene, units: number[], x: number, y: number, sticky: number, skip: number): Nest | null {
+  private choose(w: World, sc: Scene, units: number[], x: number, y: number, sticky: number, skip: readonly number[]): Nest | null {
     const me = this.f;
     const { mine, weight, mySize, bled, held, leaders, racing, keyed, most, rivals } = sc;
     let goal: Nest | null = null, best = -Infinity;
     for (const n of w.nests) {
-      if (n.id === skip || n.owner === me || (n.owner >= 0 && w.teamOf[n.owner] === w.teamOf[me])) continue;
+      if (skip.includes(n.id) || n.owner === me || (n.owner >= 0 && w.teamOf[n.owner] === w.teamOf[me])) continue;
       const enemy = this.hostile(w, n.owner);
       const key = keyed && w.keys.includes(n.id);
       // With key nests, only a key nest slows the leader.
@@ -579,38 +593,45 @@ export class Proxy {
    * Raiders first, if it has an enemy nest weak enough to take; else none.
    */
   private raiding(w: World, army: number[], blob: number[]): number[] {
-    const alive = new Set<number>();
-    for (const s of army) if (this.raiders.has(w.uid[s])) alive.add(w.uid[s]);
-    this.raiders = alive;
+    const members = new Set<number>();
+    for (const s of army) if (this.raiders.has(w.uid[s])) members.add(w.uid[s]);
     const want = Math.round(army.length * this.k.raid);
-    const free = blob.filter((s) => !alive.has(w.uid[s]));
+    const free = blob.filter((s) => !members.has(w.uid[s]));
     free.sort((a, b) => Number(w.kind[b] === Kind.Swift) - Number(w.kind[a] === Kind.Swift) || a - b);
     for (const s of free) {
-      if (alive.size >= want) break;
-      alive.add(w.uid[s]);
+      if (members.size >= want) break;
+      members.add(w.uid[s]);
     }
-    const group = blob.filter((s) => alive.has(w.uid[s]));
-    if (!group.length) return group;
+    const group = blob.filter((s) => members.has(w.uid[s]));
     // Raids go for the weakest enemy nest, counting the enemy army nearby in
     // full, so they find nests the enemy blob has left, not the blob itself.
-    const [x, y] = centre(w, group);
     let pick: Nest | null = null, best = -Infinity;
-    for (const n of w.nests) {
-      // A raid stays on its nest until the nest is ours, through neutral.
-      const target = this.hostile(w, n.owner) || (n.id === this.raid.goal && n.owner !== this.f);
-      if (!target || n.id === this.goal) continue;
-      const def = this.defense(w, n, 1);
-      if (!this.canTake(def, group.length, n.id === this.raid.goal)) continue;
-      const score = 1 / (1 + Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2) / 700) / (def + 4);
-      if (score > best) (best = score), (pick = n);
+    if (group.length) {
+      const [x, y] = centre(w, group);
+      for (const n of w.nests) {
+        // A raid stays on its nest until the nest is ours, through neutral.
+        const target = this.hostile(w, n.owner) || (n.id === this.raid.goal && n.owner !== this.f);
+        if (!target || n.id === this.goal) continue;
+        const def = this.defense(w, n, 1);
+        if (!this.canTake(def, group.length, n.id === this.raid.goal)) continue;
+        const score = 1 / (1 + Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2) / 700) / (def + 4);
+        if (score > best) (best = score), (pick = n);
+      }
     }
     if (!pick) {
-      this.raid.goal = -1;
+      this.endRaid();
       return [];
     }
+    this.raiders = members;
     if (pick.id !== this.raid.goal) this.raid.lastOrder = -1e9;
     this.raid.goal = pick.id;
     return group;
+  }
+
+  /** The raid is over: its members go back to being the blob. */
+  private endRaid(): void {
+    this.raid.goal = -1;
+    if (this.raiders.size) this.raiders = new Set();
   }
 
   /**

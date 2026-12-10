@@ -1,8 +1,9 @@
 // The blob against other plans (#457): the human proxy (src/proxy/proxy.ts)
 // plays the dominant human style, one box-selected blob. This pits it against
 // proxy variants and bots, 1v1 with seats swapped, and prints each row's win
-// rate (with a 95% interval), the share of games that reached the cap, the
-// median match length, K/L and orders per minute.
+// rate (a draw counts half; with a 95% Wilson interval), the share of games
+// that reached the cap and were drawn, the median match length, K/L and
+// orders per minute. A capped game goes to whoever holds more nests.
 // Usage: npx vite-node scripts/probes/plan-probe.ts [plans|rate|bots|all] [games per row] [sizes] [difficulties]
 //   plans: each plan in PLANS against the blob
 //   rate:  the blob deciding every RATES seconds (its `every` knob) against the blob at 2 s
@@ -89,13 +90,16 @@ console.log(`plan-probe ${what}: ${games} games per row on ${sizes.join(', ')}, 
 const t0 = performance.now();
 const played = await playAll(rows.flatMap((r) => r.games));
 const line = (name: string, s: Stats) => {
-  const p = s.won / s.played;
-  const ci = 1.96 * Math.sqrt((p * (1 - p)) / s.played);
+  const n = s.played;
+  const p = (s.won + s.drawn / 2) / n;
+  // Wilson interval: unlike p ± 1.96·se, it doesn't shrink to nothing at 0% or 100%.
+  const z = 1.96, mid = (p + z * z / (2 * n)) / (1 + z * z / n), half = (z / (1 + z * z / n)) * Math.sqrt((p * (1 - p)) / n + z * z / (4 * n * n));
   const mins = s.minutes.reduce((a, b) => a + b, 0);
+  const pc = (v: number) => `${(100 * v).toFixed(0).padStart(3)}%`;
   return [
     name.padEnd(28),
-    `win ${(100 * p).toFixed(0).padStart(3)}% ±${(100 * ci).toFixed(0).padStart(2)}`,
-    `capped ${((100 * s.capped) / s.played).toFixed(0).padStart(3)}%`,
+    `win ${pc(p)} (${pc(mid - half).trim()}-${pc(mid + half).trim()})`.padEnd(20),
+    `capped ${pc(s.capped / n)} drawn ${pc(s.drawn / n)}`,
     `median ${median(s.minutes).toFixed(1).padStart(4)}m`,
     `K/L ${(s.kills / Math.max(1, s.lost)).toFixed(2)}`,
     `orders/min ${(s.orders / mins).toFixed(1).padStart(4)}`,

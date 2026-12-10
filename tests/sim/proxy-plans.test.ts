@@ -109,7 +109,8 @@ describe('proxy plans (#457)', () => {
   const raidable = () => {
     const w = arena(2, 1600, 900);
     w.endless = true;
-    nest(w, 0, 200, 450, { capital: true });
+    // A capital that never spawns, so the army (and the detachment's share of it) stays put.
+    nest(w, 0, 200, 450, { capital: true, spawnAcc: -1e9 });
     nest(w, 1, 1300, 150);
     // Open neutrals on our side, so the enemy is far from a domination win.
     for (const [x, y] of [[200, 120], [200, 780], [600, 120], [600, 780]]) nest(w, NEUTRAL, x, y);
@@ -136,5 +137,28 @@ describe('proxy plans (#457)', () => {
     const kind = new Map<number, number>();
     for (let i = 0; i < w.n; i++) kind.set(w.uid[i], w.kind[i]);
     for (const u of sent) expect(kind.get(u)).toBe(Kind.Swift);
+  });
+
+  it('raid: when the enemy army comes back to the raided nest, the detachment rejoins the blob', () => {
+    const w = raidable();
+    const p = new Proxy(0, { knobs: { raid: 0.2 } });
+    const moves: Extract<Command, { t: 'move' }>[] = [];
+    const run = (secs: number) => {
+      for (let t = 0; t < secs * TICK_HZ; t++) {
+        const cmds = p.think(w);
+        for (const c of cmds) if (c.t === 'move') moves.push(c);
+        step(w, cmds);
+      }
+    };
+    step(w, []);
+    run(3);
+    const raid = moves.find((m) => m.nest === 1)!;
+    expect(raid).toBeDefined();
+    // The enemy army walks home to the raided nest: too much for the raid.
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 1) (w.x[i] = 1300 + (i % 8) * 6), (w.y[i] = 190 + Math.floor(i / 8) % 8 * 6);
+    const at = moves.length;
+    run(3);
+    const back = moves.slice(at).find((m) => m.nest !== 1 && raid.units.every((u) => m.units.includes(u)));
+    expect(back).toBeDefined();
   });
 });

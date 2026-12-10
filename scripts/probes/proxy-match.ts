@@ -22,8 +22,9 @@ export interface Game {
 export interface Stats {
   played: number;
   won: number;
-  /** games that reached the cap */
+  /** games that reached the cap, and those of them where the proxy tied for the most nests */
   capped: number;
+  drawn: number;
   place: number[];
   minutes: number[];
   kills: number;
@@ -43,7 +44,7 @@ export interface Stats {
   died: DeathTally;
   botDied: DeathTally;
 }
-export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally() });
+export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally() });
 export const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
 export const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 export const median = (xs: number[]) => {
@@ -102,6 +103,7 @@ export function play(g: Game): Stats {
   const held = (f: number) => w.nests.filter((n) => n.owner === f).length;
   const won = w.over ? w.winnerTeam === team : setup.players.every((p) => p.faction === seat || held(seat) > held(p.faction));
   if (won) s.won++;
+  else if (!w.over && setup.players.every((p) => held(seat) >= held(p.faction))) s.drawn++;
   const alive = setup.players.map((p) => p.faction).filter((f) => !out.includes(f));
   const ranked = [...alive.sort((a, b) => (a === seat ? -1 : b === seat ? 1 : held(b) - held(a))), ...out.reverse()];
   s.place.push(won ? 1 : ranked.indexOf(seat) + 1 + (alive.includes(seat) ? 1 : 0));

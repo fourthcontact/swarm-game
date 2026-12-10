@@ -12,6 +12,7 @@ import type { Game, Stats } from './proxy-match';
 
 /** Each game's stats, in the order of `games`. */
 export async function playAll(games: Game[], workers = Number(process.env.WORKERS ?? 8)): Promise<Stats[]> {
+  if (!(workers >= 1)) throw new Error(`WORKERS must be a number of threads, not ${process.env.WORKERS}`);
   const out = await build({
     entryPoints: [fileURLToPath(new URL('./game-worker.ts', import.meta.url))],
     bundle: true,
@@ -39,6 +40,8 @@ export async function playAll(games: Game[], workers = Number(process.env.WORKER
         give();
       });
       w.on('error', reject);
+      // A worker that dies without an error (out of memory, say) would leave its game pending forever.
+      w.on('exit', (code) => reject(new Error(`a game worker exited (code ${code}) with games left`)));
       give();
     });
   const pool = Array.from({ length: Math.max(1, Math.min(workers, games.length)) }, () => new Worker(file));

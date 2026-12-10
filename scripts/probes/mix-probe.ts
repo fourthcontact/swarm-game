@@ -1,4 +1,4 @@
-// Mixed-army check: do unit types matter once armies are mixed?
+// Mixed-army check for the strategy review (#456, docs/reviews/2026-12-strategy-diversity.md): do unit types matter once armies are mixed?
 // Equal production-time budgets, split by share across kinds, fight in the open.
 // Usage: npx vite-node scripts/probes/mix-probe.ts [budgetSeconds] [trials]
 import { World, spawnUnit } from '../../src/sim/world';

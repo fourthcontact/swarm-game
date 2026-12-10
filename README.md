@@ -140,7 +140,7 @@ npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob 
 npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conquest: each plan, rate and hesitate level vs three Hard bots: nests at 60/120 s, 100+ detachments; ffamix: four plans in one match; dom, dommix: the same in Domination
 FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
 npx vite-node scripts/probes/plan-probe.ts mirror 200 small,medium 2,3   # 1v1: a bot with the blob plan vs the same bot without it (#487); MIRROR sets its mass
-npx vite-node scripts/probes/plan-probe.ts botffa 400 medium,large 2,3   # 4-player Conquest: one bot with the blob plan or without vs three plain bots (#487); botdom: in Domination
+npx vite-node scripts/probes/plan-probe.ts botffa 400 medium,large 2,3   # 4-player Conquest: one bot with the blob plan or without vs three plain bots (#487); botdom: in Domination, with `BLOBBOT='{"domination":true}'` (the plan is off in Domination by default)
 npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation (budget in seconds, trials)
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403)

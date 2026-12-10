@@ -8,7 +8,7 @@ import type { World } from '../../world';
 import { assess, defend } from './assess';
 import { contestKeys, holdKeys } from './domination';
 import { blobScene, checkPush, holdFront, newBlobMemo, punish, type BlobMemo } from './blob';
-import { BLOB_MASS, BLOB_PERSONALITY, DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
+import { BLOB_BOT, BLOB_MASS, BLOB_PERSONALITY, DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
 import { feed } from './feeding';
 import { answerFlags, copyFlagMemo, newFlagMemo, sendFlags, type FlagMemo } from './flags';
@@ -138,8 +138,8 @@ export class Bot {
   /** One decision. The steps run in this order: each draws from the rng and issues commands in turn. */
   private think(w: World): void {
     const t = assess(this, w);
-    // The blob plan (#487): only for a bot that plays it.
-    if (this.blob) blobScene(this, w, t);
+    // The blob plan (#487): only for a bot that plays it, and in Domination only if switched on.
+    if (this.blob && (BLOB_BOT.domination || !w.keys.length)) blobScene(this, w, t);
     // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
     if (w.warpOn) guardGates(this, w, t);
     defend(this, w, t);

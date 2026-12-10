@@ -70,6 +70,19 @@ describe('the blob plan (#487)', () => {
     const size = biggest(plain.log, plain.theirs);
     expect(size).toBeGreaterThan(0);
     expect(size).toBeLessThan(50);
+    // Domination (a match with key nests): off unless switched on.
+    for (const on of [false, true]) {
+      BLOB_BOT.domination = on;
+      try {
+        const dom = field(1, 120);
+        dom.w.keys = [dom.home.id];
+        runTicks(dom.w, THINK);
+        if (on) expect(biggest(dom.log, dom.theirs)).toBeGreaterThanOrEqual(90);
+        else expect(biggest(dom.log, dom.theirs)).toBeLessThan(50);
+      } finally {
+        BLOB_BOT.domination = false;
+      }
+    }
   });
 
   it("doesn't dive a rival's nest while its army outweighs ours", () => {

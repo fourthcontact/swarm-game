@@ -467,6 +467,11 @@ export const BLOB_BOT = {
   openHold: false,
   /** the mass also takes neutral nests (without scouting or pulling back) */
   neutral: false,
+  /**
+   * Domination too (off: with every Brutal bot on the plan, dom-bot-probe's
+   * key-nest side won 51% of 4-player games instead of 69%, #487)
+   */
+  domination: false,
 };
 
 /**

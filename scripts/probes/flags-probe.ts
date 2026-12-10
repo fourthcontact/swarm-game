@@ -21,6 +21,7 @@ const difficulty = Number(process.argv[4] ?? 2);
 const MINUTES = Number(process.env.MINUTES ?? 30);
 
 type Arm = 'none' | 'ally' | 'both';
+const ASKS = [PING_KINDS.indexOf('help'), PING_KINDS.indexOf('defend'), PING_KINDS.indexOf('attack')];
 
 function setupOf(seed: number, arm: Arm): MatchSetup {
   // the stand-in always flags, as a player would; `flags: false` switches a bot's flags off
@@ -39,25 +40,24 @@ interface Game {
   end: number;
   /** flags by kind, from the stand-in (0) and from its ally (1) */
   sent: number[][];
-  /** the ally's answers to the stand-in's flags */
-  yes: number;
-  no: number;
-  /** flags it never answered: too busy (stressed) the whole time the flag was up, or not reading flags */
-  silent: number;
+  /** the ally's answers to the stand-in's flags, by kind: [yes, no, silent] (silent: too busy the whole time the flag was up, or not reading flags) */
+  answers: Record<number, number[]>;
+  /** nests the ally (faction 1) lost (#446): answering flags shouldn't cost it its own */
+  lost: number;
 }
 
 function play(seed: number, arm: Arm): Game {
   const w = createWorld(setupOf(seed, arm));
   const sent = [PING_KINDS.map(() => 0), PING_KINDS.map(() => 0)];
   const seen = new Set<number>();
-  let yes = 0, no = 0, silent = 0;
-  const asks = [PING_KINDS.indexOf('help'), PING_KINDS.indexOf('defend'), PING_KINDS.indexOf('attack')];
+  const answers: Record<number, number[]> = {};
+  for (const k of ASKS) answers[k] = [0, 0, 0];
   const count = (g: { p: number; k: number; yes: number; no: number }) => {
-    if (g.p !== 0 || !asks.includes(g.k)) return;
-    if (g.yes & 2) yes++;
-    else if (g.no & 2) no++;
-    else silent++;
+    if (g.p !== 0 || !ASKS.includes(g.k)) return;
+    answers[g.k][g.yes & 2 ? 0 : g.no & 2 ? 1 : 2]++;
   };
+  const owners = w.nests.map((n) => n.owner);
+  let lost = 0;
   while (!w.over && w.tick < MINUTES * 60 * TICK_HZ) {
     const before = w.pings.slice();
     step(w, []);
@@ -70,9 +70,13 @@ function play(seed: number, arm: Arm): Game {
     }
     // a flag's answers, counted as it leaves
     for (const g of before) if (!w.pings.some((q) => q.id === g.id)) count(g);
+    for (const n of w.nests) {
+      if (owners[n.id] === 1 && n.owner !== 1) lost++;
+      owners[n.id] = n.owner;
+    }
   }
   for (const g of w.pings) count(g);
-  return { winner: w.over ? w.winnerTeam : -1, end: w.tick / TICK_HZ, sent, yes, no, silent };
+  return { winner: w.over ? w.winnerTeam : -1, end: w.tick / TICK_HZ, sent, answers, lost };
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -91,7 +95,11 @@ for (const [name, list] of Object.entries(arms)) {
   const sum = (k: 0 | 1) => PING_KINDS.map((_, i) => list.reduce((a, r) => a + r.sent[k][i], 0));
   console.log(`  flags ${name.padEnd(4)}: team 0 wins ${wins}, loses ${losses}, timeouts ${games - wins - losses} ` +
     `(win rate ${pct(wins / games)}), ${(avg(list.map((r) => r.end)) / 60).toFixed(1)}m on average`);
-  console.log(`    stand-in flags: ${kinds(sum(0))}; ally flags: ${kinds(sum(1))}; ally answered yes ${list.reduce((a, r) => a + r.yes, 0)}, no ${list.reduce((a, r) => a + r.no, 0)}, unanswered ${list.reduce((a, r) => a + r.silent, 0)}`);
+  const ans = (k: number, j: number) => list.reduce((a, r) => a + r.answers[k][j], 0);
+  const all = (j: number) => ASKS.reduce((a, k) => a + ans(k, j), 0);
+  const by = ASKS.map((k) => `${PING_KINDS[k]} ${ans(k, 0)}/${ans(k, 1)}/${ans(k, 2)}`).join(', ');
+  console.log(`    stand-in flags: ${kinds(sum(0))}; ally flags: ${kinds(sum(1))}`);
+  console.log(`    ally answered yes ${all(0)}, no ${all(1)}, unanswered ${all(2)} (yes share ${pct(all(0) / Math.max(1, all(0) + all(1) + all(2)))}; yes/no/unanswered: ${by}); ally nests lost ${list.reduce((a, r) => a + r.lost, 0)}`);
 }
 for (const arm of ['ally', 'both'] as const) {
   let gained = 0, lost = 0;

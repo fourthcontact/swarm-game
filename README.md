@@ -127,6 +127,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `FLAGS='{"teamCap":3}'` changes how bots answer and send flags (#403); `FLAGS='{"read":false}'` turns answering off.
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
+  - `LEVEL='{"handover":"capture"}'` changes nest level rules, such as when a nest drops a level as it changes hands (#460).
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**

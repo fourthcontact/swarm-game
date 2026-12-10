@@ -43,6 +43,8 @@ export interface BotConfig {
   standIn?: boolean;
   /** probes only (#403): false, it neither answers nor sends flags */
   flags?: false;
+  /** probes only (#487): the blob plan's mass, in place of BLOB_MASS and BLOB_PERSONALITY (0: off) */
+  blob?: number;
 }
 
 export interface DifficultyKnobs {
@@ -409,3 +411,69 @@ export const WARP_DIFFICULTY: readonly Record<WarpWhy, boolean>[] = [
   { defend: true, ally: true, attack: true }, // Brutal
   { defend: false, ally: false, attack: false }, // Beginner
 ];
+
+/**
+ * The blob plan (#487): the mass style humans win with, played by a bot.
+ * Gather the spare army at the front nest, answer a wave on our ground with
+ * everything near enough, push a rival's nest with the mass only while our
+ * army clearly outweighs its owner's, and pull back to regroup when a push
+ * bleeds out or the enemy army arrives. Ported from the human proxy
+ * (src/proxy/proxy.ts) and #37's lessons, not shared with it: the sim can't
+ * import the proxy. Its own tables, as FLAG_BOT, so the shipped knobs stay
+ * as they were. Weights are UNIT_STATS weights, distances px.
+ */
+export const BLOB_BOT = {
+  /** hostile weight near one of our nests that counts as a wave (dots on their own nests are a garrison, not a wave) */
+  wave: 6,
+  /** px past a nest's radius where a wave is looked for */
+  waveNear: 140,
+  /** a wave draws dots worth this many times its weight, plus 4, nearest first, idle or marching */
+  defend: 1.2,
+  /** ...from no farther than this (px, straight line), once at least `batch` are missing */
+  defendReach: 1400,
+  batch: 1,
+  /** push a rival's nest only while our army outweighs its owner's by this much, or the nest is within `border` px of ours */
+  counter: 1.35,
+  border: 420,
+  /** share of the enemy army within `scoutNear` of a rival nest counted as its defense (never for neutrals: #37) */
+  scout: 0.25,
+  scoutNear: 380,
+  /** pull a push back when our army is down to this share of its weight at the start... */
+  bleed: 0.55,
+  /** ...or when the enemy weight near the target has grown past what stood there at the start (its army arriving, not the garrison) and outweighs our dots there this many times */
+  outweighed: 1.2,
+  /** ticks after a pull-back before the next push on a rival */
+  regroup: 10 * 30,
+  /** a push on a rival waits for an army of this many dots, or this share of the supply cap if less (not on the border) */
+  gather: 100,
+  gatherCap: 0.6,
+  /** Surge the push once this share of its dots near the target are fighting (the defender's line), once per push */
+  surgeAt: 0.3,
+  /** spare dots further than this from the front nest gather there */
+  holdNear: 110,
+  /** our nests rally at the front nest (off: in 4-player Conquest FFA probes it cost Brutal about half its wins, #487) */
+  rally: false,
+  /** switches for A/B probes: Punish, Hold at the front (off: against the blob proxy it cost Brutal 10 points of win rate, #487), and pulling a push back */
+  punish: true,
+  hold: false,
+  regroupOn: true,
+  /** Punish plays the opening too (#37: the opening is an expansion race; off, the plan leaves it to the plain bot) */
+  openPunish: false,
+  /** Punish draws dots marching elsewhere, not only idle ones */
+  pull: true,
+  /** the plan also plays the opening... */
+  opening: false,
+  /** ...holding at the front then too */
+  openHold: false,
+  /** the mass also takes neutral nests (without scouting or pulling back) */
+  neutral: false,
+};
+
+/**
+ * The blob plan's mass (#487) by difficulty index (as DIFFICULTY), times
+ * BLOB_PERSONALITY: the share of the spare army that pushes a rival as one
+ * group and gathers at the front. 0 plays without the plan. Beginner and
+ * gentle bots never play it, whatever the tables say.
+ */
+export const BLOB_MASS: number[] = [0, 0, 0, 0, 0];
+export const BLOB_PERSONALITY: Record<Personality, number> = { rusher: 1, turtler: 1, expander: 1, opportunist: 1 };

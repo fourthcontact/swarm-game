@@ -30,6 +30,14 @@ import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
 import { InMatchUi } from './inMatch';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './storage';
+import { loadEchoes, saveEchoes } from './echoPref';
+import { drawEchoes } from '../../render/echoes';
+import { echoFeedback } from '../../game/view/echoFeedback';
+import { sceneHooks } from '../../render/scene';
+
+// Echoes (#443) are a room rule: their drawing and feedback come with this chunk.
+sceneHooks.echoes = drawEchoes;
+sceneHooks.echoFeedback = echoFeedback;
 
 /** the multiplayer code, loaded on first use */
 export type Mp = typeof import('../../net/mp');
@@ -217,6 +225,7 @@ export class RoomLifecycle {
           char: choices[0].seed,
           name: mp.loadName(),
           prefs: loadPrefs(),
+          echoes: loadEchoes(),
           seed: hosted?.seed ?? randomSeed(),
           clock,
           mobile: isMobile(),
@@ -311,6 +320,10 @@ export class RoomLifecycle {
             randomMap: (on) => hostLobby()?.setRandomMap(on),
             runner: (peer) => hostLobby()?.setRunner(peer),
             names: (on) => hostLobby()?.setCustomNames(on),
+            echoes: (on) => {
+              saveEchoes(on);
+              hostLobby()?.setEchoes(on);
+            },
           }
         : undefined,
     });

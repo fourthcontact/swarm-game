@@ -8,7 +8,7 @@
 import type { GameView } from '../../game/view';
 import { downloadJson } from '../../game/replay/store';
 import { ordinal } from '../../game/standing';
-import { FACTION_HEX } from '../../content/factions';
+import { MATCH_HEX } from '../../render/palette';
 import type { DesyncReport } from '../../net/lockstep/desync';
 import type { HostLobby } from '../../net/lobby';
 import { TICK_HZ } from '../../sim/constants';
@@ -335,7 +335,7 @@ export class InMatchUi implements MatchUi {
       const tick = 1000 / TICK_HZ;
       const ms = (ticks: number) => Math.round(ticks * tick);
       const parts = `${r.rtt} ms network + ${ms(r.d - r.hold)} ms scheduling + ${ms(r.buffer)} ms smoothing${r.hold ? ` + ${ms(r.hold)} ms evening out (PvP)` : ''}`;
-      return `<tr><td><i style="background:${FACTION_HEX[r.seat]}"></i>${esc(this.net.seatName(r.seat))}${r.seat === me ? ' (you)' : ''}${role(r.seat)}${tag}</td><td>${r.rtt} ms</td><td class="${cls}" title="${parts}">${r.delay} ms</td></tr>`;
+      return `<tr><td><i style="background:${MATCH_HEX[r.seat]}"></i>${esc(this.net.seatName(r.seat))}${r.seat === me ? ' (you)' : ''}${role(r.seat)}${tag}</td><td>${r.rtt} ms</td><td class="${cls}" title="${parts}">${r.delay} ms</td></tr>`;
     });
     // phones can't hover: say what our own delay is made of under the table
     const mine = lat.find((r) => r.seat === me);

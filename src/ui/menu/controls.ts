@@ -17,6 +17,7 @@ const CONTROLS_HTML = `
     <dt>N</dt><dd>Send the selected dots to your nearest nest (double-tap to look there)</dd>
     <dt>Ctrl+5–9, 5–9</dt><dd>Save / recall control groups</dd>
     <dt>V</dt><dd>Ping the map for your allies · hold V and move the mouse, or hold the right button and click one, to pick a flag: Attack, Going, Danger, Defend, Help</dd>
+    <dt>Y</dt><dd>Side colours in team matches: you, your allies and your enemies in three colours. Settings also has names on hover</dd>
     <dt>WASD / arrows</dt><dd>Pan · wheel zooms · middle-drag pans · 0 fits the map · C centers on selection · H goes home</dd>
     <dt>Touch</dt><dd>Drag selects, tap sends, two fingers pan and zoom, long-press flags the map for your allies</dd>
   </dl>`;
@@ -34,6 +35,7 @@ const TOUCH_CONTROLS_HTML = `
     <dt>Powers</dt><dd>Surge and Nova fire at once · nest powers: tap the button, then tap the target</dd>
     <dt>Warp</dt><dd>Large and Giant maps: tap Warp, then near a team nest for the entry, then near another for the exit</dd>
     <dt>Upgrade</dt><dd>Select one of your nests, then tap Upgrade to feed it nearby dots</dd>
+    <dt>Side colours</dt><dd>Team matches: you, your allies and your enemies in three colours. Tap the team strip, or see Settings</dd>
   </dl>`;
 
 /** Controls list for the current interface mode. */

@@ -3,7 +3,8 @@
  * Barrage's blast and its launch range, Lockdown's target; and the flash
  * after a Blink cast past its reach (#97). Split out of gameView.ts in #338.
  */
-import { FACTION_RGB, WHITE, type RGB } from '../../content/factions';
+import { WHITE, type RGB } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
 import type { Renderer } from '../../render/renderer';
 import { NEUTRAL, POWER } from '../../sim/index';
 import { barrageLaunch, powerBoost } from '../../sim/commands';
@@ -38,7 +39,7 @@ export class AimMarks {
     const power = v.aim;
     const cur = v.cursor;
     const r = this.r;
-    const c = FACTION_RGB[v.human];
+    const c = MATCH_RGB[v.human];
     if (power === 'blink') {
       // Blink's reach shows as soon as it's armed, cursor or not (#97): touch has no hover.
       const from = v.selectionCenter();

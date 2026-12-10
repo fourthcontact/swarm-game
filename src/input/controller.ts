@@ -549,6 +549,10 @@ export class InputController {
       case 'h':
         this.camera.focus(...g.homePoint());
         break;
+      // side colours (#410): you, allies, enemies in three colours
+      case 'y':
+        if (!e.repeat) g.toggleSides();
+        break;
       case 'n': {
         const nest = g.toNearestNest();
         // double-tap N to look at where they're headed

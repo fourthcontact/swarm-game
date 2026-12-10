@@ -472,7 +472,7 @@ export const BLOB_BOT = {
 /**
  * The blob plan's mass (#487) by difficulty index (as DIFFICULTY), times
  * BLOB_PERSONALITY: the share of the spare army that pushes a rival as one
- * group and gathers at the front. 0 plays without the plan. Beginner and
+ * group (and, with BLOB_BOT.hold, gathers at the front). 0 plays without the plan. Beginner and
  * gentle bots never play it, whatever the tables say.
  */
 export const BLOB_MASS: number[] = [0, 0, 0, 0, 0];

@@ -272,7 +272,7 @@ export function report(name: string, s: Stats, ffa: boolean): void {
       .filter(Boolean)
       .join('  '),
   );
-  console.log(`${''.padEnd(12)}  bots: orders/min ${(s.botOrders / mins).toFixed(1)}  dots/move ${(s.botMoveUnits / Math.max(1, s.botMoves)).toFixed(1)}  biggest order ${avg(s.botPeakMove).toFixed(0)} (${BIG}+ in ${pct(s.botPeakMove.filter((k) => k >= BIG).length, s.played)})`);
+  console.log(`${''.padEnd(12)}  bots: orders/min ${(s.botOrders / mins).toFixed(1)}  dots/move ${(s.botMoveUnits / Math.max(1, s.botMoves)).toFixed(1)}  biggest order ${median(s.botPeakMove).toFixed(0)} (${BIG}+ in ${pct(s.botPeakMove.filter((k) => k >= BIG).length, s.played)})`);
   console.log(`${''.padEnd(12)}  proxy died: ${share(s.died)}`);
   console.log(`${''.padEnd(12)}  bots died:  ${share(s.botDied)}`);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
 import { assess } from '../../src/sim/ai/bot/assess';
-import { blobScene, checkPush } from '../../src/sim/ai/bot/blob';
+import { blobScene, checkPush, punish } from '../../src/sim/ai/bot/blob';
 import { BLOB_BOT, BLOB_MASS, OPENING } from '../../src/sim/ai/bot/config';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { Kind, TICK_HZ } from '../../src/sim/constants';
@@ -147,6 +147,35 @@ describe('the blob plan (#487)', () => {
     expect(back.t === 'move' && back.nest === f.home.id && back.units.length === 40).toBe(true);
     expect(f.bot.blob!.goal).toBe(-1);
     expect(f.bot.blob!.until).toBe(f.w.tick + BLOB_BOT.regroup);
+  });
+
+  it('answers one wave seen from two nests once, and leaves a push and a staged attack alone', () => {
+    const f = field(1, 0);
+    // Two rear nests 220 px apart, a wave of 20 between them, 60 spare dots far off.
+    nest(f.w, 1, 300, 1500, { spawnAcc: -1e9 });
+    nest(f.w, 1, 520, 1500, { spawnAcc: -1e9 });
+    dots(f.w, 0, 370, 1480, 20);
+    dots(f.w, 1, 200, 900, 60);
+    // 30 more pushing their nest, and 30 staged at a mouth: both nearer the wave than the spare dots.
+    dots(f.w, 1, 360, 1200, 30);
+    for (let i = 0; i < f.w.n; i++) if (f.w.owner[i] === 1 && f.w.y[i] >= 1200 && f.w.y[i] < 1300) (f.w.ox[i] = f.theirs.x), (f.w.oy[i] = f.theirs.y);
+    const pushed = new Set<number>();
+    for (let i = 0; i < f.w.n; i++) if (f.w.owner[i] === 1 && f.w.ox[i] === f.theirs.x) pushed.add(f.w.uid[i]);
+    dots(f.w, 1, 600, 1300, 30);
+    const staged: number[] = [];
+    for (let i = 0; i < f.w.n; i++) if (f.w.owner[i] === 1 && f.w.y[i] >= 1300 && f.w.y[i] < 1400) staged.push(f.w.uid[i]);
+    f.bot.staged = [{ uids: staged, size: 30, target: f.theirs.id, x: 600, y: 1300, until: f.w.tick + 900 }];
+    f.bot.blob!.goal = f.theirs.id;
+    f.w.grid.build(f.w);
+    const t = assess(f.bot, f.w);
+    blobScene(f.bot, f.w, t);
+    punish(f.bot, f.w, t);
+    const sent = f.log.flatMap((c) => (c.t === 'move' ? c.units : []));
+    expect(sent.length).toBe(Math.ceil(20 * BLOB_BOT.defend + 4));
+    expect(sent.filter((u) => pushed.has(u) || staged.includes(u))).toEqual([]);
+    // The staged push is still the plan's push.
+    checkPush(f.bot, f.w, t);
+    expect(f.bot.blob!.goal).toBe(f.theirs.id);
   });
 
   it('Beginner, gentle and passive bots never play it; a plain bot keeps its snapshot as it was', () => {

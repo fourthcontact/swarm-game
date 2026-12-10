@@ -90,7 +90,9 @@ function hostileNear(w: World, x: number, y: number, r: number, myTeam: number):
  * Punish: each wave on our ground, biggest first, draws dots worth
  * `defend` times its weight plus 4. Dots already there or ordered there
  * count; the rest come nearest first, idle or marching, from up to
- * `defendReach` away. Fighting dots stay in their fight.
+ * `defendReach` away. Fighting dots stay in their fight, and dots of a staged
+ * attack or of the push stay with it. One group near two nests is one wave.
+ * Wild swarms are left to `defend`: they wander, and don't stay to fight.
  */
 export function punish(b: Bot, w: World, t: ThinkCtx): void {
   if (!BLOB_BOT.punish || (!t.blob!.live && !BLOB_BOT.openPunish)) return;
@@ -116,22 +118,38 @@ export function punish(b: Bot, w: World, t: ThinkCtx): void {
   }
   if (!waves.length) return;
   waves.sort((a, c) => c.h - a.h || a.n.id - c.n.id);
+  // Dots committed elsewhere: staged attacks, and the push (its order point is on the goal).
+  const held = new Set<number>();
+  for (const st of b.staged) for (const u of st.uids) held.add(u);
+  const goal = b.blob!.goal >= 0 ? w.nests[b.blob!.goal] : null;
+  const goal2 = goal ? (goal.r + 40) ** 2 : 0;
+  const answered: { x: number; y: number }[] = [];
   for (const wave of waves) {
     const { n } = wave;
+    // The same group seen from a second nest nearby.
+    if (answered.some((a) => (a.x - wave.x) ** 2 + (a.y - wave.y) ** 2 < BLOB_BOT.waveNear ** 2)) continue;
+    answered.push(wave);
     const r2 = (n.r + BLOB_BOT.waveNear) ** 2;
-    const want = Math.ceil(wave.h * BLOB_BOT.defend + 4);
+    const want = wave.h * BLOB_BOT.defend + 4;
     let have = 0;
     const free: number[] = [];
     for (let i = 0; i < w.n; i++) {
       if (w.owner[i] !== me || !inArmy(w, i)) continue;
       const there = (w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= r2 || (w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 <= r2;
-      if (there) have++;
-      else if (!used.has(i) && (!idle || idle.has(i)) && !w.engaged[i] && !w.via[i] && (w.x[i] - wave.x) ** 2 + (w.y[i] - wave.y) ** 2 <= BLOB_BOT.defendReach ** 2) free.push(i);
+      if (there) have += UNIT_STATS[w.kind[i]].weight;
+      else if (
+        !used.has(i) && (!idle || idle.has(i)) && !w.engaged[i] && !w.via[i] && !held.has(w.uid[i]) &&
+        !(goal && (w.ox[i] - goal.x) ** 2 + (w.oy[i] - goal.y) ** 2 <= goal2) &&
+        (w.x[i] - wave.x) ** 2 + (w.y[i] - wave.y) ** 2 <= BLOB_BOT.defendReach ** 2
+      )
+        free.push(i);
     }
     if (want - have < BLOB_BOT.batch || !free.length) continue;
     const d2 = (s: number) => (w.x[s] - wave.x) ** 2 + (w.y[s] - wave.y) ** 2;
     free.sort((a, c) => d2(a) - d2(c) || a - c);
-    const team = free.slice(0, want - have);
+    // Nearest first, until their weight covers the gap.
+    const team: number[] = [];
+    for (let k = 0, got = have; k < free.length && got < want; k++) (team.push(free[k]), (got += UNIT_STATS[w.kind[free[k]]].weight));
     for (const s of team) used.add(s);
     b.issue(w, { t: 'move', p: me, units: team.map((s) => w.uid[s]), x: wave.x, y: wave.y, nest: -1 });
   }
@@ -173,7 +191,8 @@ export function startPush(b: Bot, w: World, t: ThinkCtx, n: Nest): void {
 }
 
 /**
- * Regroup: end a push once its nest is ours or nobody is on it; pull it back
+ * Regroup: end a push once its nest is ours or nobody is on it (a push still
+ * staged at a mouth, or on its way through a Warp gate, counts); pull it back
  * to the front when our army has bled to `bleed` of its weight at the start,
  * or the enemy army arrives (more hostile weight near the target than at the
  * start, outweighing our dots there).
@@ -187,12 +206,17 @@ export function checkPush(b: Bot, w: World, t: ThinkCtx): void {
     m.goal = -1;
     return;
   }
+  // Still gathering at a mouth: advanceStaged sends it on.
+  if (b.staged.some((st) => st.target === m.goal)) return;
   const r2 = (n.r + 40) ** 2, near2 = BLOB_BOT.scoutNear ** 2;
   const ours: number[] = [];
   const there: number[] = [];
   let f = 0, fighting = 0;
   for (let i = 0; i < w.n; i++) {
-    if (w.owner[i] !== me || !inArmy(w, i) || (w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 > r2) continue;
+    if (w.owner[i] !== me || !inArmy(w, i)) continue;
+    // Bound for a gate: its order at the far end is the target.
+    const tx = w.via[i] ? w.viaX[i] : w.ox[i], ty = w.via[i] ? w.viaY[i] : w.oy[i];
+    if ((tx - n.x) ** 2 + (ty - n.y) ** 2 > r2) continue;
     ours.push(i);
     if ((w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 > near2) continue;
     there.push(i);

@@ -241,6 +241,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Den → Raiders:** fast, fragile, capture nests 3× faster.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
+- **Moving a group:** the dots pack out from the point you sent them to, so a big army sent onto a nest fills its ring. A dot across a wall from the point walks round to it. A dot that meets a fight on the way, inside its group's spread, holds there and the rest pack in behind it (#481).
 - **Terrain** (skirmish setup: None / Light / Standard / Heavy):
   - **Rock** blocks movement and line of fire. Units path around it, and gaps between rocks become chokepoints. Blink jumps over it.
   - **Nebula** slows everything inside: ambush ground.

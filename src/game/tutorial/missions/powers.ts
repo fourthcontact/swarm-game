@@ -130,7 +130,8 @@ export const POWERS = [
           desktop: 'Your Bastion unlocks <b>Lockdown (T)</b>: an enemy nest stops making dots for a while. Press it, then click the enemy’s home.',
           mobile: 'Your Bastion unlocks <b>Lockdown</b>: an enemy nest stops making dots for a while. Tap it, then tap the enemy’s home.',
         },
-        done: (c) => lockedLeft(c, 5) > 0,
+        // A quick army can take the home before there's energy to lock it (#481): then there's nothing left to lock.
+        done: (c) => lockedLeft(c, 5) > 0 || c.w.nests[5].owner === c.human,
         highlight: () => [5],
         pulse: '[data-a=lockdown]',
         status: energyFor('Lockdown', POWER.lockdownCost),

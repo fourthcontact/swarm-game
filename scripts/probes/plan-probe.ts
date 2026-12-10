@@ -35,8 +35,10 @@ import { BIG, avg, median, merge, stats, type Game, type SeatResult, type Stats 
 
 const what = process.argv[2] ?? 'all';
 const dom = what === 'dom' || what === 'dommix';
-const games = Number(process.argv[3] ?? 40);
 const sizes = (process.argv[4] ?? (dom ? 'medium,large' : 'small,medium')).split(',') as MatchSetup['size'][];
+// Domination rows rotate the seats: round up so every rotation gets each seed and size.
+const asked = Number(process.argv[3] ?? 40);
+const games = dom ? Math.ceil(asked / (4 * sizes.length)) * 4 * sizes.length : asked;
 const difficulties = (process.argv[5] ?? (dom ? '2' : '1,2,3')).split(',').map(Number);
 const CAP = 12 * 60 * TICK_HZ;
 /** Domination matches run longer: dom-bot-probe's cap */
@@ -177,7 +179,7 @@ function line(r: Row, s: Stats): string {
     cols.push(
       `nests@60s ${f1(avg(s.n60))}/${f1(avg(s.rivalN60))}`,
       `@120s ${f1(avg(s.n120))}/${f1(avg(s.rivalN120))}`,
-      `first to ${BIG}: proxy ${pc(s.bigFirst / Math.max(1, s.big))}, wins ${pc(s.bigFirstWon / Math.max(1, s.big))}`,
+      `first to ${BIG}: the proxy ${pc(s.bigFirst / Math.max(1, s.big))}; that seat won ${pc(s.bigFirstWon / Math.max(1, s.big))}`,
     );
   return cols.join('  ');
 }

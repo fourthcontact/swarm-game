@@ -84,7 +84,7 @@ describe('proxy plans (#457)', () => {
   const fork = () => {
     const w = arena(1, 1400, 900);
     w.endless = true; // no one is eliminated: faction 1 has nothing here
-    nest(w, 0, 200, 450, { capital: true });
+    nest(w, 0, 200, 450, { capital: true, spawnAcc: -1e9 }); // no spawns: the blob stays 40
     nest(w, NEUTRAL, 520, 200);
     nest(w, NEUTRAL, 520, 700);
     units(w, 0, Kind.Dot, 40, 230, 440);
@@ -165,8 +165,13 @@ describe('proxy plans (#457)', () => {
 
   it('hesitate: the blob waits for that many more dots before it takes a neutral nest', () => {
     const neutral = (ms: Extract<Command, { t: 'move' }>[]) => ms.filter((m) => m.nest === 1 || m.nest === 2);
-    expect(neutral(orders(fork(), { knobs: { hesitate: 30 } }, 2)).length).toBeGreaterThan(0);
-    expect(neutral(orders(fork(), { knobs: { hesitate: 40 } }, 2))).toEqual([]);
+    // A neutral with no guards needs 3 dots (margin × 0 + 3); with hesitate, 3 more than hesitate.
+    expect(neutral(orders(fork(), { knobs: { hesitate: 37 } }, 2)).length).toBeGreaterThan(0);
+    expect(neutral(orders(fork(), { knobs: { hesitate: 38 } }, 2))).toEqual([]);
+    // Grown by enough dots, it goes.
+    const w = fork();
+    units(w, 0, Kind.Dot, 10, 230, 470);
+    expect(neutral(orders(w, { knobs: { hesitate: 38 } }, 2)).length).toBeGreaterThan(0);
   });
 });
 

@@ -137,7 +137,7 @@ export function play(g: Game, id = 0): Stats {
   const seatsOf = setup.players.map((p) => p.faction);
   const nestsAt = new Map<number, number[]>(seatsOf.map((f) => [f, [-1, -1]]));
   const peaks = new Map<number, number>(seatsOf.map((f) => [f, 0]));
-  let bigBy = -1;
+  let bigBy = -1, cross = -1;
   while (!w.over && w.tick < g.cap) {
     const cmds = proxy.think(w);
     for (const c of cmds) {
@@ -165,25 +165,32 @@ export function play(g: Game, id = 0): Stats {
       peak = Math.max(peak, w.unitCount[seat]);
       for (const p of setup.players) if (w.factions[p.faction].eliminated && !out.includes(p.faction)) out.push(p.faction);
       const sec = w.tick / TICK_HZ;
+      // Two seats crossing BIG in one sample: the bigger detachment counts as first.
+      let crossed = 0;
       for (const f of seatsOf) {
-        const g = largestGroup(w, f);
-        peaks.set(f, Math.max(peaks.get(f)!, g));
-        if (g >= BIG && bigBy < 0) bigBy = f;
+        const size = largestGroup(w, f);
+        peaks.set(f, Math.max(peaks.get(f)!, size));
+        if (size >= BIG && bigBy < 0 && size > crossed) (crossed = size), (cross = f);
         if (sec === 60 || sec === 120) nestsAt.get(f)![sec === 60 ? 0 : 1] = w.nests.filter((n) => n.owner === f).length;
       }
+      if (cross >= 0 && bigBy < 0) bigBy = cross;
     }
   }
   s.played++;
   if (!w.over) s.capped++;
   const team = w.teamOf[seat];
-  const held = (f: number) => w.nests.filter((n) => n.owner === f).length;
+  const nests = (f: number) => w.nests.filter((n) => n.owner === f).length;
+  // A capped Domination match goes to the team furthest into its hold, then
+  // to key nests held, then all nests; otherwise to nests held.
+  const keys = (f: number) => w.keys.filter((k) => w.nests[k].owner === f).length;
+  const held = (f: number) => (w.keys.length ? w.domTicks[w.teamOf[f]] * 1e4 + keys(f) * 100 + nests(f) : nests(f));
   const won = w.over ? w.winnerTeam === team : setup.players.every((p) => p.faction === seat || held(seat) > held(p.faction));
   if (won) s.won++;
   else if (!w.over && setup.players.every((p) => held(seat) >= held(p.faction))) s.drawn++;
   const seatWon = (f: number) => (w.over ? w.winnerTeam === w.teamOf[f] : seatsOf.every((o) => o === f || held(f) > held(o)));
   const seatDrawn = (f: number) => !w.over && !seatWon(f) && seatsOf.every((o) => held(f) >= held(o));
   // A game ended before 60 or 120 s counts the nests held at the end.
-  const at = (f: number, k: number) => (nestsAt.get(f)![k] >= 0 ? nestsAt.get(f)![k] : held(f));
+  const at = (f: number, k: number) => (nestsAt.get(f)![k] >= 0 ? nestsAt.get(f)![k] : nests(f));
   for (const f of seatsOf) {
     s.seats.push({ faction: f, game: id, won: seatWon(f), drawn: seatDrawn(f), n60: at(f, 0), n120: at(f, 1), peak: peaks.get(f)! });
     if (f === seat) continue;

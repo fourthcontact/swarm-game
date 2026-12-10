@@ -579,7 +579,8 @@ export class Proxy {
       }
       const def = this.defense(w, n, scout);
       if (!this.canTake(def, units.length)) continue;
-      if (!enemy && this.k.hesitate > 0 && !this.canTake(def, units.length - this.k.hesitate)) continue;
+      // Once it has set off for a nest, a few losses don't turn it back.
+      if (!enemy && this.k.hesitate > 0 && n.id !== sticky && !this.canTake(def, units.length - this.k.hesitate)) continue;
       const dist = Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2);
       let score = (enemy ? 1.15 : 1) / (1 + dist / 350) / (def + 4);
       if (leader) score *= racing ? 8 : 3;

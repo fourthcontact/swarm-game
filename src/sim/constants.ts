@@ -258,7 +258,7 @@ export const POWER = {
    */
   novaRadiusBase: 70,
   novaRadiusGrowth: 5,
-  novaRadiusMax: 140,
+  novaRadiusMax: 120,
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
@@ -282,7 +282,7 @@ export const POWER = {
    * Extra budget per hostile unit under a player's strike, so a denser blob
    * loses more to one shell (#459). 0: the budget stays fixed.
    */
-  barragePerHit: 0,
+  barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
   blinkCost: 30,
   blinkRange: 180,

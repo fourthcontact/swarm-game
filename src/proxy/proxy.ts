@@ -474,6 +474,7 @@ export class Proxy {
       // Other plans (#457), off by default: a raiding detachment and a second
       // group leave the blob, each with its own goal.
       let main = blob, mx = bx, my = by;
+      const raided = this.raid.goal >= 0;
       const raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
       const wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
       if (raiders.length || wing.length) {
@@ -504,6 +505,11 @@ export class Proxy {
         if (mine.length && goal.id !== this.goal) out.push({ t: 'rally', p: me, nests: mine.map((n) => n.id), x: goal.x, y: goal.y });
         this.goal = goal.id;
         this.lastOrder = w.tick;
+      }
+      // A raid that ran out of targets rejoins the blob now, not at its next refresh.
+      if (raided && !raiders.length && goal) {
+        const back = main.filter((s) => this.raiders.has(w.uid[s]));
+        if (back.length) out.push({ t: 'move', p: me, units: back.map((s) => w.uid[s]), x: goal.x, y: goal.y, nest: goal.id });
       }
       if (main !== blob) {
         if (raiders.length) this.send(w, raiders, w.nests[this.raid.goal], this.raid, out);
@@ -588,20 +594,22 @@ export class Proxy {
     // Raids go for the weakest enemy nest, counting the enemy army nearby in
     // full, so they find nests the enemy blob has left, not the blob itself.
     const [x, y] = centre(w, group);
-    let target: Nest | null = null, best = -Infinity;
+    let pick: Nest | null = null, best = -Infinity;
     for (const n of w.nests) {
-      if (!this.hostile(w, n.owner) || n.id === this.goal) continue;
+      // A raid stays on its nest until the nest is ours, through neutral.
+      const target = this.hostile(w, n.owner) || (n.id === this.raid.goal && n.owner !== this.f);
+      if (!target || n.id === this.goal) continue;
       const def = this.defense(w, n, 1);
       if (!this.canTake(def, group.length, n.id === this.raid.goal)) continue;
       const score = 1 / (1 + Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2) / 700) / (def + 4);
-      if (score > best) (best = score), (target = n);
+      if (score > best) (best = score), (pick = n);
     }
-    if (!target) {
+    if (!pick) {
       this.raid.goal = -1;
       return [];
     }
-    if (target.id !== this.raid.goal) this.raid.lastOrder = -1e9;
-    this.raid.goal = target.id;
+    if (pick.id !== this.raid.goal) this.raid.lastOrder = -1e9;
+    this.raid.goal = pick.id;
     return group;
   }
 

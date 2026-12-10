@@ -3,12 +3,13 @@
 import { fortify } from '../modes/fortify';
 import { PI, TAU, datan2, dcos, dsin } from '../mathx';
 import { Rng } from '../rng';
+import { bandNests, crowded, crowdedForms } from './crowded';
 import { generateEvents } from './events';
 import type { Frame } from './frame';
 import { fieldGrid } from './grids/field';
 import { ASPECTS, LAYOUTS, attempt, expansionSpread, markKeys, pickForm, pickLayout, type AttemptCtx, type LayoutCtx } from './layout';
 import { teamSectors } from './shapes';
-import { CAVE_FORMS, CAVE_PRESETS, DEFAULT_TYPE_WEIGHTS, MAP_SIZES, basePerSector, bigMap, caveParams, eventParams, terrainParams, type CaveTopology, type MapFill, type MapParams, type MapSpec } from './params';
+import { CAVE_FORMS, CAVE_PRESETS, DEFAULT_TYPE_WEIGHTS, MAP_FORMS, MAP_SIZES, basePerSector, bigMap, caveParams, eventParams, terrainParams, type CaveTopology, type MapFill, type MapParams, type MapSpec } from './params';
 import { generateTerrain } from './terrain';
 import { gatesRolled, placeGates } from './warps';
 
@@ -61,7 +62,8 @@ export function generateMap(p: MapParams): MapSpec {
   const dims = MAP_SIZES[p.size];
   const players = p.players;
   const groups = teamSectors(p.teams, players);
-  const layout = !p.layout || p.layout === 'random' ? pickLayout(rng, bigMap(p.size) && !p.classicOnly, !!groups, (groups ? groups.length : Math.max(2, players)) === 2) : p.layout;
+  // Crowded Giant maps (#482) skip the rim layout; teams that end up sharing sectors are judged again below.
+  const layout = !p.layout || p.layout === 'random' ? pickLayout(rng, bigMap(p.size) && !p.classicOnly, !!groups, (groups ? groups.length : Math.max(2, players)) === 2, crowded(p.size, Math.max(2, players))) : p.layout;
   const L = LAYOUTS[layout];
   const weights = p.typeWeights ?? DEFAULT_TYPE_WEIGHTS;
   const teamed = L.sides && groups ? groups : null;
@@ -71,6 +73,7 @@ export function generateMap(p: MapParams): MapSpec {
   const order = teamed ? teamed.flat() : Array.from({ length: P }, (_, i) => i);
   const caps = P * m;
   const sector = TAU / P;
+  const crowd = crowded(p.size, P);
 
   // The map's shape and density come from the seed alone, never the screen
   // (#98): every player sees the same map, and the camera turns it to fit.
@@ -85,7 +88,9 @@ export function generateMap(p: MapParams): MapSpec {
   // The form suits the terrain: cave forms need full caves, ring and river need something to build with.
   const tp = terrainParams(p.terrain);
   let cp = caveParams(p.caves);
-  const form = p.form && p.form !== 'random' ? p.form : pickForm(shape, cp, tp, L.forms);
+  // A crowded Giant map (#482) keeps its middle: no ring void, and no sea there.
+  const forms = crowd ? crowdedForms(L.forms ?? MAP_FORMS, L.center !== 'crystal') : L.forms;
+  const form = p.form && p.form !== 'random' ? p.form : pickForm(shape, cp, tp, forms);
   // Islands are a cave form on a caves map; elsewhere they sit in a rift sea.
   const sea = form === 'islands' && cp?.mode !== 'full';
   if (sea) cp = null;
@@ -178,7 +183,7 @@ export function generateMap(p: MapParams): MapSpec {
   }
   const inGulf = (x: number, y: number) => gulfs.some(([gx, gy, R]) => (gx - x) ** 2 + (gy - y) ** 2 < R * R);
 
-  const ac: AttemptCtx = { P, players, slots, order, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size: p.size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf };
+  const ac: AttemptCtx = { P, players, slots, order, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size: p.size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf, band: crowd ? bandNests(perSector) : 0 };
 
   // The ellipse stretches each sector differently, so with 3+ players one
   // start can end up with nearer expansions. Try a few and keep the fairest.

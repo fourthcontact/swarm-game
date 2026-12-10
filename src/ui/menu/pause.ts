@@ -1,6 +1,5 @@
 import type { AudioEngine } from '../../audio/engine';
 import { el } from '../common/dom';
-import { controlsHtml } from './controls';
 import { settingsFields } from './settings';
 
 /**
@@ -45,7 +44,8 @@ export function pauseMenu(h: {
       </div>
     </div>`);
   const ctl = m.querySelector('.ctl')!;
-  const showControls = () => (ctl.innerHTML = controlsHtml());
+  // The controls list is help text the menu doesn't need (#493): it loads with How to play's chunk, which the menu prefetches.
+  const showControls = () => void import('./controls').then((c) => (ctl.innerHTML = c.controlsHtml()), () => {});
   m.querySelector('.fields')!.replaceWith(settingsFields(h.audio, showControls));
   showControls();
   m.querySelector('[data-a=resume]')!.addEventListener('click', h.resume);

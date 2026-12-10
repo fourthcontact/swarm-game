@@ -9,7 +9,6 @@ import { recordingEnabled, saveRecording } from './game/replay/store';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
 import { MISSION_LIST } from './game/tutorial/catalog';
-import { MissionRun } from './game/tutorial/run';
 import type { TutorialFlow } from './app/tutorial';
 import type { RoomLifecycle } from './app/room/lifecycle';
 import { parseRoom } from './app/room/storage';
@@ -22,18 +21,18 @@ import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
 import type { MatchSetup } from './sim/setup';
-import { battleType, briefingFor, briefsSeen, markBriefSeen } from './campaign/briefings';
+import { battleType } from './campaign/battleType';
 import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { campaignMenu, randomSetup, skirmishMenu, endScreen, howToPlay, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen, skirmishSetup } from './ui/menu';
+import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen, skirmishSetup } from './ui/menu';
 import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
 import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
-import { exposeApp, lagLink, netLog, PerfOverlay, StepTimer, wantsDevScene, type DevContext } from './app/dev';
+import { exposeApp, lagLink, netLog, StepTimer, wantsDevScene, wantsOverlay, type DevContext, type PerfOverlay } from './app/dev';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
 
 class App implements DevContext {
@@ -45,8 +44,12 @@ class App implements DevContext {
   private rings = new Rings();
   readonly sfx = new AudioEngine();
   readonly input: InputController;
-  /** dev: the fps and audio overlay, and the gaps between world steps (app/dev) */
-  readonly overlay = new PerfOverlay(document.getElementById('perf') as HTMLDivElement, this.sfx);
+  /** dev: the fps and audio overlay (app/dev/overlay.ts), once something asks for it: its own chunk (#493) */
+  private overlay: PerfOverlay | null = null;
+  private readonly overlayPart = new Lazy(() =>
+    import('./app/dev/overlay').then((m) => (this.overlay = new m.PerfOverlay(document.getElementById('perf') as HTMLDivElement, this.sfx))),
+  );
+  /** dev: the gaps between world steps (app/dev) */
   private readonly steps = new StepTimer();
 
   /** What the flows share (app/context.ts). The accessors below keep this class's own code reading `this.game` and so on. */
@@ -86,6 +89,10 @@ class App implements DevContext {
   );
   /** the dev scenes the URL flags open (app/dev/start.ts) */
   private readonly devPart = new Lazy(() => import('./app/dev/start'));
+  /** How to play and the controls list (ui/menu/controls.ts, #493): text a first visit may never open */
+  private readonly helpPart = new Lazy(() => import('./ui/menu/controls'));
+  /** a skirmish's first briefing for its match type (app/skirmishBrief.ts, #493) */
+  private readonly briefPart = new Lazy(() => import('./app/skirmishBrief'));
   /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
   get campaign(): CampaignFlow | null { return this.campaignPart.value; }
   private get tutorial(): TutorialFlow | null { return this.tutorialPart.value; }
@@ -165,7 +172,7 @@ class App implements DevContext {
       if (rec) rec.source = 'key';
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'm' || e.key === 'M') this.toggleMute();
-      if (e.key === '`') this.overlay.show = !this.overlay.show;
+      if (e.key === '`') this.toggleOverlay();
     });
   }
 
@@ -174,6 +181,7 @@ class App implements DevContext {
     this.renderer.resize();
     this.camera.setView(this.renderer.width, this.renderer.height);
     const q = new URLSearchParams(location.search);
+    if (wantsOverlay(q)) this.overlayPart.prefetch();
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);
@@ -185,8 +193,8 @@ class App implements DevContext {
       this.showMenu();
       // a room link: straight into that room
       this.joinFromHash();
-      // The campaign and the tutorial are a click away from the menu: load them once it's up (#197).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart]);
+      // The campaign, the tutorial, How to play and a skirmish's briefing are a click away from the menu: load them once it's up (#197, #493).
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -208,6 +216,14 @@ class App implements DevContext {
       this.setModal(loadFailedCard(() => this.showMenu()));
     };
     withPart(part, use, this.ui, failed, () => this.nav !== nav);
+  }
+
+  /** Dev: show the perf overlay (`?bench`), or with no argument toggle it (the `` ` `` key), loading it first. */
+  toggleOverlay(show?: boolean): void {
+    this.overlayPart.get().then(
+      (o) => (o.show = show ?? !o.show),
+      () => {},
+    );
   }
 
   /** The dev playtests (app/dev/scenes.ts) jump into the campaign. */
@@ -248,7 +264,7 @@ class App implements DevContext {
       skirmish: () => this.showSkirmish(),
       multiplayer: () => this.withPart(this.netPart, (n) => void n.showMultiplayer()),
       campaign: () => this.showCampaign(),
-      howto: () => this.setModal(howToPlay(() => this.setModal(null))),
+      howto: () => this.withPart(this.helpPart, (h) => this.setModal(h.howToPlay(() => this.setModal(null)))),
       settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
     });
     const card = this.menuSuggestion();
@@ -465,13 +481,16 @@ class App implements DevContext {
             ? 'Hold the line together: keep every capital until the clock runs out'
             : 'Hold the line: keep your capital until the clock runs out';
     this.hud?.toast(text, type === 'stronghold' ? MATCH_HEX[holder] : '#ffd166');
-    // seen apart from the campaign's: its briefings name the warlord, and a skirmish's mustn't use them up
-    const seen = `skirmish:${type}`;
-    if (g.session.net || g.human < 0 || briefsSeen().includes(seen)) return;
-    const m = briefingFor(w, type === 'stronghold' ? 'conquest' : type);
-    if (!m) return;
-    g.briefing = new MissionRun(m, 0);
-    g.onGuideEnd = () => markBriefSeen(seen);
+    if (g.session.net || g.human < 0) return;
+    const brief = ({ skirmishBrief }: typeof import('./app/skirmishBrief')) => {
+      const b = this.game === g && !g.result ? skirmishBrief(w, type) : null;
+      if (!b) return;
+      g.briefing = b.run;
+      g.onGuideEnd = b.done;
+    };
+    // Prefetched with the menu, so normally at once; a failed load just skips the briefing.
+    if (this.briefPart.value) brief(this.briefPart.value);
+    else this.briefPart.get().then(brief, () => {});
   }
 
   endGame(reason: EndReason = 'quit'): void {
@@ -614,7 +633,7 @@ class App implements DevContext {
 
   private loop(t: number): void {
     const dt = Math.min(0.1, this.last ? (t - this.last) / 1000 : 0);
-    this.overlay.begin(t, this.last, dt);
+    this.overlay?.begin(t, this.last, dt);
     this.last = t;
     this.time += dt;
 
@@ -687,7 +706,7 @@ class App implements DevContext {
     }
 
     const sess = this.game?.session ?? this.demo;
-    this.overlay.end(dt, sess, this.game?.world ?? this.demo?.world);
+    this.overlay?.end(dt, sess, this.game?.world ?? this.demo?.world);
 
     requestAnimationFrame((tt) => this.loop(tt));
   }

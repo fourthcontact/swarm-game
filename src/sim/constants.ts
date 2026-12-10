@@ -167,6 +167,14 @@ export const LEVEL = {
   powerBoost: 1.35,
   /** each dot fed to a damaged nest restores this much control before counting toward a level */
   repair: 0.1,
+  /**
+   * A nest loses a level when it changes hands (#460), so a tall player isn't
+   * building prizes for a wide one. 'capture': when another team captures a
+   * nest a player held (the owner or an ally taking it back keeps the level).
+   * 'neutralize': as a player's nest is knocked to unowned. Never for a nest
+   * no player has held. 'off' keeps the level.
+   */
+  handover: 'off' as 'off' | 'capture' | 'neutralize',
 };
 export const UPGRADE_PICK_RADIUS = 240;
 

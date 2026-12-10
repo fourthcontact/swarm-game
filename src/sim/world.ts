@@ -40,6 +40,11 @@ export interface Nest {
   garrison: number;
   /** last tick anyone stood on it (unowned nests go wild again when left alone) */
   visited: number;
+  /**
+   * The player who last held it, while it's unowned or neutral (#460). Only
+   * set when LEVEL.handover is 'capture', so other matches snapshot as before.
+   */
+  heldBy?: number;
 }
 
 export interface FactionStats {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { DT, EVENTS, Kind, TICK_HZ } from '../../src/sim/constants';
-import { ECHO, echoOf, initEchoes, omenVotes } from '../../src/sim/echoes';
+import { ECHO, echoOf, echoPick, gleanDeath, initEchoes, spotOf } from '../../src/sim/echoes';
 import { initEvents } from '../../src/sim/events';
 import type { EventParams } from '../../src/sim/mapgen';
 import { worldHash } from '../../src/sim/hash';
@@ -12,12 +12,13 @@ import { step } from '../../src/sim/step';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { seatToBot } from '../../src/sim/seats';
 import { arena as field, nest, runTicks } from '../helpers';
-import { echoOrder, onOmenSpot } from '../../src/game/view/echo';
+import { echoOrder, echoTarget, onSocket } from '../../src/game/view/echo';
 import { wipe } from '../rig';
 
 /**
- * Echoes (#443): a player knocked out in play drifts on as a wisp and, with
- * the other Echoes, votes on where the next random-branch supply drop lands.
+ * Echoes (#443): a player knocked out in play drifts on as a wisp. Parked on
+ * a drop spot it votes there (Attune), and dots dying near it bring the next
+ * drop sooner (Gleaning).
  */
 
 const NONE: EventParams = { swarm: null, drop: null, colossus: [], regrow: 0 };
@@ -28,8 +29,8 @@ const echo = (p: number, x: number, y: number): Command => ({ t: 'echo', p, x, y
 /**
  * Factions 0..3, each its own team; 0 and 1 are human, 2 and 3 bots in name
  * (no Bot runs). Everyone holds a nest on the bottom edge but faction 0, who
- * is out: knocked out in play. The clock stands just before Omens may open,
- * with a drop due well after that.
+ * is out: knocked out in play. The clock stands just before drops may be
+ * swayed, with a drop due a second after that.
  */
 function arena(o: { echoes?: boolean } = {}): World {
   const w = field(5, 1200, 800);
@@ -44,33 +45,27 @@ function arena(o: { echoes?: boolean } = {}): World {
   if (o.echoes !== false) initEchoes(w);
   w.factions[0].eliminated = true;
   w.tick = ECHO.from - 10;
-  w.events!.nextDrop = ECHO.from + ECHO.lead + 30;
+  w.events!.nextDrop = ECHO.from + 30;
   return w;
 }
 
 /** Run to the tick the drop lands; the new drop's spot index. */
 function toDrop(w: World, each?: (w: World) => void): number {
   const ev = w.events!;
+  const n = ev.drops.length;
   runTicks(w, ev.nextDrop - w.tick, { each });
+  expect(ev.drops.length).toBe(n + 1);
   const d = ev.drops[ev.drops.length - 1];
   return SPOTS.findIndex(([x, y]) => x === d.x && y === d.y);
 }
 
-/** Give the Echoes a stream whose first roll is (or isn't) a near-weakest drop. */
+/** Give the events a stream whose next drop is (or isn't) a near-weakest one: spawnDrop draws a spot, then the branch. */
 function rollFor(w: World, near: boolean): void {
   for (let s = 1; ; s++) {
-    if (new Rng(s).next() < EVENTS.dropNearWeakest === near) return void (w.echoes!.rng = new Rng(s));
+    const r = new Rng(s);
+    r.int(SPOTS.length);
+    if (r.next() < EVENTS.dropNearWeakest === near) return void (w.events!.rng = new Rng(s));
   }
-}
-
-/** omen fx seen by openOmen */
-let omenFx = 0;
-
-/** Run until the Omen opens; its offered spot indices. */
-function openOmen(w: World): number[] {
-  omenFx = 0;
-  runTicks(w, w.events!.nextDrop - ECHO.lead - w.tick, { each: (w) => void (omenFx += w.fx.filter((e) => e.type === 'omen').length) });
-  return w.echoes!.omen!.spots;
 }
 
 /** Park faction p's wisp on spot j at once, as if its player had sent it there. */
@@ -79,6 +74,16 @@ function park(w: World, p: number, j: number): void {
   e.x = e.tx = SPOTS[j][0];
   e.y = e.ty = SPOTS[j][1];
   e.steered = true;
+}
+
+/** Humans 4.. out like faction 0, on the given teams. */
+function more(w: World, teams: number[]): number[] {
+  return teams.map((t, k) => {
+    const p = 4 + k;
+    w.factions[p].active = w.factions[p].human = w.factions[p].eliminated = true;
+    w.setTeam(p, t);
+    return p;
+  });
 }
 
 describe('Echoes (#443)', () => {
@@ -100,14 +105,21 @@ describe('Echoes (#443)', () => {
     expect(w.echoes!.echoes).toEqual([]);
   });
 
-  it('a wisp its player never steered does not vote, even parked on a spot', () => {
+  it('the wisp rises a moment after its player falls, at the last nest they held', () => {
     const w = arena();
-    rollFor(w, false);
-    const spots = openOmen(w);
-    park(w, 0, spots[2]);
-    echoOf(w, 0)!.steered = false;
-    expect(omenVotes(w)).toEqual([0, 0, 0]);
-    expect(toDrop(w)).toBe(spots[0]);
+    w.tick = 30 * TICK_HZ - 1;
+    // a second passes: the sim notes where faction 1's nest is
+    runTicks(w, 2);
+    wipe(w, 1);
+    const f = w.factions[1];
+    f.eliminated = true;
+    f.eliminatedTick = w.tick;
+    runTicks(w, ECHO.rise - 1);
+    expect(echoOf(w, 1)).toBeNull();
+    runTicks(w, 1);
+    expect(echoOf(w, 1)).toMatchObject({ x: 430, y: 760 });
+    // with no nest ever seen, the middle of the map
+    expect(echoOf(w, 0)).toMatchObject({ x: 600, y: 400 });
   });
 
   it('is off unless the room turns it on: no Echo, and the command does nothing', () => {
@@ -128,111 +140,119 @@ describe('Echoes (#443)', () => {
     expect([e.x, e.y]).toEqual([600, 100]);
   });
 
-  it('an Omen offers distinct spots, never the last one used, ECHO.lead before the drop', () => {
-    const w = arena();
-    rollFor(w, false);
-    w.events!.dropCount = 2;
-    const spots = openOmen(w);
-    expect(spots).toHaveLength(ECHO.spots);
-    expect(new Set(spots).size).toBe(ECHO.spots);
-    expect(spots).not.toContain(2);
-    expect(omenFx).toBe(ECHO.spots);
-    expect(w.events!.nextDrop - w.tick).toBe(ECHO.lead);
-  });
-
-  it('the drop lands on the spot the Echoes vote for, whatever spot comes first', () => {
-    for (const choice of [0, 1, 2]) {
+  it('Attune: a random-branch drop lands on the spot the wisp is parked on', () => {
+    // (spot 0 counts as the last used before any drop, as in spawnDrop)
+    for (const j of [1, 2, 4]) {
       const w = arena();
       rollFor(w, false);
-      const spots = openOmen(w);
-      park(w, 0, spots[choice]);
-      expect(omenVotes(w)).toEqual(spots.map((_, i) => (i === choice ? 1 : 0)));
-      expect(toDrop(w)).toBe(spots[choice]);
-      expect(w.echoes!.omen).toBeNull();
+      step(w, []);
+      park(w, 0, j);
+      let attuned = 0;
+      expect(toDrop(w, (w) => void (attuned += w.fx.filter((e) => e.type === 'attuned' && e.f === 0).length))).toBe(j);
+      expect(attuned).toBe(1);
     }
   });
 
-  it('with no vote, the first spot offered; a wisp off every spot does not vote', () => {
+  it('a wisp its player never steered, one off every spot, or one on the spot just used does not vote', () => {
     const w = arena();
-    rollFor(w, false);
-    const spots = openOmen(w);
+    step(w, []);
     const e = echoOf(w, 0)!;
-    e.x = e.tx = SPOTS[spots[1]][0] + ECHO.voteRadius + 5;
-    e.y = e.ty = SPOTS[spots[1]][1];
-    expect(omenVotes(w)).toEqual([0, 0, 0]);
-    expect(toDrop(w)).toBe(spots[0]);
+    park(w, 0, 2);
+    e.steered = false;
+    expect(spotOf(w, e)).toBe(-1);
+    park(w, 0, 2);
+    e.x += ECHO.voteRadius + 1;
+    expect(spotOf(w, e)).toBe(-1);
+    park(w, 0, 2);
+    w.events!.dropCount = 2;
+    expect(spotOf(w, e)).toBe(-1);
+    expect(echoPick(w)).toBe(-1);
+    // and the drop then rolls as it would without Echoes
+    const off = arena({ echoes: false });
+    off.events!.dropCount = w.events!.dropCount;
+    expect(toDrop(w)).toBe(toDrop(off));
   });
 
-  it('one shared vote: the most Echoes win, ties go to the first offered, and stacking adds nothing', () => {
-    const out = (wisps: number[]) => {
-      const w = arena();
-      // two more humans, out like faction 0
-      for (const p of [4, 5]) {
-        w.factions[p].active = w.factions[p].human = w.factions[p].eliminated = true;
-        w.setTeam(p, p);
-      }
-      rollFor(w, false);
-      const spots = openOmen(w);
-      wisps.forEach((i, k) => park(w, [0, 4, 5][k], spots[i]));
-      return [toDrop(w), spots] as const;
-    };
-    const [two, s] = out([2, 1, 2]);
-    expect(two).toBe(s[2]);
-    // a tie: one each on the second and third, one off the board
-    const [tie, s2] = out([2, 1]);
-    expect(tie).toBe(s2[1]);
-    // three Echoes on one spot land the drop exactly where one does
-    const [one, s3] = out([1]);
-    const [three, s4] = out([1, 1, 1]);
-    expect(s4).toEqual(s3);
-    expect(three).toBe(one);
-  });
-
-  it('a near-weakest drop offers nothing, ignores wisps, and lands by the weakest player', () => {
+  it('a near-weakest drop ignores the wisps and lands by the weakest player', () => {
     const w = arena();
     // factions 1 and 2 have dots; 3 has none
     for (const f of [1, 2]) spawnUnit(w, f, Kind.Tank, 100 + f * 330, 700, 100 + f * 330, 700, 4);
     rollFor(w, true);
-    expect(openOmen(w)).toEqual([]);
-    expect(omenFx).toBe(0);
+    step(w, []);
     park(w, 0, 0);
     // faction 3 (no army) is weakest; its home is nearest SPOTS[4]
     expect(toDrop(w)).toBe(4);
   });
 
-  it('no Omen before minute six, or while a side is holding for a win', () => {
-    const early = arena();
-    early.events!.nextDrop = ECHO.from - 40;
-    rollFor(early, false);
-    runTicks(early, early.events!.nextDrop - early.tick + 1);
-    expect(early.fx.some((e) => e.type === 'omen')).toBe(false);
-    expect(early.echoes!.omen).toBeNull();
-
-    const held = arena();
-    rollFor(held, false);
-    held.domTicks[1] = 1;
-    runTicks(held, held.events!.nextDrop - ECHO.lead - held.tick, { each: (w) => void (w.domTicks[1] = 1) });
-    expect(held.echoes!.omen).toBeNull();
+  it('one voice per team: teammates stacking add nothing, and teams that disagree leave it to a draw', () => {
+    const pick = (spots: number[], teams: number[], seed: number) => {
+      const w = arena();
+      const ps = [0, ...more(w, teams)];
+      w.echoes!.rng = new Rng(seed);
+      step(w, []);
+      ps.forEach((p, k) => spots[k] >= 0 && park(w, p, spots[k]));
+      return echoPick(w);
+    };
+    // within a team, the spot most of it is on
+    for (let s = 1; s < 10; s++) expect(pick([-1, 1, 1, 2], [9, 9, 9], s)).toBe(1);
+    // three of team 9 against faction 0 alone: each side gets one voice, so either can win
+    const seen = new Set<number>();
+    for (let s = 1; s < 40; s++) seen.add(pick([3, 1, 1, 1], [9, 9, 9], s));
+    expect([...seen].sort()).toEqual([1, 3]);
+    // all on one team: the spot most of them are on
+    for (let s = 1; s < 10; s++) expect(pick([3, 1, 1, 2], [0, 0, 0], s)).toBe(1);
   });
 
-  it('a hold that starts after the Omen opened closes it, and the drop rolls as without Echoes', () => {
-    const run = (echoes: boolean, hold: boolean) => {
+  it('no drop is swayed before ECHO.from, or while a side is holding for a win', () => {
+    const run = (echoes: boolean, o: { early?: boolean; hold?: boolean }) => {
       const w = arena({ echoes });
-      if (echoes) rollFor(w, false);
-      const spots = echoes ? openOmen(w) : [];
-      if (echoes) park(w, 0, spots[2]);
-      let closed = 0;
-      const at = toDrop(w, (w) => {
-        if (hold) w.domTicks[1] = 1;
-        closed += w.fx.filter((e) => e.type === 'omenClose').length;
-      });
-      return { at, closed, omen: w.echoes?.omen ?? null };
+      rollFor(w, false);
+      if (o.early) w.events!.nextDrop = ECHO.from - 5;
+      step(w, []);
+      if (echoes) park(w, 0, 3);
+      return toDrop(w, (w) => void (o.hold && (w.domTicks[1] = 1)));
     };
-    const held = run(true, true);
-    expect(held.closed).toBe(1);
-    expect(held.omen).toBeNull();
-    // the same drop as a match with Echoes off and the same hold
-    expect(held.at).toBe(run(false, true).at);
+    expect(run(true, {})).toBe(3);
+    for (const o of [{ early: true }, { hold: true }]) expect(run(true, o)).toBe(run(false, o));
+  });
+
+  it('Gleaning: dots dying near a wisp fill the pool, and the pool brings the drop sooner', () => {
+    const w = arena();
+    step(w, []);
+    const st = w.echoes!;
+    gleanDeath(w, 600 + ECHO.gleanRadius + 1, 400);
+    expect(st.pool).toBe(0);
+    gleanDeath(w, 600 + ECHO.gleanRadius - 1, 400);
+    expect(st.pool).toBe(ECHO.glean);
+    // a real fight beside the wisp
+    for (const f of [1, 2]) for (let k = 0; k < 6; k++) spawnUnit(w, f, Kind.Tank, 590 + (f - 1) * 20, 380 + k * 8, 600, 400, 4);
+    runTicks(w, 10 * TICK_HZ, { each: (w) => w.unitCount[1] === 0 || w.unitCount[2] === 0 });
+    expect(st.pool + st.spent).toBeGreaterThan(ECHO.glean);
+  });
+
+  it('the pool moves the drop one tick per tick, at most hasteMax per drop, and never past it', () => {
+    const w = arena();
+    step(w, []);
+    const st = w.echoes!, ev = w.events!;
+    ev.nextDrop = w.tick + 1000;
+    st.pool = 300;
+    runTicks(w, 300);
+    expect(ev.nextDrop - w.tick).toBe(1000 - 600);
+    expect([st.pool, st.spent]).toEqual([0, 300]);
+    // the cap
+    st.pool = ECHO.hasteMax;
+    st.spent = ECHO.hasteMax - 10;
+    const due = ev.nextDrop;
+    runTicks(w, 50);
+    expect(ev.nextDrop).toBe(due - 10);
+    // close to the drop it still lands, once, and the next one starts from nothing spent
+    st.pool = ECHO.hasteMax;
+    st.spent = ECHO.hasteMax - 1;
+    ev.nextDrop = w.tick + 3;
+    const n = ev.drops.length;
+    runTicks(w, 3);
+    expect(ev.drops.length).toBe(n + 1);
+    expect(st.spent).toBeLessThanOrEqual(2);
   });
 });
 
@@ -259,20 +279,20 @@ describe('Echoes keep the sim deterministic (#443)', () => {
     }
   });
 
-  it('a snapshot taken with an Omen open plays on the same', () => {
+  it('a snapshot taken with a vote standing and the pool mid-spend plays on the same', () => {
     const w = createWorld(setup(true));
     runTicks(w, 30 * TICK_HZ);
     wipe(w, 0);
     w.factions[0].eliminated = true;
     w.tick = ECHO.from - 5;
-    w.events!.nextDrop = ECHO.from + ECHO.lead + 5;
-    rollFor(w, false);
-    runTicks(w, w.events!.nextDrop - ECHO.lead - w.tick + 2);
-    expect(w.echoes!.omen!.spots.length).toBeGreaterThan(0);
-    step(w, [echo(0, ...(w.events!.spec.dropSpots[w.echoes!.omen!.spots[1]] as [number, number]))]);
+    w.events!.nextDrop = ECHO.from + 200;
+    runTicks(w, 2);
+    w.echoes!.pool = 90;
+    step(w, [echo(0, ...(w.events!.spec.dropSpots[1] as [number, number]))]);
+    runTicks(w, 20);
     const copy = restoreWorld(setup(true), snapshotWorld(w));
     expect(fullHash(copy)).toBe(fullHash(w));
-    for (let t = 0; t < ECHO.lead + 60; t++) {
+    for (let t = 0; t < 400; t++) {
       step(w, []);
       step(copy, []);
     }
@@ -282,15 +302,16 @@ describe('Echoes keep the sim deterministic (#443)', () => {
 });
 
 describe('Echoes on the client (#443)', () => {
-  it('a click near an Omen spot snaps onto it and counts as on it; one elsewhere moves the wisp there', () => {
+  it('a click near a drop spot snaps onto it; one elsewhere, or by the spot just used, moves the wisp there', () => {
     const w = arena();
-    rollFor(w, false);
-    const [j] = openOmen(w);
-    const [x, y] = SPOTS[j];
-    expect(onOmenSpot(w, x + 30, y + 20, 40)).toBe(true);
+    step(w, []);
+    const [x, y] = SPOTS[2];
+    expect(onSocket(w, x + 30, y + 20, 40)).toBe(true);
     expect(echoOrder(w, 0, true, x + 30, y + 20, 40)).toEqual({ t: 'echo', p: 0, x, y });
-    expect(onOmenSpot(w, 600, 500, 40)).toBe(false);
+    expect(onSocket(w, 600, 500, 40)).toBe(false);
     expect(echoOrder(w, 0, true, 600, 500, 40)).toEqual({ t: 'echo', p: 0, x: 600, y: 500 });
+    w.events!.dropCount = 2;
+    expect(echoTarget(w, x + 30, y + 20, 40)).toEqual([x + 30, y + 20]);
   });
 
   it('no order for a player who is still in, nor once the watching ends', () => {

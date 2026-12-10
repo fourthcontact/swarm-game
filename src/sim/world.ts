@@ -125,10 +125,8 @@ export type FxType =
   | 'warpLand'
   /** Echoes (#443): faction `f`'s Echo rises at (x, y) */
   | 'echoRise'
-  /** an Omen's spot (x, y), offered for the next drop; `r` is its vote radius, `nest` its place in the offer */
-  | 'omen'
-  /** the open Omen closed early: a side started holding for a win */
-  | 'omenClose'
+  /** faction `f`'s Echo voted for the drop spot (x, y) where a drop is coming in */
+  | 'attuned'
   /** the command at index `r` of this tick's list did nothing; `nest` is its reason (an index into REJECTS) */
   | 'cmdFail';
 

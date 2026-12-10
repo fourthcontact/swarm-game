@@ -33,6 +33,8 @@ export class SpectateBar {
   /** the picked or dragged emote, under the pointer (#453) */
   private readonly ghost: HTMLDivElement;
   private game: GameView | null = null;
+  /** your Echo has risen and the camera went to it once (#443) */
+  private risen = false;
   /** a press on an emote button: a tap picks it, a drag drops it where it's let go (#453) */
   private press: { id: number; k: number; x: number; y: number; drag: boolean } | null = null;
   /** the click after a drag isn't a tap on the button */
@@ -51,7 +53,7 @@ export class SpectateBar {
       `<div class="spec-watch"><button data-s="prev" aria-label="Previous player">${ARROW(-1)}</button>` +
       `<button data-s="eye" class="spec-eye" aria-label="Follow a player">${EYE}<span class="spec-count"></span></button>` +
       `<button data-s="next" aria-label="Next player">${ARROW(1)}</button>` +
-      `<button data-s="echo" class="spec-echo" aria-label="Find your Echo" hidden>${WISP}</button></div>` +
+      `<button data-s="echo" class="spec-echo" aria-label="Follow your Echo" hidden>${WISP}</button></div>` +
       `<div class="spec-emotes">${EMOTE_KINDS.map((e) => `<button data-e="${emoteKind(e)}" aria-label="${e}">${pingIcon(emoteKind(e))}</button>`).join('')}` +
       `<button data-s="mute" class="spec-mute" aria-label="Mute others' emotes">${SOUND}</button></div>`;
     parent.appendChild(el);
@@ -82,14 +84,8 @@ export class SpectateBar {
       // the eye: let go of whoever it follows, or pick someone up
       else if (b.dataset.s === 'eye') watch.faction >= 0 ? watch.follow(-1) : watch.cycle(w, 1);
       else if (b.dataset.s === 'mute') g.pings.muted = !g.pings.muted;
-      // your Echo (#443): stop following and look at it
-      else if (b.dataset.s === 'echo') {
-        const e = echoOf(w, g.human);
-        if (e) {
-          watch.follow(-1);
-          this.camera.focus(e.x, e.y);
-        }
-      }
+      // your Echo (#443): ride along with it again
+      else if (b.dataset.s === 'echo' && echoOf(w, g.human)) watch.followEcho(g.human);
       this.update(g);
     });
     // Pointer events stop here: a tap on the bar isn't a tap on the map.
@@ -173,12 +169,18 @@ export class SpectateBar {
     if (f >= 0) for (const n of w.nests) if (n.owner === f) nests++;
     setHtml(this.count, f >= 0 ? `<b>${w.unitCount[f]}</b><em>⬡${nests}</em>` : '');
     this.mute.classList.toggle('muted', g.pings.muted);
-    // Echoes (#443): the button shows once yours rises, and glows while an Omen is open
+    // Echoes (#443): the button shows once yours rises, lit while the camera rides it, and
+    // pulses until you first move it. When it rises, the camera goes to it.
     const mine = echoOf(w, g.human);
+    if (mine && !this.risen && g.watch) {
+      this.risen = true;
+      g.watch.followEcho(g.human);
+    }
     if (this.echo.hidden === !!mine) this.echo.hidden = !mine;
     if (mine) {
       setStyle(this.echo, '--c', hex(g.human));
-      this.echo.classList.toggle('omen', !!w.echoes?.omen?.spots.length);
+      this.echo.classList.toggle('on', g.watch?.echo === g.human);
+      this.echo.classList.toggle('fresh', !mine.steered);
     }
     return true;
   }

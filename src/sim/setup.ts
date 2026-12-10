@@ -61,7 +61,7 @@ export interface MatchSetup {
   siege?: SiegeSetup;
   /** key nests (#87, campaign Domination): scoring on them wins, instead of a share */
   keys?: number;
-  /** Echoes (#443): players knocked out in play vote on where supply drops land (rooms only; needs events) */
+  /** Echoes (#443): players knocked out in play steer supply drops (rooms only; needs events) */
   echoes?: boolean;
   /** Conquest's late Bloom surge (#87): on, with SURGE's timing, waves of this base size */
   surge?: { size: number };

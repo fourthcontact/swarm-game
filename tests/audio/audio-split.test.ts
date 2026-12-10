@@ -91,7 +91,7 @@ const EFFECTS = [
   'click', 'order', 'fail', 'joined', 'left', 'ping', 'pingAck', 'countTick',
   'death', 'spawn', 'capture', 'crystal', 'lost', 'levelUp', 'surge', 'nova', 'fortify', 'barrageCast', 'barrageHit', 'blink', 'lockdown', 'warpHum', 'warpTick', 'warpClose',
   'swarmHorn', 'warlordSting', 'siegeWave', 'boonOffer', 'capitalAlarm', 'lineHeld', 'citadelBreach', 'citadelFall', 'domainBroken',
-  'dropIncoming', 'echoOmen', 'echoRise', 'dropTaken', 'colossus', 'stomp', 'colossusDown',
+  'dropIncoming', 'echoAttune', 'echoRise', 'dropTaken', 'colossus', 'stomp', 'colossusDown',
   'bloomSwarm', 'heartWindup', 'heartPulse', 'heartPhase', 'heartDown',
   'domStart', 'domBreak', 'domTick', 'eliminated', 'escalation', 'victory', 'defeat',
   'mapHover', 'mapSelect', 'march', 'bloomAdvance', 'swallow', 'broodWounded', 'broodLost', 'broodRescued', 'biomassSpent', 'biomassGained',

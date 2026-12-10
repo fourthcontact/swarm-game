@@ -77,16 +77,20 @@ export const livingSfx = (c: SfxCore) => ({
     [24, 19, 16, 12].forEach((s, i) => c.tone(c.ui, c.note(s), 0.5, 'sine', 0.035, { delay: i * 0.09 }));
   },
 
-  /** Echoes (#443): an Omen opens. A soft, hollow chord that swells, unlike the drop's chime. */
-  echoOmen(): void {
+  /** Echoes (#443): a drop is coming where the Echoes voted. A soft, hollow chord that swells, unlike the drop's chime. */
+  echoAttune(): void {
     if (!c.ctx) return;
-    [0, 7, 14, 19].forEach((s, i) => c.tone(c.reverbIn, c.note(s), 1.6, 'sine', 0.03, { attack: 0.5, delay: i * 0.06 }));
+    [0, 7, 14, 19].forEach((s, i) => c.tone(c.reverbIn, c.note(s), 1.6, 'sine', 0.045, { attack: 0.4, delay: i * 0.06 }));
   },
 
-  /** Echoes: your wisp rises. A quiet glide upward. */
+  /**
+   * Echoes: your wisp rises. A bright glide upward over a low swell, loud
+   * enough to carry over the defeat drone it follows.
+   */
   echoRise(): void {
     if (!c.ctx) return;
-    c.tone(c.reverbIn, c.note(7), 1.2, 'sine', 0.035, { attack: 0.2, slide: 1.5 });
+    c.tone(c.ui, c.note(-5), 1.4, 'sine', 0.05, { attack: 0.3 });
+    [7, 14].forEach((s, i) => c.tone(c.reverbIn, c.note(s), 1.3, 'triangle', 0.06, { attack: 0.12, slide: 1.5, delay: i * 0.12 }));
   },
 
   dropTaken(x: number, y: number, mine: boolean): void {

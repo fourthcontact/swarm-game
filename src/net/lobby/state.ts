@@ -73,7 +73,7 @@ export interface LobbyState {
   waves?: number;
   /** Custom names (#405): players show the names they typed; off or absent, their characters' */
   names?: boolean;
-  /** Echoes (#443): players knocked out vote on where drops land; off or absent, they only watch */
+  /** Echoes (#443): players knocked out steer supply drops; off or absent, they only watch */
   echoes?: boolean;
 }
 

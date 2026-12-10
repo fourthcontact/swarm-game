@@ -143,7 +143,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
               <label>Waves</label>
               <div class="seg" data-a="waves">${WAVE_NAMES.map((t, i) => `<button data-v="${i}">${t}</button>`).join('')}</div>
             </div>
-            <label class="check echoes"><input type="checkbox" data-a="echoes"> Echoes <small class="hint">players who are out vote where drops land</small></label>
+            <label class="check echoes"><input type="checkbox" data-a="echoes"> Echoes <small class="hint">players who are out steer supply drops</small></label>
           </section>
           <section class="sect map">
             <h3>Map</h3>

@@ -1,4 +1,4 @@
-import { echoOrder, onOmenSpot } from './echo';
+import { echoOrder, onSocket } from './echo';
 import type { TraitId } from '../../campaign/warlords';
 import { FACTION_RGB, WHITE } from '../../content/factions';
 import { Selection } from '../../input/selection';
@@ -582,9 +582,11 @@ export class GameView {
     if (this.spectating) {
       // an emote picked in the bar lands where you tap (#453)
       if (this.watch?.dropAt(wx, wy, (x, y, k) => this.ping(x, y, 0, k))) return true;
-      // Echoes (#443): a click on an Omen's spot votes there; elsewhere it inspects what's under it, or else moves your wisp
-      if (onOmenSpot(this.world, wx, wy, radius * 2) && this.echoAt(wx, wy, radius * 2)) return true;
-      return this.inspectAt(wx, wy, radius) || this.echoAt(wx, wy, radius * 2);
+      // Echoes (#443): a click on a drop spot votes there; on a nest it inspects it; anywhere else it moves your wisp.
+      // Without a wisp, a click inspects what's under it (#183).
+      if (onSocket(this.world, wx, wy, radius * 2) && this.echoAt(wx, wy, radius * 2)) return true;
+      if (this.nestAt(wx, wy)) return this.inspectAt(wx, wy, radius);
+      return this.echoAt(wx, wy) || this.inspectAt(wx, wy, radius);
     }
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
@@ -762,7 +764,7 @@ export class GameView {
 
   /**
    * Echoes (#443): out and watching with the room's Echoes on, a click sends
-   * your wisp there (onto an Omen's spot when near one). False when you have none.
+   * your wisp there (onto a drop spot when near one). False when you have none.
    */
   echoAt(wx: number, wy: number, snap = 0): boolean {
     const c = echoOrder(this.world, this.human, this.spectating && !this.result && !this.session.syncing, wx, wy, snap);

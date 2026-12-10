@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildNetSetup, type StartInfo } from '../../src/net/lobby';
+import { buildNetSetup, HostLobby, type StartInfo } from '../../src/net/lobby';
+import { LOBBY_KINDS } from '../../src/net/transport/transport';
 import { encodeMsg } from '../../src/net/wire/codec';
 import { parseStartSetup } from '../../src/net/startSetup';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS } from '../../src/sim/mapgen';
-import { room } from '../rig';
+import { prefs, room } from '../rig';
 
 const BOT = { k: 'bot' as const, difficulty: 1, personality: 'random' as const };
 
@@ -42,11 +43,13 @@ describe('the setup a guest gets from its host (#317)', () => {
     }
   });
 
-  it('Echoes (#443) come through when on with events, and never with events off or in co-op', () => {
+  it('Echoes (#443) are on in a new room, come through with events, and never with events off or in co-op', () => {
     const { h } = setupRoom();
+    h.lobby.setMap({ events: 'normal' });
+    expect(h.lobby.state.echoes).toBe(true);
+    h.lobby.setEchoes(false);
     expect(buildNetSetup(h.lobby.state).echoes).toBeUndefined();
     h.lobby.setEchoes(true);
-    h.lobby.setMap({ events: 'normal' });
     const s = buildNetSetup(h.lobby.state);
     expect(s.echoes).toBe(true);
     expect(roundTrip(s)).toEqual(s);
@@ -57,6 +60,12 @@ describe('the setup a guest gets from its host (#317)', () => {
     expect(buildNetSetup(h.lobby.state).echoes).toBeUndefined();
     // a setup a room never sends: Echoes with events off, or set to anything but true
     for (const bad of [{ ...s, events: 'off' }, { ...s, echoes: false }, { ...s, echoes: 1 }, { ...buildNetSetup(h.lobby.state), echoes: true }]) expect(parseStartSetup(JSON.stringify(bad), 0)).toBeNull();
+  });
+
+  it('a host who turned Echoes off last time opens the next room with them off (#443)', () => {
+    const rm = room();
+    const lobby = new HostLobby(rm.link('H2').view(LOBBY_KINDS), { build: 'test', char: 0, prefs: prefs(), echoes: false, seed: 'x', clock: () => 0, roomKey: 'r.s3cret' });
+    expect(lobby.state.echoes).toBeUndefined();
   });
 
   it('a giant room’s twelve seats come through (#389)', () => {

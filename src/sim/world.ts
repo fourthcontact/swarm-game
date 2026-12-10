@@ -7,6 +7,7 @@ import type { EventSpec } from './mapgen';
 import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
 import type { Gate } from './gates';
+import type { EchoState } from './echoes';
 
 export interface Nest {
   id: number;
@@ -122,6 +123,12 @@ export type FxType =
   | 'warpTake'
   /** a dot came out of gate `nest`: where it landed (x, y), from the exit (x0, y0) */
   | 'warpLand'
+  /** Echoes (#443): faction `f`'s Echo rises at (x, y) */
+  | 'echoRise'
+  /** an Omen's spot (x, y), offered for the next drop; `r` is its vote radius, `nest` its place in the offer */
+  | 'omen'
+  /** the open Omen closed early: a side started holding for a win */
+  | 'omenClose'
   /** the command at index `r` of this tick's list did nothing; `nest` is its reason (an index into REJECTS) */
   | 'cmdFail';
 
@@ -464,6 +471,8 @@ export class World {
   pings: Ping[] = [];
   /** the next ping's id */
   pingSeq = 1;
+  /** Echoes (#443): defeated players' wisps and the drop vote; null unless the room turned them on */
+  echoes: EchoState | null = null;
   /** each player's ping limit (#402): see pingWait */
   readonly pingTat = new Int32Array(NUM_FACTIONS);
   /** Warp (#407): on for this match (Large and Giant maps; see createWorld) */

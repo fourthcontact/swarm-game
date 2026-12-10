@@ -31,6 +31,11 @@ import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
 import { InMatchUi } from './inMatch';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './storage';
+import { drawEchoes } from '../../render/echoes';
+import { sceneHooks } from '../../render/scene';
+
+// Echoes (#443) are a room rule: their drawing comes with this chunk.
+sceneHooks.echoes = drawEchoes;
 
 /** the multiplayer code, loaded on first use */
 export type Mp = typeof import('../../net/mp');
@@ -312,6 +317,7 @@ export class RoomLifecycle {
             randomMap: (on) => hostLobby()?.setRandomMap(on),
             runner: (peer) => hostLobby()?.setRunner(peer),
             names: (on) => hostLobby()?.setCustomNames(on),
+            echoes: (on) => hostLobby()?.setEchoes(on),
           }
         : undefined,
     });

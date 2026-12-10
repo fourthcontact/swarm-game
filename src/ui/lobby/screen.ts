@@ -6,7 +6,7 @@
 import { type Character } from '../../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, playerName, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, echoesPossible, playerName, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport/transport';
 import type { Personality } from '../../sim/ai/bot/config';
 import { relayOnly } from '../../net/transport/ice';
@@ -62,6 +62,8 @@ export interface LobbyHandlers {
     runner: (peer: string | null) => void;
     /** Custom names on or off (#405) */
     names: (on: boolean) => void;
+    /** Echoes on or off (#443) */
+    echoes: (on: boolean) => void;
   };
 }
 
@@ -141,6 +143,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
               <label>Waves</label>
               <div class="seg" data-a="waves">${WAVE_NAMES.map((t, i) => `<button data-v="${i}">${t}</button>`).join('')}</div>
             </div>
+            <label class="check echoes"><input type="checkbox" data-a="echoes"> Echoes <small class="hint">players who are out vote where drops land</small></label>
           </section>
           <section class="sect map">
             <h3>Map</h3>
@@ -201,6 +204,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   const botBox = m.querySelector('[data-a=botsecs]') as HTMLSelectElement | null;
   const runnerBox = m.querySelector('[data-a=runner]') as HTMLSelectElement | null;
   const namesBox = m.querySelector('[data-a=names]') as HTMLInputElement | null;
+  const echoesBox = m.querySelector('[data-a=echoes]') as HTMLInputElement | null;
   const roomBox = $<HTMLDetailsElement>('details.room');
   const toasts = $<HTMLDivElement>('.toasts');
   const countdown = $<HTMLDivElement>('.countdown');
@@ -468,6 +472,7 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   botBox?.addEventListener('change', () => h.host?.botSecs(Number(botBox.value) as BotSecs));
   runnerBox?.addEventListener('change', () => h.host?.runner(runnerBox.value || null));
   namesBox?.addEventListener('change', () => h.host?.names(namesBox.checked));
+  echoesBox?.addEventListener('change', () => h.host?.echoes(echoesBox.checked));
   seedInput.addEventListener('change', () => h.host?.seed(seedInput.value));
   m.querySelector('[data-a=dice]')?.addEventListener('click', () => {
     seedInput.value = randomSeed();
@@ -650,6 +655,13 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
     });
     if (botBox && document.activeElement !== botBox) botBox.value = String(s.botSecs);
     if (namesBox) namesBox.checked = !!s.names;
+    // Echoes (#443) need map events, and aren't for co-op
+    if (echoesBox) {
+      const can = echoesPossible(s);
+      echoesBox.checked = can && !!s.echoes;
+      echoesBox.disabled = !open || !can;
+      ($('.check.echoes') as HTMLElement).hidden = s.mode === 'hold';
+    }
     if (runnerBox && document.activeElement !== runnerBox) {
       // Auto, then each player in the room
       const opts = [`<option value="">Auto: the best-connected player</option>`];

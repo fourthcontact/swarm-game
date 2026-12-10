@@ -5,7 +5,7 @@
  */
 import { WHITE, mixRgb } from '../../content/factions';
 import { MATCH_RGB, nameOf } from '../../render/palette';
-import { BOON_RGB, FERAL } from '../../render/scene';
+import { BOON_RGB, FERAL, OMEN_RGB } from '../../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB } from '../../render/bloom';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
 import { DAMAGE_VS, TICK_HZ, NEST_NAMES, NEUTRAL } from '../../sim/index';
@@ -265,6 +265,20 @@ export class Feedback {
           else if (e.f >= 0 && e.f < NEUTRAL) toast(`${nameOf(e.f)} destroyed the heart. Now beat them`, hex(e.f));
           break;
         }
+        // Echoes (#443): a defeated player's wisp rises; an Omen offers a spot for the next drop
+        case 'echoRise':
+          rings.add({ x: e.x, y: e.y, r0: 6, r1: 60, dur: 0.9, c, thick: 2 });
+          particles.burst(e.x, e.y, c, 24, 70, 2, 1.1);
+          if (e.f === human) sfx.echoRise();
+          break;
+        case 'omen':
+          rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.8, c: OMEN_RGB, thick: 2 });
+          particles.burst(e.x, e.y, OMEN_RGB, 14, 50, 1.8, 0.9);
+          // once per Omen, not per spot
+          if (e.nest === 0) sfx.echoOmen();
+          break;
+        case 'omenClose':
+          break;
         case 'dropIncoming':
           sfx.dropIncoming();
           toast('Supply drop incoming: hold it alone for energy and a free upgrade', '#ffe28c');

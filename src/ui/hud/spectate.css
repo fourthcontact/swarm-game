@@ -16,6 +16,12 @@
 .spec-bar .spec-eye { display: flex; gap: 6px; color: #7d86ad; }
 /* Following someone: the eye in their colour, their dots and nests beside it. */
 .spec-bar .spec-eye.on { color: var(--c); border-color: var(--c); box-shadow: 0 0 8px var(--c); }
+/* Your Echo (#443): in your colour; it glows while an Omen is open */
+.spec-bar .spec-echo { color: var(--c); }
+.spec-bar .spec-echo[hidden] { display: none; }
+.spec-bar .spec-echo.omen { border-color: var(--c); animation: spec-omen 1.2s ease-in-out infinite alternate; }
+@keyframes spec-omen { from { box-shadow: 0 0 2px var(--c); } to { box-shadow: 0 0 12px var(--c); } }
+@media (prefers-reduced-motion: reduce) { .spec-bar .spec-echo.omen { animation: none; box-shadow: 0 0 8px var(--c); } }
 .spec-count { display: flex; gap: 6px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .spec-count:empty { display: none; }
 .spec-count em { font-style: normal; opacity: 0.75; }

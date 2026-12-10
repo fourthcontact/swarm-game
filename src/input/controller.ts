@@ -346,7 +346,8 @@ export class InputController {
     } else {
       const r = this.pickRadius() * 1.6;
       // Your dots under the finger still win: only an empty tap snaps to a nest.
-      if (near && !g.hasOwnUnitsNear(wx, wy, r)) g.selectAt(near.x, near.y, r, false);
+      // Watching (#443): the tap point itself, so an Echo goes where the finger went, not onto a nearby nest.
+      if (near && !g.spectating && !g.hasOwnUnitsNear(wx, wy, r)) g.selectAt(near.x, near.y, r, false);
       else g.selectAt(wx, wy, r, false);
     }
   }

@@ -1,5 +1,6 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { steerEcho } from './echoes';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
@@ -39,7 +40,9 @@ export type Command =
   /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't */
   | { t: 'ack'; p: number; id: number; ok: boolean }
   /** Warp (#407): p opens a gate from near (x, y) to near (tx, ty), each end by a nest p's team holds */
-  | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] };
+  | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] }
+  /** Echoes (#443): p, knocked out, sends their wisp drifting toward (x, y); on a drop spot it votes there */
+  | { t: 'echo'; p: number; x: number; y: number };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -239,6 +242,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
   if (!c) return 'invalid';
   const f = w.factions[c.p];
   // Out of the match, a player can still ping and emote (#406): nothing that changes the world.
+  // An Echo (#443) is only for players who are out, and only where the room turned them on.
+  if (c.t === 'echo') return f && !w.over && steerEcho(w, c.p, c.x, c.y) ? null : 'invalid';
   if (!f || !f.active || (f.eliminated && c.t !== 'ping') || w.over) return 'invalid';
   // Feral (#60): no powers at all; and powers the match locks (the campaign's Nova before it's unlocked).
   if (isPower(c.t) && (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK[c.t])) return 'locked';

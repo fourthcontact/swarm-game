@@ -1,5 +1,6 @@
 import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS, escalation } from './constants';
 import { groupArrive } from './commands';
+import { takeOmen } from './echoes';
 import type { EventSpec } from './mapgen';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { updateHeart } from './modes/heart';
@@ -215,7 +216,11 @@ function spawnDrop(w: World): void {
   let k = ev.rng.int(spots.length);
   const fav = favoured(w);
   const weak = fav >= 0 ? homeOf(w, fav) : weakestHome(w);
-  if (weak && ev.rng.next() < EVENTS.dropNearWeakest) {
+  let near = !!weak && ev.rng.next() < EVENTS.dropNearWeakest;
+  // Echoes (#443): an Omen decided this drop's branch ahead of time, with its own stream; the draws above stay as they were.
+  const omen = takeOmen(w);
+  if (omen !== null) near = omen === 'near' && !!weak;
+  if (near && weak) {
     let bd = Infinity;
     for (let j = 0; j < spots.length; j++) {
       if (spots.length > 1 && j === ev.dropCount) continue;
@@ -225,7 +230,8 @@ function spawnDrop(w: World): void {
         k = j;
       }
     }
-  } else if (spots.length > 1 && k === ev.dropCount) k = (k + 1) % spots.length;
+  } else if (typeof omen === 'number') k = omen;
+  else if (spots.length > 1 && k === ev.dropCount) k = (k + 1) % spots.length;
   ev.dropCount = k;
   const [x, y] = spots[k];
   ev.drops.push({ x, y, lands: w.tick + EVENTS.dropTelegraph, expires: w.tick + EVENTS.dropTelegraph + EVENTS.dropLifetime, progress: 0, holder: -1 });

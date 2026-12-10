@@ -165,8 +165,7 @@ export class Hud {
       <div class="go-banner">GO</div>
       <div class="hud-tr">
         <span class="ping" hidden title="How long your orders take to land, round trip included"></span>
-        <span class="speed-mark"></span>
-        <span class="clock">0:00</span>
+        <span class="clock-box"><span class="clock">0:00</span><span class="speed-mark"></span></span>
         <button class="icon" data-a="mute" title="Mute (M)">♪</button>
         <button class="icon" data-a="pause" title="Pause (Esc)">❚❚</button>
       </div>

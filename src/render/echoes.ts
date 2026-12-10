@@ -1,4 +1,5 @@
-import { FACTION_RGB, WHITE } from '../content/factions';
+import { WHITE } from '../content/factions';
+import { MATCH_RGB } from './palette';
 import { echoMarks, MARK_LIFE } from '../game/view/echoFeedback';
 import { NEUTRAL, TICK_HZ } from '../sim/constants';
 import { barredSpot, ECHO, echoOf, spotOf } from '../sim/echoes';
@@ -36,7 +37,7 @@ export function drawEchoes(r: Renderer, w: World, o: SceneOpts): void {
     const j = spotOf(w, e);
     if (j < 0) continue;
     const a = time * 0.8 + pips[j]++ * 0.9;
-    r.shape(true, spots[j][0] + Math.cos(a) * (R + 10), spots[j][1] + Math.sin(a) * (R + 10), 5, 7, 1, 0, 0, FACTION_RGB[e.p] ?? WHITE, 235);
+    r.shape(true, spots[j][0] + Math.cos(a) * (R + 10), spots[j][1] + Math.sin(a) * (R + 10), 5, 7, 1, 0, 0, MATCH_RGB[e.p] ?? WHITE, 235);
   }
   // before ECHO.from the sockets show, dim, so Echoes can pick a spot early
   const dim = open ? 1 : 0.45;
@@ -51,7 +52,7 @@ export function drawEchoes(r: Renderer, w: World, o: SceneOpts): void {
   });
 
   for (const e of st.echoes) {
-    const c = FACTION_RGB[e.p] ?? WHITE;
+    const c = MATCH_RGB[e.p] ?? WHITE;
     const x = e.px + (e.x - e.px) * alpha, y = e.py + (e.y - e.py) * alpha;
     haunt(r, w, e.p, x, y, c, time);
     const bob = Math.sin(time * 2.6 + e.p * 1.7);
@@ -105,7 +106,7 @@ function drawMarks(r: Renderer, w: World, time: number): void {
     echoMarks[k++] = m;
     const e = echoOf(w, m.p);
     if (!e) continue;
-    const c = FACTION_RGB[m.p] ?? WHITE;
+    const c = MATCH_RGB[m.p] ?? WHITE;
     const u = age / MARK_LIFE[m.kind];
     if (m.kind === 'mote') {
       // eases in, so it gathers speed toward the wisp

@@ -793,7 +793,7 @@ export class GameView {
     const c = echoOrder(this.world, this.human, this.spectating && !this.result && !this.session.syncing, wx, wy, snap);
     if (!c) return false;
     this.session.issue(c);
-    this.s.rings.add({ x: c.x, y: c.y, r0: 26, r1: 6, dur: 0.5, c: FACTION_RGB[this.human] ?? WHITE, thick: 2 });
+    this.s.rings.add({ x: c.x, y: c.y, r0: 26, r1: 6, dur: 0.5, c: MATCH_RGB[this.human] ?? WHITE, thick: 2 });
     return true;
   }
 

@@ -4,6 +4,7 @@ import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonW
 import { readKey, writeKey } from '../../common/storage';
 import { setHtml, setStyle, setText, setTitle } from '../common/patch';
 import { formatTime } from '../common/format';
+import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
 import { timers } from '../common/timers';
 import { DominationPanel, KeyStrip } from './banner';
@@ -90,6 +91,7 @@ export class Hud {
   private readonly mateTags: MateTags;
   private readonly ownerTag: OwnerTag;
   private clock: HTMLSpanElement;
+  private speedMark: HTMLSpanElement;
   /** networked: how long orders take (#161) */
   private ping: HTMLSpanElement;
   private energyFill: HTMLDivElement;
@@ -163,7 +165,7 @@ export class Hud {
       <div class="go-banner">GO</div>
       <div class="hud-tr">
         <span class="ping" hidden title="How long your orders take to land, round trip included"></span>
-        <span class="clock">0:00</span>
+        <span class="clock-box"><span class="clock">0:00</span><span class="speed-mark"></span></span>
         <button class="icon" data-a="mute" title="Mute (M)">♪</button>
         <button class="icon" data-a="pause" title="Pause (Esc)">❚❚</button>
       </div>
@@ -253,6 +255,7 @@ export class Hud {
       this.teamBanner.classList.remove('on');
     });
     this.clock = q('.clock');
+    this.speedMark = q('.speed-mark');
     this.ping = q('.ping');
     this.energyFill = q('.energy .fill');
     this.energyText = q('.energy span');
@@ -479,6 +482,7 @@ export class Hud {
     const mobile = isMobile();
     // the match's time starts at GO (#235)
     setText(this.clock, formatTime(Math.max(0, w.tick - w.opening)));
+    setText(this.speedMark, speedMark(g.session));
     // Out and watching (#183): nothing to command, so no bar of orders
     if (this.bottom.hidden !== g.spectating) {
       this.bottom.hidden = g.spectating;

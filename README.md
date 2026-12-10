@@ -28,7 +28,7 @@ npm ci             # exact versions from package-lock.json
 | `npm run check` | Typecheck, then tests: the same checks CI runs, in one go |
 | `npm run build` | Typecheck and build the static site into `dist/` (host anywhere) |
 | `npm run preview` | Serve the built `dist/` at http://localhost:4173 |
-| `npx vite-node scripts/bundle.ts` | Build, list each chunk's minified and gzipped size, and fail if the main chunk is over its gzipped budget (`BUDGET_KB`). CI runs it. Add `top 30` to list each chunk's 30 biggest modules |
+| `npx vite-node scripts/bundle.ts` | Build, list each chunk's minified and gzipped size, and fail if the main chunk is over its gzipped budget (`BUDGET_KB`) or holds a module listed in `NOT_IN_ENTRY` (tools and dev code that load on first use). CI runs it. Add `--modules` to list the main chunk by module, with each one's source and minified size and an estimate of its gzipped share (`--modules 30`: only the 30 biggest, and the 30 biggest of every other chunk). Add `--why <path part>` to print the import chain that pulls a module into the main chunk |
 
 Dev URL flags:
 - `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking: `swarm.netLog()` gives the room traffic this page saw, `swarm.turnGaps()` the longest gaps between world steps since the last call.

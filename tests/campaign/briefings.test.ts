@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nodeSetup, warlordOf } from '../../src/campaign/battle';
 import { BATTLE_TYPES, battleType, briefingFor, duration, briefsSeen, markBriefSeen, resetBriefs, type BattleType } from '../../src/campaign/briefings';
+import { skirmishBrief } from '../../src/app/skirmishBrief';
 import { PLAYTESTS } from '../../src/campaign/playtest';
 import { newRun, type RunState } from '../../src/campaign/run';
 import { MissionRun } from '../../src/game/tutorial';
@@ -121,5 +122,19 @@ describe('battle briefings (#218)', () => {
     } finally {
       g.localStorage = before;
     }
+  });
+
+  // Its own chunk since #493: the same briefing a skirmish got from main.ts, once per type, kept apart from the campaign's.
+  it('briefs a skirmish once per match type, apart from the campaign', () => {
+    stubStorage();
+    const { run, node } = battleOf('domination');
+    const w = createWorld(nodeSetup(run, node));
+    markBriefSeen('domination');
+    const b = skirmishBrief(w, 'domination')!;
+    expect(b.run).toBeInstanceOf(MissionRun);
+    expect(b.run.mission.steps.length).toBeGreaterThan(0);
+    b.done();
+    expect(briefsSeen()).toEqual(['domination', 'skirmish:domination']);
+    expect(skirmishBrief(w, 'domination')).toBeNull();
   });
 });

@@ -5,8 +5,12 @@ import type { World } from '../sim/world';
 import { same } from '../game/tutorial/helpers';
 import type { Hint, Mission, Step, StepCtx } from '../game/tutorial/types';
 import { KIND_TEXT } from './kinds';
+import { battleType, type BattleType } from './battleType';
 import type { RunNode } from './run';
 import { readJson, removeKey, writeJson } from '../common/storage';
+
+// battleType.ts is apart so the entry chunk can name a battle without loading the briefings (#493).
+export { BATTLE_TYPES, battleType, type BattleType } from './battleType';
 
 /**
  * Battle briefings (#218): the first time you meet each kind of campaign
@@ -14,20 +18,6 @@ import { readJson, removeKey, writeJson } from '../common/storage';
  * about it: rings on the nests that matter, the camera on them, the HUD part
  * that tracks it. Plain tutorial missions (`guide`), run by the same coach.
  */
-
-/** The kinds of campaign battle that get a briefing. */
-export type BattleType = 'conquest' | 'domination' | 'hold' | 'stronghold' | 'finale';
-export const BATTLE_TYPES: readonly BattleType[] = ['conquest', 'domination', 'hold', 'stronghold', 'finale'];
-
-/** Which kind of battle this world is, read from the sim (null: nothing to brief). */
-export function battleType(w: World): BattleType | null {
-  if (w.siege) return 'hold';
-  if (w.heart) return 'finale';
-  if (w.citadel >= 0) return 'stronghold';
-  if (w.keys.length) return 'domination';
-  if (w.bloomSurge) return 'conquest';
-  return null;
-}
 
 /** The warlord a stronghold belongs to, for its briefing. */
 export interface BriefLord {

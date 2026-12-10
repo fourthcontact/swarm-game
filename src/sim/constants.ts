@@ -173,7 +173,7 @@ export const LEVEL = {
    * 'neutralize': as a player's nest is knocked to unowned. Never for a nest
    * no player has held. 'off' keeps the level.
    */
-  handover: 'off' as 'off' | 'capture' | 'neutralize',
+  handover: 'capture' as 'off' | 'capture' | 'neutralize',
 };
 export const UPGRADE_PICK_RADIUS = 240;
 
@@ -226,8 +226,8 @@ export const SUPPLY = {
   perNest: 16,
   fullNests: 6,
   tail: 0.5,
-  /** small: upgraded nests also escape upkeep, so more made Turtlers run away */
-  perLevel: 3,
+  /** per level above 1 (#460): worth building, now that a captured nest drops a level */
+  perLevel: 8,
   escalation: 1,
   /** production slows by up to this share as the army nears the cap (quadratic in fill) */
   upkeep: 0.5,

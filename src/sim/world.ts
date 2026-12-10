@@ -41,8 +41,8 @@ export interface Nest {
   /** last tick anyone stood on it (unowned nests go wild again when left alone) */
   visited: number;
   /**
-   * The player who last held it, while it's unowned or neutral (#460). Only
-   * set when LEVEL.handover is 'capture', so other matches snapshot as before.
+   * The player who last held it, while it's unowned (#460). Only set under
+   * LEVEL.handover 'capture'; with it off, nests snapshot as they did before.
    */
   heldBy?: number;
 }
@@ -82,6 +82,7 @@ export type FxType =
   | 'capture'
   | 'neutralize'
   | 'levelup'
+  | 'leveldown'
   | 'nova'
   | 'surge'
   | 'upgradeFail'

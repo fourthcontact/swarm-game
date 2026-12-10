@@ -462,7 +462,7 @@ function resign(w: World, p: number): void {
     n.owner = -1;
     n.control = 0;
     n.feedProgress = 0;
-    loseHold(n, p);
+    loseHold(w, n, p);
     pushFx(w, 'neutralize', n.x, n.y, p, n.r, n.id, p);
   }
   const f = w.factions[p];

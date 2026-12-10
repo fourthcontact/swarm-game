@@ -153,8 +153,7 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
 
 /**
  * What nest levels add beyond spawn rate, so upgrading is a real choice
- * against expanding. Levels are kept when a nest changes hands: upgraded
- * nests are prizes.
+ * against expanding. `handover` says whether a level survives a capture.
  */
 export const LEVEL = {
   /** level 2+: a light turret (Bastions and capitals already have one) */

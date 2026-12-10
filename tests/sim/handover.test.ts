@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/sim/commands';
-import { Kind, LEVEL, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
+import { EVENTS, Kind, LEVEL, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
+import { initEvents } from '../../src/sim/events';
+import { dropsOnTake } from '../../src/sim/nests';
 import { snapshotWorld } from '../../src/sim/snapshot';
 import { step } from '../../src/sim/step';
 import { removeUnit, spawnUnit, World, type Nest } from '../../src/sim/world';
@@ -29,17 +31,22 @@ const site = (w: World, owner: number, level: number): Nest => nest(w, owner, 40
 function stand(w: World, n: Nest, f: number, done: () => boolean): void {
   const us: number[] = [];
   for (let k = 0; k < 20; k++) us.push(spawnUnit(w, f, Kind.Swift, 400 + (k % 5) * 3, 250 + Math.floor(k / 5) * 3, 400, 250, 10));
-  for (let t = 0; t < 60 * TICK_HZ && !done(); t++) step(w, []);
+  for (let t = 0; t < 60 * TICK_HZ && !done(); t++) {
+    step(w, []);
+    drops += w.fx.filter((e) => e.type === 'leveldown').length;
+    w.fx = [];
+  }
   expect(done()).toBe(true);
   for (const s of us) if (w.alive[s]) removeUnit(w, s);
-  w.fx = [];
 }
 
+let drops = 0;
 const neutralize = (w: World, n: Nest, f: number) => stand(w, n, f, () => n.owner < 0);
 const capture = (w: World, n: Nest, f: number) => stand(w, n, f, () => n.owner === f);
 
 afterEach(() => {
   LEVEL.handover = 'off';
+  drops = 0;
 });
 
 describe("nest levels change hands (#460), 'capture'", () => {
@@ -52,6 +59,34 @@ describe("nest levels change hands (#460), 'capture'", () => {
     expect(n.heldBy).toBe(1);
     capture(w, n, 0);
     expect(n.level).toBe(2);
+    expect(drops).toBe(1); // the client shows it
+    expect('heldBy' in n).toBe(false);
+  });
+
+  it('dropsOnTake says when taking it would cost a level (bots can weigh it)', () => {
+    LEVEL.handover = 'capture';
+    const w = field();
+    const n = site(w, 1, 3);
+    expect(dropsOnTake(w, n, 0)).toBe(true);
+    expect(dropsOnTake(w, n, 1)).toBe(false);
+    neutralize(w, n, 0);
+    expect(dropsOnTake(w, n, 0)).toBe(true);
+    expect(dropsOnTake(w, n, 1)).toBe(false);
+    const wild = site(w, NEUTRAL, 2);
+    expect(dropsOnTake(w, wild, 0)).toBe(false);
+    LEVEL.handover = 'off';
+    expect(dropsOnTake(w, n, 0)).toBe(false);
+  });
+
+  it('a nest that goes wild again forgets who held it', () => {
+    LEVEL.handover = 'capture';
+    const w = field();
+    initEvents(w, { params: { swarm: null, drop: null, colossus: [], regrow: 1 }, swarmSpawns: [], dropSpots: [], colossusPaths: [] });
+    const n = site(w, 1, 3);
+    neutralize(w, n, 0);
+    expect(n.heldBy).toBe(1);
+    for (let t = 0; t < EVENTS.revertAfter + 2 * TICK_HZ && n.owner !== NEUTRAL; t++) step(w, []);
+    expect(n.owner).toBe(NEUTRAL);
     expect('heldBy' in n).toBe(false);
   });
 

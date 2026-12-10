@@ -183,6 +183,7 @@ npx vite-node scripts/maps/map-variety.ts                     # layout stats and
 npx vite-node scripts/maps/map-sheet.ts out.svg medium 4      # SVG contact sheet, one row per layout
 npx vite-node scripts/maps/map-sheet.ts out.svg giant 6 000111 sides,strip  # teams as digits, chosen layouts (#409)
 npx vite-node scripts/maps/fairness.ts 30 giant sides,strip   # start fairness by walking distance: nests, middle, rivals (#409), map gates (#408)
+npx vite-node scripts/maps/loops.ts 20 giant 8,12              # how much free-for-all maps play as one ring: contested nests, neighbours, nests nearer the middle (#482)
 CAVES=full npx vite-node scripts/maps/choke-sheet.ts out.svg  # SVG of each nest's tunnel mouths and staging points
 npx vite-node scripts/maps/map-mix.ts                         # nest-type mix across generated maps
 npx vite-node scripts/maps/bastion-probe.ts                   # stress test: every neutral nest is a Bastion
@@ -254,6 +255,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Hubs**: tight pockets of nests, with rock between them crossed by narrow paths when the map has rock.
   - **Rim**: an empty middle and a crowded edge.
   - Random picks the last four only on Large and Giant maps.
+  - A Giant map with 7 or more starts keeps its middle (#482): Random never picks Rim there, the map is never a ring with a void in the middle or islands round an open sea, and part of each start's share of nests sits toward the middle.
 - **Map events** (skirmish setup: Off / Calm / Normal / Wild, seeded like the map):
   - **Wild swarm:** a neutral red-gray swarm that hunts the biggest army nearby. It can contest nests but never capture them. Lure it into a rival.
   - **Supply drop:** lands at fair spots, usually near the weakest player. Hold it alone for energy plus a free nest upgrade; the biggest army only gets the energy.
@@ -302,7 +304,7 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   ai/bot/       bot players — run inside the sim and issue the same Commands as humans; flags.ts answers allies' flags and sends its own (#403)
                 index.ts (Bot and the order of a think's steps), config.ts (names, difficulty and personality tables, knobs; no imports, so net and UI load it alone), context.ts (one think's shared state, the scratch buffer), assess.ts (idle units, nest strength, defense), targeting.ts (scoring and launching an attack, crowd pressure), staging.ts (choke play), objectives.ts (crystals, drops, the Colossus, the citadel guard), feeding.ts (repairs and upgrades), powers.ts (dodging Barrages, casting powers), gentle.ts (Beginner bots' turns with players), domination.ts (the key-nest plan: garrisons, contesting an enemy's score), warp.ts (when to open a Warp gate, and enemy gates as a threat, #407)
   ai/chokes.ts  tunnel-mouth map bots read: where chambers narrow, where to stage an attack
-  mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed; the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
+  mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed (crowded.ts: what changes on a Giant map with 7+ starts, #482); the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
                 index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain/ (index.ts: generateTerrain and the order of its parts; context.ts: the state and checks they share; crystals.ts, forms.ts (walls), fields.ts (routes, spacing), nebula.ts, rift.ts), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)
   terrain/      walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
                 index.ts (Terrain: collision, line of sight, tile lookups), geom.ts (capsule maths), spec.ts (TerrainSpec and its parts), tiles.ts (tile flags, rastering, nearest free tile), rock.ts (cave rock grids and their caches), flow.ts (flow fields: Dijkstra, steer, pathDist, trace), reach.ts (flood fills: reachableFrom, connected, cutOff, BlockMask)

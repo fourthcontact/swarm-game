@@ -1,6 +1,6 @@
 import { hex, type GameView } from '../../game/view';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
-import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeOrderCost } from '../../sim/index';
+import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeCost, surgeOrderCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';
 import { setHtml, setStyle, setText, setTitle } from '../common/patch';
 import { formatTime } from '../common/format';
@@ -644,7 +644,8 @@ export class Hud {
     price(this.btn.nova, POWER.novaCost);
     setDisabled(this.btn.nearest, nUnits === 0);
     setDisabled(this.btn.nova, !afford(POWER.novaCost, nUnits, 4) || nUnits < 4);
-    this.btn.surge.classList.toggle('ready', afford(surge, nUnits || army));
+    // Nothing selected: ready if the whole army could Surge, at its price (#469).
+    this.btn.surge.classList.toggle('ready', afford(nUnits || !me ? surge : surgeCost(w, g.human, army), nUnits || army));
     // Nest powers only show while you hold the matching nest type.
     const nestPowers: [NestPower, number, boolean, boolean][] = [
       ['fortify', POWER.fortifyCost, nUnits > 0, true],

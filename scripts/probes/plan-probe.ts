@@ -14,13 +14,14 @@
 //     rate:  the blob deciding every RATES seconds (its `every` knob) against the blob at 2 s
 //     bots:  each plan in BOTPLANS against each bot personality, at each difficulty (1 Normal, 2 Hard, 3 Brutal)
 //     all:   plans, rate and bots
-//   Domination FFA, 4 players, the seat rotating, sizes default medium,large:
-//     dom:    each plan in DOMPLANS in one seat against three bots at the first difficulty (default Hard);
-//             also nests at 60 s and 120 s against the bots' average, and who first fields a 100+ detachment
-//     dommix: four proxies of different plans in one match, each MIX lineup rotated through the seats
-//   defaults: all, 40 games, 1,2,3 (dom: 2)
+//   4-player FFA, the seat rotating, sizes default medium,large. Conquest is the main case: it's
+//   where playtesters see the blob win. dom and dommix are the same in Domination.
+//     ffa, dom:       each plan in FFAPLANS in one seat against three bots at the first difficulty (default Hard);
+//                     also nests at 60 s and 120 s against the bots' average, and who first fields a 100+ detachment
+//     ffamix, dommix: four proxies of different plans in one match, each MIX lineup rotated through the seats
+//   defaults: all, 40 games, 1,2,3 (FFA modes: 2)
 // PLANS=blob,split,raid (default: every named plan), BOTPLANS=blob, RATES=0.5,1,2,4,6,10,
-// DOMPLANS (default: the named plans, every 0.5 to 10 s and hesitate 5 to 40),
+// FFAPLANS (default: the named plans, every 0.5 to 10 s and hesitate 5 to 40),
 // MIX='blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}' (lineups of four, split by ;).
 // A plan is a name below or JSON knobs, e.g. PLANS='{"raid":0.25}'.
 // Games run on WORKERS threads (default 8, games.ts). 40 games is about ±15%; use 200 for a baseline.
@@ -34,14 +35,17 @@ import { playAll } from './games';
 import { BIG, avg, median, merge, stats, type Game, type SeatResult, type Stats } from './proxy-match';
 
 const what = process.argv[2] ?? 'all';
-const dom = what === 'dom' || what === 'dommix';
-const sizes = (process.argv[4] ?? (dom ? 'medium,large' : 'small,medium')).split(',') as MatchSetup['size'][];
-// Domination rows rotate the seats: round up so every rotation gets each seed and size.
+/** 4-player FFA modes, and whether it's Domination (else Conquest) */
+const multi = ['ffa', 'ffamix', 'dom', 'dommix'].includes(what);
+const dom = what.startsWith('dom');
+const modeName = dom ? 'Domination' : 'Conquest';
+const sizes = (process.argv[4] ?? (multi ? 'medium,large' : 'small,medium')).split(',') as MatchSetup['size'][];
+// FFA rows rotate the seats: round up so every rotation gets each seed and size.
 const asked = Number(process.argv[3] ?? 40);
-const games = dom ? Math.ceil(asked / (4 * sizes.length)) * 4 * sizes.length : asked;
-const difficulties = (process.argv[5] ?? (dom ? '2' : '1,2,3')).split(',').map(Number);
+const games = multi ? Math.ceil(asked / (4 * sizes.length)) * 4 * sizes.length : asked;
+const difficulties = (process.argv[5] ?? (multi ? '2' : '1,2,3')).split(',').map(Number);
 const CAP = 12 * 60 * TICK_HZ;
-/** Domination matches run longer: dom-bot-probe's cap */
+/** 4-player matches run longer: dom-bot-probe's cap */
 const DOM_CAP = 30 * 60 * TICK_HZ;
 
 /** The plans (#457). `blob` is the default proxy; the rest add one knob each. */
@@ -91,7 +95,7 @@ const vsBot = (difficulty: number, personality: (typeof PERSONALITIES)[number]) 
 });
 
 /**
- * A Domination FFA's seeds and sizes for game g: sizes alternate, then the
+ * An FFA's seeds and sizes for game g: sizes alternate, then the
  * rotation (0-3), so each seed is played with every seat rotation.
  */
 function ffa(g: number): { setup: (players: Seat[]) => MatchSetup; turn: number; round: number } {
@@ -99,7 +103,7 @@ function ffa(g: number): { setup: (players: Seat[]) => MatchSetup; turn: number;
   const turn = Math.floor(g / sizes.length) % 4;
   const round = Math.floor(g / (4 * sizes.length));
   const seed = 8100 + round * 7 + si * 1000;
-  return { setup: (players) => applyMode({ seed, size: sizes[si], terrain: TERRAIN, caves: CAVES, events: EVENTS, players }, 'domination'), turn, round };
+  return { setup: (players) => applyMode({ seed, size: sizes[si], terrain: TERRAIN, caves: CAVES, events: EVENTS, players }, dom ? 'domination' : 'conquest'), turn, round };
 }
 /** One plan in a rotating seat against three bots. */
 function domRow(knobs: Partial<ProxyKnobs>, difficulty: number): Game[] {
@@ -122,7 +126,7 @@ function mixGames(lineup: [string, Partial<ProxyKnobs>][]): Game[] {
 interface Row {
   name: string;
   games: Game[];
-  /** Domination FFA rows print expansion and first-to-100 columns */
+  /** FFA rows print expansion and first-to-100 columns */
   ffa?: boolean;
 }
 const rows: { title: string; rows: Row[] }[] = [];
@@ -136,19 +140,19 @@ if (what === 'bots' || what === 'all') {
     for (const d of difficulties) for (const p of PERSONALITIES) r.push({ name: `${name} vs ${DIFFICULTY_NAMES[d]} ${p}`, games: duel(vsBot(d, p), knobs) });
   rows.push({ title: 'Plans vs bots, 1v1', rows: r });
 }
-if (what === 'dom') {
-  const list = process.env.DOMPLANS ?? 'blob,split,split3,raid,raid3,{"every":0.5},{"every":1},{"every":4},{"every":6},{"every":10},{"hesitate":5},{"hesitate":10},{"hesitate":20},{"hesitate":40}';
-  rows.push({ title: `Domination FFA: one proxy vs three ${DIFFICULTY_NAMES[difficulties[0]]} bots (fair: 25%)`, rows: plans(list).map(([name, k]) => ({ name, games: domRow(k, difficulties[0]), ffa: true })) });
+if (what === 'ffa' || what === 'dom') {
+  const list = process.env.FFAPLANS ?? 'blob,split,split3,raid,raid3,{"every":0.5},{"every":1},{"every":4},{"every":6},{"every":10},{"hesitate":5},{"hesitate":10},{"hesitate":20},{"hesitate":40}';
+  rows.push({ title: `${modeName} FFA: one proxy vs three ${DIFFICULTY_NAMES[difficulties[0]]} bots (fair: 25%)`, rows: plans(list).map(([name, k]) => ({ name, games: domRow(k, difficulties[0]), ffa: true })) });
 }
-if (what === 'dommix')
+if (what === 'ffamix' || what === 'dommix')
   for (const l of (process.env.MIX ?? 'blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}').split(';')) {
     const lineup = plans(l);
     if (lineup.length !== 4) fail(`a MIX lineup needs four plans: ${l}`);
     mixes.push({ lineup, games: mixGames(lineup) });
   }
-if (!rows.length && !mixes.length) fail(`unknown mode ${what}: plans, rate, bots, all, dom or dommix`);
+if (!rows.length && !mixes.length) fail(`unknown mode ${what}: plans, rate, bots, all, ffa, ffamix, dom or dommix`);
 
-console.log(`plan-probe ${what}: ${games} games per row on ${sizes.join(', ')}, ${dom ? 'Domination, seats rotated, cap 30' : 'seats swapped, cap 12'} min, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}`);
+console.log(`plan-probe ${what}: ${games} games per row on ${sizes.join(', ')}, ${multi ? `${modeName}, seats rotated, cap 30` : 'seats swapped, cap 12'} min, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}`);
 const t0 = performance.now();
 const all = [...rows.flatMap((t) => t.rows.flatMap((r) => r.games)), ...mixes.flatMap((m) => m.games)];
 const played = await playAll(all);
@@ -194,7 +198,7 @@ for (const t of rows) {
   }
 }
 for (const m of mixes) {
-  console.log(`\nDomination FFA, four proxies: ${m.lineup.map(([n]) => n).join(' vs ')} (fair: 25%)`);
+  console.log(`\n${modeName} FFA, four proxies: ${m.lineup.map(([n]) => n).join(' vs ')} (fair: 25%)`);
   const results = played.slice(at, at + m.games.length);
   at += m.games.length;
   // Seat f of game g played plan (f - turn) mod 4, as mixGames placed them.

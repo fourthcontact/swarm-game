@@ -3,7 +3,8 @@
  * a stronghold's citadel, your home at the start, and the key nests that
  * matter. Split out of gameView.ts in #338.
  */
-import { FACTION_RGB, WHITE } from '../../content/factions';
+import { WHITE } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
 import type { Camera } from '../../render/camera';
 import type { Renderer } from '../../render/renderer';
 import { DROP_RGB as DROP_MARK, FERAL, KEY_RGB } from '../../render/scene';
@@ -68,15 +69,15 @@ export class EdgeMarkers {
     // A stronghold's citadel (#100), while it's still the goal.
     if (w.citadel >= 0 && w.nests[w.citadel].owner !== human) {
       const c = w.nests[w.citadel];
-      this.mark(c.x, c.y, FACTION_RGB[warlord ?? c.owner] ?? WHITE, 3, pulse);
+      this.mark(c.x, c.y, MATCH_RGB[warlord ?? c.owner] ?? WHITE, 3, pulse);
     }
     // A key nest a rival scores on points in its color (#254): an off-screen hold is never invisible.
     // Its diamond (4), not a triangle, so it can't pass for a drop.
-    for (const k of this.keyArrows(w, human)) this.mark(w.nests[k].x, w.nests[k].y, keyScoring(w, k) ? (FACTION_RGB[w.nests[k].owner] ?? KEY_RGB) : KEY_RGB, 4, pulse);
+    for (const k of this.keyArrows(w, human)) this.mark(w.nests[k].x, w.nests[k].y, keyScoring(w, k) ? (MATCH_RGB[w.nests[k].owner] ?? KEY_RGB) : KEY_RGB, 4, pulse);
     // Your home, at the start (#235).
-    if (you) this.mark(you.x, you.y, FACTION_RGB[human] ?? WHITE, 3, pulse);
+    if (you) this.mark(you.x, you.y, MATCH_RGB[human] ?? WHITE, 3, pulse);
     // Your teammates' homes, at the start (#410).
-    for (const m of mates) this.mark(m.x, m.y, FACTION_RGB[m.f] ?? WHITE, 3, pulse);
+    for (const m of mates) this.mark(m.x, m.y, MATCH_RGB[m.f] ?? WHITE, 3, pulse);
     if (!ev) return;
     for (const d of ev.drops) this.mark(d.x, d.y, DROP_MARK, 3, pulse);
     for (const c of ev.colossi) {

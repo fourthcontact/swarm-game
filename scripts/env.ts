@@ -34,6 +34,11 @@ if (process.env.WARPBOT) Object.assign(WARP_BOT, JSON.parse(process.env.WARPBOT)
 // The bot blob plan (#487): its knobs, e.g. BLOBBOT='{"counter":1.5}'; its mass by
 // difficulty index, e.g. BLOBMASS='{"2":1,"3":1}' (Hard and Brutal, all of the
 // spare army); and by personality, e.g. BLOBPERS='{"turtler":0}'.
-if (process.env.BLOBBOT) Object.assign(BLOB_BOT, JSON.parse(process.env.BLOBBOT));
+if (process.env.BLOBBOT) {
+  const k = JSON.parse(process.env.BLOBBOT) as Record<string, unknown>;
+  // An unknown key would make an A/B run's two arms identical without a word.
+  for (const key of Object.keys(k)) if (!(key in BLOB_BOT)) throw new Error(`BLOBBOT: unknown knob ${key}`);
+  Object.assign(BLOB_BOT, k);
+}
 if (process.env.BLOBMASS) for (const [d, m] of Object.entries(JSON.parse(process.env.BLOBMASS) as Record<string, number>)) BLOB_MASS[Number(d)] = m;
 if (process.env.BLOBPERS) Object.assign(BLOB_PERSONALITY, JSON.parse(process.env.BLOBPERS));

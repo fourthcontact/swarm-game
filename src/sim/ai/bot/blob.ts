@@ -6,8 +6,8 @@
 //   clearly outweighs its owner's, or the nest sits on our border.
 // - Regroup: a push that bleeds out, or meets the enemy army arriving (not the
 //   garrison it was sized against), pulls back to the front.
-// Hold (spare dots gather at the front) was tried and cost Brutal about 10
-// points against the blob proxy: it was taken out to keep the entry chunk small.
+// Hold (spare dots gather at the front) was tried and removed: it cost Brutal
+// about 10 points of win rate against the blob proxy.
 // Nothing here runs during the opening nor for neutral
 // nests (#37: the opening is an expansion race, and the first dots to arrive
 // at a nest always look outnumbered). It reads only shared sim
@@ -41,9 +41,9 @@ export const newBlobMemo = (): BlobMemo => ({ goal: -1, from: 0, def: 0, until: 
 export interface BlobScene {
   /** army weight by faction (inArmy units) */
   weight: Float64Array;
-  /** where the mass holds: our nest nearest a rival's nest */
+  /** where a push regroups: our nest nearest a rival's nest */
   front: Nest | null;
-  /** past the opening: everything but Punish is on */
+  /** past the opening: the plan is on (Punish, Push, Regroup) */
   live: boolean;
 }
 

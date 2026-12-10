@@ -19,11 +19,20 @@
 //     ffa, dom:       each plan in FFAPLANS in one seat against three bots at the first difficulty (default Hard);
 //                     also nests at 60 s and 120 s against the bots' average, and who first fields a 100+ detachment
 //     ffamix, dommix: four proxies of different plans in one match, each MIX lineup rotated through the seats
+//   Bots playing the blob plan (#487), no proxy; the row is the measured bot's:
+//     mirror:         1v1, a bot with the plan (mass MIRROR, default 1) vs the same bot without it,
+//                     each personality at each difficulty
+//     botffa, botdom: 4-player FFA (Conquest, Domination), a bot with the plan or without (the
+//                     `plain` row; PLAIN=0 skips it) in a rotating seat against three plain bots
+//                     of the same difficulty, at each difficulty
 //   defaults: all, 40 games, 1,2,3 (FFA modes: 2)
 // PLANS=blob,split,raid (default: every named plan), BOTPLANS=blob, RATES=0.5,1,2,4,6,10,
 // FFAPLANS (default: the named plans, every 0.5 to 10 s and hesitate 5 to 40),
 // MIX='blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}' (lineups of four, split by ;).
 // A plan is a name below or JSON knobs, e.g. PLANS='{"raid":0.25}'.
+// Every row also prints the bots' orders (#487): dots per move order, and the median of each
+// game's biggest single order, for the row's seat (proxy or bot) and for the bots against it.
+// The bots' blob plan follows BLOBMASS, BLOBPERS and BLOBBOT (scripts/env.ts).
 // Games run on WORKERS threads (default 8, games.ts). 40 games is about ±15%; use 200 for a baseline.
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { DIFFICULTY_NAMES, PERSONALITIES } from '../../src/sim/ai/bot/config';
@@ -36,8 +45,8 @@ import { BIG, avg, median, merge, stats, type Game, type SeatResult, type Stats 
 
 const what = process.argv[2] ?? 'all';
 /** 4-player FFA modes, and whether it's Domination (else Conquest) */
-const multi = ['ffa', 'ffamix', 'dom', 'dommix'].includes(what);
-const dom = what.startsWith('dom');
+const multi = ['ffa', 'ffamix', 'dom', 'dommix', 'botffa', 'botdom'].includes(what);
+const dom = what.startsWith('dom') || what === 'botdom';
 const modeName = dom ? 'Domination' : 'Conquest';
 const sizes = (process.argv[4] ?? (multi ? 'medium,large' : 'small,medium')).split(',') as MatchSetup['size'][];
 // FFA rows rotate the seats: round up so every rotation gets each seed and size.
@@ -69,7 +78,7 @@ type Seat = MatchSetup['players'][number];
  * One 1v1 row's games: sizes alternate, then seats, so each seed is played
  * from both seats on each size. Every row uses the same seeds.
  */
-function duel(rival: (seat: number) => { players: Seat[]; rivals?: Game['rivals'] }, knobs: Partial<ProxyKnobs>): Game[] {
+function duel(rival: (seat: number) => { players: Seat[]; rivals?: Game['rivals'] }, knobs: Partial<ProxyKnobs> | null): Game[] {
   const out: Game[] = [];
   for (let g = 0; g < games; g++) {
     const si = g % sizes.length;
@@ -79,7 +88,7 @@ function duel(rival: (seat: number) => { players: Seat[]; rivals?: Game['rivals'
     out.push({
       setup: { seed: 5700 + pair * 7 + si * 1000, size: sizes[si], terrain: TERRAIN, caves: CAVES, events: EVENTS, players },
       seat,
-      proxy: opts(knobs),
+      proxy: knobs ? opts(knobs) : undefined,
       rivals,
       cap: CAP,
     });
@@ -113,6 +122,21 @@ function domRow(knobs: Partial<ProxyKnobs>, difficulty: number): Game[] {
     return { setup: setup(players), seat: turn, proxy: opts(knobs), cap: DOM_CAP };
   });
 }
+/** The bot modes (#487): bot `seat` plays the blob plan at `mass`, the rest without it. */
+const blobBots = (difficulty: number, personality: (f: number) => (typeof PERSONALITIES)[number], seat: number, mass: number) => (f: number): Seat => ({
+  faction: f,
+  team: f,
+  human: false,
+  bot: { difficulty, personality: personality(f), blob: f === seat ? mass : 0 },
+});
+const MIRROR = Number(process.env.MIRROR ?? 1);
+/** One bot in a rotating seat, with the plan at `mass` or without, against three plain bots. */
+function botRow(mass: number, difficulty: number): Game[] {
+  return Array.from({ length: games }, (_, g) => {
+    const { setup, turn, round } = ffa(g);
+    return { setup: setup([0, 1, 2, 3].map(blobBots(difficulty, (f) => PERSONALITIES[(f + round) % 4], turn, mass))), seat: turn, cap: DOM_CAP };
+  });
+}
 /** Four plans in one match; plan k sits in seat (k + turn) % 4. */
 function mixGames(lineup: [string, Partial<ProxyKnobs>][]): Game[] {
   return Array.from({ length: games }, (_, g) => {
@@ -144,13 +168,23 @@ if (what === 'ffa' || what === 'dom') {
   const list = process.env.FFAPLANS ?? 'blob,split,split3,raid,raid3,{"every":0.5},{"every":1},{"every":4},{"every":6},{"every":10},{"hesitate":5},{"hesitate":10},{"hesitate":20},{"hesitate":40}';
   rows.push({ title: `${modeName} FFA: one proxy vs three ${DIFFICULTY_NAMES[difficulties[0]]} bots (fair: 25%)`, rows: plans(list).map(([name, k]) => ({ name, games: domRow(k, difficulties[0]), ffa: true })) });
 }
+if (what === 'mirror') {
+  const r: Row[] = [];
+  for (const d of difficulties) for (const p of PERSONALITIES) r.push({ name: `blob ${DIFFICULTY_NAMES[d]} ${p} vs plain`, games: duel((seat) => ({ players: [0, 1].map(blobBots(d, () => p, seat, MIRROR)) }), null) });
+  rows.push({ title: 'A bot with the blob plan vs the same bot without it, 1v1', rows: r });
+}
+if (what === 'botffa' || what === 'botdom') {
+  const r: Row[] = [];
+  for (const d of difficulties) for (const mass of process.env.PLAIN === '0' ? [MIRROR] : [0, MIRROR]) r.push({ name: `${mass ? 'blob' : 'plain'} ${DIFFICULTY_NAMES[d]}`, games: botRow(mass, d), ffa: true });
+  rows.push({ title: `${modeName} FFA: one bot with the blob plan (mass ${MIRROR}) or without, vs three plain bots (fair: 25%)`, rows: r });
+}
 if (what === 'ffamix' || what === 'dommix')
   for (const l of (process.env.MIX ?? 'blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}').split(';')) {
     const lineup = plans(l);
     if (lineup.length !== 4) fail(`a MIX lineup needs four plans: ${l}`);
     mixes.push({ lineup, games: mixGames(lineup) });
   }
-if (!rows.length && !mixes.length) fail(`unknown mode ${what}: plans, rate, bots, all, ffa, ffamix, dom or dommix`);
+if (!rows.length && !mixes.length) fail(`unknown mode ${what}: plans, rate, bots, all, ffa, ffamix, dom, dommix, mirror, botffa or botdom`);
 
 console.log(`plan-probe ${what}: ${games} games per row on ${sizes.join(', ')}, ${multi ? `${modeName}, seats rotated, cap 30` : 'seats swapped, cap 12'} min, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}`);
 const t0 = performance.now();
@@ -178,18 +212,20 @@ function line(r: Row, s: Stats): string {
     `orders/min ${(s.orders / mins).toFixed(1).padStart(4)}`,
     `detach ${median(s.peakGroup).toFixed(0).padStart(3)}/${median(s.rivalPeakGroup).toFixed(0).padStart(3)}`,
     `${BIG}+ ${pc(s.big / n)}`,
+    `dots/move ${(s.moveUnits / Math.max(1, s.moves)).toFixed(1).padStart(4)}/${(s.botMoveUnits / Math.max(1, s.botMoves)).toFixed(1).padStart(4)}`,
+    `biggest order ${median(s.peakMove).toFixed(0).padStart(3)}/${median(s.botPeakMove).toFixed(0).padStart(3)}`,
   ];
   if (r.ffa)
     cols.push(
       `nests@60s ${f1(avg(s.n60))}/${f1(avg(s.rivalN60))}`,
       `@120s ${f1(avg(s.n120))}/${f1(avg(s.rivalN120))}`,
-      `first to ${BIG}: the proxy ${pc(s.bigFirst / Math.max(1, s.big))}; that seat won ${pc(s.bigFirstWon / Math.max(1, s.big))}`,
+      `first to ${BIG}: the row seat ${pc(s.bigFirst / Math.max(1, s.big))}; that seat won ${pc(s.bigFirstWon / Math.max(1, s.big))}`,
     );
   return cols.join('  ');
 }
 let at = 0;
 for (const t of rows) {
-  console.log(`\n${t.title}. detach: median largest detachment, row proxy/largest opponent; ${BIG}+: games where any seat fields ${BIG} or more${t.rows.some((r) => r.ffa) ? '; nests: row proxy/bots average' : ''}`);
+  console.log(`\n${t.title}. detach: median largest detachment, row seat/largest opponent; ${BIG}+: games where any seat fields ${BIG} or more${t.rows.some((r) => r.ffa) ? '; nests: row proxy/bots average' : ''}`);
   for (const r of t.rows) {
     const s = stats();
     for (const g of played.slice(at, at + r.games.length)) merge(s, g);

@@ -1,7 +1,7 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
 import { SUPPLY } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { FLAG_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { BLOB_BOT, BLOB_MASS, BLOB_PERSONALITY, FLAG_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
 export const TERRAIN = (process.env.TERRAIN ?? 'none') as TerrainLevel;
@@ -31,3 +31,9 @@ if (process.env.CHOKE) Object.assign(CHOKE_BOT, JSON.parse(process.env.CHOKE));
 if (process.env.FLAGS) Object.assign(FLAG_BOT, JSON.parse(process.env.FLAGS));
 // Bot Warp knobs (#407), e.g. WARPBOT='{"far":700}'
 if (process.env.WARPBOT) Object.assign(WARP_BOT, JSON.parse(process.env.WARPBOT));
+// The bot blob plan (#487): its knobs, e.g. BLOBBOT='{"counter":1.5}'; its mass by
+// difficulty index, e.g. BLOBMASS='{"2":1,"3":1}' (Hard and Brutal, all of the
+// spare army); and by personality, e.g. BLOBPERS='{"turtler":0}'.
+if (process.env.BLOBBOT) Object.assign(BLOB_BOT, JSON.parse(process.env.BLOBBOT));
+if (process.env.BLOBMASS) for (const [d, m] of Object.entries(JSON.parse(process.env.BLOBMASS) as Record<string, number>)) BLOB_MASS[Number(d)] = m;
+if (process.env.BLOBPERS) Object.assign(BLOB_PERSONALITY, JSON.parse(process.env.BLOBPERS));

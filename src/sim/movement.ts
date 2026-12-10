@@ -192,7 +192,12 @@ export function updateMovement(w: World): void {
         }
       }
       const t = w.tgt[i];
-      if (w.engaged[i]) {
+      if (w.engaged[i] && settle) {
+        // Fighting inside its group's spread: hold here, and the rest pack behind it (#481), rather
+        // than the whole group creeping on into the middle of the fight.
+        desX = desY = 0;
+        home = true;
+      } else if (w.engaged[i]) {
         // Units in range mostly stand and fight, with a slight push forward.
         desX *= 0.12;
         desY *= 0.12;

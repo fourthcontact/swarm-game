@@ -113,8 +113,9 @@ describe('Beginner bot (#117)', () => {
     step(w, [{ t: 'move', p: 1, units: mine.map((i) => w.uid[i]), x: target.x, y: target.y, nest: target.id }]);
     const at = (i: number) => (w.ox[i] - target.x) ** 2 + (w.oy[i] - target.y) ** 2 <= target.r ** 2;
     expect(mine.filter(at).length).toBeGreaterThan(0);
-    // one think later, none still marching there
-    for (let k = 0; k < DIFFICULTY[BEGINNER].think + 1; k++) step(w, []);
+    // two thinks later, none still marching there: a dot fighting on the way at the first is left to
+    // finish, and called back at the next (#481 shifted the dots so one of them is)
+    for (let k = 0; k < 2 * DIFFICULTY[BEGINNER].think + 1; k++) step(w, []);
     const marching = mine.filter((i) => w.alive[i] && at(i) && (w.x[i] - target.x) ** 2 + (w.y[i] - target.y) ** 2 > (target.r + 90) ** 2);
     expect(marching).toEqual([]);
   });

@@ -5,15 +5,12 @@
 
 // The scenes themselves (scenes.ts, start.ts) are their own chunk (#197): only this file is in the main one.
 export { lagLink } from './lag';
-// The perf overlay (overlay.ts) is its own chunk too (#493): main.ts loads it when wantsOverlay or the ` key asks.
-export type { PerfOverlay } from './overlay';
+// The perf overlay (overlay.ts) is its own chunk too (#493): perf.ts loads it on first use.
+export { LazyPerfOverlay } from './perf';
 export { netLog, StepTimer } from './netdebug';
 export type { DevContext } from './scenes';
 
 const SCENE_FLAGS = ['bench', 'eventdemo', 'creatures', 'fortress', 'maps', 'heart', 'playtest'];
-
-/** Does the URL ask for the perf overlay (overlay.ts reads the same flags)? */
-export const wantsOverlay = (q: URLSearchParams): boolean => ['debug', 'audiodebug'].some((f) => q.has(f));
 
 /** Does the URL ask for a dev scene (start.ts) instead of the menu? */
 export const wantsDevScene = (q: URLSearchParams): boolean => SCENE_FLAGS.some((f) => q.has(f));

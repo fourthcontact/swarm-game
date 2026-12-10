@@ -32,7 +32,7 @@ import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
 import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
-import { exposeApp, lagLink, netLog, StepTimer, wantsDevScene, wantsOverlay, type DevContext, type PerfOverlay } from './app/dev';
+import { exposeApp, lagLink, LazyPerfOverlay, netLog, StepTimer, wantsDevScene, type DevContext } from './app/dev';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
 
 class App implements DevContext {
@@ -44,12 +44,8 @@ class App implements DevContext {
   private rings = new Rings();
   readonly sfx = new AudioEngine();
   readonly input: InputController;
-  /** dev: the fps and audio overlay (app/dev/overlay.ts), once something asks for it: its own chunk (#493) */
-  private overlay: PerfOverlay | null = null;
-  private readonly overlayPart = new Lazy(() =>
-    import('./app/dev/overlay').then((m) => (this.overlay = new m.PerfOverlay(document.getElementById('perf') as HTMLDivElement, this.sfx))),
-  );
-  /** dev: the gaps between world steps (app/dev) */
+  /** dev: the fps and audio overlay, and the gaps between world steps (app/dev); the overlay loads on first use (#493) */
+  readonly overlay = new LazyPerfOverlay(document.getElementById('perf') as HTMLDivElement, this.sfx, new URLSearchParams(location.search));
   private readonly steps = new StepTimer();
 
   /** What the flows share (app/context.ts). The accessors below keep this class's own code reading `this.game` and so on. */
@@ -172,7 +168,7 @@ class App implements DevContext {
       if (rec) rec.source = 'key';
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'm' || e.key === 'M') this.toggleMute();
-      if (e.key === '`') this.toggleOverlay();
+      if (e.key === '`') this.overlay.toggle();
     });
   }
 
@@ -181,7 +177,6 @@ class App implements DevContext {
     this.renderer.resize();
     this.camera.setView(this.renderer.width, this.renderer.height);
     const q = new URLSearchParams(location.search);
-    if (wantsOverlay(q)) this.overlayPart.prefetch();
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);
@@ -216,14 +211,6 @@ class App implements DevContext {
       this.setModal(loadFailedCard(() => this.showMenu()));
     };
     withPart(part, use, this.ui, failed, () => this.nav !== nav);
-  }
-
-  /** Dev: show the perf overlay (`?bench`), or with no argument toggle it (the `` ` `` key), loading it first. */
-  toggleOverlay(show?: boolean): void {
-    this.overlayPart.get().then(
-      (o) => (o.show = show ?? !o.show),
-      () => {},
-    );
   }
 
   /** The dev playtests (app/dev/scenes.ts) jump into the campaign. */
@@ -353,6 +340,8 @@ class App implements DevContext {
   }
 
   private showSkirmish(): void {
+    // a match is a click away: its briefing should be there when it starts (#493)
+    this.briefPart.prefetch();
     this.setModal(
       skirmishMenu({
         quick: (difficulty) => {
@@ -482,13 +471,15 @@ class App implements DevContext {
             : 'Hold the line: keep your capital until the clock runs out';
     this.hud?.toast(text, type === 'stronghold' ? MATCH_HEX[holder] : '#ffd166');
     if (g.session.net || g.human < 0) return;
+    // Prefetched with the menu, so normally at once (#493). A load that comes later than the opening, or fails,
+    // skips the briefing: it isn't marked seen, so the next match of this type shows it.
+    const tick = w.tick;
     const brief = ({ skirmishBrief }: typeof import('./app/skirmishBrief')) => {
-      const b = this.game === g && !g.result ? skirmishBrief(w, type) : null;
+      const b = this.game === g && w.tick - tick <= TICK_HZ / 2 ? skirmishBrief(w, type) : null;
       if (!b) return;
       g.briefing = b.run;
       g.onGuideEnd = b.done;
     };
-    // Prefetched with the menu, so normally at once; a failed load just skips the briefing.
     if (this.briefPart.value) brief(this.briefPart.value);
     else this.briefPart.get().then(brief, () => {});
   }
@@ -633,7 +624,7 @@ class App implements DevContext {
 
   private loop(t: number): void {
     const dt = Math.min(0.1, this.last ? (t - this.last) / 1000 : 0);
-    this.overlay?.begin(t, this.last, dt);
+    this.overlay.begin(t, this.last, dt);
     this.last = t;
     this.time += dt;
 
@@ -706,7 +697,7 @@ class App implements DevContext {
     }
 
     const sess = this.game?.session ?? this.demo;
-    this.overlay?.end(dt, sess, this.game?.world ?? this.demo?.world);
+    this.overlay.end(dt, sess, this.game?.world ?? this.demo?.world);
 
     requestAnimationFrame((tt) => this.loop(tt));
   }

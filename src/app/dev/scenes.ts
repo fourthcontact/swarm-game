@@ -13,6 +13,7 @@ import { spawnUnit } from '../../sim/world';
 import { playtestMenu } from '../../ui/dev/playtest';
 import { loadPrefs } from '../../game/matchSetup';
 import type { AppContext } from '../context';
+import type { LazyPerfOverlay } from './perf';
 
 /** The campaign moves a playtest jumps into (app/campaign.ts, #330). */
 export interface PlaytestCampaign {
@@ -22,14 +23,13 @@ export interface PlaytestCampaign {
 
 /** The shell, plus the campaign, which loads on first use (#197). */
 export interface DevContext extends AppContext {
-  /** show (true) or toggle the perf overlay, which loads on first use (#493) */
-  toggleOverlay(show?: boolean): void;
+  readonly overlay: LazyPerfOverlay;
   withCampaign(use: (c: PlaytestCampaign) => void): void;
 }
 
 /** `?bench=N`: a large map with N extra dots fighting in the middle. */
 export function startBench(app: DevContext, n: number): void {
-  app.toggleOverlay(true);
+  app.overlay.toggle(true);
   const setup: MatchSetup = {
     seed: 99,
     size: 'large',

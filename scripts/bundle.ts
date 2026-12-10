@@ -37,7 +37,7 @@ const listModules = modulesAt >= 0;
 const limit = listModules && /^\d+$/.test(args[modulesAt + 1] ?? '') ? Number(args[modulesAt + 1]) : Infinity;
 const whyAt = flag('--why');
 const why = whyAt >= 0 ? args[whyAt + 1] : undefined;
-if (whyAt >= 0 && !why) throw new Error('--why needs part of a module path, e.g. --why proxy');
+if (whyAt >= 0 && (!why || why.startsWith('--'))) throw new Error('--why needs part of a module path, e.g. --why proxy');
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const rel = (id: string) => id.replace(root, '');
@@ -56,8 +56,9 @@ const report: Plugin = {
 await build({ logLevel: 'warn', plugins: [report], build: { write: false } });
 
 const kb = (n: number) => (n / 1000).toFixed(1).padStart(7);
+const bytes = (s: string) => new TextEncoder().encode(s).length;
 const rows = chunks
-  .map((c) => ({ c, min: new TextEncoder().encode(c.code).length, gz: gzipSync(c.code).length }))
+  .map((c) => ({ c, min: bytes(c.code), gz: gzipSync(c.code).length }))
   .sort((a, b) => Number(b.c.isEntry) - Number(a.c.isEntry) || b.min - a.min || a.c.fileName.localeCompare(b.c.fileName));
 const entry = rows.find((r) => r.c.isEntry);
 if (!entry) throw new Error('no entry chunk');
@@ -68,7 +69,7 @@ async function entryModules(): Promise<{ id: string; src: number; min: number; g
     Object.entries(entry!.c.modules).map(async ([id, m]) => {
       const code = m.code ?? '';
       const min = code ? (await transformWithEsbuild(code, 'm.js', { minify: true, loader: 'js' })).code : '';
-      return { id: rel(id), src: m.renderedLength, min: min.length, alone: min ? gzipSync(min).length : 0 };
+      return { id: rel(id), src: m.renderedLength, min: bytes(min), alone: min ? gzipSync(min).length : 0 };
     }),
   );
   const total = mods.reduce((s, m) => s + m.alone, 0) || 1;

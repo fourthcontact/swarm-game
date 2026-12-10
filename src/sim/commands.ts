@@ -142,8 +142,41 @@ export function novaRadius(n: number, mult = 1): number {
   return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
 }
 
-/** What a Surge costs p. */
-export const surgeCost = (w: World, p: number): number => POWER.surgeCost * w.factions[p].mods.surgeCost;
+/** A Surge's price on `n` dots before mods (#469: past `surgeFree` dots, each adds `surgePerDot`). */
+export const surgePrice = (n: number): number => POWER.surgeCost + Math.round(POWER.surgePerDot * Math.max(0, n - POWER.surgeFree));
+
+/** What a Surge on `n` of p's dots costs p. */
+export function surgeCost(w: World, p: number, n: number): number {
+  const m = w.factions[p].mods.surgeCost;
+  // Off, it's the flat price with the same float math as before #469.
+  if (POWER.surgePerDot === 0) return POWER.surgeCost * m;
+  return surgePrice(n) * m;
+}
+
+/** What a Surge order on these uids would cost p: the price of those it reaches (#469). For the client's button and checks. */
+export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): number {
+  let n = 0;
+  for (const u of uids) {
+    const s = w.uidToSlot.get(u);
+    if (s !== undefined && w.owner[s] === p && inArmy(w, s)) n++;
+  }
+  return surgeCost(w, p, n);
+}
+
+/**
+ * The dots of `slots` that p can Surge (#469): all of them if `afford` passes
+ * their price, else as many as it passes, nearest (x, y) first (ties by slot),
+ * else none. Bots and the proxy pick their Surge group with this.
+ */
+export function surgePick(w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] {
+  if (afford(surgeCost(w, p, slots.length))) return slots;
+  if (POWER.surgePerDot === 0) return [];
+  let k = slots.length - 1;
+  while (k > 0 && !afford(surgeCost(w, p, k))) k--;
+  if (k === 0) return [];
+  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
+  return [...slots].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, k);
+}
 
 export function groupArrive(n: number): number {
   return 6 + Math.sqrt(n) * 4.2;
@@ -311,7 +344,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     }
 
     case 'surge': {
-      const slots = pay(w, c.p, surgeCost(w, c.p), resolve(w, c.p, c.units), 1);
+      const group = resolve(w, c.p, c.units);
+      const slots = pay(w, c.p, surgeCost(w, c.p, group.length), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);
       for (const s of slots) w.surge[s] = until;

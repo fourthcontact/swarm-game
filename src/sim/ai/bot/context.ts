@@ -3,6 +3,7 @@
 // steps run in order.
 import type { Nest } from '../../world';
 import type { Mouth } from '../chokes';
+import type { BlobScene } from './blob';
 
 /** Query results for every step and every bot. Each use reads it right after its own query. */
 export const scratch: number[] = [];
@@ -44,4 +45,6 @@ export interface ThinkCtx {
   keyUrgency: number;
   /** Warp (#407): this think already opened a gate */
   warped: boolean;
+  /** the blob plan (#487), for a bot that plays it: set by `blobScene` */
+  blob: BlobScene | null;
 }

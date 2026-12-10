@@ -10,7 +10,8 @@
  * where your team can go in, dim where it can't. Both ends wear the same
  * mark, so you can see which go together.
  */
-import { FACTION_RGB, WHITE, mixRgb, type RGB } from '../content/factions';
+import { WHITE, mixRgb, type RGB } from '../content/factions';
+import { MATCH_RGB } from './palette';
 import { MAP_GATE, WARP } from '../sim/constants';
 import type { Gate } from '../sim/gates';
 import type { World } from '../sim/world';
@@ -104,7 +105,7 @@ let lastTime = -1;
 function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: number, dt: number, allies: Uint8Array | null): void {
   const x = e ? g.bx : g.ax, y = e ? g.by : g.ay;
   const hold = g.hold![e], taker = g.taker![e], ctl = g.ctl![e];
-  const c = FACTION_RGB[hold] ?? GREY;
+  const c = MATCH_RGB[hold] ?? GREY;
   const lit = !!allies && hold >= 0 && !!allies[hold];
   const R = MAP_GATE.ring;
   const key = g.id * 2 + e, want = hold >= 0 ? ctl : 0;
@@ -117,7 +118,7 @@ function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: nu
   r.shape(false, x, y, R * 1.2, 0, 1, 0, 0.02, c, lit ? 70 : 30);
   // being taken (or drained): an arc of whoever's winning it
   if (ctl > 0 && ctl < 1) {
-    const tc = FACTION_RGB[hold >= 0 ? hold : taker] ?? GREY;
+    const tc = MATCH_RGB[hold >= 0 ? hold : taker] ?? GREY;
     r.shape(true, x, y, R * 1.05, 0, ctl, 0, 0.07, tc, 230);
   }
   mark(r, x, y, R * 0.2, k, mixRgb(c, WHITE, 0.6), lit ? 240 : 170);
@@ -140,7 +141,7 @@ export function drawGates(r: Renderer, w: World, alpha: number, time: number, al
       fixedEnd(r, w, g, 1, k++, time, dt, allies);
       continue;
     }
-    const c = FACTION_RGB[g.p] ?? WHITE;
+    const c = MATCH_RGB[g.p] ?? WHITE;
     if (t < g.opens) {
       const u = Math.max(0, Math.min(1, (t - g.t0) / WARP.windup));
       windEnd(r, w, g, g.na, g.ax, g.ay, u, time, c);

@@ -2,10 +2,13 @@ import type { AudioEngine, VolumeKind } from '../../audio/engine';
 import { THEMES } from '../../audio/music/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../../game/replay/store';
 import { relayOnly, setRelayOnly, TURN_URL } from '../../net/transport/ice';
-import { setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';
+import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el } from '../common/dom';
+import { setSideColors, sideColors } from '../../game/sideColors';
+import { ownerNames, setOwnerNames } from '../../game/ownerNames';
+import { sideSwatches } from '../hud/sides';
 
 const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', desktop: 'Desktop' };
 const RES_LABEL: Record<Resolution, string> = { sharp: 'Sharp', balanced: 'Balanced', fast: 'Fast' };
@@ -20,6 +23,10 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
       <h3>Interface</h3>
       <div class="seg" data-a="mode">${UI_MODES.map((v) => `<button data-v="${v}">${MODE_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">Mobile mode uses bigger touch buttons and touch instructions. Auto picks it on phones and tablets.</p>
+      <h3>Who's who</h3>
+      <div class="seg" data-a="sides"><button data-v="0">Players</button><button data-v="1">${sideSwatches()}Sides</button></div>
+      <p class="hint">Side colours: team matches only. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
+      <label class="check mouse-only"><input type="checkbox" data-a="owners"> Names on hover</label>
       <h3>Resolution</h3>
       <div class="seg" data-a="res">${RESOLUTIONS.map((v) => `<button data-v="${v}">${RES_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">On a high-resolution screen, Balanced and Fast draw battles and the campaign map with fewer pixels. Try them if either stutters.</p>
@@ -53,6 +60,18 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
     }),
   );
   mark();
+  const sides = [...m.querySelectorAll<HTMLButtonElement>('[data-a=sides] button')];
+  const markSides = () => sides.forEach((b) => b.classList.toggle('on', b.dataset.v === (sideColors() ? '1' : '0')));
+  sides.forEach((b) =>
+    b.addEventListener('click', () => {
+      setSideColors(b.dataset.v === '1');
+      markSides();
+    }),
+  );
+  markSides();
+  const owners = m.querySelector('[data-a=owners]') as HTMLInputElement;
+  owners.checked = ownerNames();
+  owners.addEventListener('change', () => setOwnerNames(owners.checked));
   const res = [...m.querySelectorAll<HTMLButtonElement>('[data-a=res] button')];
   const markRes = () => res.forEach((b) => b.classList.toggle('on', b.dataset.v === resolution()));
   res.forEach((b) =>

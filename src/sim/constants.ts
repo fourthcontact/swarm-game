@@ -243,6 +243,13 @@ export const ENERGY = { max: 100, passive: 0.9, kill: 0.2, capture: 15 };
 
 export const POWER = {
   surgeCost: 30,
+  /**
+   * Surge priced by its selection (#469): each dot past `surgeFree` adds this
+   * much energy (the sum rounded), so surging a whole blob costs more than a
+   * detachment. 0: the flat `surgeCost` whatever the selection.
+   */
+  surgePerDot: 0,
+  surgeFree: 30,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,

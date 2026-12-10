@@ -1,6 +1,6 @@
 import { hex, type GameView } from '../../game/view';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
-import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeCost } from '../../sim/index';
+import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeOrderCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';
 import { setHtml, setStyle, setText, setTitle } from '../common/patch';
 import { formatTime } from '../common/format';
@@ -631,7 +631,7 @@ export class Hud {
     for (const c of w.crystals) if (c.holder === g.human) crystals++;
     setText(this.energyText, `Energy ${Math.floor(e)}${crystals ? `  ◆ crystal${crystals > 1 ? ` ×${crystals}` : ''}` : ''}`);
     const nUnits = g.selection.units.size;
-    const surge = me ? surgeCost(w, g.human) : POWER.surgeCost;
+    const surge = me ? surgeOrderCost(w, g.human, g.selection.units) : POWER.surgeCost;
     // Feral (#60) has no powers; Blood price (#60) pays for them in units, not energy. Either way, no energy bar.
     const feral = !!me?.mods.noPowers, blood = !!me?.mods.bloodPrice;
     setStyle(this.energyEl, 'display', feral || blood ? 'none' : '');

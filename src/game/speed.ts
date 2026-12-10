@@ -30,3 +30,6 @@ export function setGameSpeed(v: number): void {
 export function applySpeed(s: Session, v = gameSpeed()): void {
   if (!s.net) s.speed = v;
 }
+
+/** The HUD's mark by the clock (#458): the speed while slowed, nothing at 1x or in a networked match. */
+export const speedMark = (s: Session): string => (s.net || s.speed === 1 ? '' : `${s.speed}×`);

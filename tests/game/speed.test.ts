@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Recorder } from '../../src/game/replay/recording';
 import { LocalSession, type Session } from '../../src/game/session';
-import { applySpeed, gameSpeed, setGameSpeed } from '../../src/game/speed';
+import { applySpeed, gameSpeed, setGameSpeed, speedMark } from '../../src/game/speed';
 import { worldHash } from '../../src/sim/hash';
 import { TICK_HZ } from '../../src/sim/constants';
 import type { MatchSetup } from '../../src/sim/setup';
@@ -83,6 +83,18 @@ describe('game speed (#458)', () => {
     expect(net.speed).toBe(1);
     applySpeed(net, 0.75);
     expect(net.speed).toBe(1);
+  });
+
+  it('marks the clock only while a single-player match is slowed', () => {
+    const s = new LocalSession(SETUP);
+    expect(speedMark(s)).toBe('');
+    applySpeed(s, 0.5);
+    expect(speedMark(s)).toBe('0.5×');
+    applySpeed(s, 0.75);
+    expect(speedMark(s)).toBe('0.75×');
+    applySpeed(s, 1);
+    expect(speedMark(s)).toBe('');
+    expect(speedMark({ net: true, speed: 0.5 } as Session)).toBe('');
   });
 
   it('is presentation only: the same ticks give the same world at any speed', () => {

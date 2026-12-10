@@ -54,7 +54,8 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([4170, 1159698614, 869159190]);
+    // Retaken when Brutal bots took up the blob plan (#487): the bot changed, not the proxy.
+    expect([w.tick, worldHash(w), cmds]).toEqual([5085, 3535335622, 2179377162]);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);

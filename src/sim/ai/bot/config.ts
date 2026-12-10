@@ -480,5 +480,8 @@ export const BLOB_BOT = {
  * group (and, with BLOB_BOT.hold, gathers at the front). 0 plays without the plan. Beginner and
  * gentle bots never play it, whatever the tables say.
  */
-export const BLOB_MASS: number[] = [0, 0, 0, 0, 0];
-export const BLOB_PERSONALITY: Record<Personality, number> = { rusher: 1, turtler: 1, expander: 1, opportunist: 1 };
+// Hard and Brutal (#487): against the blob proxy they trade better (K/L) at the
+// same win rate, and in 4-player Conquest the plan's seat wins about half the games.
+export const BLOB_MASS: number[] = [0, 0, 1, 1, 0];
+/** The expander keeps more dots for taking nests: a smaller push. */
+export const BLOB_PERSONALITY: Record<Personality, number> = { rusher: 1, turtler: 1, expander: 0.6, opportunist: 1 };

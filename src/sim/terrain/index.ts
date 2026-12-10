@@ -1,5 +1,5 @@
 import { CELL, TERRAIN } from '../constants';
-import { FlowFields, pathDist, steer, trace, type FlowField } from './flow';
+import { FlowFields, pathDist, steer, trace, walkDist, type FlowField } from './flow';
 import { capsuleDist, segSegDist2, type Capsule } from './geom';
 import { connected, cutOff, reachableFrom } from './reach';
 import { rockGrid, ROCK_RES, sampleRock, type RockGrid } from './rock';
@@ -270,6 +270,11 @@ export class Terrain {
   /** Walking distance in px between two points (Infinity if cut off). */
   pathDist(fx: number, fy: number, tx: number, ty: number, tick: number): number {
     return pathDist(this, fx, fy, tx, ty, tick);
+  }
+
+  /** Distance on foot, for arrival: the line when it is clear, else the path round walls (#481). */
+  walkDist(x: number, y: number, tx: number, ty: number, tick: number): number {
+    return walkDist(this, x, y, tx, ty, tick);
   }
 
   /**

@@ -6,6 +6,7 @@ import type { Rng } from '../rng';
 import { weightedIndex } from '../util';
 import { islandDist, slotSpread, type Island, type Polar } from './frame';
 import { shapeLayouts } from './shapes';
+import { BAND, CROWDED_NO_LAYOUTS } from './crowded';
 import type { FieldGrid } from './grids/polar';
 import { CLASSIC_LAYOUTS, MAP_LAYOUTS, bigMap, minPerSector, type CaveParams, type MapForm, type MapLayout, type MapSize, type MapSpec, type NestSpec, type TerrainParams } from './params';
 
@@ -146,10 +147,14 @@ export function pickForm(rng: Rng, cp: CaveParams | null, tp: TerrainParams, onl
   return odds[weightedIndex(rng, odds.map(([, o]) => o), 0)][0];
 }
 
-/** `big`: Large or Giant; `teamed`: even teams, as teamSectors finds them; `two`: two sides (a 1v1, or two teams). */
-export function pickLayout(rng: Rng, big: boolean, teamed: boolean, two: boolean): MapLayout {
+/**
+ * `big`: Large or Giant; `teamed`: even teams, as teamSectors finds them; `two`: two sides (a 1v1, or two teams);
+ * `crowd`: a crowded Giant map (#482), which skips CROWDED_NO_LAYOUTS.
+ */
+export function pickLayout(rng: Rng, big: boolean, teamed: boolean, two: boolean, crowd = false): MapLayout {
   if (!big) return CLASSIC_LAYOUTS[weightedIndex(rng, LAYOUT_ODDS, 0)];
-  return MAP_LAYOUTS[weightedIndex(rng, BIG_ODDS(teamed, two), 0)];
+  const odds = BIG_ODDS(teamed, two).map((o, i) => (crowd && CROWDED_NO_LAYOUTS.includes(MAP_LAYOUTS[i]) ? 0 : o));
+  return MAP_LAYOUTS[weightedIndex(rng, odds, 0)];
 }
 
 function pickType(rng: Rng, weights: readonly number[]): number {
@@ -186,11 +191,13 @@ export interface AttemptCtx {
   arm: { dir: number; twist: number } | null;
   weights: readonly number[];
   inGulf: (x: number, y: number) => boolean;
+  /** nests each sector places in the band toward the middle first (#482: crowded Giant maps); 0 for none */
+  band: number;
 }
 
 /** One placement attempt: all nests, in polar terms too. */
 export function attempt(rng: Rng, c: AttemptCtx) {
-  const { P, players, slots, order, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf } = c;
+  const { P, players, slots, order, sector, base, capR, pos, L, ring, cx, cy, w, h, islands, form, size, ctx, perSector, minDist, caverns, hollows, arm, weights, inGulf, band } = c;
   const m = slots.length;
   /** the angle each start has to itself: its sector's, split among its team (#409) */
   const cell = sector / m;
@@ -331,6 +338,16 @@ export function attempt(rng: Rng, c: AttemptCtx) {
     place(r, da, type, level, g);
     placed++;
   };
+  // Crowded Giant maps (#482): part of the sector goes in the band toward the
+  // middle before the layout's own spread, so every start has ground inward.
+  // Islands and warrens keep their own spread.
+  if (band && !isl && !caverns) {
+    const goal = Math.min(perSector, placed + band);
+    for (let tries = 0; tries < 200 && placed < goal; tries++) {
+      const r = rng.range(BAND.r[0], BAND.r[1]), da = rng.range(-0.46, 0.46) * sector;
+      if (fits(r, da) && !inGulf(...pos(r, base + da))) put(r, da);
+    }
+  }
   for (let tries = 0; tries < 400 && placed < perSector; tries++) {
     const [r, da] = sample();
     // Late tries ignore the gulfs and squeeze closer, so a crowded sector still fills.

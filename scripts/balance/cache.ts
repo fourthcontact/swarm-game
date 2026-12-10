@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 export const CACHE_DIR = fileURLToPath(new URL('../../.balance-cache', import.meta.url));
 /** scripts/env.ts overrides that change constants inside the worker */
-const OVERRIDES = ['SUPPLY', 'LEVEL', 'BOT', 'PERS', 'CROWD', 'CHOKE', 'FLAGS'];
+const OVERRIDES = ['SUPPLY', 'LEVEL', 'LEVELBOT', 'BOT', 'PERS', 'CROWD', 'CHOKE', 'FLAGS'];
 
 export const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 

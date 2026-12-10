@@ -239,6 +239,22 @@ export function pathDist(t: Terrain, fx: number, fy: number, tx: number, ty: num
 }
 
 /**
+ * How far (x, y) is from (tx, ty) on foot, for deciding whether a unit has
+ * arrived (#481). The straight line when it is clear; when walls are in the
+ * way, the path round them (never less than the line). A unit across a wall
+ * from its target is not there yet, however close it looks.
+ */
+export function walkDist(t: Terrain, x: number, y: number, tx: number, ty: number, tick: number): number {
+  const d = Math.sqrt((tx - x) ** 2 + (ty - y) ** 2);
+  if (!t.hasWalls) return d;
+  const f = t.field(t.tileOf(tx, ty), tick);
+  const k = nearestFreeIn(t, f, t.tileOf(x, y));
+  if (f.dir[k] === STRAIGHT) return d;
+  const p = f.dist[k];
+  return p === UNREACHED ? d : Math.max(d, (p / 10) * TILE);
+}
+
+/**
  * The walking path from (fx, fy) toward (tx, ty), as flat x, y pairs about
  * a tile apart, stopping once it is maxPx long. For bots reading the map.
  */

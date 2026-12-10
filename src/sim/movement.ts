@@ -4,6 +4,10 @@ import { maxHp, pushFx, removeUnit, UNIT_FEEDING, UNIT_RETREAT, WILD_HEART, type
 
 const MAX_SEP_SCAN = 22;
 const STEER = 0.3;
+/** where a lone unit stops short of its order point; a group packs out from here (#481) */
+const SETTLE_IN = 10;
+/** a settling unit stops once a groupmate nearer the order point is this many separation radii away (#481) */
+const CONTACT = 1.5;
 
 /** Radius of the nest whose ring contains (x, y), or 0 in the open field. */
 function holdRadius(w: World, x: number, y: number): number {
@@ -54,6 +58,28 @@ function skirmish(w: World, i: number): Nest | null {
   return nest;
 }
 
+/**
+ * Is a groupmate of i (same owner and order point) within `reach` of it and
+ * nearer the order point (#481)? Scans the whole cell just ahead of i, toward
+ * the point: in a dense crowd the capped separation scan can miss it, and the
+ * crowd then squeezes far tighter than its spacing.
+ */
+function packedAhead(w: World, i: number, reach: number, myD2: number): boolean {
+  const g = w.grid;
+  const x = w.x[i], y = w.y[i], gox = w.ox[i], goy = w.oy[i], me = w.owner[i];
+  const l = Math.sqrt(myD2);
+  const cx = g.cx(x + ((gox - x) / l) * reach), cy = g.cy(y + ((goy - y) / l) * reach);
+  if (cx < 0 || cy < 0 || cx >= g.cols || cy >= g.rows) return false;
+  const c = cy * g.cols + cx;
+  const r2 = reach * reach;
+  for (let k = g.start[c], e = g.start[c + 1]; k < e; k++) {
+    const j = g.items[k];
+    if (j === i || !w.alive[j] || w.owner[j] !== me || w.ox[j] !== gox || w.oy[j] !== goy) continue;
+    if ((x - w.x[j]) ** 2 + (y - w.y[j]) ** 2 < r2 && (gox - w.x[j]) ** 2 + (goy - w.y[j]) ** 2 < myD2 && w.settled[j]) return true;
+  }
+  return false;
+}
+
 export function updateMovement(w: World): void {
   const g = w.grid;
   const n = w.n;
@@ -85,6 +111,10 @@ export function updateMovement(w: World): void {
       } else if (w.heat[i]) w.heat[i] = Math.max(0, w.heat[i] - TERRAIN.rift.cool);
     } else if (w.heat[i]) w.heat[i] = 0;
     let desX = 0, desY = 0;
+    /** inside its group's spread: stop on meeting a groupmate ahead (#481) */
+    let settle = false;
+    /** at the order point itself, where a group's packing starts (#481) */
+    let home = false;
 
     if (w.state[i] === UNIT_FEEDING) {
       const nest = w.nests[w.feedNest[i]];
@@ -140,17 +170,25 @@ export function updateMovement(w: World): void {
       }
     } else if (w.state[i] !== UNIT_FEEDING) {
       const dx = w.ox[i] - x, dy = w.oy[i] - y;
-      const d = Math.sqrt(dx * dx + dy * dy);
+      const line = Math.sqrt(dx * dx + dy * dy);
       const ar = w.arrive[i];
-      if (d > ar) {
-        const f = Math.min(1, (d - ar) / 12);
+      // Arrival goes by distance on foot (#481): across a wall from the order point is not there yet.
+      const d = tr.hasWalls && line > SETTLE_IN ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
+      const walled = d > line + 1;
+      // A big group's arrive radius is how far it spreads, not where each unit stops (#481): inside it
+      // a unit keeps closing in until it reaches the middle or meets the group packed ahead of it.
+      const stop = Math.min(ar, SETTLE_IN);
+      settle = d <= ar && ar > SETTLE_IN;
+      home = d <= stop;
+      if (d > stop) {
+        const f = Math.min(1, (d - stop) / 12);
         // Route around walls and bad ground; straight when nothing is in the way.
-        if (tr.hasPaths && d > ar + 8 && tr.steer(x, y, w.ox[i], w.oy[i], w.tick)) {
+        if (tr.hasPaths && (d > ar + 8 || walled) && tr.steer(x, y, w.ox[i], w.oy[i], w.tick)) {
           desX = tr.ox * spd * f;
           desY = tr.oy * spd * f;
         } else {
-          desX = (dx / d) * spd * f;
-          desY = (dy / d) * spd * f;
+          desX = (dx / line) * spd * f;
+          desY = (dy / line) * spd * f;
         }
       }
       const t = w.tgt[i];
@@ -169,6 +207,7 @@ export function updateMovement(w: World): void {
           const td = Math.sqrt(tx * tx + ty * ty) || 1;
           desX = (tx / td) * spd;
           desY = (ty / td) * spd;
+          settle = home = false;
         }
       }
     }
@@ -188,6 +227,10 @@ export function updateMovement(w: World): void {
     let pack = 0;
     const gcx = g.cx(x), gcy = g.cy(y);
     let scanned = 0;
+    const gox = w.ox[i], goy = w.oy[i];
+    const myD2 = (gox - x) ** 2 + (goy - y) ** 2;
+    const contact2 = (sep * CONTACT) ** 2;
+    let blocked = false;
     outer: for (let oy = 0; oy < 3; oy++) {
       // own row first, then neighbors
       const cy = gcy + (oy === 0 ? 0 : oy === 1 ? -1 : 1);
@@ -202,6 +245,8 @@ export function updateMovement(w: World): void {
           const ddx = x - w.x[j], ddy = y - w.y[j];
           const dd = ddx * ddx + ddy * ddy;
           if ((isDot || isTank) && dd < near2 && w.owner[j] === me && w.kind[j] === kind && !w.ghost[j]) pack++;
+          // A settled groupmate (same order point) touching this unit and nearer the point: the pack has reached here.
+          if (settle && dd < contact2 && w.owner[j] === me && w.ox[j] === gox && w.oy[j] === goy && (gox - w.x[j]) ** 2 + (goy - w.y[j]) ** 2 < myD2 && w.settled[j]) blocked = true;
           if (dd < sep2) {
             if (dd > 1e-6) {
               const d = Math.sqrt(dd);
@@ -217,6 +262,12 @@ export function updateMovement(w: World): void {
       }
     }
 
+    if (settle && !blocked && myD2 > 1e-6) blocked = packedAhead(w, i, sep * CONTACT, myD2);
+    if (blocked) {
+      desX = 0;
+      desY = 0;
+    }
+    w.settled[i] = home || blocked ? 1 : 0;
     if (isTank) w.guard[i] = Math.min(255, pack);
     else w.pack[i] = pack;
 

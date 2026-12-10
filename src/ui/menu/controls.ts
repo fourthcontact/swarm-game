@@ -44,13 +44,16 @@ export function controlsHtml(): string {
 }
 
 const secs = (ticks: number) => Math.round(ticks / TICK_HZ);
+/** Surge's price by selection size (#469), when it has one. */
+const surgePrice = () =>
+  POWER.surgePerDot ? ` Up to ${POWER.surgeFree} dots it costs ${POWER.surgeCost}; each ${Math.round(1 / POWER.surgePerDot)} more add 1.` : '';
 
 /** Every power: what it does and when to use it (#206). Shared by both How to play layouts; key hints hide on mobile. */
 const POWERS_HTML = `
   <p>Powers spend <b>energy</b>, which builds up over time and faster from kills and captures. Surge and Nova are always yours; each other power comes with holding a nest of its type, and a <b>level 3</b> nest makes its power last longer or reach farther.</p>
   <dl class="powers">
-    <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${POWER.surgeCost}</span><span class="from">always</span></dt>
-    <dd>Your selected dots move ${POWER.surgeSpeed}× faster, hit ${POWER.surgeDmg}× harder and take ${Math.round((1 - POWER.surgeArmor) * 100)}% less damage for ${secs(POWER.surgeTicks)} seconds.
+    <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${POWER.surgeCost}${POWER.surgePerDot ? '+' : ''}</span><span class="from">always</span></dt>
+    <dd>Your selected dots move ${POWER.surgeSpeed}× faster, hit ${POWER.surgeDmg}× harder and take ${Math.round((1 - POWER.surgeArmor) * 100)}% less damage for ${secs(POWER.surgeTicks)} seconds.${surgePrice()}
       <i>Tip:</i> fire it as a fight starts, to catch a retreating group, or to dash across a rift.</dd></div>
     <div><dt><b>Nova</b> <kbd>E</kbd><span class="cost">${POWER.novaCost}</span><span class="from">always</span></dt>
     <dd>Sacrifices a fifth of your selected dots (at least 2; it needs 4) to blast every enemy around them and knock them back. Bigger groups blast wider, and tough units take extra damage.

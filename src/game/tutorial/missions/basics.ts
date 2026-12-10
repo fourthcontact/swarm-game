@@ -1,3 +1,4 @@
+import { surgeCost } from '../../../sim/commands';
 import { NEUTRAL, NestType, POWER } from '../../../sim/constants';
 import { nestIcon } from '../../../ui/common/nesticon';
 import type { Mission } from '../types';
@@ -179,7 +180,8 @@ export const BASICS = [
         done: (c) => orderedSince(c, 'surge'),
         highlight: unowned([4]),
         pulse: '.energy',
-        status: energyFor('Surge', POWER.surgeCost),
+        // The price of surging the whole army, as the demo does (#469).
+        status: (c) => energyFor('Surge', surgeCost(c.w, c.human, c.w.unitCount[c.human]))(c),
         demo: (c) => [...selectArmy(c), { t: 'button', a: 'surge' }],
       },
       {

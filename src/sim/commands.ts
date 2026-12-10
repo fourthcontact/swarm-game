@@ -139,7 +139,7 @@ function centroid(w: World, slots: number[]): [number, number] {
 
 /** How far a Nova reaches from the middle of the `n` dots casting it (`mult`: the caster's mods). */
 export function novaRadius(n: number, mult = 1): number {
-  return Math.min(140, 70 + Math.sqrt(n) * 5) * mult;
+  return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
 }
 
 /** What a Surge costs p. */

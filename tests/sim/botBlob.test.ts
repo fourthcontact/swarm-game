@@ -178,6 +178,26 @@ describe('the blob plan (#487)', () => {
     expect(f.bot.blob!.goal).toBe(f.theirs.id);
   });
 
+  it("leaves our key nests' garrisons in place (Domination)", () => {
+    const f = field(1, 0);
+    const rear = nest(f.w, 1, 400, 1500, { spawnAcc: -1e9 });
+    dots(f.w, 0, 380, 1450, 20);
+    // The only spare dots sit on a key nest of ours.
+    const key = nest(f.w, 1, 1400, 1500, { spawnAcc: -1e9 });
+    dots(f.w, 1, 1360, 1487, 30);
+    f.w.keys = [key.id];
+    f.w.grid.build(f.w);
+    const t = assess(f.bot, f.w);
+    blobScene(f.bot, f.w, t);
+    punish(f.bot, f.w, t);
+    expect(f.log).toEqual([]);
+    // Not a key nest: the same dots answer the wave, sent to the nest it's on.
+    f.w.keys = [];
+    punish(f.bot, f.w, t);
+    const sent = f.log.at(-1)!;
+    expect(sent.t === 'move' && sent.nest === rear.id && sent.units.length === Math.ceil(20 * BLOB_BOT.defend + 4)).toBe(true);
+  });
+
   it('Beginner, gentle and passive bots never play it; a plain bot keeps its snapshot as it was', () => {
     const was = [...BLOB_MASS];
     BLOB_MASS.fill(1);

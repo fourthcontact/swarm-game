@@ -123,6 +123,9 @@ export function punish(b: Bot, w: World, t: ThinkCtx): void {
   for (const st of b.staged) for (const u of st.uids) held.add(u);
   const goal = b.blob!.goal >= 0 ? w.nests[b.blob!.goal] : null;
   const goal2 = goal ? (goal.r + 40) ** 2 : 0;
+  // Domination: our key nests' garrisons (holdKeys picks them after this step) stay.
+  const keys = w.keys.map((id) => w.nests[id]).filter((k) => k.owner === me);
+  const onKey = (i: number) => keys.some((k) => (w.x[i] - k.x) ** 2 + (w.y[i] - k.y) ** 2 <= (k.r + 20) ** 2 || (w.ox[i] - k.x) ** 2 + (w.oy[i] - k.y) ** 2 <= k.r * k.r);
   const answered: { x: number; y: number }[] = [];
   for (const wave of waves) {
     const { n } = wave;
@@ -140,6 +143,7 @@ export function punish(b: Bot, w: World, t: ThinkCtx): void {
       else if (
         !used.has(i) && (!idle || idle.has(i)) && !w.engaged[i] && !w.via[i] && !held.has(w.uid[i]) &&
         !(goal && (w.ox[i] - goal.x) ** 2 + (w.oy[i] - goal.y) ** 2 <= goal2) &&
+        !(keys.length && onKey(i)) &&
         (w.x[i] - wave.x) ** 2 + (w.y[i] - wave.y) ** 2 <= BLOB_BOT.defendReach ** 2
       )
         free.push(i);
@@ -151,7 +155,10 @@ export function punish(b: Bot, w: World, t: ThinkCtx): void {
     const team: number[] = [];
     for (let k = 0, got = have; k < free.length && got < want; k++) (team.push(free[k]), (got += UNIT_STATS[w.kind[free[k]]].weight));
     for (const s of team) used.add(s);
-    b.issue(w, { t: 'move', p: me, units: team.map((s) => w.uid[s]), x: wave.x, y: wave.y, nest: -1 });
+    // To the nest, not the wave's centre: a flow field per destination tile is
+    // built on first use, and a new point every think cost 8x the think time
+    // on a 12-bot Giant map (#487).
+    b.issue(w, { t: 'move', p: me, units: team.map((s) => w.uid[s]), x: n.x, y: n.y, nest: n.id });
   }
 }
 

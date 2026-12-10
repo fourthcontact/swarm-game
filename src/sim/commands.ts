@@ -142,12 +142,15 @@ export function novaRadius(n: number, mult = 1): number {
   return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
 }
 
-/** What a Surge on `n` of p's dots costs p (#469: past `surgeFree` dots, each adds `surgePerDot`). */
+/** A Surge's price on `n` dots before mods (#469: past `surgeFree` dots, each adds `surgePerDot`). */
+export const surgePrice = (n: number): number => POWER.surgeCost + Math.round(POWER.surgePerDot * Math.max(0, n - POWER.surgeFree));
+
+/** What a Surge on `n` of p's dots costs p. */
 export function surgeCost(w: World, p: number, n: number): number {
   const m = w.factions[p].mods.surgeCost;
   // Off, it's the flat price with the same float math as before #469.
   if (POWER.surgePerDot === 0) return POWER.surgeCost * m;
-  return (POWER.surgeCost + Math.round(POWER.surgePerDot * Math.max(0, n - POWER.surgeFree))) * m;
+  return surgePrice(n) * m;
 }
 
 /** What a Surge order on these uids would cost p: the price of those it reaches (#469). For the client's button and checks. */

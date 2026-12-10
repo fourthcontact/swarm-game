@@ -5,6 +5,7 @@ import type { Command } from '../../src/sim/commands';
 import { TICK_HZ } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
+import { inArmy, type World } from '../../src/sim/world';
 import { Proxy, type ProxyOptions } from '../../src/proxy/proxy';
 import { countDeaths, share, tally, type DeathTally } from '../replay/deaths';
 
@@ -43,8 +44,71 @@ export interface Stats {
   upgrades: number;
   died: DeathTally;
   botDied: DeathTally;
+  /** nests the proxy held at 60 s and 120 s; the same for each other seat (#457) */
+  n60: number[];
+  n120: number[];
+  rivalN60: number[];
+  rivalN120: number[];
+  /** the proxy's largest detachment over the game, and the largest of any other seat's (#457, see largestGroup) */
+  peakGroup: number[];
+  rivalPeakGroup: number[];
+  /** games where any seat fielded a detachment of BIG or more; where the proxy did so first; where whoever did so first won */
+  big: number;
+  bigFirst: number;
+  bigFirstWon: number;
+  /** every seat's result, for tables where proxies of several plans share a game */
+  seats: SeatResult[];
 }
-export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally() });
+
+export interface SeatResult {
+  faction: number;
+  /** the game, so seats of one game can be told apart */
+  game: number;
+  won: boolean;
+  drawn: boolean;
+  n60: number;
+  n120: number;
+  peak: number;
+}
+
+/** A detachment this size is the playtest's "close to uncounterable" blob (#457). */
+export const BIG = 100;
+/** Units in grid cells this wide that touch (8 ways) count as one detachment. */
+const GROUP_CELL = 40;
+
+/**
+ * The size of faction f's largest detachment: army units binned into
+ * GROUP_CELL cells, with touching cells joined. Units within about one to two
+ * cells of each other chain together, so a dense rally stream can join a blob.
+ */
+export function largestGroup(w: World, f: number): number {
+  const cells = new Map<number, number>();
+  const cols = Math.ceil(w.width / GROUP_CELL) + 2;
+  for (let i = 0; i < w.n; i++) {
+    if (w.owner[i] !== f || !inArmy(w, i)) continue;
+    const k = (Math.floor(w.y[i] / GROUP_CELL) + 1) * cols + Math.floor(w.x[i] / GROUP_CELL) + 1;
+    cells.set(k, (cells.get(k) ?? 0) + 1);
+  }
+  let best = 0;
+  const seen = new Set<number>();
+  const stack: number[] = [];
+  for (const start of cells.keys()) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    stack.push(start);
+    let n = 0;
+    while (stack.length) {
+      const c = stack.pop()!;
+      n += cells.get(c)!;
+      for (const d of [-cols - 1, -cols, -cols + 1, -1, 1, cols - 1, cols, cols + 1]) {
+        if (cells.has(c + d) && !seen.has(c + d)) (seen.add(c + d), stack.push(c + d));
+      }
+    }
+    best = Math.max(best, n);
+  }
+  return best;
+}
+export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally(), n60: [], n120: [], rivalN60: [], rivalN120: [], peakGroup: [], rivalPeakGroup: [], big: 0, bigFirst: 0, bigFirstWon: 0, seats: [] });
 export const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
 export const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 export const median = (xs: number[]) => {
@@ -55,8 +119,8 @@ export const median = (xs: number[]) => {
 };
 const POWERS = new Set<Command['t']>(['surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown']);
 
-/** Play one match to its end or the cap; the stats are the measured proxy's. */
-export function play(g: Game): Stats {
+/** Play one match to its end or the cap; the stats are the measured proxy's. `id` tags its seat results. */
+export function play(g: Game, id = 0): Stats {
   const { setup, seat } = g;
   const s = stats();
   const w = createWorld(setup);
@@ -69,6 +133,11 @@ export function play(g: Game): Stats {
   let firstLoss = -1;
   // Elimination order, for placement in FFAs.
   const out: number[] = [];
+  // Per seat (#457): nests at 60 s and 120 s, the largest detachment, and who first fielded a BIG one.
+  const seatsOf = setup.players.map((p) => p.faction);
+  const nestsAt = new Map<number, number[]>(seatsOf.map((f) => [f, [-1, -1]]));
+  const peaks = new Map<number, number>(seatsOf.map((f) => [f, 0]));
+  let bigBy = -1;
   while (!w.over && w.tick < g.cap) {
     const cmds = proxy.think(w);
     for (const c of cmds) {
@@ -95,6 +164,13 @@ export function play(g: Game): Stats {
       if (k >= 3 && first[1] < 0) first[1] = w.tick / TICK_HZ;
       peak = Math.max(peak, w.unitCount[seat]);
       for (const p of setup.players) if (w.factions[p.faction].eliminated && !out.includes(p.faction)) out.push(p.faction);
+      const sec = w.tick / TICK_HZ;
+      for (const f of seatsOf) {
+        const g = largestGroup(w, f);
+        peaks.set(f, Math.max(peaks.get(f)!, g));
+        if (g >= BIG && bigBy < 0) bigBy = f;
+        if (sec === 60 || sec === 120) nestsAt.get(f)![sec === 60 ? 0 : 1] = w.nests.filter((n) => n.owner === f).length;
+      }
     }
   }
   s.played++;
@@ -104,6 +180,25 @@ export function play(g: Game): Stats {
   const won = w.over ? w.winnerTeam === team : setup.players.every((p) => p.faction === seat || held(seat) > held(p.faction));
   if (won) s.won++;
   else if (!w.over && setup.players.every((p) => held(seat) >= held(p.faction))) s.drawn++;
+  const seatWon = (f: number) => (w.over ? w.winnerTeam === w.teamOf[f] : seatsOf.every((o) => o === f || held(f) > held(o)));
+  const seatDrawn = (f: number) => !w.over && !seatWon(f) && seatsOf.every((o) => held(f) >= held(o));
+  // A game ended before 60 or 120 s counts the nests held at the end.
+  const at = (f: number, k: number) => (nestsAt.get(f)![k] >= 0 ? nestsAt.get(f)![k] : held(f));
+  for (const f of seatsOf) {
+    s.seats.push({ faction: f, game: id, won: seatWon(f), drawn: seatDrawn(f), n60: at(f, 0), n120: at(f, 1), peak: peaks.get(f)! });
+    if (f === seat) continue;
+    s.rivalN60.push(at(f, 0));
+    s.rivalN120.push(at(f, 1));
+  }
+  s.n60.push(at(seat, 0));
+  s.n120.push(at(seat, 1));
+  s.peakGroup.push(peaks.get(seat)!);
+  s.rivalPeakGroup.push(Math.max(0, ...seatsOf.filter((f) => f !== seat).map((f) => peaks.get(f)!)));
+  if (bigBy >= 0) {
+    s.big++;
+    if (bigBy === seat) s.bigFirst++;
+    if (seatWon(bigBy)) s.bigFirstWon++;
+  }
   const alive = setup.players.map((p) => p.faction).filter((f) => !out.includes(f));
   const ranked = [...alive.sort((a, b) => (a === seat ? -1 : b === seat ? 1 : held(b) - held(a))), ...out.reverse()];
   s.place.push(won ? 1 : ranked.indexOf(seat) + 1 + (alive.includes(seat) ? 1 : 0));
@@ -122,7 +217,7 @@ export function merge(all: Stats, s: Stats): void {
   for (const k of Object.keys(all) as (keyof Stats)[]) {
     const v = s[k];
     if (typeof v === 'number') (all[k] as number) += v;
-    else if (Array.isArray(v)) (all[k] as number[]).push(...v);
+    else if (Array.isArray(v)) (all[k] as unknown[]).push(...v);
     else for (const site of Object.keys(v) as (keyof DeathTally)[]) (all[k] as DeathTally)[site] += v[site];
   }
 }

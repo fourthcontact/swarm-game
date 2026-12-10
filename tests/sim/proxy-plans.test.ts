@@ -8,6 +8,7 @@ import { step } from '../../src/sim/step';
 import type { World } from '../../src/sim/world';
 import { arena, nest } from '../helpers';
 import { units } from './heartArena';
+import { largestGroup } from '../../scripts/probes/proxy-match';
 
 const fnv = (s: string, h = 0x811c9dc5) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
@@ -160,5 +161,23 @@ describe('proxy plans (#457)', () => {
     run(3);
     const back = moves.slice(at).find((m) => m.nest !== 1 && raid.units.every((u) => m.units.includes(u)));
     expect(back).toBeDefined();
+  });
+
+  it('hesitate: the blob waits for that many more dots before it takes a neutral nest', () => {
+    const neutral = (ms: Extract<Command, { t: 'move' }>[]) => ms.filter((m) => m.nest === 1 || m.nest === 2);
+    expect(neutral(orders(fork(), { knobs: { hesitate: 30 } }, 2)).length).toBeGreaterThan(0);
+    expect(neutral(orders(fork(), { knobs: { hesitate: 40 } }, 2))).toEqual([]);
+  });
+});
+
+// plan-probe's detachment size (#457): units in touching 40 px cells are one detachment.
+describe('largestGroup', () => {
+  it('counts the biggest clump of a faction, not its whole army or other factions', () => {
+    const w = arena(3, 1200, 800);
+    units(w, 0, Kind.Dot, 30, 100, 100);
+    units(w, 0, Kind.Dot, 50, 700, 500);
+    units(w, 1, Kind.Dot, 90, 720, 520);
+    expect(largestGroup(w, 0)).toBe(50);
+    expect(largestGroup(w, 1)).toBe(90);
   });
 });

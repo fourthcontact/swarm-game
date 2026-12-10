@@ -91,6 +91,11 @@ export interface ProxyKnobs {
    * is weak enough to take. 0: no detachment.
    */
   raid: number;
+  /**
+   * Extra dots the blob waits for before it takes a neutral nest, to slow its
+   * expansion for a probe (#457). 0: it goes as soon as it can win the nest.
+   */
+  hesitate: number;
 }
 
 /** Tuned to the recordings (see the module comment). */
@@ -114,6 +119,7 @@ export const EXPERT: ProxyKnobs = {
   buffer: 0,
   split: 0,
   raid: 0,
+  hesitate: 0,
 };
 
 /** Knobs for a player of `skill` (1: like the recordings, 0: a struggling beginner). */
@@ -573,6 +579,7 @@ export class Proxy {
       }
       const def = this.defense(w, n, scout);
       if (!this.canTake(def, units.length)) continue;
+      if (!enemy && this.k.hesitate > 0 && !this.canTake(def, units.length - this.k.hesitate)) continue;
       const dist = Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2);
       let score = (enemy ? 1.15 : 1) / (1 + dist / 350) / (def + 4);
       if (leader) score *= racing ? 8 : 3;

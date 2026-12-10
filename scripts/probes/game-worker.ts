@@ -5,7 +5,7 @@ import { play, type Game } from './proxy-match';
 
 parentPort!.on('message', ({ id, game }: { id: number; game: Game }) => {
   try {
-    parentPort!.postMessage({ id, stats: play(game) });
+    parentPort!.postMessage({ id, stats: play(game, id) });
   } catch (e) {
     parentPort!.postMessage({ id, error: e instanceof Error ? e.stack : String(e) });
   }

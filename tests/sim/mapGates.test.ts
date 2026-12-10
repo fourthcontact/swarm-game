@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
-import { Kind, MAP_GATE, NEUTRAL } from '../../src/sim/constants';
+import { Kind, MAP_GATE, NEUTRAL, TICK_HZ, WARP } from '../../src/sim/constants';
 import { canEnter, fixedGate } from '../../src/sim/gates';
 import { worldHash } from '../../src/sim/hash';
 import { generateMap, type MapSpec } from '../../src/sim/mapgen';
@@ -216,6 +216,18 @@ describe('map gates in play (#408)', () => {
     expect(us.filter((u) => xOf(w, u) > 1900).length).toBe(120);
     expect(w.gates).toHaveLength(1);
     expect(g.closes).toBeGreaterThan(w.tick);
+  });
+
+  it('a group at the middle of an end comes out together, not one by one to be picked off', () => {
+    const w = field();
+    const g = w.gates[0];
+    g.hold![0] = 0;
+    g.ctl![0] = 1;
+    const us = dots(w, 0, 30, 487, 393);
+    applyCommand(w, move(0, us, 2100, 300));
+    // 30 dots at WARP.rate a second, plus a tick to start
+    runTicks(w, Math.ceil((30 * TICK_HZ) / WARP.rate) + 1);
+    expect(us.filter((u) => xOf(w, u) > 1900).length).toBe(30);
   });
 
   it("ordered onto an end the team doesn't hold, dots wait in it, take it, then go through on their own", () => {

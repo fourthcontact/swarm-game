@@ -66,7 +66,7 @@ const POWERS_HTML = `
     <dd>A rival's nest stops spawning and can't repair itself for ${secs(POWER.lockdownTicks)} seconds.
       <i>Tip:</i> lock the nest you're about to attack so no fresh dots defend it, or lock a rival's best nest before a big fight.</dd></div>
     <div><dt><b>Warp</b> <kbd>X</kbd><span class="cost">${WARP.cost}</span><span class="from">Large and Giant maps</span></dt>
-    <dd>Opens a gate between two nests your team holds, at least ${WARP.apart} px of walking apart. After ${secs(WARP.windup)} seconds it stays open for ${secs(WARP.open)}, carrying up to ${WARP.capacity} of your team's dots, a few a second. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${secs(WARP.cooldown)} seconds after it closes.
+    <dd>Opens a gate between two nests your team holds, at least ${WARP.apart} px of walking apart. After ${secs(WARP.windup)} seconds it stays open for ${secs(WARP.open)}, carrying up to ${WARP.capacity} of your team's dots in a quick burst. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${secs(WARP.cooldown)} seconds after it closes.
       <i>Tip:</i> send help to a teammate across the map, or bring your army home to a far nest under attack.</dd></div>
   </dl>`;
 

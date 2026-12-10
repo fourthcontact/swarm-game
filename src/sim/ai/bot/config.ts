@@ -429,9 +429,8 @@ export const BLOB_BOT = {
   waveNear: 140,
   /** a wave draws dots worth this many times its weight, plus 4, nearest first, idle or marching */
   defend: 1.2,
-  /** ...from no farther than this (px, straight line), once at least `batch` are missing */
+  /** ...from no farther than this (px, straight line) */
   defendReach: 1400,
-  batch: 1,
   /** push a rival's nest only while our army outweighs its owner's by this much, or the nest is within `border` px of ours */
   counter: 1.35,
   border: 420,
@@ -449,24 +448,6 @@ export const BLOB_BOT = {
   gatherCap: 0.6,
   /** Surge the push once this share of its dots near the target are fighting (the defender's line), once per push */
   surgeAt: 0.3,
-  /** spare dots further than this from the front nest gather there */
-  holdNear: 110,
-  /** our nests rally at the front nest (off: in 4-player Conquest FFA probes it cost Brutal about half its wins, #487) */
-  rally: false,
-  /** switches for A/B probes: Punish, Hold at the front (off: against the blob proxy it cost Brutal 10 points of win rate, #487), and pulling a push back */
-  punish: true,
-  hold: false,
-  regroupOn: true,
-  /** Punish plays the opening too (#37: the opening is an expansion race; off, the plan leaves it to the plain bot) */
-  openPunish: false,
-  /** Punish draws dots marching elsewhere, not only idle ones */
-  pull: true,
-  /** the plan also plays the opening... */
-  opening: false,
-  /** ...holding at the front then too */
-  openHold: false,
-  /** the mass also takes neutral nests (without scouting or pulling back) */
-  neutral: false,
   /**
    * Domination too (off: with every Brutal bot on the plan, dom-bot-probe's
    * key-nest side won 51% of 4-player games instead of 69%, #487)
@@ -477,7 +458,7 @@ export const BLOB_BOT = {
 /**
  * The blob plan's mass (#487) by difficulty index (as DIFFICULTY), times
  * BLOB_PERSONALITY: the share of the spare army that pushes a rival as one
- * group (and, with BLOB_BOT.hold, gathers at the front). 0 plays without the plan. Beginner and
+ * group. 0 plays without the plan. Beginner and
  * gentle bots never play it, whatever the tables say.
  */
 // Hard and Brutal (#487): against the blob proxy they trade better (K/L) at the

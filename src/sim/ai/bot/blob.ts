@@ -1,13 +1,14 @@
 // The blob plan (#487): the mass style playtesters win with, played by a bot.
 // Ideas from the human proxy (src/proxy/proxy.ts) and #37, not its code:
-// - Hold: spare dots gather at the front nest, inside its turret cover.
 // - Punish: a wave on our ground draws every dot near enough, idle or
 //   marching, not only idle ones within reach (powers follow the fight).
 // - Push: a rival's nest is attacked with the mass, and only while our army
 //   clearly outweighs its owner's, or the nest sits on our border.
 // - Regroup: a push that bleeds out, or meets the enemy army arriving (not the
 //   garrison it was sized against), pulls back to the front.
-// Nothing here runs during the opening (switches in BLOB_BOT) nor for neutral
+// Hold (spare dots gather at the front) was tried and cost Brutal about 10
+// points against the blob proxy: it was taken out to keep the entry chunk small.
+// Nothing here runs during the opening nor for neutral
 // nests (#37: the opening is an expansion race, and the first dots to arrive
 // at a nest always look outnumbered). It reads only shared sim
 // state and draws nothing from the rng. Its memo is the bot's state, and is in
@@ -71,7 +72,7 @@ export function frontNest(w: World, mine: Nest[], myTeam: number): Nest | null {
 
 /** Set up the plan for this think. Only for a bot that plays it. */
 export function blobScene(b: Bot, w: World, t: ThinkCtx): void {
-  t.blob = { weight: armyWeights(w), front: frontNest(w, t.mine, t.myTeam), live: BLOB_BOT.opening || w.tick >= OPENING.ticks };
+  t.blob = { weight: armyWeights(w), front: frontNest(w, t.mine, t.myTeam), live: w.tick >= OPENING.ticks };
 }
 
 /** Hostile weight within `r` of a point: rivals' units and wild ones, not neutral garrisons (they never move). */
@@ -95,9 +96,8 @@ function hostileNear(w: World, x: number, y: number, r: number, myTeam: number):
  * Wild swarms are left to `defend`: they wander, and don't stay to fight.
  */
 export function punish(b: Bot, w: World, t: ThinkCtx): void {
-  if (!BLOB_BOT.punish || (!t.blob!.live && !BLOB_BOT.openPunish)) return;
+  if (!t.blob!.live) return;
   const { me, myTeam, mine, used } = t;
-  const idle = BLOB_BOT.pull ? null : new Set(t.idle);
   const waves: { n: Nest; h: number; x: number; y: number }[] = [];
   for (const n of mine) {
     const r = n.r + BLOB_BOT.waveNear;
@@ -141,14 +141,14 @@ export function punish(b: Bot, w: World, t: ThinkCtx): void {
       const there = (w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= r2 || (w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 <= r2;
       if (there) have += UNIT_STATS[w.kind[i]].weight;
       else if (
-        !used.has(i) && (!idle || idle.has(i)) && !w.engaged[i] && !w.via[i] && !held.has(w.uid[i]) &&
+        !used.has(i) && !w.engaged[i] && !w.via[i] && !held.has(w.uid[i]) &&
         !(goal && (w.ox[i] - goal.x) ** 2 + (w.oy[i] - goal.y) ** 2 <= goal2) &&
         !(keys.length && onKey(i)) &&
         (w.x[i] - wave.x) ** 2 + (w.y[i] - wave.y) ** 2 <= BLOB_BOT.defendReach ** 2
       )
         free.push(i);
     }
-    if (want - have < BLOB_BOT.batch || !free.length) continue;
+    if (want - have < 1 || !free.length) continue;
     const d2 = (s: number) => (w.x[s] - wave.x) ** 2 + (w.y[s] - wave.y) ** 2;
     free.sort((a, c) => d2(a) - d2(c) || a - c);
     // Nearest first, until their weight covers the gap.
@@ -236,7 +236,7 @@ export function checkPush(b: Bot, w: World, t: ThinkCtx): void {
   }
   const bled = t.blob!.weight[me] < m.from * BLOB_BOT.bleed;
   const h = bled ? 0 : hostileNear(w, n.x, n.y, BLOB_BOT.scoutNear, myTeam);
-  if (!BLOB_BOT.regroupOn || (!bled && !(h > m.def && h > f * BLOB_BOT.outweighed))) {
+  if (!bled && !(h > m.def && h > f * BLOB_BOT.outweighed)) {
     // Contact with the defender's line: Surge the whole push as it hits.
     if (!m.surged && b.d.powers && fighting >= Math.max(6, there.length * BLOB_BOT.surgeAt) && w.factions[me].energy >= surgeCost(w, me)) {
       b.issue(w, { t: 'surge', p: me, units: there.map((s) => w.uid[s]) });
@@ -250,37 +250,4 @@ export function checkPush(b: Bot, w: World, t: ThinkCtx): void {
   else b.issue(w, { t: 'move', p: me, units: ours.map((s) => w.uid[s]), x: t.hx, y: t.hy, nest: -1 });
   m.goal = -1;
   m.until = w.tick + BLOB_BOT.regroup;
-}
-
-/**
- * Hold: `mass` of the spare idle dots (those no step used, past the home
- * reserve) stand at the front nest. Those already near it count; the rest
- * come nearest first, so the farthest stay home as the reserve. Our nests
- * rally there too (a citadel keeps its own), so new dots walk to the mass
- * without an order each.
- */
-export function holdFront(b: Bot, w: World, t: ThinkCtx): void {
-  const front = t.blob!.front;
-  if (!front || !BLOB_BOT.hold || (w.tick < OPENING.ticks && !BLOB_BOT.openHold)) return;
-  const { idle, used, reserve } = t;
-  const near2 = BLOB_BOT.holdNear ** 2;
-  if (BLOB_BOT.rally) {
-    const off = t.mine.filter((n) => n !== t.cit && (n.rallyX - front.x) ** 2 + (n.rallyY - front.y) ** 2 > near2 / 4);
-    if (off.length) b.issue(w, { t: 'rally', p: t.me, nests: off.map((n) => n.id), x: front.x, y: front.y });
-  }
-  const d2 = (s: number) => (w.x[s] - front.x) ** 2 + (w.y[s] - front.y) ** 2;
-  let spare = 0, there = 0;
-  const far: number[] = [];
-  for (const s of idle) {
-    if (used.has(s)) continue;
-    spare++;
-    if (d2(s) <= near2) there++;
-    else far.push(s);
-  }
-  const count = Math.floor((spare - reserve) * b.mass) - there;
-  if (count <= 0 || !far.length) return;
-  far.sort((a, c) => d2(a) - d2(c) || a - c);
-  const go = far.slice(0, count);
-  for (const s of go) used.add(s);
-  t.send(go, front);
 }

@@ -290,7 +290,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     b.focus = best.id;
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
     // The blob plan (#487) sends its mass at a rival, not just what the target needs.
-    const size = blob && (rival || BLOB_BOT.neutral) ? Math.max(bestNeed * b.d.push + 8, available * b.mass) : bestNeed * b.d.push + 8;
+    const size = blob && rival ? Math.max(bestNeed * b.d.push + 8, available * b.mass) : bestNeed * b.d.push + 8;
     const group = take(best.x, best.y, Math.min(available, size), 1e9);
     if (blob && rival && group.length) startPush(b, w, t, best);
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.

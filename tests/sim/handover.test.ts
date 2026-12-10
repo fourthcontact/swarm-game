@@ -3,7 +3,9 @@ import { applyCommand } from '../../src/sim/commands';
 import { EVENTS, Kind, LEVEL, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { initEvents } from '../../src/sim/events';
 import { dropsOnTake } from '../../src/sim/nests';
-import { snapshotWorld } from '../../src/sim/snapshot';
+import { createWorld } from '../../src/sim/setup';
+import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
+import { botMatch, runTicks } from '../helpers';
 import { step } from '../../src/sim/step';
 import { removeUnit, spawnUnit, World, type Nest } from '../../src/sim/world';
 import { nest } from '../helpers';
@@ -138,6 +140,23 @@ describe("nest levels change hands (#460), 'capture'", () => {
     expect(n.level).toBe(2);
     capture(w, n, 0);
     expect(n.level).toBe(1);
+  });
+
+  it('a restored match carries who held each nest and plays on identically', () => {
+    LEVEL.handover = 'capture';
+    const setup = botMatch(11);
+    const w = createWorld(setup);
+    // Play until some nest is unowned with a holder on record (the bots raid each other).
+    runTicks(w, 8 * 60 * TICK_HZ, { each: (w) => w.nests.some((n) => n.heldBy !== undefined) });
+    const held = w.nests.find((n) => n.heldBy !== undefined);
+    expect(held).toBeDefined();
+    const r = restoreWorld(setup, snapshotWorld(w));
+    expect(r.nests[held!.id].heldBy).toBe(held!.heldBy);
+    expect(fullHash(r)).toBe(fullHash(w));
+    runTicks(w, 60 * TICK_HZ);
+    runTicks(r, 60 * TICK_HZ);
+    expect(fullHash(r)).toBe(fullHash(w));
+    expect(r.nests.map((n) => [n.level, n.heldBy ?? -1])).toEqual(w.nests.map((n) => [n.level, n.heldBy ?? -1]));
   });
 
   it('who held it is in the snapshot', () => {

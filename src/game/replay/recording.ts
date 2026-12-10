@@ -52,6 +52,8 @@ export interface Trace {
   pauses: [number, number][];
   /** every STATS_EVERY ticks: [tick, ...per faction (nests, units, cap, energy)] */
   stats: number[][];
+  /** game speed changes (#458): [tick, speed]; absent while it stays 1x */
+  speed?: [number, number][];
 }
 
 export const CAM_EVERY = TICK_HZ / 2;
@@ -86,6 +88,7 @@ export class Recorder {
   private pausedAt = -1;
   private pauseStart = 0;
   private lastSel: { tick: number; method: SelectMethod } | null = null;
+  private lastSpeed = 1;
 
   constructor(
     private readonly setup: MatchSetup,
@@ -94,9 +97,13 @@ export class Recorder {
     readonly scenario?: string,
   ) {}
 
-  /** Call once per frame after the sim advanced. */
-  frame(w: World, cam: CameraView | null): void {
+  /** Call once per frame after the sim advanced; `speed` is the session's game speed (#458). */
+  frame(w: World, cam: CameraView | null, speed = 1): void {
     const t = w.tick;
+    if (speed !== this.lastSpeed) {
+      this.lastSpeed = speed;
+      (this.trace.speed ??= []).push([t, speed]);
+    }
     if (cam && t - this.lastCam >= CAM_EVERY) {
       this.lastCam = t;
       // Half-extents in world axes: swapped on a turned view (#98).

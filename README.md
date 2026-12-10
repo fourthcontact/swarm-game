@@ -147,7 +147,7 @@ npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides large:2v2  # lay
 npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 40   # Domination: bots with the key-nest plan (#401) vs without; PLAN=new,old, KEYPLAN='{"level":3,"hold":4}'
 npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses
 npx vite-node scripts/probes/kill-matrix.ts                     # winner vs loser kill shares
-npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader
+npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader, with nests, upgrade dots, idle dots, cap and army per minute; FAIR=1 or WIDE='{"reserve":0}' sends the never-upgrader's spare dots out to take nests (#460)
 npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs nests held per minute
 npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks

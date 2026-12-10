@@ -173,11 +173,13 @@ export function updateMovement(w: World): void {
       const line = Math.sqrt(dx * dx + dy * dy);
       const ar = w.arrive[i];
       // Arrival goes by distance on foot (#481): across a wall from the order point is not there yet.
-      const d = tr.hasWalls && line > SETTLE_IN ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
+      const stop = Math.min(ar, SETTLE_IN);
+      // Only where it can matter: past the steering, chase and slow-down radii the line already decides.
+      const near = line > SETTLE_IN && line <= Math.max(ar + 8, ar * 1.6 + 8, stop + 12);
+      const d = tr.hasWalls && near ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
       const walled = d > line + 1;
       // A big group's arrive radius is how far it spreads, not where each unit stops (#481): inside it
       // a unit keeps closing in until it reaches the middle or meets the group packed ahead of it.
-      const stop = Math.min(ar, SETTLE_IN);
       settle = d <= ar && ar > SETTLE_IN;
       home = d <= stop;
       if (d > stop) {

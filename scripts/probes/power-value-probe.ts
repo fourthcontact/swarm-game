@@ -12,10 +12,16 @@
 // army standing at its own level-2 nest (turret and home armor as the sim
 // applies them), with or without Surge on contact, while the defenders cast
 // nothing, Nova, Barrage or Fortify.
-// Usage: npx vite-node scripts/probes/power-value-probe.ts [sizes] [trials] [assault sizes]
-//   defaults 40,100,160 10 100,160. Takes POWER, PIERCE and LINE overrides (README > Tools).
+// Surge's price follows its selection when POWER.surgePerDot is on (#469): the
+// value table divides by the price at each size. In the assault the attackers
+// start with each of the given energies and surge the dots it pays for,
+// nearest the defended nest first, as a player picking a subgroup would.
+// Every assault fight has its own layout: the blob's approach, both
+// formations jittered, and the seed.
+// Usage: npx vite-node scripts/probes/power-value-probe.ts [sizes] [trials] [assault sizes] [assault trials] [assault energies]
+//   defaults 40,100,160 10 100,160 40 100. Takes POWER, PIERCE and LINE overrides (README > Tools).
 import '../env';
-import { applyCommand, groupArrive } from '../../src/sim/commands';
+import { applyCommand, groupArrive, surgeCost, surgePick } from '../../src/sim/commands';
 import { Kind, NestType, POWER, POWER_NEST, TICK_HZ, TRAITS, UNIT_STATS } from '../../src/sim/constants';
 import { step } from '../../src/sim/step';
 import { spawnUnit, World, type Nest } from '../../src/sim/world';
@@ -23,6 +29,8 @@ import { spawnUnit, World, type Nest } from '../../src/sim/world';
 const sizes = (process.argv[2] ?? '40,100,160').split(',').map(Number);
 const trials = Number(process.argv[3] ?? 10);
 const assaultSizes = (process.argv[4] ?? '100,160').split(',').map(Number);
+const assaultTrials = Number(process.argv[5] ?? 40);
+const energies = (process.argv[6] ?? '100').split(',').map(Number);
 const DENSITY = [['packed', 1], ['spread', 2.2]] as const;
 
 type Cast = 'none' | 'nova' | 'barrage' | 'barrage x1.5' | 'surge' | 'no splash';
@@ -165,14 +173,20 @@ for (const [kname, kind, foe, casts] of cases) {
 }
 
 // What each power buys per 10 energy: its value (margin points) over its cost.
-const COST: Partial<Record<Cast, number>> = { nova: POWER.novaCost, barrage: POWER.barrageCost, surge: POWER.surgeCost };
-console.log('\nValue per 10 energy (margin points), packed attackers. Surge costs the same whatever the selection.');
+// Surge's cost at each size is its price on that many dots (#469).
+const priced = new World(1, 10, 10);
+const COST = (cast: Cast, n: number) => (cast === 'nova' ? POWER.novaCost : cast === 'barrage' ? POWER.barrageCost : surgeCost(priced, 0, n));
+console.log(`\nValue per 10 energy (margin points), packed attackers. Surge price ${POWER.surgeCost} + ${POWER.surgePerDot} per dot past ${POWER.surgeFree}.`);
+console.log('dots: the same for Surge in dots of the caster\'s army (margin points times its size).');
 for (const kname of ['Swarmers', 'Shields']) {
   console.log(`  ${kname.padEnd(10)}${sizes.map((n) => String(n).padStart(8)).join('')}  dots`);
   for (const cast of ['nova', 'barrage', 'surge'] as Cast[]) {
-    const row = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|${cast}`) ?? 0) / COST[cast]!) * 10);
+    const row = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|${cast}`) ?? 0) / COST(cast, n)) * 10);
     console.log(`  ${cast.padEnd(10)}${row.map((v) => ((v >= 0 ? '+' : '') + v.toFixed(1)).padStart(8)).join('')}`);
   }
+  const dots = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|surge`) ?? 0) / COST('surge', n)) * 10 * (n / 100));
+  console.log(`  ${'  dots'.padEnd(10)}${dots.map((v) => ((v >= 0 ? '+' : '') + v.toFixed(1)).padStart(8)).join('')}`);
+  console.log(`  ${'  price'.padEnd(10)}${sizes.map((n) => String(COST('surge', n)).padStart(8)).join('')}`);
 }
 
 // Assault: the blob hits a defence at its own nest.
@@ -191,8 +205,21 @@ const worth = (w: World, f: number) => {
 const holder = (id: number, owner: number, x: number, y: number, type: number, level: number): Nest =>
   ({ id, x, y, r: 26, type, owner, level, control: 1, controller: owner, spawnAcc: -1e9, rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0 });
 
-function assault(seed: number, n: number, density: number, surge: boolean, answer: Answer) {
+/** A small seeded generator for the layout (#469), apart from the sim's own. */
+function layoutRng(seed: number): () => number {
+  let a = (seed * 2654435761) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function assault(seed: number, n: number, density: number, surge: boolean, answer: Answer, energy: number) {
   const w = new World(seed, 1400, 700);
+  const rnd = layoutRng(seed);
+  const jit = (r: number) => (rnd() * 2 - 1) * r;
   for (const f of [0, 1]) {
     w.factions[f].active = true;
     w.setTeam(f, f);
@@ -209,15 +236,20 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
   const side = Math.ceil(Math.sqrt(kinds.length));
   const gap = 7.5 * density;
   const attackers: number[] = [], defenders: number[] = [];
+  // Each fight its own layout: where the blob comes from (up to 180 px off the
+  // line, up to 80 px nearer or farther), and both formations jittered.
+  const ax = 300 + jit(40), ay = 350 + jit(180);
   kinds.forEach((k, i) => {
     const dx = ((i % side) - (side - 1) / 2), dy = (Math.floor(i / side) - (side - 1) / 2);
     // Attackers as a player moves a box-selected blob: one point, the group's arrive radius.
-    attackers.push(w.uid[spawnUnit(w, 0, k, 300 + dx * 7.5, 350 + dy * 7.5 + (seed % 5), nx, ny, groupArrive(kinds.length))]);
-    const x = nx - 20 + dx * gap, y = ny + dy * gap;
+    attackers.push(w.uid[spawnUnit(w, 0, k, ax + dx * 7.5 + jit(2), ay + dy * 7.5 + jit(2), nx, ny, groupArrive(kinds.length))]);
+    const x = nx - 20 + dx * gap + jit(gap * 0.3), y = ny + dy * gap + jit(gap * 0.3);
     defenders.push(w.uid[spawnUnit(w, 1, k, x, y, x, y, 0)]);
   });
   const v0 = worth(w, 0), v1 = worth(w, 1);
-  w.factions[0].energy = w.factions[1].energy = 100;
+  w.factions[0].energy = energy;
+  w.factions[1].energy = 100;
+  let surged = 0;
   let cast = false, still = 0, met = false;
   for (let t = 0; t < 120 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0; t++) {
     // Cast once the main body is in the fight (a mixed blob strings out on the
@@ -227,7 +259,14 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
     if (!cast && engaged >= w.unitCount[0] * 0.3) {
       cast = true;
       w.grid.build(w);
-      if (surge) applyCommand(w, { t: 'surge', p: 0, units: attackers });
+      if (surge) {
+        // What the energy pays for, nearest the defended nest first.
+        const slots = attackers.map((u) => w.uidToSlot.get(u)).filter((s): s is number => s !== undefined);
+        const g = surgePick(w, 0, (c) => energy >= c, slots, nx, ny);
+        if (g.length) applyCommand(w, { t: 'surge', p: 0, units: g.map((s) => w.uid[s]) });
+        for (const s of g) if (w.surge[s] > w.tick) surged++;
+        surged /= Math.max(1, slots.length);
+      }
       if (answer === 'nova') applyCommand(w, { t: 'nova', p: 1, units: defenders });
       if (answer === 'fortify') applyCommand(w, { t: 'fortify', p: 1, units: defenders });
       if (answer === 'barrage') {
@@ -245,25 +284,30 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
     // A stall (spread defenders out of reach): both sides close in, as players would.
     if (still >= TICK_HZ) charge(w);
   }
-  return { won: w.unitCount[1] === 0, margin: worth(w, 0) / v0 - worth(w, 1) / v1 };
+  return { won: w.unitCount[1] === 0, margin: worth(w, 0) / v0 - worth(w, 1) / v1, surged };
 }
 
-console.log('\nAssault: a typical blob attacks an equal-value typical army at its level-2 nest. win: attackers wiped the defence in 120 s.');
+console.log(`\nAssault: a typical blob attacks an equal-value typical army at its level-2 nest, ${assaultTrials} layouts per cell. win: attackers wiped the defence in 120 s.`);
 console.log('margin: attackers\' value kept minus the defenders\'. +1 is a clean attacking win, -1 a clean defence.');
+console.log('Surge rows: the attackers\' energy, and the share of the blob (alive at the cast) it surged (Surge price follows POWER.surgePerDot).');
 for (const n of assaultSizes) {
   for (const [dname, density] of DENSITY) {
     console.log(`${n} dots each, ${dname} defenders`);
-    for (const surge of [false, true]) {
+    for (const e of [-1, ...energies]) {
+      const surge = e >= 0;
+      let share = 0;
       const cells = (['none', 'nova', 'barrage', 'fortify'] as Answer[]).map((answer) => {
         let won = 0, margin = 0;
-        for (let t = 0; t < trials; t++) {
-          const r = assault(400 + t, n, density, surge, answer);
+        for (let t = 0; t < assaultTrials; t++) {
+          const r = assault(400 + t, n, density, surge, answer, surge ? e : 100);
           won += r.won ? 1 : 0;
           margin += r.margin;
+          share += r.surged / (4 * assaultTrials);
         }
-        return `${answer} ${pct(won / trials)} ${((margin >= 0 ? '+' : '') + (margin / trials).toFixed(2)).padStart(5)}`;
+        return `${answer} ${pct(won / assaultTrials)} ${((margin >= 0 ? '+' : '') + (margin / assaultTrials).toFixed(2)).padStart(5)}`;
       });
-      console.log(`  ${(surge ? 'Surge' : 'no power').padEnd(9)} defence: ${cells.join('   ')}`);
+      const label = surge ? `Surge ${e}, ${Math.round(share * 100)}%` : 'no power';
+      console.log(`  ${label.padEnd(16)} defence: ${cells.join('   ')}`);
     }
   }
 }

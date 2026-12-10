@@ -49,6 +49,19 @@ describe('game speed (#458)', () => {
     expect(gameSpeed()).toBe(1);
   });
 
+  it('keeps a pick for this page when storage is unavailable', () => {
+    const g = globalThis as { localStorage?: unknown };
+    const before = g.localStorage;
+    g.localStorage = { getItem: () => null, setItem: () => { throw new Error('full'); }, removeItem: () => {} };
+    try {
+      setGameSpeed(0.75);
+      expect(gameSpeed()).toBe(0.75);
+    } finally {
+      g.localStorage = before;
+      setGameSpeed(1);
+    }
+  });
+
   it('slows a single-player session in real time', () => {
     stubStorage();
     setGameSpeed(0.5);

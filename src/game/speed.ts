@@ -11,15 +11,19 @@ export const SPEEDS = [0.5, 0.75, 1] as const;
 const KEY = 'swarm.speed';
 
 const valid = (v: number): boolean => (SPEEDS as readonly number[]).includes(v);
+/** this page's pick: kept for the session when storage can't hold it */
+let picked: number | null = null;
 
 /** The chosen speed: 1 if none was saved, or the saved one is not a choice. */
 export function gameSpeed(): number {
-  const v = Number(readKey(KEY));
+  const v = picked ?? Number(readKey(KEY));
   return valid(v) ? v : 1;
 }
 
 export function setGameSpeed(v: number): void {
-  if (valid(v)) writeKey(KEY, String(v));
+  if (!valid(v)) return;
+  picked = v;
+  writeKey(KEY, String(v));
 }
 
 /** Run a single-player session at `v` (default: the chosen speed). A networked one keeps its own pace. */

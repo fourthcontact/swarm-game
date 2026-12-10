@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Proxy, type ProxyOptions } from '../../src/proxy/proxy';
 import type { Command } from '../../src/sim/commands';
-import { TICK_HZ } from '../../src/sim/constants';
+import { Kind, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { worldHash } from '../../src/sim/hash';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import type { World } from '../../src/sim/world';
+import { arena, nest } from '../helpers';
+import { units } from './heartArena';
 
 const fnv = (s: string, h = 0x811c9dc5) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
@@ -60,5 +62,79 @@ describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
     expect([w.tick, worldHash(w), cmds]).toEqual([3450, 1948030081, 3822247010]);
+  });
+});
+
+/** `secs` of the proxy's orders on a hand-built field, with nothing else giving orders. */
+function orders(w: World, o: ProxyOptions, secs = 6): Extract<Command, { t: 'move' }>[] {
+  const p = new Proxy(0, o);
+  const out: Command[] = [];
+  step(w, []); // so the spatial grid holds the units
+  for (let t = 0; t < secs * TICK_HZ; t++) {
+    const cmds = p.think(w);
+    out.push(...cmds);
+    step(w, cmds);
+  }
+  return out.filter((c): c is Extract<Command, { t: 'move' }> => c.t === 'move');
+}
+
+describe('proxy plans (#457)', () => {
+  /** Our nest on the left, two open neutrals to its right, and a blob of 40. */
+  const fork = () => {
+    const w = arena(1, 1400, 900);
+    w.endless = true; // no one is eliminated: faction 1 has nothing here
+    nest(w, 0, 200, 450, { capital: true });
+    nest(w, NEUTRAL, 520, 200);
+    nest(w, NEUTRAL, 520, 700);
+    units(w, 0, Kind.Dot, 40, 230, 440);
+    return w;
+  };
+  const goals = (ms: Extract<Command, { t: 'move' }>[]) => new Set(ms.map((m) => m.nest));
+
+  it('one blob by default: every move goes to the same nest first', () => {
+    const first = orders(fork(), {}, 2);
+    expect(goals(first).size).toBe(1);
+  });
+
+  it('split: a second group, about the given share of the army, takes another nest', () => {
+    const ms = orders(fork(), { knobs: { split: 0.5 } }, 2);
+    expect(goals(ms)).toEqual(new Set([1, 2]));
+    const to = (id: number) => new Set(ms.filter((m) => m.nest === id).flatMap((m) => m.units));
+    const [a, b] = [to(1), to(2)];
+    for (const u of a) expect(b.has(u)).toBe(false);
+    expect(Math.min(a.size, b.size)).toBeGreaterThanOrEqual(12);
+  });
+
+  /** Our nest and blob, an enemy army too big to push, and the enemy's nest far from that army. */
+  const raidable = () => {
+    const w = arena(2, 1600, 900);
+    w.endless = true;
+    nest(w, 0, 200, 450, { capital: true });
+    nest(w, 1, 1300, 150);
+    // Open neutrals on our side, so the enemy is far from a domination win.
+    for (const [x, y] of [[200, 120], [200, 780], [600, 120], [600, 780]]) nest(w, NEUTRAL, x, y);
+    units(w, 0, Kind.Dot, 30, 230, 440);
+    units(w, 0, Kind.Swift, 8, 230, 500);
+    // The enemy army waits in the open, away from its nest: more than ours, so the blob won't push.
+    units(w, 1, Kind.Dot, 60, 1300, 720);
+    return w;
+  };
+
+  it('no raids by default: the blob, outweighed, never heads for an enemy nest', () => {
+    const ms = orders(raidable(), {});
+    expect(ms.filter((m) => m.nest === 1)).toEqual([]);
+  });
+
+  it('raid: a detachment, Raiders first, goes for the enemy nest the enemy army left', () => {
+    const w = raidable();
+    const ms = orders(w, { knobs: { raid: 0.2 } });
+    const raids = ms.filter((m) => m.nest === 1);
+    expect(raids.length).toBeGreaterThan(0);
+    expect(new Set(raids.map((m) => m.nest))).toEqual(new Set([1]));
+    const sent = new Set(raids.flatMap((m) => m.units));
+    expect(sent.size).toBe(Math.round(38 * 0.2));
+    const kind = new Map<number, number>();
+    for (let i = 0; i < w.n; i++) kind.set(w.uid[i], w.kind[i]);
+    for (const u of sent) expect(kind.get(u)).toBe(Kind.Swift);
   });
 });

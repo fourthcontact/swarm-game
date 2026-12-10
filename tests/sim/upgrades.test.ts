@@ -36,7 +36,7 @@ describe('nest levels', () => {
     expect(vets).toBeGreaterThan(0);
   });
 
-  it('captured nests drop a level (#460)', () => {
+  it('captured nests keep their level', () => {
     const w = field();
     const n = site(w, NestType.Hive, 1, 3);
     spawnUnit(w, 1, Kind.Dot, 780, 480, 780, 480, 4);
@@ -44,7 +44,7 @@ describe('nest levels', () => {
     for (let k = 0; k < 20; k++) spawnUnit(w, 0, Kind.Swift, 400 + (k % 5) * 3, 250 + Math.floor(k / 5) * 3, 400, 250, 10);
     for (let t = 0; t < 40 * TICK_HZ && n.owner !== 0; t++) step(w, []);
     expect(n.owner).toBe(0);
-    expect(n.level).toBe(LEVEL.handover === 'off' ? 3 : 2);
+    expect(n.level).toBe(3);
   });
 
   it('feeding dots upgrades the nest', () => {

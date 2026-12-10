@@ -44,9 +44,8 @@ let drops = 0;
 const neutralize = (w: World, n: Nest, f: number) => stand(w, n, f, () => n.owner < 0);
 const capture = (w: World, n: Nest, f: number) => stand(w, n, f, () => n.owner === f);
 
-const DEFAULT = LEVEL.handover;
 afterEach(() => {
-  LEVEL.handover = DEFAULT;
+  LEVEL.handover = 'off';
   drops = 0;
 });
 
@@ -176,7 +175,6 @@ describe("nest levels change hands (#460), 'neutralize'", () => {
 
 describe("nest levels change hands (#460), 'off'", () => {
   it('keeps the level and records nothing', () => {
-    LEVEL.handover = 'off';
     const w = field();
     const n = site(w, 1, 3);
     neutralize(w, n, 0);

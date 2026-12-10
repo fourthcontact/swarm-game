@@ -5,8 +5,8 @@ import { step } from '../../src/sim/step';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, nest } from '../helpers';
 
-// Area damage that scales with army density (#459). Each lever is off by
-// default; these switch it on and check what it does.
+// Area damage that scales with army density (#459). Each test sets the
+// lever it checks, so it holds whatever numbers constants.ts proposes.
 
 const power = { ...POWER };
 const pierce = { ...TRAITS.pierce };

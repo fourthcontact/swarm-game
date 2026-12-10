@@ -10,7 +10,7 @@ import type { MapForm, MapLayout, MapSize } from './params';
 export const CROWDED_SECTORS = 7;
 
 /** the band's radius range (a fraction of the map ellipse), and the share of each sector's nests placed in it */
-export const BAND = { r: [0.3, 0.55] as const, share: 0.4 };
+export const BAND = { r: [0.2, 0.45] as const, share: 0.4 };
 
 export const crowded = (size: MapSize, sectors: number): boolean => size === 'giant' && sectors >= CROWDED_SECTORS;
 

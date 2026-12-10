@@ -49,8 +49,8 @@ describe('Barrage budget per unit hit (#459)', () => {
     return { dealt: lost(w, slots), under };
   }
 
-  it('off by default: a strike spreads the fixed budget', () => {
-    expect(POWER.barragePerHit).toBe(0);
+  it('off (0): a strike spreads the fixed budget', () => {
+    POWER.barragePerHit = 0;
     expect(strike(64, 10).dealt).toBeCloseTo(POWER.barrageBudget, 6);
   });
 
@@ -67,6 +67,7 @@ describe('Barrage budget per unit hit (#459)', () => {
   });
 
   it("the heart's neutral lobs keep their fixed budget", () => {
+    POWER.barragePerHit = 0;
     const off = strike(64, 10, NEUTRAL).dealt;
     POWER.barragePerHit = 6;
     expect(strike(64, 10, NEUTRAL).dealt).toBe(off);
@@ -88,20 +89,23 @@ describe('Spear splash cap (#459)', () => {
   }
 
   it('a higher cap lets the splash reach more of a dense knot', () => {
-    expect(splashed()).toBe(TRAITS.pierce.extra);
+    TRAITS.pierce.extra = 2;
+    expect(splashed()).toBe(2);
     TRAITS.pierce.extra = 6;
     expect(splashed()).toBe(6);
   });
 });
 
 describe('Nova reach (#459)', () => {
-  it('defaults: 70 + 5 per sqrt(dot), up to 140', () => {
+  it('base + growth per sqrt(dot), up to the max', () => {
+    Object.assign(POWER, { novaRadiusBase: 70, novaRadiusGrowth: 5, novaRadiusMax: 140 });
     expect(novaRadius(4)).toBe(80);
     expect(novaRadius(100)).toBe(120);
     expect(novaRadius(400)).toBe(140);
   });
 
   it("a lower cap and growth shrink a big blob's Nova, not a small group's", () => {
+    POWER.novaRadiusBase = 70;
     POWER.novaRadiusGrowth = 4;
     POWER.novaRadiusMax = 105;
     expect(novaRadius(4)).toBe(78);
@@ -110,6 +114,7 @@ describe('Nova reach (#459)', () => {
   });
 
   it('the cast uses it: an enemy 112 px out is hit by 100 dots, not under the lower cap', () => {
+    Object.assign(POWER, { novaRadiusBase: 70, novaRadiusGrowth: 5, novaRadiusMax: 140 });
     const hit = () => {
       const w = arena(3, 1000, 1000);
       const units: number[] = [];

@@ -375,6 +375,12 @@ export class World {
   readonly ox = new Float64Array(MAX_UNITS);
   readonly oy = new Float64Array(MAX_UNITS);
   readonly arrive = new Float64Array(MAX_UNITS);
+  /**
+   * Arrived (#481): 1 once the unit has stopped at its order point, or against
+   * a groupmate that has. Others in its group stop on meeting it, so a big
+   * group packs out from the point instead of stopping at its spread radius.
+   */
+  readonly settled = new Uint8Array(MAX_UNITS);
   readonly owner = new Uint8Array(MAX_UNITS);
   readonly kind = new Uint8Array(MAX_UNITS);
   readonly alive = new Uint8Array(MAX_UNITS);
@@ -579,6 +585,7 @@ export function spawnUnit(
   w.ox[i] = ox;
   w.oy[i] = oy;
   w.arrive[i] = arrive;
+  w.settled[i] = 0;
   w.owner[i] = owner;
   w.grid.touch(i, owner);
   w.kind[i] = kind;

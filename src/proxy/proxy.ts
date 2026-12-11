@@ -17,10 +17,22 @@
  *
  * It only issues Commands from outside the sim, the way a client does, so it
  * plays any setup: 1v1, FFA, domination, and campaign battles.
+ *
+ * The recorded preset (PROXY_PRESETS.recorded, #457) plays like two later
+ * recordings, where the owner expands about three times as fast as the
+ * default proxy. Its knobs are off by default:
+ * - `squad`/`squadShare`: neutral nests are taken by capture squads, the
+ *   dots nearest the nest, while the rest of the army stays put. The default
+ *   blob takes one nest at a time and walks the whole army to each.
+ * - `rallyMove`: each order rallies the nests the group set off from to its
+ *   target, so new dots stream to the front.
+ * - `surgeMove`: Surge goes with each order into a fight.
+ * - `cap`: no attack order moves more dots than this (the recordings: 93).
+ * - `upgradeFrom`: no level-ups before then; the recordings expand first.
  */
 
 import { barrageLaunch, feedNeed, hasPower, surgeCost, type Command } from '../sim/commands';
-import { LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
+import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { queryRadius } from '../sim/spatial';
@@ -80,6 +92,40 @@ export interface ProxyKnobs {
   domWatch: number;
   /** in an FFA, how strongly to leave weaker rivals alone (0: no preference) */
   buffer: number;
+  /**
+   * Share of the army that moves as a second group with its own goal, for
+   * measuring other plans against the blob (#457). 0: one blob.
+   */
+  split: number;
+  /**
+   * Share of the army detached to raid enemy nests while the blob fights,
+   * Raiders first (#457). The detachment rejoins the blob while no enemy nest
+   * is weak enough to take. 0: no detachment.
+   */
+  raid: number;
+  /**
+   * Extra dots the blob waits for before it takes a neutral nest, to slow its
+   * expansion for a probe (#457). 0: it goes as soon as it can win the nest.
+   */
+  hesitate: number;
+  /**
+   * Capture squads (#457): when > 0, neutral nests are taken by squads of the
+   * idle dots nearest them, each this many dots or enough to beat its nest
+   * (fewer early on, when the army is smaller), and the blob only pushes
+   * enemy nests, holds, or takes a neutral no squad can reach. 0: the blob
+   * takes them all.
+   */
+  squad: number;
+  /** a capture squad is at least this share of the army (with `squad` > 0) */
+  squadShare: number;
+  /** each order rallies the nests its dots left from to its target, instead of all nests when the goal changes */
+  rallyMove: boolean;
+  /** each order into a fight (a defended neutral or an enemy nest) gets a Surge, energy allowing */
+  surgeMove: boolean;
+  /** most dots one attack order (a squad, the blob) moves, the nearest its target; answers to a wave are not capped (0: no cap) */
+  cap: number;
+  /** no level-ups before this many seconds: the recordings expand first (0: any time) */
+  upgradeFrom: number;
 }
 
 /** Tuned to the recordings (see the module comment). */
@@ -101,7 +147,34 @@ export const EXPERT: ProxyKnobs = {
   dumpAt: 80,
   domWatch: 3,
   buffer: 0,
+  split: 0,
+  raid: 0,
+  hesitate: 0,
+  squad: 0,
+  squadShare: 0,
+  rallyMove: false,
+  surgeMove: false,
+  cap: 0,
+  upgradeFrom: 0,
 };
+
+/**
+ * Named knob sets for the probes (PRESET=<name>). `recorded` (#457) fits the
+ * owner's 2026-12-11 recordings (4-player and 1v1 Conquest on large maps):
+ * nest 3 by about 33 s and 6 by 60 s, 20-dot squads with Surge on each
+ * capture, a rally with nearly every order, and no order of 100 dots or more.
+ */
+export const PROXY_PRESETS: Record<string, Partial<ProxyKnobs>> = {
+  default: {},
+  recorded: { squad: 20, squadShare: 0.33, rallyMove: true, surgeMove: true, cap: 90, upgradeFrom: 45 },
+};
+
+/** A preset by name, or throw with the names there are. */
+export function preset(name: string): Partial<ProxyKnobs> {
+  const k = PROXY_PRESETS[name];
+  if (!k) throw new Error(`unknown proxy preset ${name}: ${Object.keys(PROXY_PRESETS).join(', ')}`);
+  return k;
+}
 
 /** Knobs for a player of `skill` (1: like the recordings, 0: a struggling beginner). */
 export function knobsFor(skill: number): ProxyKnobs {
@@ -138,7 +211,60 @@ export interface ProxyOptions {
   wardBlob?: number;
 }
 
+const NO_SKIP: number[] = [];
+
+/** Is a unit in the second group (#457)? A fixed hash of its uid, so membership never changes. */
+const inWing = (uid: number, share: number) => (Math.imul(uid, 0x9e3779b1) >>> 0) / 2 ** 32 < share;
+
+/** The mean position of some units. */
+function centre(w: World, units: number[]): [number, number] {
+  let x = 0, y = 0;
+  for (const s of units) (x += w.x[s]), (y += w.y[s]);
+  return [x / units.length, y / units.length];
+}
+
 type Mode = 'expand' | 'hold' | 'punish' | 'counter';
+
+/** What the main blob's target pick needs to know, worked out once per decision. */
+interface Scene {
+  mine: Nest[];
+  weight: Float64Array;
+  mySize: number;
+  bled: boolean;
+  held: Map<number, number>;
+  leaders: Set<number>;
+  racing: boolean;
+  keyed: boolean;
+  most: number;
+  rivals: number;
+  /** capture squads (#457) still have a neutral nest they could go for */
+  squadsBusy: boolean;
+}
+
+/** A group with its own goal (#457): the second group, or the raiders. */
+interface Group {
+  goal: number;
+  lastOrder: number;
+}
+
+/** A capture squad (#457): dots sent together to take one neutral nest. */
+interface Squad {
+  goal: number;
+  uids: Set<number>;
+  since: number;
+}
+/** a squad that hasn't taken its nest after this long gives up */
+const SQUAD_GIVE_UP = 40;
+/** ...or once its nest's defense outweighs it this many times over */
+const SQUAD_BEATEN = 1.5;
+/** for this long after a squad fails at a nest, the next one there is twice the size */
+const SQUAD_BURNED = 30;
+/** squads only go for nests this close to one of ours: the recorded human expands to the next nest over */
+const SQUAD_REACH = 600;
+/** dots this close to their order point are idle, free to join a squad */
+const IDLE_R = 60;
+/** our nests this close to an order's dots are where they set off from, for `rallyMove` */
+const RALLY_FROM = 200;
 
 const scratch: number[] = [];
 
@@ -157,6 +283,15 @@ export class Proxy {
   private readonly novaLocked: boolean;
   private readonly citadelBlob: number;
   private readonly wardBlob: number;
+  /** the second group's and the raiders' goals (#457) */
+  private readonly wing: Group = { goal: -1, lastOrder: -1e9 };
+  private readonly raid: Group = { goal: -1, lastOrder: -1e9 };
+  /** uids of the raiding detachment (#457): members stay in it while it raids, so it doesn't reshuffle every decision */
+  private raiders = new Set<number>();
+  /** capture squads under way (`squad` knob) */
+  private squads: Squad[] = [];
+  /** when a squad last failed at each nest */
+  private burned = new Map<number, number>();
   /**
    * The tick think() last saw. Its periodic decisions fire when a multiple
    * of their period has passed since then, so a caller that steps several
@@ -320,13 +455,16 @@ export class Proxy {
       if (w.tick - since >= this.k.react * TICK_HZ) waves.push({ n, ...t });
     }
     waves.sort((a, b) => b.h + (b.n.capital ? 5 : 0) - (a.h + (a.n.capital ? 5 : 0)) || a.n.id - b.n.id);
+    // Capture squads (#457): a wave is answered from the rest of the army
+    // first, and takes squad dots only when the rest isn't enough.
+    const squadded = new Set<number>(this.k.squad > 0 ? this.keepSquads(w, army) : NO_SKIP);
     const busy = new Set<number>();
     const answering = new Set<number>();
     for (const wave of waves) {
       const free = army.filter((s) => !busy.has(s));
       if (!free.length) break;
       const d2 = (s: number) => (w.x[s] - wave.x) ** 2 + (w.y[s] - wave.y) ** 2;
-      free.sort((a, b) => d2(a) - d2(b) || a - b);
+      free.sort((a, b) => Number(squadded.has(a)) - Number(squadded.has(b)) || d2(a) - d2(b) || a - b);
       const team = free.slice(0, Math.ceil(wave.h * this.k.defend + 4));
       for (const s of team) busy.add(s);
       answering.add(wave.n.id);
@@ -334,11 +472,13 @@ export class Proxy {
       const moved = !last || (wave.x - last.x) ** 2 + (wave.y - last.y) ** 2 > 120 ** 2;
       if (moved || w.tick - last.tick >= this.k.refresh * TICK_HZ) {
         out.push({ t: 'move', p: me, units: team.map((s) => w.uid[s]), x: wave.x, y: wave.y, nest: -1 });
+        if (this.k.surgeMove && !last) this.surgeInto(w, team, out);
         this.answered.set(wave.n.id, { x: wave.x, y: wave.y, tick: w.tick });
       }
     }
     for (const id of [...this.answered.keys()]) if (!answering.has(id)) this.answered.delete(id);
-    const blob = army.filter((s) => !busy.has(s));
+    if (squadded.size) this.leaveSquads(w, busy, squadded);
+    let blob = army.filter((s) => !busy.has(s) && !squadded.has(s));
 
     // The main blob: take what it can. Neutrals always; enemy nests when we clearly
     // outweigh their owner, when they sit on our border (taking back what we lost),
@@ -393,6 +533,17 @@ export class Proxy {
         this.upgrade(w, mine, army, out);
         return out;
       }
+      // Capture squads (#457): one more each decision, from the dots nearest its
+      // nest. What's left of the blob pushes enemy nests or holds.
+      if (this.k.squad > 0) {
+        blob = this.formSquad(w, blob, army.length, mine, out);
+        if (!blob.length) {
+          this.mode = 'expand';
+          this.upgrade(w, mine, army, out);
+          return out;
+        }
+        [bx, by] = centre(w, blob);
+      }
       const pushing = this.mode === 'counter' && this.pushFrom > 0;
       const bled = pushing && mySize < this.pushFrom * this.k.bleed;
       if (bled) this.pushFrom = 0;
@@ -422,40 +573,33 @@ export class Proxy {
         rivals++;
         most = Math.max(most, k);
       }
-      let best = -Infinity;
-      for (const n of w.nests) {
-        if (n.owner === me || (n.owner >= 0 && w.teamOf[n.owner] === w.teamOf[me])) continue;
-        const enemy = this.hostile(w, n.owner);
-        const key = keyed && w.keys.includes(n.id);
-        // With key nests, only a key nest slows the leader.
-        const leader = enemy && leaders.has(w.teamOf[n.owner]) && (!keyed || key);
-        // Without the upper hand overall, a push must beat the enemy army nearby too.
-        let scout = this.k.scout;
-        if (enemy) {
-          if (bled && !leader) continue;
-          const ahead = mySize >= weight[n.owner] * this.k.counter;
-          if (!ahead) {
-            const border = mine.some((m) => (m.x - n.x) ** 2 + (m.y - n.y) ** 2 < this.k.border ** 2);
-            if (!leader && !border) continue;
-            scout = this.k.scoutBehind;
-          }
-          // In an FFA, leave nests a third party is already fighting over (not the leader's).
-          if (n.contested && !leader && !this.closeTo(w, n, blob)) continue;
-        }
-        const def = this.defense(w, n, scout);
-        if (!this.canTake(def, blob.length)) continue;
-        const dist = Math.sqrt((n.x - bx) ** 2 + (n.y - by) ** 2);
-        let score = (enemy ? 1.15 : 1) / (1 + dist / 350) / (def + 4);
-        if (leader) score *= racing ? 8 : 3;
-        else if (racing) score *= 0.3;
-        if (enemy && rivals > 1) score *= ((held.get(w.teamOf[n.owner]) ?? 0) / Math.max(1, most)) ** this.k.buffer;
-        if (key) score *= w.keySealUntil > w.tick ? KEY_SEALED : KEY_VALUE;
-        if (n.id === this.goal) score *= 1.4;
-        if (score > best) {
-          best = score;
-          goal = n;
+      const squadsBusy = this.k.squad > 0 && w.nests.some((n) => (n.owner < 0 || n.owner === NEUTRAL) && this.squadable(w, n, mine));
+      const sc: Scene = { mine, weight, mySize, bled, held, leaders, racing, keyed, most, rivals, squadsBusy };
+      // Other plans (#457), off by default: a raiding detachment and a second
+      // group leave the blob, each with its own goal.
+      let main = blob, mx = bx, my = by;
+      const before = this.raiders;
+      let raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
+      let wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
+      if (raiders.length || wing.length) {
+        const gone = new Set([...raiders, ...wing]);
+        const rest = blob.filter((s) => !gone.has(s));
+        if (rest.length) {
+          main = rest;
+          [mx, my] = centre(w, main);
+        } else {
+          // Too few to split: everyone stays in the blob.
+          (raiders = []), (wing = []);
+          this.endRaid();
         }
       }
+      goal = this.choose(w, sc, main, mx, my, this.goal, NO_SKIP);
+      // The blob picked the raid's nest for itself: the raid joins it.
+      if (raiders.length && goal && goal.id === this.raid.goal) {
+        raiders = [];
+        this.endRaid();
+      }
+      let moved: number[] = [];
       if (goal && this.hostile(w, goal.owner)) {
         mode = 'counter';
         if (this.mode !== 'counter' || this.pushFrom === 0) this.pushFrom = mySize;
@@ -463,24 +607,287 @@ export class Proxy {
         mode = 'expand';
       } else {
         // Hold at the front: our nest nearest the enemy, where turrets help.
-        goal = this.front(w, mine, enemyNests);
+        // With capture squads (#457) the rest stay where they are, the next
+        // squad's pool, as the recorded human leaves them.
+        goal = this.k.squad > 0 ? null : this.front(w, mine, enemyNests);
+        if (!goal && this.k.squad > 0) this.goal = -1;
         if (!waves.length) mode = 'hold';
         this.pushFrom = 0;
       }
       if (goal && (goal.id !== this.goal || w.tick - this.lastOrder >= this.k.refresh * TICK_HZ)) {
         // Like a player, select only the dots not already headed there (rallies send new ones).
         const g = goal;
-        const units = this.straggle(w, blob, bx, by).filter((s) => g.id !== this.goal || (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > 40 ** 2);
+        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > 40 ** 2);
+        if (this.k.cap > 0) units = this.nearest(w, units, g.x, g.y, this.k.cap);
         if (units.length) out.push({ t: 'move', p: me, units: units.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
-        if (mine.length && goal.id !== this.goal) out.push({ t: 'rally', p: me, nests: mine.map((n) => n.id), x: goal.x, y: goal.y });
+        moved = units;
+        if (this.k.rallyMove) {
+          if (units.length) this.rallyFrom(w, mine, units, g, out);
+        } else if (mine.length && goal.id !== this.goal) out.push({ t: 'rally', p: me, nests: mine.map((n) => n.id), x: goal.x, y: goal.y });
+        if (this.k.surgeMove && units.length && goal.id !== this.goal && g.owner !== me && this.defense(w, g) > 0) this.surgeInto(w, units, out);
         this.goal = goal.id;
         this.lastOrder = w.tick;
+      }
+      // A raid that just ended rejoins the blob now, not at the blob's next refresh.
+      if (before.size && !raiders.length && goal) {
+        const sent = new Set(moved);
+        const back = blob.filter((s) => before.has(w.uid[s]) && !sent.has(s));
+        if (back.length) out.push({ t: 'move', p: me, units: back.map((s) => w.uid[s]), x: goal.x, y: goal.y, nest: goal.id });
+      }
+      if (main !== blob) {
+        if (raiders.length) this.send(w, raiders, w.nests[this.raid.goal], this.raid, out);
+        if (wing.length) {
+          // The second group takes what it can elsewhere, or joins the blob's goal.
+          const [wx, wy] = centre(w, wing);
+          const own = this.choose(w, sc, wing, wx, wy, this.wing.goal, goal ? [goal.id, this.raid.goal] : [this.raid.goal]) ?? goal;
+          if (own) this.send(w, wing, own, this.wing, out);
+        }
       }
     }
     this.mode = mode;
 
     this.upgrade(w, mine, army, out);
     return out;
+  }
+
+  /**
+   * The nest a group of `units` centred at (x, y) should go for, or null.
+   * Neutrals always; enemy nests when we clearly outweigh their owner, when
+   * they sit on our border, or when their owner is about to win by domination.
+   * `sticky`: the group's current goal, which it prefers; `skip`: nests it
+   * leaves to the other groups (#457).
+   */
+  private choose(w: World, sc: Scene, units: number[], x: number, y: number, sticky: number, skip: readonly number[]): Nest | null {
+    const me = this.f;
+    const { mine, weight, mySize, bled, held, leaders, racing, keyed, most, rivals } = sc;
+    let goal: Nest | null = null, best = -Infinity;
+    for (const n of w.nests) {
+      if (skip.includes(n.id) || n.owner === me || (n.owner >= 0 && w.teamOf[n.owner] === w.teamOf[me])) continue;
+      const enemy = this.hostile(w, n.owner);
+      // With capture squads (#457), neutral nests are theirs, not the blob's.
+      // Once no neutral is left that a squad could go for, the blob takes the
+      // rest: those out of a squad's reach or past the cap.
+      if (!enemy && this.k.squad > 0 && (sc.squadsBusy || this.squadable(w, n, mine))) continue;
+      const key = keyed && w.keys.includes(n.id);
+      // With key nests, only a key nest slows the leader.
+      const leader = enemy && leaders.has(w.teamOf[n.owner]) && (!keyed || key);
+      // Without the upper hand overall, a push must beat the enemy army nearby too.
+      let scout = this.k.scout;
+      if (enemy) {
+        if (bled && !leader) continue;
+        const ahead = mySize >= weight[n.owner] * this.k.counter;
+        if (!ahead) {
+          const border = mine.some((m) => (m.x - n.x) ** 2 + (m.y - n.y) ** 2 < this.k.border ** 2);
+          if (!leader && !border) continue;
+          scout = this.k.scoutBehind;
+        }
+        // In an FFA, leave nests a third party is already fighting over (not the leader's).
+        if (n.contested && !leader && !this.closeTo(w, n, units)) continue;
+      }
+      const def = this.defense(w, n, scout);
+      if (!this.canTake(def, units.length)) continue;
+      // Once it has set off for a nest, a few losses don't turn it back.
+      if (!enemy && this.k.hesitate > 0 && n.id !== sticky && !this.canTake(def, units.length - this.k.hesitate)) continue;
+      const dist = Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2);
+      let score = (enemy ? 1.15 : 1) / (1 + dist / 350) / (def + 4);
+      if (leader) score *= racing ? 8 : 3;
+      else if (racing) score *= 0.3;
+      if (enemy && rivals > 1) score *= ((held.get(w.teamOf[n.owner]) ?? 0) / Math.max(1, most)) ** this.k.buffer;
+      if (key) score *= w.keySealUntil > w.tick ? KEY_SEALED : KEY_VALUE;
+      if (n.id === sticky) score *= 1.4;
+      if (score > best) {
+        best = score;
+        goal = n;
+      }
+    }
+    return goal;
+  }
+
+  /**
+   * The raiding detachment (#457), topped up to its share of the army with
+   * Raiders first, if it has an enemy nest weak enough to take; else none.
+   */
+  private raiding(w: World, army: number[], blob: number[]): number[] {
+    const members = new Set<number>();
+    for (const s of army) if (this.raiders.has(w.uid[s])) members.add(w.uid[s]);
+    const want = Math.round(army.length * this.k.raid);
+    const free = blob.filter((s) => !members.has(w.uid[s]));
+    free.sort((a, b) => Number(w.kind[b] === Kind.Swift) - Number(w.kind[a] === Kind.Swift) || a - b);
+    for (const s of free) {
+      if (members.size >= want) break;
+      members.add(w.uid[s]);
+    }
+    const group = blob.filter((s) => members.has(w.uid[s]));
+    // Raids go for the weakest enemy nest, counting the enemy army nearby in
+    // full, so they find nests the enemy blob has left, not the blob itself.
+    let pick: Nest | null = null, best = -Infinity;
+    if (group.length) {
+      const [x, y] = centre(w, group);
+      for (const n of w.nests) {
+        // A raid stays on its nest until the nest is ours, through neutral.
+        const target = this.hostile(w, n.owner) || (n.id === this.raid.goal && n.owner !== this.f);
+        if (!target || n.id === this.goal) continue;
+        const def = this.defense(w, n, 1);
+        if (!this.canTake(def, group.length, n.id === this.raid.goal)) continue;
+        const score = 1 / (1 + Math.sqrt((n.x - x) ** 2 + (n.y - y) ** 2) / 700) / (def + 4);
+        if (score > best) (best = score), (pick = n);
+      }
+    }
+    if (!pick) {
+      this.endRaid();
+      return [];
+    }
+    this.raiders = members;
+    if (pick.id !== this.raid.goal) this.raid.lastOrder = -1e9;
+    this.raid.goal = pick.id;
+    return group;
+  }
+
+  /** The raid is over: its members go back to being the blob. */
+  private endRaid(): void {
+    this.raid.goal = -1;
+    if (this.raiders.size) this.raiders = new Set();
+  }
+
+  /**
+   * Order a group (#457) to a nest: all of it when the goal changes or the
+   * order is due again, else only the members not yet headed there (new
+   * spawns rallied to the blob).
+   */
+  private send(w: World, units: number[], n: Nest, g: Group, out: Command[]): void {
+    const fresh = g.goal !== n.id || w.tick - g.lastOrder >= this.k.refresh * TICK_HZ;
+    const sel = fresh ? units : units.filter((s) => (w.ox[s] - n.x) ** 2 + (w.oy[s] - n.y) ** 2 > 40 ** 2);
+    if (!sel.length || (!fresh && sel.length < 3)) return;
+    out.push({ t: 'move', p: this.f, units: sel.map((s) => w.uid[s]), x: n.x, y: n.y, nest: n.id });
+    g.goal = n.id;
+    g.lastOrder = w.tick;
+  }
+
+  /** At most `n` dots, or `cap` if that's less. */
+  private capped(n: number): number {
+    return this.k.cap > 0 ? Math.min(n, this.k.cap) : n;
+  }
+
+  /** The `n` units nearest (x, y), ties to the lower index. */
+  private nearest(w: World, units: number[], x: number, y: number, n: number): number[] {
+    if (units.length <= n) return units;
+    const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
+    return [...units].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, n);
+  }
+
+  /**
+   * The squads still under way (#457), and the army indices in them. A squad
+   * ends when its nest is taken (by anyone), when it can no longer win the
+   * nest, or after SQUAD_GIVE_UP seconds; its dots go back to the blob.
+   */
+  private keepSquads(w: World, army: number[]): number[] {
+    if (!this.squads.length) return NO_SKIP;
+    const at = new Map<number, number>();
+    for (const s of army) at.set(w.uid[s], s);
+    const out: number[] = [];
+    this.squads = this.squads.filter((q) => {
+      const n = w.nests[q.goal];
+      const members: number[] = [];
+      for (const u of q.uids) {
+        const s = at.get(u);
+        if (s !== undefined) members.push(s);
+      }
+      if (n.owner === this.f || (n.owner >= 0 && n.owner !== NEUTRAL)) return false;
+      // Surged and fed by the rally stream, a squad wins at even odds, so it
+      // only gives up once clearly beaten.
+      if (!members.length || w.tick - q.since >= SQUAD_GIVE_UP * TICK_HZ || this.defense(w, n) > members.length * SQUAD_BEATEN) {
+        this.burned.set(n.id, w.tick);
+        return false;
+      }
+      q.uids = new Set(members.map((s) => w.uid[s]));
+      out.push(...members);
+      return true;
+    });
+    return out;
+  }
+
+  /** Squad dots answering a wave leave their squads (#457); `squadded` keeps those still in one. */
+  private leaveSquads(w: World, defenders: Set<number>, squadded: Set<number>): void {
+    for (const s of defenders) {
+      if (!squadded.delete(s)) continue;
+      for (const q of this.squads) q.uids.delete(w.uid[s]);
+    }
+  }
+
+  /** Could a capture squad (#457) go for neutral nest n: within reach of one of ours, and needing no more than the cap? */
+  private squadable(w: World, n: Nest, mine: Nest[]): boolean {
+    if (mine.length && !mine.some((m) => (m.x - n.x) ** 2 + (m.y - n.y) ** 2 < SQUAD_REACH ** 2)) return false;
+    return this.k.cap <= 0 || Math.ceil(this.defense(w, n) * this.k.margin + 3) <= this.k.cap;
+  }
+
+  /**
+   * Send one new capture squad (#457) from `pool` at the best neutral nest no
+   * squad is after: the nearest dots, at least `squad` and `squadShare` of the
+   * army, and enough to win the nest. Returns the dots left in the pool.
+   */
+  private formSquad(w: World, pool: number[], armySize: number, mine: Nest[], out: Command[]): number[] {
+    const me = this.f;
+    // Orders in the opening do nothing (#235), and before the first step the
+    // spatial grid is empty, so every nest would look undefended.
+    if (w.tick === 0 || w.tick < w.opening) return pool;
+    // Like a player box-selecting dots that wait at a nest, squads form from
+    // idle dots, not ones still walking, so they arrive together.
+    const idle = pool.filter((s) => w.settled[s] || (w.x[s] - w.ox[s]) ** 2 + (w.y[s] - w.oy[s]) ** 2 < IDLE_R ** 2);
+    let pick: Nest | null = null, team: number[] = [], best = -Infinity;
+    const keyed = w.keys.length > 0;
+    for (const n of w.nests) {
+      if (n.owner >= 0 && n.owner !== NEUTRAL) continue;
+      if (n.id === this.raid.goal || this.squads.some((q) => q.goal === n.id)) continue;
+      if (mine.length && !mine.some((m) => (m.x - n.x) ** 2 + (m.y - n.y) ** 2 < SQUAD_REACH ** 2)) continue;
+      const def = this.defense(w, n);
+      const burned = w.tick - (this.burned.get(n.id) ?? -1e9) < SQUAD_BURNED * TICK_HZ ? 2 : 1;
+      const size = Math.min(idle.length, this.capped(burned * Math.max(this.k.squad, Math.ceil(def * this.k.margin + 3), Math.round(this.k.squadShare * armySize))));
+      if (!size || !this.canTake(def * burned, size)) continue;
+      const units = this.nearest(w, idle, n.x, n.y, size);
+      let d = 0;
+      for (const s of units) d += Math.sqrt((w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2);
+      // The squad is sized to its nest, so the nearest nest wins unless it's far better held.
+      let score = 1 / (1 + d / units.length / 350) / (def + 20);
+      if (keyed && w.keys.includes(n.id)) score *= w.keySealUntil > w.tick ? KEY_SEALED : KEY_VALUE;
+      if (score > best) (best = score), (pick = n), (team = units);
+    }
+    if (!pick) return pool;
+    out.push({ t: 'move', p: me, units: team.map((s) => w.uid[s]), x: pick.x, y: pick.y, nest: pick.id });
+    if (this.k.rallyMove) this.rallyFrom(w, mine, team, pick, out);
+    if (this.k.surgeMove && this.defense(w, pick) > 0) this.surgeInto(w, team, out);
+    this.squads.push({ goal: pick.id, uids: new Set(team.map((s) => w.uid[s])), since: w.tick });
+    const gone = new Set(team);
+    return pool.filter((s) => !gone.has(s));
+  }
+
+  /** Rally the nests `units` set off from (ours within RALLY_FROM of them, else the nearest) to `to` (#457). */
+  private rallyFrom(w: World, mine: Nest[], units: number[], to: Nest, out: Command[]): void {
+    if (!mine.length) return;
+    const [cx, cy] = centre(w, units);
+    const d2 = (n: Nest) => (n.x - cx) ** 2 + (n.y - cy) ** 2;
+    let from = mine.filter((n) => n.id !== to.id && d2(n) < RALLY_FROM ** 2);
+    if (!from.length) {
+      let near: Nest | null = null;
+      for (const n of mine) if (n.id !== to.id && (!near || d2(n) < d2(near))) near = n;
+      if (!near) return;
+      from = [near];
+    }
+    out.push({ t: 'rally', p: this.f, nests: from.map((n) => n.id), x: to.x, y: to.y });
+  }
+
+  /** Surge an order's dots on their way into a fight (#457), if the energy not yet spent this tick allows. */
+  private surgeInto(w: World, units: number[], out: Command[]): void {
+    const f = w.factions[this.f];
+    let spent = 0;
+    for (const c of out) {
+      if (c.t === 'surge') spent += surgeCost(w, this.f);
+      else if (c.t === 'nova') spent += POWER.novaCost;
+      else if (c.t === 'barrage') spent += POWER.barrageCost;
+      else if (c.t === 'fortify') spent += POWER.fortifyCost;
+    }
+    if (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK.surge || f.energy - spent < surgeCost(w, this.f)) return;
+    out.push({ t: 'surge', p: this.f, units: units.map((s) => w.uid[s]) });
+    this.lastPower.surge = w.tick;
   }
 
   private closeTo(w: World, n: Nest, army: number[]): boolean {
@@ -515,7 +922,7 @@ export class Proxy {
 
   /** Level a safe nest the blob is standing on. */
   private upgrade(w: World, mine: Nest[], army: number[], out: Command[]): void {
-    if (w.tick - this.lastUpgrade < this.k.upgradeEvery * TICK_HZ) return;
+    if (w.tick - this.lastUpgrade < this.k.upgradeEvery * TICK_HZ || w.tick < this.k.upgradeFrom * TICK_HZ) return;
     for (const n of mine) {
       if (n.level >= MAX_LEVEL || n.contested || n.control < 1) continue;
       let near = 0;

@@ -127,7 +127,8 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `FLAGS='{"teamCap":3}'` changes how bots answer and send flags (#403); `FLAGS='{"read":false}'` turns answering off.
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
-  - `PROXY='{"react":2}'` changes the human proxy.
+  - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
+  - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
 
 **Balance and bots:**
 ```bash
@@ -135,6 +136,10 @@ npx vite-node scripts/probes/balance.ts 4 medium 10             # players, size,
 npx vite-node scripts/probes/personality-probe.ts 4 medium 120  # win rate per bot personality (last arg: difficulty)
 npx vite-node scripts/probes/choke-probe.ts 400 2 2             # A/B: chokepoint play on vs off (games, difficulty, players)
 npx vite-node scripts/probes/duel-probe.ts 12 2                 # 1v1: each personality vs the human proxy (scripts/probes/proxy.ts)
+npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob proxy vs split and raid plans, action rates (every 0.5 to 10 s) and bots: win rate, median length, largest detachment (#457)
+npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conquest: each plan, rate and hesitate level vs three Hard bots: nests at 60/120 s, 100+ detachments; ffamix: four plans in one match; dom, dommix: the same in Domination
+FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
+npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation (budget in seconds, trials)
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403)
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)
@@ -154,6 +159,7 @@ npx vite-node scripts/probes/power-usage-probe.ts               # how often bots
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
 ```
+`proxy-probe` and `plan-probe` play their games on `WORKERS` threads (default 8, `scripts/probes/games.ts`). `plan-probe` prints a 95% interval on each win rate: 40 games is about ±15%, so a baseline wants 200.
 
 **Campaign balance (#68):**
 ```bash
@@ -197,9 +203,9 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
-`scripts/probes/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.
+`src/proxy/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely. Its `recorded` preset (#457) expands about three times as fast, with capture squads that Surge as they go and rallies that follow each order; `scripts/replay/proxy-fit.ts` checks it against a recording.
 
 For sim timing without vite-node overhead:
 ```bash
@@ -231,6 +237,7 @@ npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
    ```bash
    npx vite-node scripts/replay/replay.ts swarm-recordings-*.json         # re-run headlessly, check the final hash
    npx vite-node scripts/replay/human-profile.ts swarm-recordings-*.json  # human vs bot tempo, expansion, attention, per scenario
+   npx vite-node scripts/replay/proxy-fit.ts recordings/<file>.json 200   # the human next to the proxy in their seat, then the proxy over 200 seeds of each setup
    ```
 
 Replays only reproduce on the commit that recorded them (stored as `build`); the trace and stats work on any build. Keep exports in `recordings/` (gitignored).

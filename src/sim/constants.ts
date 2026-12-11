@@ -153,8 +153,7 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
 
 /**
  * What nest levels add beyond spawn rate, so upgrading is a real choice
- * against expanding. Levels are kept when a nest changes hands: upgraded
- * nests are prizes.
+ * against expanding. `handover` says whether a level survives a capture.
  */
 export const LEVEL = {
   /** level 2+: a light turret (Bastions and capitals already have one) */
@@ -167,6 +166,14 @@ export const LEVEL = {
   powerBoost: 1.35,
   /** each dot fed to a damaged nest restores this much control before counting toward a level */
   repair: 0.1,
+  /**
+   * A nest loses a level when it changes hands (#460), so a tall player isn't
+   * building prizes for a wide one. 'capture': when another team captures a
+   * nest a player held (the owner or an ally taking it back keeps the level).
+   * 'neutralize': as a player's nest is knocked to unowned. Never for a nest
+   * no player has held. 'off' keeps the level.
+   */
+  handover: 'off' as 'off' | 'capture' | 'neutralize',
 };
 export const UPGRADE_PICK_RADIUS = 240;
 

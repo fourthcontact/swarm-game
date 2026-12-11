@@ -128,6 +128,9 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
+  - `LEVEL='{"handover":"capture"}'` changes nest level rules, such as when a nest drops a level as it changes hands (#460).
+  - `LEVELBOT='{"expectDrop":true}'` makes bots weigh a player's nest at the level a capture leaves it (#460).
+  - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
 
 **Balance and bots:**
 ```bash
@@ -149,7 +152,7 @@ npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides large:2v2  # lay
 npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 40   # Domination: bots with the key-nest plan (#401) vs without; PLAN=new,old, KEYPLAN='{"level":3,"hold":4}'
 npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses
 npx vite-node scripts/probes/kill-matrix.ts                     # winner vs loser kill shares
-npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader
+npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match: eager upgrader vs never-upgrader, with nests, upgrade dots, idle dots, cap and army per minute; FAIR=1 or WIDE='{"reserve":0}' sends the never-upgrader's spare dots out to take nests (#460)
 npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs nests held per minute
 npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks

@@ -1,10 +1,19 @@
+import { surgeCost } from '../../../sim/commands';
+import { inArmy } from '../../../sim/world';
 import { NEUTRAL, NestType, POWER } from '../../../sim/constants';
 import { nestIcon } from '../../../ui/common/nesticon';
-import type { Mission } from '../types';
+import type { Mission, StepCtx } from '../types';
 import { nest, wall, map, solo, versus } from '../maps';
 import { ALL_POWERS, owned, unowned, won, orderedSince, nestSpot, headingAny, notMine, energyFor, onTheWay, waitTake, selectArmy, at, sendTo } from '../helpers';
 
 /** The tutorial missions: moving and capturing, rally points and nest types, a first fight. */
+/** The player's dots a Surge can reach (#469). */
+function armyDots(c: StepCtx): number {
+  let n = 0;
+  for (let i = 0; i < c.w.n; i++) if (c.w.owner[i] === c.human && inArmy(c.w, i)) n++;
+  return n;
+}
+
 export const BASICS = [
   {
     id: 'move',
@@ -173,13 +182,14 @@ export const BASICS = [
       },
       {
         text: {
-          desktop: `Fights happen by themselves when armies meet. When yours does, select your dots and press <b>Surge (Q)</b>. It <b>spends ${POWER.surgeCost} energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
-          mobile: `Fights happen by themselves when armies meet. When yours does, select your dots and tap <b>Surge</b>. It <b>spends ${POWER.surgeCost} energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
+          desktop: `Fights happen by themselves when armies meet. When yours does, select your dots and press <b>Surge (Q)</b>. It <b>spends ${POWER.surgeCost}${POWER.surgePerDot ? '+' : ''} energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
+          mobile: `Fights happen by themselves when armies meet. When yours does, select your dots and tap <b>Surge</b>. It <b>spends ${POWER.surgeCost}${POWER.surgePerDot ? '+' : ''} energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
         },
         done: (c) => orderedSince(c, 'surge'),
         highlight: unowned([4]),
         pulse: '.energy',
-        status: energyFor('Surge', POWER.surgeCost),
+        // The price of surging the whole army, as the demo does (#469).
+        status: (c) => energyFor('Surge', surgeCost(c.w, c.human, armyDots(c)))(c),
         demo: (c) => [...selectArmy(c), { t: 'button', a: 'surge' }],
       },
       {

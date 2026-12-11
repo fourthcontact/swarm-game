@@ -159,7 +159,7 @@ npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match
 npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs nests held per minute
 npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks
-npx vite-node scripts/probes/power-value-probe.ts 40,100,160 30  # powers and Spear splash by army size and density; value per energy; a blob assaulting a defended nest
+npx vite-node scripts/probes/power-value-probe.ts 40,100,160 30 100,160 40 100,50  # powers and Spear splash by army size and density; value per energy (Surge at its price for that many dots, #469); a blob assaulting a defended nest over 40 layouts, surging what 100 or 50 energy pays for
 npx vite-node scripts/probes/power-usage-probe.ts               # how often bots cast each power
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match

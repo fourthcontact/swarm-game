@@ -12,7 +12,7 @@ import { KEY_RGB, drawWorld, type SceneOpts } from '../../render/scene';
 import { isAlly } from '../../ui/hud/teams';
 import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
-import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
+import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeOrderCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { isEmote, pingWait } from '../../sim/pings';
 import type { Watch } from './watch';
@@ -880,8 +880,9 @@ export class GameView {
   surge(): void {
     if (this.blocked('surge')) return;
     if (!this.selection.units.size) return this.s.toast('Select dots first, then Surge', '#9aa4c7');
-    if (this.short(surgeCost(this.world, this.human))) return this.s.sfx.fail();
-    this.order({ t: 'surge', p: this.human, units: [...this.selection.units] }, surgeCost(this.world, this.human));
+    const cost = surgeOrderCost(this.world, this.human, this.selection.units);
+    if (this.short(cost)) return this.s.sfx.fail();
+    this.order({ t: 'surge', p: this.human, units: [...this.selection.units] }, cost);
   }
 
   nova(): void {

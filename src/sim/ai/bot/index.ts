@@ -1,8 +1,7 @@
 // Bot players (#344): the Bot class and the order of a think's steps. The
 // steps live beside it (assess, staging, targeting, objectives, feeding,
 // powers, gentle); the tables and knobs are in config.ts.
-import { POWER } from '../../constants';
-import { applyCommand, type Command } from '../../commands';
+import { applyCommand, surgeCost, type Command } from '../../commands';
 import { Rng } from '../../rng';
 import type { World } from '../../world';
 import { assess, defend } from './assess';
@@ -163,6 +162,6 @@ export class Bot {
     // group. Streaming them to the front fed fights one dot at a time (#28).
     feed(this, w, t);
     // 4) Powers at the biggest fight.
-    if (this.d.powers && w.factions[this.faction].energy >= POWER.surgeCost) usePowers(this, w);
+    if (this.d.powers && w.factions[this.faction].energy >= surgeCost(w, this.faction, 0)) usePowers(this, w);
   }
 }

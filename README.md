@@ -128,6 +128,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
   - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
+  - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`) and at most 90 dots per order (`cap`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
 
 **Balance and bots:**
 ```bash
@@ -202,9 +203,9 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
-`scripts/probes/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.
+`src/proxy/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely. Its `recorded` preset (#457) expands about three times as fast, with capture squads that Surge as they go and rallies that follow each order; `scripts/replay/proxy-fit.ts` checks it against a recording.
 
 For sim timing without vite-node overhead:
 ```bash
@@ -236,6 +237,7 @@ npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
    ```bash
    npx vite-node scripts/replay/replay.ts swarm-recordings-*.json         # re-run headlessly, check the final hash
    npx vite-node scripts/replay/human-profile.ts swarm-recordings-*.json  # human vs bot tempo, expansion, attention, per scenario
+   npx vite-node scripts/replay/proxy-fit.ts recordings/<file>.json 200   # the human next to the proxy in their seat, then the proxy over 200 seeds of each setup
    ```
 
 Replays only reproduce on the commit that recorded them (stored as `build`); the trace and stats work on any build. Keep exports in `recordings/` (gitignored).

@@ -24,13 +24,15 @@
 // FFAPLANS (default: the named plans, every 0.5 to 10 s and hesitate 5 to 40),
 // MIX='blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}' (lineups of four, split by ;).
 // A plan is a name below or JSON knobs, e.g. PLANS='{"raid":0.25}'.
+// PRESET=recorded puts every proxy here, the blob included, on that preset (src/proxy/proxy.ts PROXY_PRESETS),
+// with each plan's knobs on top.
 // Games run on WORKERS threads (default 8, games.ts). 40 games is about ±15%; use 200 for a baseline.
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { DIFFICULTY_NAMES, PERSONALITIES } from '../../src/sim/ai/bot/config';
 import { TICK_HZ } from '../../src/sim/constants';
 import type { MatchSetup } from '../../src/sim/setup';
 import { applyMode } from '../../src/game/matchSetup';
-import type { ProxyKnobs, ProxyOptions } from '../../src/proxy/proxy';
+import { preset, type ProxyKnobs, type ProxyOptions } from '../../src/proxy/proxy';
 import { playAll } from './games';
 import { BIG, avg, median, merge, stats, type Game, type SeatResult, type Stats } from './proxy-match';
 
@@ -61,7 +63,9 @@ const fail = (m: string): never => {
 };
 const plans = (list: string): [string, Partial<ProxyKnobs>][] =>
   list.split(/,(?![^{]*})/).map((p) => (p.startsWith('{') ? [p, JSON.parse(p)] : [p, PLAN[p] ?? fail(`unknown plan ${p}`)]));
-const opts = (knobs: Partial<ProxyKnobs>): ProxyOptions => ({ skill: 1, knobs });
+/** every proxy's base knobs (#457) */
+const BASE = preset(process.env.PRESET ?? 'default');
+const opts = (knobs: Partial<ProxyKnobs>): ProxyOptions => ({ skill: 1, knobs: { ...BASE, ...knobs } });
 
 type Seat = MatchSetup['players'][number];
 
@@ -152,7 +156,7 @@ if (what === 'ffamix' || what === 'dommix')
   }
 if (!rows.length && !mixes.length) fail(`unknown mode ${what}: plans, rate, bots, all, ffa, ffamix, dom or dommix`);
 
-console.log(`plan-probe ${what}: ${games} games per row on ${sizes.join(', ')}, ${multi ? `${modeName}, seats rotated, cap 30` : 'seats swapped, cap 12'} min, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}`);
+console.log(`plan-probe ${what}: ${games} games per row on ${sizes.join(', ')}, ${multi ? `${modeName}, seats rotated, cap 30` : 'seats swapped, cap 12'} min, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}, proxy preset ${process.env.PRESET ?? 'default'}`);
 const t0 = performance.now();
 const all = [...rows.flatMap((t) => t.rows.flatMap((r) => r.games)), ...mixes.flatMap((m) => m.games)];
 const played = await playAll(all);

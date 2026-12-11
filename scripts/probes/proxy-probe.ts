@@ -3,12 +3,12 @@
 // Usage: npx vite-node scripts/probes/proxy-probe.ts [duel|ffa] [games] [difficulty] [skill]
 //   duel: 1v1 against each personality on small and medium maps, seats swapped
 //   ffa:  4 players on medium maps, the proxy against three random personalities
-// Knob overrides: PROXY='{"react":4}'. Games run on WORKERS threads (default 8, games.ts).
+// Knob overrides: PROXY='{"react":4}', on top of PRESET=recorded if given (src/proxy/proxy.ts PROXY_PRESETS). Games run on WORKERS threads (default 8, games.ts).
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { PERSONALITIES, type Personality } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
 import { Rng } from '../../src/sim/rng';
-import type { ProxyKnobs } from '../../src/proxy/proxy';
+import { preset, type ProxyKnobs } from '../../src/proxy/proxy';
 import { playAll } from './games';
 import { merge, report, stats, type Game } from './proxy-match';
 
@@ -16,7 +16,7 @@ const mode = (process.argv[2] ?? 'duel') as 'duel' | 'ffa';
 const games = Number(process.argv[3] ?? 6);
 const difficulty = Number(process.argv[4] ?? 2);
 const skill = Number(process.argv[5] ?? 1);
-const knobs: Partial<ProxyKnobs> = process.env.PROXY ? JSON.parse(process.env.PROXY) : {};
+const knobs: Partial<ProxyKnobs> = { ...preset(process.env.PRESET ?? 'default'), ...(process.env.PROXY ? JSON.parse(process.env.PROXY) : {}) };
 const CAP = 12 * 60 * TICK_HZ;
 const proxy = { skill, knobs };
 

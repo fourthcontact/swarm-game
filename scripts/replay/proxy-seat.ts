@@ -1,17 +1,18 @@
 // Put the human proxy in the human's seat of a recording: same map, seed and bots (#29, #37).
 // Shows how the proxy fares in the exact game the human played. The game diverges from the
 // recording at once, so compare outcomes, not moments.
-// Usage: npx vite-node scripts/replay/proxy-seat.ts recordings/<file>.json [index]   (PROXY='{...}' for knobs)
+// Usage: npx vite-node scripts/replay/proxy-seat.ts recordings/<file>.json [index]   (PRESET=recorded, PROXY='{...}' for knobs)
+// scripts/replay/proxy-fit.ts sets this next to the human's numbers (#457).
 import { readFileSync } from 'node:fs';
 import { TICK_HZ } from '../../src/sim/constants';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
-import { Proxy } from '../../src/proxy/proxy';
+import { Proxy, preset } from '../../src/proxy/proxy';
 import { countDeaths, share, tally } from './deaths';
 const d = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const r = (d.recordings ?? [d])[Number(process.argv[3] ?? 0)];
 const w = createWorld(r.setup);
-const p = new Proxy(r.human, { knobs: process.env.PROXY ? JSON.parse(process.env.PROXY) : {} });
+const p = new Proxy(r.human, { knobs: { ...preset(process.env.PRESET ?? 'default'), ...(process.env.PROXY ? JSON.parse(process.env.PROXY) : {}) } });
 const died = tally();
 let powers = 0, orders = 0;
 const ps = r.setup.players.map((x: { faction: number }) => x.faction);

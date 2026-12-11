@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Proxy, type ProxyOptions } from '../../src/proxy/proxy';
+import { Proxy, PROXY_PRESETS, type ProxyOptions } from '../../src/proxy/proxy';
 import type { Command } from '../../src/sim/commands';
 import { Kind, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { worldHash } from '../../src/sim/hash';
@@ -172,6 +172,79 @@ describe('proxy plans (#457)', () => {
     const w = fork();
     units(w, 0, Kind.Dot, 10, 230, 470);
     expect(neutral(orders(w, { knobs: { hesitate: 38 } }, 2)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the recorded preset (#457)', () => {
+  const rec = { knobs: PROXY_PRESETS.recorded };
+  /** Our nest, a guarded neutral and two open ones within a squad's reach, one beyond it, and an army of 60. */
+  const field = () => {
+    const w = arena(2, 1600, 900);
+    w.endless = true;
+    nest(w, 0, 200, 450, { capital: true, spawnAcc: -1e9 });
+    const near = nest(w, NEUTRAL, 450, 450);
+    nest(w, NEUTRAL, 650, 200);
+    nest(w, NEUTRAL, 700, 750);
+    nest(w, NEUTRAL, 1400, 450); // out of a squad's reach
+    units(w, NEUTRAL, Kind.Dot, 6, near.x, near.y);
+    units(w, 0, Kind.Dot, 60, 230, 440);
+    w.factions[0].energy = 100;
+    return w;
+  };
+  /** The first `secs` of the proxy's commands on a field (decisions come every 2 s). */
+  const cmds = (w: World, o: ProxyOptions, secs: number): Command[] => {
+    const p = new Proxy(0, o);
+    const out: Command[] = [];
+    step(w, []);
+    for (let t = 0; t < secs * TICK_HZ; t++) {
+      const c = p.think(w);
+      out.push(...c);
+      step(w, c);
+    }
+    return out;
+  };
+
+  it('sends a squad, not the army, to the nearest neutral, with a rally and a Surge', () => {
+    const out = cmds(field(), rec, 2);
+    const move = out.find((c): c is Extract<Command, { t: 'move' }> => c.t === 'move')!;
+    expect(move.nest).toBe(1);
+    // At least `squad` dots and a third of the army: 20 of 60.
+    expect(move.units.length).toBe(20);
+    const rally = out.find((c): c is Extract<Command, { t: 'rally' }> => c.t === 'rally')!;
+    expect([rally.nests, rally.x, rally.y]).toEqual([[0], move.x, move.y]);
+    const surge = out.find((c): c is Extract<Command, { t: 'surge' }> => c.t === 'surge')!;
+    expect(surge.units).toEqual(move.units);
+  });
+
+  it('sends more squads at other nests from the dots left, one per decision', () => {
+    const moves = cmds(field(), rec, 6.1).filter((c): c is Extract<Command, { t: 'move' }> => c.t === 'move');
+    expect(moves.map((m) => m.nest)).toEqual([1, 2, 3]);
+    const sent = moves.flatMap((m) => m.units);
+    expect(new Set(sent).size).toBe(sent.length);
+  });
+
+  it('no Surge without the energy for it', () => {
+    const w = field();
+    w.factions[0].energy = 0;
+    const out = cmds(w, rec, 2);
+    expect(out.some((c) => c.t === 'move')).toBe(true);
+    expect(out.filter((c) => c.t === 'surge')).toEqual([]);
+  });
+
+  it('cap: no order moves more dots than the cap', () => {
+    const w = field();
+    units(w, 0, Kind.Dot, 200, 260, 470);
+    const moves = cmds(w, { knobs: { ...PROXY_PRESETS.recorded, squadShare: 1 } }, 3).filter((c): c is Extract<Command, { t: 'move' }> => c.t === 'move');
+    expect(moves.length).toBeGreaterThan(0);
+    for (const m of moves) expect(m.units.length).toBeLessThanOrEqual(90);
+    expect(Math.max(...moves.map((m) => m.units.length))).toBe(90);
+  });
+
+  it('by default the whole blob goes, with no Surge', () => {
+    const out = cmds(field(), {}, 2);
+    const move = out.find((c): c is Extract<Command, { t: 'move' }> => c.t === 'move')!;
+    expect(move.units.length).toBe(60);
+    expect(out.filter((c) => c.t === 'surge')).toEqual([]);
   });
 });
 

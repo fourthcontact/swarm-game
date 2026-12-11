@@ -58,6 +58,11 @@ export interface Stats {
   bigFirstWon: number;
   /** every seat's result, for tables where proxies of several plans share a game */
   seats: SeatResult[];
+  /** per game, the proxy's nests and dots at each of CURVE's seconds: [n, u, n, u, ...] (the end's, if it ended sooner) */
+  curve: number[][];
+  /** Surges cast, and the size of every move order (proxy-fit.ts, #457) */
+  surges: number;
+  moveSizes: number[];
 }
 
 export interface SeatResult {
@@ -70,6 +75,9 @@ export interface SeatResult {
   n120: number;
   peak: number;
 }
+
+/** Seconds at which `curve` samples the proxy's nests and dots (#457). */
+export const CURVE = [30, 60, 90, 120, 180];
 
 /** A detachment this size is the playtest's "close to uncounterable" blob (#457). */
 export const BIG = 100;
@@ -108,7 +116,7 @@ export function largestGroup(w: World, f: number): number {
   }
   return best;
 }
-export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally(), n60: [], n120: [], rivalN60: [], rivalN120: [], peakGroup: [], rivalPeakGroup: [], big: 0, bigFirst: 0, bigFirstWon: 0, seats: [] });
+export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally(), n60: [], n120: [], rivalN60: [], rivalN120: [], peakGroup: [], rivalPeakGroup: [], big: 0, bigFirst: 0, bigFirstWon: 0, seats: [], curve: [], surges: 0, moveSizes: [] });
 export const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
 export const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 export const median = (xs: number[]) => {
@@ -138,11 +146,13 @@ export function play(g: Game, id = 0): Stats {
   const nestsAt = new Map<number, number[]>(seatsOf.map((f) => [f, [-1, -1]]));
   const peaks = new Map<number, number>(seatsOf.map((f) => [f, 0]));
   let bigBy = -1, cross = -1;
+  const curve = CURVE.flatMap(() => [-1, -1]);
   while (!w.over && w.tick < g.cap) {
     const cmds = proxy.think(w);
     for (const c of cmds) {
       s.orders++;
-      if (c.t === 'move') (s.moves++, (s.moveUnits += c.units.length));
+      if (c.t === 'move') (s.moves++, (s.moveUnits += c.units.length), s.moveSizes.push(c.units.length));
+      if (c.t === 'surge') s.surges++;
       if (c.t === 'rally') s.rallies++;
       if (POWERS.has(c.t)) s.powers++;
       if (c.t === 'upgrade') s.upgrades++;
@@ -165,6 +175,8 @@ export function play(g: Game, id = 0): Stats {
       peak = Math.max(peak, w.unitCount[seat]);
       for (const p of setup.players) if (w.factions[p.faction].eliminated && !out.includes(p.faction)) out.push(p.faction);
       const sec = w.tick / TICK_HZ;
+      const ci = CURVE.indexOf(sec);
+      if (ci >= 0) (curve[2 * ci] = w.nests.filter((n) => n.owner === seat).length), (curve[2 * ci + 1] = w.unitCount[seat]);
       // Two seats crossing BIG in one sample: the bigger detachment counts as first.
       let crossed = 0;
       for (const f of seatsOf) {
@@ -197,6 +209,7 @@ export function play(g: Game, id = 0): Stats {
     s.rivalN60.push(at(f, 0));
     s.rivalN120.push(at(f, 1));
   }
+  s.curve.push(curve.map((v, k) => (v >= 0 ? v : k % 2 ? w.unitCount[seat] : nests(seat))));
   s.n60.push(at(seat, 0));
   s.n120.push(at(seat, 1));
   s.peakGroup.push(peaks.get(seat)!);

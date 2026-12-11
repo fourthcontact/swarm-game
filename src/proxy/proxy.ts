@@ -27,7 +27,8 @@
  * - `rallyMove`: each order rallies the nests the group set off from to its
  *   target, so new dots stream to the front.
  * - `surgeMove`: Surge goes with each order into a fight.
- * - `cap`: no order moves more dots than this (the recordings: 93).
+ * - `cap`: no attack order moves more dots than this (the recordings: 93).
+ * - `upgradeFrom`: no level-ups before then; the recordings expand first.
  */
 
 import { barrageLaunch, feedNeed, hasPower, surgeCost, type Command } from '../sim/commands';
@@ -108,9 +109,11 @@ export interface ProxyKnobs {
    */
   hesitate: number;
   /**
-   * Smallest capture squad (#457): when > 0, neutral nests are taken by
-   * squads of the dots nearest them, each sized to beat its nest, and the
-   * blob only pushes enemy nests or holds. 0: the blob takes them.
+   * Capture squads (#457): when > 0, neutral nests are taken by squads of the
+   * idle dots nearest them, each this many dots or enough to beat its nest
+   * (fewer early on, when the army is smaller), and the blob only pushes
+   * enemy nests, holds, or takes a neutral no squad can reach. 0: the blob
+   * takes them all.
    */
   squad: number;
   /** a capture squad is at least this share of the army (with `squad` > 0) */
@@ -119,7 +122,7 @@ export interface ProxyKnobs {
   rallyMove: boolean;
   /** each order into a fight (a defended neutral or an enemy nest) gets a Surge, energy allowing */
   surgeMove: boolean;
-  /** most dots one order moves, the nearest its target (0: no cap) */
+  /** most dots one attack order (a squad, the blob) moves, the nearest its target; answers to a wave are not capped (0: no cap) */
   cap: number;
   /** no level-ups before this many seconds: the recordings expand first (0: any time) */
   upgradeFrom: number;
@@ -234,6 +237,8 @@ interface Scene {
   keyed: boolean;
   most: number;
   rivals: number;
+  /** capture squads (#457) still have a neutral nest they could go for */
+  squadsBusy: boolean;
 }
 
 /** A group with its own goal (#457): the second group, or the raiders. */
@@ -450,15 +455,17 @@ export class Proxy {
       if (w.tick - since >= this.k.react * TICK_HZ) waves.push({ n, ...t });
     }
     waves.sort((a, b) => b.h + (b.n.capital ? 5 : 0) - (a.h + (a.n.capital ? 5 : 0)) || a.n.id - b.n.id);
-    // Capture squads (#457) keep going: a wave is answered from the rest.
-    const busy = new Set<number>(this.k.squad > 0 ? this.keepSquads(w, army) : NO_SKIP);
+    // Capture squads (#457): a wave is answered from the rest of the army
+    // first, and takes squad dots only when the rest isn't enough.
+    const squadded = new Set<number>(this.k.squad > 0 ? this.keepSquads(w, army) : NO_SKIP);
+    const busy = new Set<number>();
     const answering = new Set<number>();
     for (const wave of waves) {
       const free = army.filter((s) => !busy.has(s));
       if (!free.length) break;
       const d2 = (s: number) => (w.x[s] - wave.x) ** 2 + (w.y[s] - wave.y) ** 2;
-      free.sort((a, b) => d2(a) - d2(b) || a - b);
-      const team = free.slice(0, this.capped(Math.ceil(wave.h * this.k.defend + 4)));
+      free.sort((a, b) => Number(squadded.has(a)) - Number(squadded.has(b)) || d2(a) - d2(b) || a - b);
+      const team = free.slice(0, Math.ceil(wave.h * this.k.defend + 4));
       for (const s of team) busy.add(s);
       answering.add(wave.n.id);
       const last = this.answered.get(wave.n.id);
@@ -470,7 +477,8 @@ export class Proxy {
       }
     }
     for (const id of [...this.answered.keys()]) if (!answering.has(id)) this.answered.delete(id);
-    let blob = army.filter((s) => !busy.has(s));
+    if (squadded.size) this.leaveSquads(w, busy, squadded);
+    let blob = army.filter((s) => !busy.has(s) && !squadded.has(s));
 
     // The main blob: take what it can. Neutrals always; enemy nests when we clearly
     // outweigh their owner, when they sit on our border (taking back what we lost),
@@ -565,7 +573,8 @@ export class Proxy {
         rivals++;
         most = Math.max(most, k);
       }
-      const sc: Scene = { mine, weight, mySize, bled, held, leaders, racing, keyed, most, rivals };
+      const squadsBusy = this.k.squad > 0 && w.nests.some((n) => (n.owner < 0 || n.owner === NEUTRAL) && this.squadable(w, n, mine));
+      const sc: Scene = { mine, weight, mySize, bled, held, leaders, racing, keyed, most, rivals, squadsBusy };
       // Other plans (#457), off by default: a raiding detachment and a second
       // group leave the blob, each with its own goal.
       let main = blob, mx = bx, my = by;
@@ -601,6 +610,7 @@ export class Proxy {
         // With capture squads (#457) the rest stay where they are, the next
         // squad's pool, as the recorded human leaves them.
         goal = this.k.squad > 0 ? null : this.front(w, mine, enemyNests);
+        if (!goal && this.k.squad > 0) this.goal = -1;
         if (!waves.length) mode = 'hold';
         this.pushFrom = 0;
       }
@@ -655,7 +665,9 @@ export class Proxy {
       if (skip.includes(n.id) || n.owner === me || (n.owner >= 0 && w.teamOf[n.owner] === w.teamOf[me])) continue;
       const enemy = this.hostile(w, n.owner);
       // With capture squads (#457), neutral nests are theirs, not the blob's.
-      if (!enemy && this.k.squad > 0) continue;
+      // Once no neutral is left that a squad could go for, the blob takes the
+      // rest: those out of a squad's reach or past the cap.
+      if (!enemy && this.k.squad > 0 && (sc.squadsBusy || this.squadable(w, n, mine))) continue;
       const key = keyed && w.keys.includes(n.id);
       // With key nests, only a key nest slows the leader.
       const leader = enemy && leaders.has(w.teamOf[n.owner]) && (!keyed || key);
@@ -794,6 +806,20 @@ export class Proxy {
     return out;
   }
 
+  /** Squad dots answering a wave leave their squads (#457); `squadded` keeps those still in one. */
+  private leaveSquads(w: World, defenders: Set<number>, squadded: Set<number>): void {
+    for (const s of defenders) {
+      if (!squadded.delete(s)) continue;
+      for (const q of this.squads) q.uids.delete(w.uid[s]);
+    }
+  }
+
+  /** Could a capture squad (#457) go for neutral nest n: within reach of one of ours, and needing no more than the cap? */
+  private squadable(w: World, n: Nest, mine: Nest[]): boolean {
+    if (mine.length && !mine.some((m) => (m.x - n.x) ** 2 + (m.y - n.y) ** 2 < SQUAD_REACH ** 2)) return false;
+    return this.k.cap <= 0 || Math.ceil(this.defense(w, n) * this.k.margin + 3) <= this.k.cap;
+  }
+
   /**
    * Send one new capture squad (#457) from `pool` at the best neutral nest no
    * squad is after: the nearest dots, at least `squad` and `squadShare` of the
@@ -811,7 +837,7 @@ export class Proxy {
     const keyed = w.keys.length > 0;
     for (const n of w.nests) {
       if (n.owner >= 0 && n.owner !== NEUTRAL) continue;
-      if (this.squads.some((q) => q.goal === n.id)) continue;
+      if (n.id === this.raid.goal || this.squads.some((q) => q.goal === n.id)) continue;
       if (mine.length && !mine.some((m) => (m.x - n.x) ** 2 + (m.y - n.y) ** 2 < SQUAD_REACH ** 2)) continue;
       const def = this.defense(w, n);
       const burned = w.tick - (this.burned.get(n.id) ?? -1e9) < SQUAD_BURNED * TICK_HZ ? 2 : 1;
@@ -849,10 +875,17 @@ export class Proxy {
     out.push({ t: 'rally', p: this.f, nests: from.map((n) => n.id), x: to.x, y: to.y });
   }
 
-  /** Surge an order's dots on their way into a fight (#457), energy allowing. */
+  /** Surge an order's dots on their way into a fight (#457), if the energy not yet spent this tick allows. */
   private surgeInto(w: World, units: number[], out: Command[]): void {
     const f = w.factions[this.f];
-    if (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK.surge || f.energy < surgeCost(w, this.f)) return;
+    let spent = 0;
+    for (const c of out) {
+      if (c.t === 'surge') spent += surgeCost(w, this.f);
+      else if (c.t === 'nova') spent += POWER.novaCost;
+      else if (c.t === 'barrage') spent += POWER.barrageCost;
+      else if (c.t === 'fortify') spent += POWER.fortifyCost;
+    }
+    if (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK.surge || f.energy - spent < surgeCost(w, this.f)) return;
     out.push({ t: 'surge', p: this.f, units: units.map((s) => w.uid[s]) });
     this.lastPower.surge = w.tick;
   }

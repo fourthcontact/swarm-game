@@ -14,9 +14,13 @@ import { playAll } from '../probes/games';
 import { CURVE, median, merge, play, stats, type Game, type Stats } from '../probes/proxy-match';
 import { loadRecordings } from './recordings';
 
-const recs = loadRecordings([process.argv[2]]);
+const recs = loadRecordings(process.argv.slice(2, 3));
 const n = Number(process.argv[3] ?? 200);
 const only = process.argv[4] === undefined ? null : Number(process.argv[4]);
+if (!(n >= 0) || (only !== null && !(only >= 0 && only < recs.length))) {
+  console.error(`usage: proxy-fit.ts <recordings.json> [games per setup] [index 0-${recs.length - 1}]`);
+  process.exit(2);
+}
 const name = process.env.PRESET ?? 'recorded';
 const knobs: Partial<ProxyKnobs> = { ...preset(name), ...(process.env.PROXY ? JSON.parse(process.env.PROXY) : {}) };
 /** a seat run or a seeded game ends here, and goes to whoever holds the most nests */

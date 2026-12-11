@@ -240,6 +240,70 @@ describe('the recorded preset (#457)', () => {
     expect(Math.max(...moves.map((m) => m.units.length))).toBe(90);
   });
 
+  it('a beaten squad gives up, and its dots go elsewhere', () => {
+    const w = field();
+    const p = new Proxy(0, rec);
+    const moves: Extract<Command, { t: 'move' }>[] = [];
+    const run = (secs: number) => {
+      for (let t = 0; t < secs * TICK_HZ; t++) {
+        const c = p.think(w);
+        for (const m of c) if (m.t === 'move') moves.push(m);
+        step(w, c);
+      }
+    };
+    step(w, []);
+    run(2);
+    const first = moves[0];
+    expect(first.nest).toBe(1);
+    // A guard far bigger than the squad turns up at its nest.
+    units(w, NEUTRAL, Kind.Dot, 40, 450, 450);
+    run(8);
+    const again = moves.slice(1).filter((m) => m.nest !== 1 && first.units.some((u) => m.units.includes(u)));
+    expect(again.length).toBeGreaterThan(0);
+  });
+
+  it('a wave at home is answered even when every dot is in a squad', () => {
+    const w = field();
+    const p = new Proxy(0, rec);
+    const moves: Extract<Command, { t: 'move' }>[] = [];
+    const run = (secs: number) => {
+      for (let t = 0; t < secs * TICK_HZ; t++) {
+        const c = p.think(w);
+        for (const m of c) if (m.t === 'move') moves.push(m);
+        step(w, c);
+      }
+    };
+    step(w, []);
+    run(6.1);
+    expect(moves.map((m) => m.nest)).toEqual([1, 2, 3]);
+    // Close enough to count as a wave, not on the nest, so it doesn't take it.
+    units(w, 1, Kind.Dot, 10, 190, 580);
+    run(8);
+    expect(moves.some((m) => m.nest === -1)).toBe(true);
+  });
+
+  it('upgradeFrom: no level-up before then', () => {
+    const home = () => {
+      const w = arena(3, 800, 600);
+      w.endless = true;
+      nest(w, 0, 300, 300, { capital: true, spawnAcc: -1e9 });
+      units(w, 0, Kind.Dot, 40, 290, 290);
+      return w;
+    };
+    expect(cmds(home(), {}, 3).some((c) => c.t === 'upgrade')).toBe(true);
+    expect(cmds(home(), { knobs: { upgradeFrom: 10 } }, 3).some((c) => c.t === 'upgrade')).toBe(false);
+  });
+
+  it('rallyMove: the blob\'s order rallies only the nests it set off from', () => {
+    const rallies = (o: ProxyOptions) => {
+      const w = field();
+      nest(w, 0, 200, 80, { spawnAcc: -1e9 }); // ours, far from the blob
+      return cmds(w, o, 2).filter((c): c is Extract<Command, { t: 'rally' }> => c.t === 'rally');
+    };
+    expect(rallies({}).map((r) => r.nests)).toEqual([[0, 5]]);
+    expect(rallies({ knobs: { rallyMove: true } }).map((r) => r.nests)).toEqual([[0]]);
+  });
+
   it('by default the whole blob goes, with no Surge', () => {
     const out = cmds(field(), {}, 2);
     const move = out.find((c): c is Extract<Command, { t: 'move' }> => c.t === 'move')!;

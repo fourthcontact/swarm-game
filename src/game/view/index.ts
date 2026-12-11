@@ -21,6 +21,7 @@ import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
 import { inNova } from '../nova';
 import { LocalSession, type OrderFail, type Session } from '../session';
+import { applySpeed } from '../speed';
 import { drawPending, PendingOrders } from '../pending';
 import { Beacon } from '../beacon';
 import type { Command } from '../../sim/commands';
@@ -196,6 +197,7 @@ export class GameView {
     this.watchOnDefeat = !!opts.spectate;
     // a networked match brings its own session (#159); otherwise play locally
     this.session = opts.session ?? new LocalSession(setup, localSeat(setup, opts.seat));
+    applySpeed(this.session);
     this.human = this.session.localSeat;
     this.coach = new Coach(s, this.session);
     this.markers = new EdgeMarkers(s.camera, s.renderer);
@@ -266,7 +268,7 @@ export class GameView {
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
     this.selection.prune(this.world, this.human);
     const w = this.world;
-    this.rec?.frame(w, this.s.camera);
+    this.rec?.frame(w, this.s.camera, this.session.speed);
     if (!this.result) {
       const me = w.factions[this.human];
       if (w.over) this.finish(w.winnerTeam === w.teamOf[this.human] ? 'victory' : 'defeat', time);

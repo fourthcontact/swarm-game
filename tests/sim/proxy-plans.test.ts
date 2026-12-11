@@ -55,11 +55,11 @@ describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
     // Retaken when Brutal bots took up the blob plan (#487): the bot changed, not the proxy.
-    expect([w.tick, worldHash(w), cmds]).toEqual([5085, 3535335622, 2179377162]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([5040, 3682156331, 727036486]);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([7395, 3060957355, 1543913657]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 78737837, 1915489470]);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);

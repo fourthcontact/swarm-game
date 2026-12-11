@@ -238,7 +238,7 @@ export function checkPush(b: Bot, w: World, t: ThinkCtx): void {
   const h = bled ? 0 : hostileNear(w, n.x, n.y, BLOB_BOT.scoutNear, myTeam);
   if (!bled && !(h > m.def && h > f * BLOB_BOT.outweighed)) {
     // Contact with the defender's line: Surge the whole push as it hits.
-    if (!m.surged && b.d.powers && fighting >= Math.max(6, there.length * BLOB_BOT.surgeAt) && w.factions[me].energy >= surgeCost(w, me)) {
+    if (!m.surged && b.d.powers && fighting >= Math.max(6, there.length * BLOB_BOT.surgeAt) && w.factions[me].energy >= surgeCost(w, me, there.length)) {
       b.issue(w, { t: 'surge', p: me, units: there.map((s) => w.uid[s]) });
       m.surged = true;
     }

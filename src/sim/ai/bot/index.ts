@@ -1,13 +1,13 @@
 // Bot players (#344): the Bot class and the order of a think's steps. The
 // steps live beside it (assess, staging, targeting, objectives, feeding,
 // powers, gentle); the tables and knobs are in config.ts.
-import { POWER } from '../../constants';
-import { applyCommand, type Command } from '../../commands';
+import { applyCommand, surgeCost, type Command } from '../../commands';
 import { Rng } from '../../rng';
 import type { World } from '../../world';
 import { assess, defend } from './assess';
 import { contestKeys, holdKeys } from './domination';
-import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
+import { blobScene, checkPush, newBlobMemo, punish, type BlobMemo } from './blob';
+import { BLOB_BOT, BLOB_MASS, BLOB_PERSONALITY, DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
 import { feed } from './feeding';
 import { answerFlags, copyFlagMemo, newFlagMemo, sendFlags, type FlagMemo } from './flags';
@@ -41,6 +41,8 @@ export interface BotState {
   staged: Staged[];
   seen: number[];
   flags?: FlagMemo;
+  /** only for a bot that plays the blob plan (#487), so other bots' snapshots stay as they were */
+  blob?: BlobMemo;
 }
 
 /**
@@ -66,6 +68,10 @@ export class Bot {
   seen = new Set<number>();
   /** Flags answered and sent (#403). */
   flags: FlagMemo = newFlagMemo();
+  /** The blob plan's mass (#487): 0 plays without it. */
+  readonly mass: number;
+  /** The blob plan's push, for a bot that plays it (#487). */
+  blob: BlobMemo | null;
   /** Gates opened by reason (WARP_WHY), for probes (#407): never read by the bot, so not part of its state. */
   readonly warps = [0, 0, 0];
 
@@ -77,6 +83,9 @@ export class Bot {
     this.d = cfg.powers === false ? { ...d, powers: false } : d;
     this.p = this.d.gentle ? tame(PERSONALITY[cfg.personality]) : PERSONALITY[cfg.personality];
     this.choke = cfg.choke ?? this.d.choke;
+    // Beginner and gentle bots (#117) and passive tutorial bots never blob.
+    this.mass = this.d.gentle || cfg.passive ? 0 : Math.min(1, cfg.blob ?? (BLOB_MASS[cfg.difficulty] ?? 0) * BLOB_PERSONALITY[cfg.personality]);
+    this.blob = this.mass > 0 ? newBlobMemo() : null;
   }
 
   /** Everything that changes as the bot plays, for World snapshots (#155). */
@@ -87,6 +96,7 @@ export class Bot {
       staged: this.staged.map((s) => ({ ...s, uids: s.uids.slice() })),
       seen: [...this.seen],
       flags: copyFlagMemo(this.flags),
+      ...(this.blob ? { blob: { ...this.blob } } : {}),
     };
   }
 
@@ -97,6 +107,7 @@ export class Bot {
     this.staged = s.staged.map((st) => ({ ...st, uids: st.uids.slice() }));
     this.seen = new Set(s.seen);
     this.flags = s.flags ? copyFlagMemo(s.flags) : newFlagMemo();
+    if (this.blob) this.blob = s.blob ? { ...s.blob } : newBlobMemo();
   }
 
   /** Roll for choke play. Certain odds draw nothing, so bots that never roll keep their rng stream. */
@@ -126,12 +137,17 @@ export class Bot {
   /** One decision. The steps run in this order: each draws from the rng and issues commands in turn. */
   private think(w: World): void {
     const t = assess(this, w);
+    // The blob plan (#487): only for a bot that plays it, and in Domination only if switched on.
+    if (this.blob && (BLOB_BOT.domination || !w.keys.length)) blobScene(this, w, t);
     // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
     if (w.warpOn) guardGates(this, w, t);
     defend(this, w, t);
+    // A blob bot tops up the answer to each wave from its whole army.
+    if (t.blob) punish(this, w, t);
     if (w.warpOn) warpDefend(this, w, t);
     // Staged attacks: push once gathered; until then their dots stay out of other plans.
     if (this.staged.length) advanceStaged(this, w, t.used);
+    if (t.blob?.live) checkPush(this, w, t);
     keepHolders(w, t);
     // Domination (#401): garrison our key nests, then break an enemy's key-nest score.
     holdKeys(this, w, t);
@@ -146,6 +162,6 @@ export class Bot {
     // group. Streaming them to the front fed fights one dot at a time (#28).
     feed(this, w, t);
     // 4) Powers at the biggest fight.
-    if (this.d.powers && w.factions[this.faction].energy >= POWER.surgeCost) usePowers(this, w);
+    if (this.d.powers && w.factions[this.faction].energy >= surgeCost(w, this.faction, 0)) usePowers(this, w);
   }
 }

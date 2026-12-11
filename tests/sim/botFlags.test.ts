@@ -143,15 +143,91 @@ describe('bots answer flags (#403)', () => {
     expect(w.bots[0].flags.answered).toEqual([mine.id]);
   });
 
-  it('Going: a neutral nest an ally heads for is worth less, a rival one is not', () => {
+  it('Going: a neutral nest an ally heads for is worth less, a rival one more (#446)', () => {
     const { w, bot } = allies(0);
     const free = nest(w, -1, 900, 900, { control: 0, controller: -1 });
     const rival = nest(w, 2, 1500, 900, { spawnAcc: -1e9 });
     expect(flagValue(bot, w, free)).toBe(1);
+    expect(flagValue(bot, w, rival)).toBe(1);
     applyCommand(w, flag(0, 'going', free));
     applyCommand(w, flag(0, 'going', rival));
     expect(flagValue(bot, w, free)).toBe(FLAG_BOT.going);
-    expect(flagValue(bot, w, rival)).toBe(1);
+    expect(flagValue(bot, w, rival)).toBe(FLAG_BOT.aligned);
+  });
+});
+
+/** `count` dots of f at (x, y) walking to (ox, oy). */
+function walkers(w: World, f: number, x: number, y: number, count: number, ox: number, oy: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) out.push(spawnUnit(w, f, Kind.Dot, x + (i % 6) * 10, y + Math.floor(i / 6) * 10, ox, oy, 10));
+  return out;
+}
+
+describe('bots say yes more often (#446)', () => {
+  it('turns part of a group on its way elsewhere to an Attack flag', () => {
+    const { w, home } = allies(4);
+    const far = nest(w, -1, 2100, 1100, { control: 0, controller: -1 });
+    const rival = nest(w, 2, 1100, 250, { spawnAcc: -1e9 });
+    const group = walkers(w, 1, 700, 600, 20, far.x, far.y);
+    const uids = group.map((s) => w.uid[s]);
+    applyCommand(w, flag(0, 'attack', rival));
+    runTicks(w, THINK);
+    expect(w.pings[0].yes).toBe(1 << 1);
+    const slots = uids.map((u) => w.uidToSlot.get(u)!);
+    const turned = slots.filter((s) => w.ox[s] === rival.x && w.oy[s] === rival.y).length;
+    expect(turned).toBeGreaterThanOrEqual(FLAG_BOT.minJoin);
+    // part of it, not all: the rest keep going
+    expect(turned).toBeLessThanOrEqual(20 * FLAG_BOT.peel);
+    expect(slots.filter((s) => w.ox[s] === far.x).length).toBeGreaterThanOrEqual(20 - 20 * FLAG_BOT.peel);
+    expect(home.owner).toBe(1);
+  });
+
+  it("doesn't turn dots about to land, nor those walking home", () => {
+    const { w, home } = allies(4);
+    const near = nest(w, -1, 815, 600, { control: 0, controller: -1 });
+    const rival = nest(w, 2, 1100, 250, { spawnAcc: -1e9 });
+    walkers(w, 1, 700, 600, 10, near.x, near.y); // 65–115px from the nest they're taking
+    walkers(w, 1, 900, 700, 10, home.x, home.y);
+    applyCommand(w, flag(0, 'attack', rival));
+    runTicks(w, THINK);
+    expect(w.pings[0].yes).toBe(0);
+    expect(sentTo(w, 1, rival)).toBe(0);
+    expect(sentTo(w, 1, near) + sentTo(w, 1, home)).toBe(20);
+  });
+
+  it('an Attack takes fewer dots than a Help', () => {
+    // spare dots enough for `minJoin`, not for `minSend`
+    for (const [k, yes] of [['attack', true], ['help', false]] as const) {
+      const { w, bot } = allies(7);
+      (bot as unknown as { p: object }).p = { ...bot.p, reserve: 0 };
+      const rival = nest(w, 2, 1100, 300, { spawnAcc: -1e9 });
+      applyCommand(w, flag(0, k, k === 'attack' ? rival : w.nests[1]));
+      runTicks(w, THINK);
+      expect(w.pings[0].yes, k).toBe(yes ? 1 << 1 : 0);
+      expect(w.pings[0].no, k).toBe(yes ? 0 : 1 << 1);
+    }
+  });
+
+  it('waits for dots coming home rather than say no, then says yes', () => {
+    const { w, home, theirs } = allies(2);
+    walkers(w, 1, home.x + 90, home.y + 40, 18, home.x, home.y);
+    applyCommand(w, flag(0, 'help', theirs));
+    runTicks(w, THINK);
+    // short now: no answer yet, and still in the running
+    expect(w.pings[0].yes | w.pings[0].no).toBe(0);
+    expect(w.bots[0].flags.answered).toEqual([]);
+    runTicks(w, FLAG_BOT.defer * TICK_HZ);
+    expect(w.pings[0].yes).toBe(1 << 1);
+    expect(sentTo(w, 1, theirs)).toBeGreaterThanOrEqual(FLAG_BOT.minSend);
+  });
+
+  it('says no once the wait is up', () => {
+    const { w, home, theirs } = allies(2);
+    // coming home, but too slowly to help: they stop short
+    const slow = walkers(w, 1, home.x + 90, home.y + 40, 18, home.x, home.y);
+    applyCommand(w, flag(0, 'help', theirs));
+    runTicks(w, (FLAG_BOT.defer + 2) * TICK_HZ, { each: (x) => void slow.forEach((s) => ((x.x[s] = home.x + 90), (x.y[s] = home.y + 40))) });
+    expect(w.pings[0].no).toBe(1 << 1);
   });
 });
 

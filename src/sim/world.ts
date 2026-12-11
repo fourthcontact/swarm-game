@@ -7,6 +7,7 @@ import type { EventSpec } from './mapgen';
 import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
 import type { Gate } from './gates';
+import type { EchoState } from './echoes';
 
 export interface Nest {
   id: number;
@@ -39,6 +40,11 @@ export interface Nest {
   garrison: number;
   /** last tick anyone stood on it (unowned nests go wild again when left alone) */
   visited: number;
+  /**
+   * The player who last held it, while it's unowned (#460). Only set under
+   * LEVEL.handover 'capture'; with it off, nests snapshot as they did before.
+   */
+  heldBy?: number;
 }
 
 export interface FactionStats {
@@ -76,6 +82,7 @@ export type FxType =
   | 'capture'
   | 'neutralize'
   | 'levelup'
+  | 'leveldown'
   | 'nova'
   | 'surge'
   | 'upgradeFail'
@@ -122,6 +129,10 @@ export type FxType =
   | 'warpTake'
   /** a dot came out of gate `nest`: where it landed (x, y), from the exit (x0, y0) */
   | 'warpLand'
+  /** Echoes (#443): faction `f`'s Echo rises at (x, y) */
+  | 'echoRise'
+  /** faction `f`'s Echo voted for the drop spot (x, y) where a drop is coming in */
+  | 'attuned'
   /** the command at index `r` of this tick's list did nothing; `nest` is its reason (an index into REJECTS) */
   | 'cmdFail';
 
@@ -370,6 +381,12 @@ export class World {
   readonly ox = new Float64Array(MAX_UNITS);
   readonly oy = new Float64Array(MAX_UNITS);
   readonly arrive = new Float64Array(MAX_UNITS);
+  /**
+   * Arrived (#481): 1 once the unit has stopped at its order point, or against
+   * a groupmate that has. Others in its group stop on meeting it, so a big
+   * group packs out from the point instead of stopping at its spread radius.
+   */
+  readonly settled = new Uint8Array(MAX_UNITS);
   readonly owner = new Uint8Array(MAX_UNITS);
   readonly kind = new Uint8Array(MAX_UNITS);
   readonly alive = new Uint8Array(MAX_UNITS);
@@ -464,6 +481,8 @@ export class World {
   pings: Ping[] = [];
   /** the next ping's id */
   pingSeq = 1;
+  /** Echoes (#443): defeated players' wisps and the drop vote; null unless the room turned them on */
+  echoes: EchoState | null = null;
   /** each player's ping limit (#402): see pingWait */
   readonly pingTat = new Int32Array(NUM_FACTIONS);
   /** Warp (#407): on for this match (Large and Giant maps; see createWorld) */
@@ -572,6 +591,7 @@ export function spawnUnit(
   w.ox[i] = ox;
   w.oy[i] = oy;
   w.arrive[i] = arrive;
+  w.settled[i] = 0;
   w.owner[i] = owner;
   w.grid.touch(i, owner);
   w.kind[i] = kind;

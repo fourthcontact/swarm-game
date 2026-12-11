@@ -9,7 +9,7 @@ import { Bot } from '../../src/sim/ai/bot';
 // doesn't count.
 
 /** Bot members only the think steps in src/sim/ai/bot/ use. */
-const INTERNAL = ['rng', 'd', 'p', 'focus', 'choke', 'staged', 'seen', 'flags', 'chokeRoll', 'issue'];
+const INTERNAL = ['rng', 'd', 'p', 'focus', 'choke', 'staged', 'seen', 'flags', 'chokeRoll', 'issue', 'mass', 'blob'];
 const BOT_DIR = '/src/sim/ai/bot/';
 
 /** `file:line: text` for each use of an INTERNAL Bot member outside BOT_DIR, in the program's source files under `root`. */

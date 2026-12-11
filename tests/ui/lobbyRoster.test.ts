@@ -96,4 +96,14 @@ describe('lobby roster (#340, #392)', () => {
     s.randomMap = true;
     expect(settingsHtml(s)).not.toContain('<dt>Seed</dt>');
   });
+
+  it('the summary shows Echoes on in a Quick match room, whose events roll at start (#443)', () => {
+    const s = lobby();
+    s.echoes = true;
+    s.randomMap = true;
+    s.map.events = 'off';
+    expect(settingsHtml(s)).toMatch(/Echoes<\/[a-z]+>\s*<[a-z]+[^>]*>On/);
+    s.randomMap = false;
+    expect(settingsHtml(s)).toMatch(/Echoes<\/[a-z]+>\s*<[a-z]+[^>]*>Off/);
+  });
 });

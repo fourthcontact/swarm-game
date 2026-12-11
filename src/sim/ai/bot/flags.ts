@@ -5,7 +5,7 @@
 import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
-import type { Nest, World } from '../../world';
+import { UNIT_FEEDING, type Nest, type World } from '../../world';
 import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
 import { scratch, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
@@ -121,6 +121,56 @@ export function stressOf(w: World, t: ThinkCtx): number {
 }
 
 /**
+ * Dots of ours on the move that could change course (#446): not idle,
+ * fighting, feeding, at a gate or gathering for a staged attack, not about to
+ * land (within `FLAG_BOT.landing` px of their order point), and not headed
+ * for a nest of the team (defending, or spawns walking home). So dots on
+ * their way to an attack or to take a nest.
+ */
+function inFlight(b: Bot, w: World, t: ThinkCtx): number[] {
+  const staged = new Set<number>();
+  for (const st of b.staged) for (const u of st.uids) {
+    const s = w.uidToSlot.get(u);
+    if (s !== undefined) staged.add(s);
+  }
+  const out: number[] = [];
+  const land2 = FLAG_BOT.landing ** 2;
+  for (const i of moving(w, t)) {
+    const ox = w.ox[i], oy = w.oy[i];
+    if (staged.has(i) || (ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= land2) continue;
+    let home = false;
+    for (const n of w.nests) if (n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] === t.myTeam && (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2) home = true;
+    if (!home) out.push(i);
+  }
+  return out;
+}
+
+/** This bot's dots on the move: not idle, fighting, feeding or at a gate. In slot order. */
+function moving(w: World, t: ThinkCtx): number[] {
+  const idle = new Set(t.idle);
+  const out: number[] = [];
+  for (let i = 0; i < w.n; i++) {
+    if (w.alive[i] && w.owner[i] === t.me && !w.engaged[i] && w.state[i] !== UNIT_FEEDING && !w.via[i] && !idle.has(i)) out.push(i);
+  }
+  return out;
+}
+
+/**
+ * Dots that free up soon (#446): ours walking to one of our nests that get
+ * there within `FLAG_BOT.defer` seconds. Spawns walk home too, so a wave
+ * counts as it comes out.
+ */
+function comingHome(w: World, t: ThinkCtx): number {
+  let k = 0;
+  for (const i of moving(w, t)) {
+    const ox = w.ox[i], oy = w.oy[i];
+    if (!t.mine.some((n) => (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2)) continue;
+    if ((ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= (UNIT_STATS[w.kind[i]].speed * FLAG_BOT.defer) ** 2) k++;
+  }
+  return k;
+}
+
+/**
  * Answer allies' new flags before the bot picks its own attack, so what it
  * sends is weighed against its own plan. Help and Defend get a share of the
  * dots it can spare, sized to the fight there; Attack, and Going onto a
@@ -131,6 +181,11 @@ export function stressOf(w: World, t: ThinkCtx): number {
  * personality) doesn't look at flags at all, as a player in a fight wouldn't:
  * no answer, and it looks again next think while the flag lasts. A calm bot
  * that can't help says no, so the player knows not to wait.
+ *
+ * Saying yes more (#446): an Attack takes fewer dots (`minJoin`), and part of
+ * a group already marching elsewhere can turn to it. A bot short of dots with
+ * some coming home soon waits up to `defer` seconds before it says no: a late
+ * yes is better than a fast no.
  */
 export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
   const memo = b.flags;
@@ -155,6 +210,9 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
   // Spare dots: free ones past part of the home reserve (`FLAG_BOT.keep`). An ally's call is urgent, like a threat at home, when a bot keeps none.
   let spare = free - Math.floor(reserve * FLAG_BOT.keep);
   const players = b.d.gentle ? playerMask(w) : 0;
+  // Found once, when a flag first needs them.
+  let flying: number[] | null = null;
+  let peel = 0, home = -1;
 
   for (const g of w.pings) {
     if (g.p === me || !heard(w, g) || w.hostile(g.p, me) || memo.answered.includes(g.id)) continue;
@@ -175,25 +233,55 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
       if (!responders(w, g).includes(me)) memo.answered.push(g.id);
       continue;
     }
-    memo.answered.push(g.id);
-    let ok = spare >= FLAG_BOT.minSend;
+    const min = attack ? FLAG_BOT.minJoin : FLAG_BOT.minSend;
+    let ok = true;
     // A gentle bot (#117) doesn't join an attack on a player outside its turn.
-    if (ok && attack && b.d.gentle && atPlayer(w, g, players) && !playersOpen(b, w, players)) ok = false;
+    if (attack && b.d.gentle && atPlayer(w, g, players) && !playersOpen(b, w, players)) ok = false;
     if (ok && w.terrain.pathDist(hx, hy, g.x, g.y, w.tick) > FLAG_BOT.reach) ok = false;
+    // An Attack can turn part of a group on its way elsewhere (#446): dots within `turn` px of the flag, or nearer it than where they're going.
+    let turn: number[] = [];
+    if (ok && attack) {
+      if (!flying) {
+        flying = inFlight(b, w, t);
+        peel = Math.floor(flying.length * FLAG_BOT.peel);
+      }
+      const d2 = (s: number) => (w.x[s] - g.x) ** 2 + (w.y[s] - g.y) ** 2;
+      for (const s of flying) {
+        const far2 = Math.max(FLAG_BOT.turn ** 2, (w.ox[s] - w.x[s]) ** 2 + (w.oy[s] - w.y[s]) ** 2);
+        // not those already going there
+        if (d2(s) <= far2 && (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > FLAG_BOT.near ** 2) turn.push(s);
+      }
+      turn.sort((a, c) => d2(a) - d2(c) || a - c);
+      turn = turn.slice(0, peel);
+    }
+    const pool = Math.max(0, spare) + turn.length;
     let count = 0;
     if (ok) {
       const need = attack ? h * b.d.margin + 4 - f : h * 1.3 + 3 - f;
-      count = Math.min(Math.floor(spare * diff.give), Math.ceil(Math.max(need * 1.3, FLAG_BOT.guard)));
-      ok = count >= FLAG_BOT.minSend;
+      count = Math.min(Math.floor(pool * diff.give), Math.ceil(Math.max(need * 1.3, FLAG_BOT.guard)));
+      if (count < min) {
+        // Short of dots, but some come home soon (#446): wait for them rather than say no.
+        if (home < 0) home = comingHome(w, t);
+        if (w.tick - g.t0 < FLAG_BOT.defer * TICK_HZ && Math.floor((pool + home) * diff.give) >= min) continue;
+        ok = false;
+      }
     }
+    memo.answered.push(g.id);
     // How often it answers: difficulty and personality. Rolled only once it could, so the rng stream moves only for real choices.
     if (ok) {
       const odds = diff.answer * (attack ? pers.attack : pers.defend);
       ok = odds >= 1 || b.rng.next() < odds;
     }
     if (ok) {
-      const slots = t.take(g.x, g.y, count, 1e9);
+      // idle dots first, then the nearest of those on the move
+      const slots = t.take(g.x, g.y, Math.min(count, Math.max(0, spare)), 1e9);
       spare -= slots.length;
+      if (slots.length < count) {
+        const turned = new Set(turn.slice(0, count - slots.length));
+        slots.push(...turned);
+        flying = flying!.filter((s) => !turned.has(s));
+        peel -= turned.size;
+      }
       const nest: Nest | undefined = g.nest >= 0 && !g.unit ? w.nests[g.nest] : undefined;
       // a long walk: a gate first, and the order routes through it (#407)
       if (w.warpOn) warpFor(b, w, t, 'ally', slots, g.x, g.y);
@@ -205,16 +293,21 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
 }
 
 /**
- * A nest an ally said it's Going to is worth less to us, so we don't send our
- * army to the same place. A rival's nest is excluded: `answerFlags` follows those.
+ * How an ally's flag changes a nest's worth to us. A free nest an ally said
+ * it's Going to is worth less, so we don't send our army to the same place. A
+ * rival's nest an ally flagged Attack (or Going) on is worth more (#446), so
+ * our next attack goes there too.
  */
 export function flagValue(b: Bot, w: World, n: Nest): number {
   if (!w.pings.length || !reads(b)) return 1;
-  if (n.owner >= 0 && n.owner !== NEUTRAL) return 1;
+  const rival = n.owner >= 0 && n.owner !== NEUTRAL;
+  if (rival && !w.hostile(n.owner, b.faction)) return 1;
   const r2 = FLAG_BOT.goingNear ** 2;
   for (const g of w.pings) {
-    if (g.k !== GOING || g.p === b.faction || !heard(w, g) || w.hostile(g.p, b.faction)) continue;
-    if ((g.x - n.x) ** 2 + (g.y - n.y) ** 2 <= r2) return FLAG_BOT.going;
+    if (g.p === b.faction || !heard(w, g) || w.hostile(g.p, b.faction)) continue;
+    if ((g.x - n.x) ** 2 + (g.y - n.y) ** 2 > r2) continue;
+    if (g.k === GOING) return rival ? FLAG_BOT.aligned : FLAG_BOT.going;
+    if (rival && g.k === ATTACK) return FLAG_BOT.aligned;
   }
   return 1;
 }

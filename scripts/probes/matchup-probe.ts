@@ -2,6 +2,7 @@
 // open. Cost = production time at nest level 1, so armies are comparable.
 // Prints win rate and the winner's surviving share of its starting value.
 // Usage: npx vite-node scripts/probes/matchup-probe.ts [budgetSeconds] [trials]
+import '../env';
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
 import { Kind, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';

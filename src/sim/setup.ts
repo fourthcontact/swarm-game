@@ -3,6 +3,7 @@ import { defaultMods, type FactionMods } from './mods';
 import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
 import { generateMap, type MapParams, type MapSpec, type CaveLevel, type CaveParams, type EventLevel, type EventParams, type MapFill, type MapForm, type MapLayout, type MapSize, type TerrainLevel, type TerrainParams } from './mapgen';
 import { bigMap } from './mapgen/params';
+import { initEchoes } from './echoes';
 import { initEvents } from './events';
 import { fixedGate } from './gates';
 import { initHeart } from './modes/heart';
@@ -60,6 +61,8 @@ export interface MatchSetup {
   siege?: SiegeSetup;
   /** key nests (#87, campaign Domination): scoring on them wins, instead of a share */
   keys?: number;
+  /** Echoes (#443): players knocked out in play steer supply drops (rooms only; needs events) */
+  echoes?: boolean;
   /** Conquest's late Bloom surge (#87): on, with SURGE's timing, waves of this base size */
   surge?: { size: number };
   stronghold?: {
@@ -231,6 +234,7 @@ export function createWorld(setup: MatchSetup): World {
   for (const g of map.gates ?? []) fixedGate(w, { nest: g.a, x: g.ax, y: g.ay }, { nest: g.b, x: g.bx, y: g.by });
 
   initEvents(w, map.events);
+  if (setup.echoes) initEchoes(w);
   if (w.keys.length) w.keySealUntil = KEYS.seal;
   if (setup.surge && w.events) {
     const at = SURGE.after * TICK_HZ;

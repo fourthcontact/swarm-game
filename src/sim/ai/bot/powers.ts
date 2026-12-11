@@ -1,7 +1,7 @@
 // A bot's powers (#344): dodging an enemy Barrage, powers that back an attack,
 // and powers at the biggest fight.
 import { NEUTRAL, POWER } from '../../constants';
-import { barrageLaunch, hasPower } from '../../commands';
+import { barrageLaunch, hasPower, surgePick } from '../../commands';
 import { shieldedHeart } from '../../modes/heart';
 import { queryRadius } from '../../spatial';
 import { inArmy, type Nest, type World } from '../../world';
@@ -118,10 +118,19 @@ export function usePowers(b: Bot, w: World): void {
     ne++;
   }
   const brawl = own.length >= 12 && bestH >= 16;
+  /**
+   * Surge the dots here that `afford` pays for, nearest the fight first (#469:
+   * a big group costs more), if that's at least `min` of them.
+   */
+  const surge = (afford: (cost: number) => boolean, min: number) => {
+    const g = surgePick(w, me, afford, own, w.x[bestC], w.y[bestC]);
+    if (g.length >= min) b.issue(w, { t: 'surge', p: me, units: g === own ? uids : g.map((s) => w.uid[s]) });
+  };
+  const has = (cost: number) => fa.energy >= cost;
   // Near full energy: income is being wasted, so spend on whatever fight this is.
   if (fa.energy >= b.d.dumpAt && own.length >= 6 && bestH >= 6) {
     if (fa.energy >= POWER.novaCost && bestH >= 12) b.issue(w, { t: 'nova', p: me, units: uids });
-    else b.issue(w, { t: 'surge', p: me, units: uids });
+    else surge(has, 1);
     return;
   }
 
@@ -153,8 +162,8 @@ export function usePowers(b: Bot, w: World): void {
     b.issue(w, { t: 'fortify', p: me, units: uids });
   } else if (b.p.eagerSurge && bestH >= 6 && own.length >= 6) {
     // Rushers spend energy on Surge the moment a fight starts.
-    b.issue(w, { t: 'surge', p: me, units: uids });
-  } else if (bestH >= b.d.surgeAt && own.length >= b.d.surgeAt && spendable(b, w, POWER.surgeCost + b.d.surgeSave)) {
-    b.issue(w, { t: 'surge', p: me, units: uids });
+    surge(has, 1);
+  } else if (bestH >= b.d.surgeAt && own.length >= b.d.surgeAt) {
+    surge((cost) => spendable(b, w, cost + b.d.surgeSave), b.d.surgeAt);
   }
 }

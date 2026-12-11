@@ -59,11 +59,11 @@ describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 78737837, 1915489470]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([8295, 2127201004, 3449750675]);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([3450, 1948030081, 3822247010]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([3450, 4093796818, 3822247010]);
   });
 });
 

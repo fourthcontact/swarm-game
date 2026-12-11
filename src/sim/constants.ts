@@ -255,7 +255,7 @@ export const POWER = {
    * much energy (the sum rounded), so surging a whole blob costs more than a
    * detachment. 0: the flat `surgeCost` whatever the selection.
    */
-  surgePerDot: 0,
+  surgePerDot: 0.25,
   surgeFree: 30,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,

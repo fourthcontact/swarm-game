@@ -3,6 +3,7 @@ import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
 import { colossusSlain } from './events';
+import { gleanDeath } from './echoes';
 import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
 
 /**
@@ -257,6 +258,8 @@ export function resolveDamage(w: World): void {
     }
     w.factions[w.owner[i]].stats.lost++;
     w.deaths.push(w.x[i], w.y[i], w.owner[i], w.wild[i] ? 1 : 0);
+    // Echoes (#443): a death near a wisp brings the next drop sooner
+    if (w.echoes) gleanDeath(w, w.x[i], w.y[i]);
     if (w.wild[i] === WILD_HEART) heartSlain(w, killer);
     else if (w.kind[i] === Kind.Colossus) colossusSlain(w, w.x[i], w.y[i], killer);
     if (w.factions[w.owner[i]].mods.kind[w.kind[i]].call > 0) swarmCall(w, i);

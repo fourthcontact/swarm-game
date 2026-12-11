@@ -40,6 +40,12 @@ export function worldHash(w: World): number {
     for (const s of w.events.swarms) mix(Math.round(s.tx * 64) ^ Math.round(s.ty * 64));
     for (const c of w.events.colossi) mix(c.leg);
   }
+  // Echoes (#443): only once one is out, so other matches hash as before.
+  if (w.echoes?.echoes.length) {
+    for (const e of w.echoes.echoes) (mix(e.p), mix(Math.round(e.x * 64)), mix(Math.round(e.y * 64)), mix(e.steered ? 1 : 0));
+    mix(w.echoes.pool);
+    mix(w.echoes.spent);
+  }
   mix(w.citadel);
   if (w.siege) {
     mix(w.siege.next);

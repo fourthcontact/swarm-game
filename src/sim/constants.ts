@@ -69,7 +69,7 @@ export const TRAITS = {
   pack: { radius: 22, perAlly: 0.07, max: 0.7 },
   /** Tanks: enemies treat a Tank as this fraction of its real distance when picking targets */
   taunt: 0.45,
-  /** Lancers: each shot also hits up to `extra` enemies within `radius` of the target */
+  /** Lancers: each shot also hits up to `extra` enemies within `radius` of the target (more in a denser blob, up to the cap: #459) */
   pierce: { radius: 14, extra: 2, damage: 0.3 },
   /** Swifts: count this many times when capturing or draining a nest */
   raidCapture: 3,
@@ -153,8 +153,7 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
 
 /**
  * What nest levels add beyond spawn rate, so upgrading is a real choice
- * against expanding. Levels are kept when a nest changes hands: upgraded
- * nests are prizes.
+ * against expanding. `handover` says whether a level survives a capture.
  */
 export const LEVEL = {
   /** level 2+: a light turret (Bastions and capitals already have one) */
@@ -167,6 +166,14 @@ export const LEVEL = {
   powerBoost: 1.35,
   /** each dot fed to a damaged nest restores this much control before counting toward a level */
   repair: 0.1,
+  /**
+   * A nest loses a level when it changes hands (#460), so a tall player isn't
+   * building prizes for a wide one. 'capture': when another team captures a
+   * nest a player held (the owner or an ally taking it back keeps the level).
+   * 'neutralize': as a player's nest is knocked to unowned. Never for a nest
+   * no player has held. 'off' keeps the level.
+   */
+  handover: 'off' as 'off' | 'capture' | 'neutralize',
 };
 export const UPGRADE_PICK_RADIUS = 240;
 
@@ -243,6 +250,13 @@ export const ENERGY = { max: 100, passive: 0.9, kill: 0.2, capture: 15 };
 
 export const POWER = {
   surgeCost: 30,
+  /**
+   * Surge priced by its selection (#469): each dot past `surgeFree` adds this
+   * much energy (the sum rounded), so surging a whole blob costs more than a
+   * detachment. 0: the flat `surgeCost` whatever the selection.
+   */
+  surgePerDot: 0,
+  surgeFree: 30,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,
@@ -252,6 +266,13 @@ export const POWER = {
   novaDamage: 22,
   novaSacrifice: 0.2,
   novaKnock: 110,
+  /**
+   * Nova reach from the middle of the casting dots: base + growth * sqrt(dots),
+   * up to max. A lower growth or max makes a big blob's Nova less of a sweep (#459).
+   */
+  novaRadiusBase: 70,
+  novaRadiusGrowth: 5,
+  novaRadiusMax: 120,
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
@@ -271,6 +292,11 @@ export const POWER = {
   barrageRange: 450,
   /** total damage one strike spreads over everything it hits, so a packed blob isn't wiped */
   barrageBudget: 250,
+  /**
+   * Extra budget per hostile unit under a player's strike, so a denser blob
+   * loses more to one shell (#459). 0: the budget stays fixed.
+   */
+  barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
   blinkCost: 30,
   blinkRange: 180,

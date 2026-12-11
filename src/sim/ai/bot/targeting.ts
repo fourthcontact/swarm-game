@@ -2,10 +2,11 @@
 // nest scored by value / defense / distance, and the best one we can afford
 // attacked, staged outside a mouth where that pays.
 import { Kind, NEUTRAL, NestType, escalation } from '../../constants';
-import { supplyCap } from '../../nests';
+import { dropsOnTake, supplyCap } from '../../nests';
 import { queryRadius } from '../../spatial';
 import type { Nest, World } from '../../world';
-import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
+import { BLOB_BOT, CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, LEVEL_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
+import { mayPush, scoutDefense, startPush } from './blob';
 import { scratch, type ThinkCtx } from './context';
 import { keyPush } from './domination';
 import { flagValue } from './flags';
@@ -198,6 +199,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   const players = gentle ? playerMask(w) : 0;
   const open = playersOpen(b, w, players);
   if (gentle && !open) recallFromPlayers(b, w, mine, players);
+  // The blob plan (#487), past the opening: rivals' nests only when it may push, with the mass.
+  const blob = t.blob?.live ? t.blob : null;
   for (const n of w.nests) {
     if (n.owner >= 0 && w.teamOf[n.owner] === myTeam) continue;
     const player = !!gentle && isPlayer(players, n.owner);
@@ -207,11 +210,14 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       const mineD = (n.x - hx) ** 2 + (n.y - hy) ** 2;
       if (rivalHomes.some((r) => (n.x - r.x) ** 2 + (n.y - r.y) ** 2 < mineD)) continue;
     }
-    const def = hostile[n.id];
+    let def = hostile[n.id];
+    // A must-take for the blob plan: a domination hold to break, a straggler to finish, the key nest.
+    let forced = false;
     let value = n.type === NestType.Bastion ? 0.95 * b.p.bastion : n.type === NestType.Hive ? 1 : 1.1;
     // A warlord in its stronghold stays near its walls instead of racing for the map.
     if (cit && (n.x - cit.x) ** 2 + (n.y - cit.y) ** 2 > CITADEL_BOT.home ** 2) value *= CITADEL_BOT.far;
-    value *= 0.6 + 0.4 * n.level;
+    // A player's nest comes a level lower once taken (#460).
+    value *= 0.6 + 0.4 * (LEVEL_BOT.expectDrop && dropsOnTake(w, n, myTeam) ? n.level - 1 : n.level);
     value *= counterBonus[n.type];
     value *= flagValue(b, w, n);
     const key = w.keys.includes(n.id);
@@ -240,14 +246,23 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       if (w.domTicks[w.teamOf[n.owner]] > 0 && (!w.keys.length || key)) {
         value *= DOM_BOT.value;
         margin = Math.min(margin, DOM_BOT.margin);
+        forced = true;
       }
       if (!player && straggler(n.owner)) {
         value *= 2.4;
         margin = Math.min(margin, 1.1);
+        forced = true;
       }
     }
     // Domination (#401): the key nest to break an enemy's hold at.
-    if (n.id === t.keyFocus) [value, margin] = keyPush(b, t, value, margin);
+    if (n.id === t.keyFocus) {
+      [value, margin] = keyPush(b, t, value, margin);
+      forced = true;
+    }
+    if (blob && n.owner >= 0 && n.owner !== NEUTRAL) {
+      if (!forced && !mayPush(b, w, t, n)) continue;
+      def += scoutDefense(w, t, n);
+    }
     // Walking distance, so a nest behind a wall counts as far as it is.
     const dist = w.terrain.pathDist(hx, hy, n.x, n.y, w.tick);
     let score = value / (def + 4) / (1 + (dist / 420) * b.p.reach);
@@ -274,9 +289,12 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   }
   if (best && available >= bestNeed) {
     b.focus = best.id;
-    const group = take(best.x, best.y, Math.min(available, bestNeed * b.d.push + 8), 1e9);
-    // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
+    // The blob plan (#487) sends its mass at a rival, not just what the target needs.
+    const size = blob && rival ? Math.max(bestNeed * b.d.push + 8, available * b.mass) : bestNeed * b.d.push + 8;
+    const group = take(best.x, best.y, Math.min(available, size), 1e9);
+    if (blob && rival && group.length) startPush(b, w, t, best);
+    // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
     if (stage) {
       const uids = group.map((s) => w.uid[s]);

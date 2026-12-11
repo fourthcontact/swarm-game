@@ -1,3 +1,4 @@
+import { echoOrder, onSocket } from './echo';
 import type { TraitId } from '../../campaign/warlords';
 import { WHITE } from '../../content/factions';
 import { MATCH_RGB } from '../../render/palette';
@@ -11,7 +12,7 @@ import { KEY_RGB, drawWorld, type SceneOpts } from '../../render/scene';
 import { isAlly } from '../../ui/hud/teams';
 import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
-import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeCost } from '../../sim/commands';
+import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeOrderCost } from '../../sim/commands';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { isEmote, pingWait } from '../../sim/pings';
 import type { Watch } from './watch';
@@ -20,6 +21,7 @@ import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
 import { inNova } from '../nova';
 import { LocalSession, type OrderFail, type Session } from '../session';
+import { applySpeed } from '../speed';
 import { drawPending, PendingOrders } from '../pending';
 import { Beacon } from '../beacon';
 import type { Command } from '../../sim/commands';
@@ -195,6 +197,7 @@ export class GameView {
     this.watchOnDefeat = !!opts.spectate;
     // a networked match brings its own session (#159); otherwise play locally
     this.session = opts.session ?? new LocalSession(setup, localSeat(setup, opts.seat));
+    applySpeed(this.session);
     this.human = this.session.localSeat;
     this.coach = new Coach(s, this.session);
     this.markers = new EdgeMarkers(s.camera, s.renderer);
@@ -265,7 +268,7 @@ export class GameView {
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
     this.selection.prune(this.world, this.human);
     const w = this.world;
-    this.rec?.frame(w, this.s.camera);
+    this.rec?.frame(w, this.s.camera, this.session.speed);
     if (!this.result) {
       const me = w.factions[this.human];
       if (w.over) this.finish(w.winnerTeam === w.teamOf[this.human] ? 'victory' : 'defeat', time);
@@ -604,7 +607,11 @@ export class GameView {
     if (this.spectating) {
       // an emote picked in the bar lands where you tap (#453)
       if (this.watch?.dropAt(wx, wy, (x, y, k) => this.ping(x, y, 0, k))) return true;
-      return this.inspectAt(wx, wy, radius);
+      // Echoes (#443): a click on a drop spot votes there; on a nest it inspects it; anywhere else it moves your wisp.
+      // Without a wisp, a click inspects what's under it (#183).
+      if (onSocket(this.world, wx, wy, radius * 2) && this.echoAt(wx, wy, radius * 2)) return true;
+      if (this.nestAt(wx, wy)) return this.inspectAt(wx, wy, radius);
+      return this.echoAt(wx, wy) || this.inspectAt(wx, wy, radius);
     }
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
@@ -780,7 +787,20 @@ export class GameView {
     this.s.toast(text, '#ffb627');
   }
 
+  /**
+   * Echoes (#443): out and watching with the room's Echoes on, a click sends
+   * your wisp there (onto a drop spot when near one). False when you have none.
+   */
+  echoAt(wx: number, wy: number, snap = 0): boolean {
+    const c = echoOrder(this.world, this.human, this.spectating && !this.result && !this.session.syncing, wx, wy, snap);
+    if (!c) return false;
+    this.session.issue(c);
+    this.s.rings.add({ x: c.x, y: c.y, r0: 26, r1: 6, dur: 0.5, c: MATCH_RGB[this.human] ?? WHITE, thick: 2 });
+    return true;
+  }
+
   commandAt(wx: number, wy: number): boolean {
+    if (this.echoAt(wx, wy)) return true;
     const sel = this.selection;
     if (sel.empty) return false;
     // onto a gate's ring (#407): the ring, not the nest beside it, unless the click is on the nest's body;
@@ -860,8 +880,9 @@ export class GameView {
   surge(): void {
     if (this.blocked('surge')) return;
     if (!this.selection.units.size) return this.s.toast('Select dots first, then Surge', '#9aa4c7');
-    if (this.short(surgeCost(this.world, this.human))) return this.s.sfx.fail();
-    this.order({ t: 'surge', p: this.human, units: [...this.selection.units] }, surgeCost(this.world, this.human));
+    const cost = surgeOrderCost(this.world, this.human, this.selection.units);
+    if (this.short(cost)) return this.s.sfx.fail();
+    this.order({ t: 'surge', p: this.human, units: [...this.selection.units] }, cost);
   }
 
   nova(): void {

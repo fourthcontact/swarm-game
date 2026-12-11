@@ -73,6 +73,8 @@ export interface LobbyState {
   waves?: number;
   /** Custom names (#405): players show the names they typed; off or absent, their characters' */
   names?: boolean;
+  /** Echoes (#443): players knocked out steer supply drops; off or absent, they only watch */
+  echoes?: boolean;
 }
 
 /** The match types a room offers (#222): all of them, Hold the line in co-op (#228). */
@@ -200,8 +202,16 @@ export function buildNetSetup(s: LobbyState): MatchSetup {
     if (r.k === 'human') players.push({ faction: i, team, human: true });
     else if (r.k === 'bot') players.push({ faction: i, team, human: false, bot: { difficulty: r.difficulty, personality: pick(r.personality) } });
   });
-  return applyMode({ seed, opening: OPENING_TICKS, ...s.map, players }, s.mode, { holder: holderIndex(s), waves: s.waves });
+  const setup = applyMode({ seed, opening: OPENING_TICKS, ...s.map, players }, s.mode, { holder: holderIndex(s), waves: s.waves });
+  if (echoesOn(s) && setup.events !== undefined && setup.events !== 'off') setup.echoes = true;
+  return setup;
 }
+
+/** Echoes (#443) apply: turned on, with map events, and not in co-op Hold the line (nobody there is knocked out alone). */
+export const echoesOn = (s: LobbyState): boolean => !!s.echoes && s.mode !== 'hold';
+
+/** Echoes can apply to this room's next match: not co-op, and with events (a Quick match always rolls some). */
+export const echoesPossible = (s: LobbyState): boolean => s.mode !== 'hold' && (s.randomMap || s.map.events !== 'off');
 
 /** A lobby state from JSON, or null if it isn't one (it came over the wire). */
 export function parseLobby(json: string): LobbyState | null {
@@ -235,9 +245,10 @@ export function parseLobby(json: string): LobbyState | null {
       (o.holder === undefined || (Number.isInteger(o.holder) && o.holder >= 0 && o.holder < MAX_SEATS)) &&
       (o.waves === undefined || (Number.isInteger(o.waves) && o.waves >= 0 && o.waves < WAVE_NAMES.length)) &&
       (o.names === undefined || typeof o.names === 'boolean') &&
+      (o.echoes === undefined || typeof o.echoes === 'boolean') &&
       uniqueSeals(o.rows);
     if (!ok) return null;
-    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}), ...(o.names ? { names: true } : {}) };
+    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}), ...(o.names ? { names: true } : {}), ...(o.echoes ? { echoes: true } : {}) };
   } catch {
     return null;
   }

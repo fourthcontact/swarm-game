@@ -268,14 +268,17 @@ describe('Sequencer (#158)', () => {
     seq.onMessage('b', { k: 'cmd', seq: 4, cmd: { t: 'resign', p: 1 } });
     seq.onMessage('b', { k: 'cmd', seq: 5, cmd: ping(7) });
     seq.onMessage('b', { k: 'cmd', seq: 6, cmd: ping(99) }); // no such kind
+    // and steers its Echo (#443)
+    seq.onMessage('b', { k: 'cmd', seq: 7, cmd: { t: 'echo', p: 1, x: 300, y: 200 } });
     expect(seq.dropped.seat).toBe(3);
     expect(seq.dropped.invalid).toBe(1);
     clock.now = 3 * TICK + 1;
     seq.update();
     const sent = [...turns.values()].flatMap((t) => t.entries);
-    expect(sent.map((e) => [e.seat, e.cmd.t, (e.cmd as { k: number }).k])).toEqual([
+    expect(sent.map((e) => [e.seat, e.cmd.t, (e.cmd as { k?: number }).k])).toEqual([
       [1, 'ping', 1],
       [1, 'ping', 7],
+      [1, 'echo', undefined],
     ]);
     // the seat's rate limit still applies
     for (let s = 10; s < 200; s++) seq.onMessage('b', { k: 'cmd', seq: s, cmd: ping(0) });

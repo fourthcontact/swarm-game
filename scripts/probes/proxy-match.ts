@@ -1,7 +1,7 @@
 // One headless match with the human proxy (src/proxy/proxy.ts), measured like
 // the recordings (#29, #37). Shared by proxy-probe.ts and plan-probe.ts (#457),
 // and run on worker threads by games.ts, so it needs nothing but the job.
-import type { Command } from '../../src/sim/commands';
+import { applyCommand, type Command } from '../../src/sim/commands';
 import { TICK_HZ } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
@@ -11,9 +11,9 @@ import { countDeaths, share, tally, type DeathTally } from '../replay/deaths';
 
 export interface Game {
   setup: MatchSetup;
-  /** the measured proxy's seat, and its options */
+  /** the measured seat, and its proxy's options; without them the seat is the setup's bot (plan-probe's bot modes, #487) */
   seat: number;
-  proxy: ProxyOptions;
+  proxy?: ProxyOptions;
   /** other seats played by proxies (plan-probe.ts), with their options; the rest are the setup's bots */
   rivals?: [number, ProxyOptions][];
   /** ticks before the match is called on nests held */
@@ -58,6 +58,13 @@ export interface Stats {
   bigFirstWon: number;
   /** every seat's result, for tables where proxies of several plans share a game */
   seats: SeatResult[];
+  /** the other seats' bots' orders (#487): all of them, moves, dots in those moves, and per game the most dots in one move */
+  botOrders: number;
+  botMoves: number;
+  botMoveUnits: number;
+  botPeakMove: number[];
+  /** per game, the most dots in one of the measured seat's move orders (#487) */
+  peakMove: number[];
 }
 
 export interface SeatResult {
@@ -108,7 +115,7 @@ export function largestGroup(w: World, f: number): number {
   }
   return best;
 }
-export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally(), n60: [], n120: [], rivalN60: [], rivalN120: [], peakGroup: [], rivalPeakGroup: [], big: 0, bigFirst: 0, bigFirstWon: 0, seats: [] });
+export const stats = (): Stats => ({ played: 0, won: 0, capped: 0, drawn: 0, place: [], minutes: [], kills: 0, lost: 0, n2: [], n3: [], peak: [], nestLost: 0, firstLoss: [], orders: 0, rallies: 0, moves: 0, moveUnits: 0, powers: 0, upgrades: 0, died: tally(), botDied: tally(), n60: [], n120: [], rivalN60: [], rivalN120: [], peakGroup: [], rivalPeakGroup: [], big: 0, bigFirst: 0, bigFirstWon: 0, seats: [], botOrders: 0, botMoves: 0, botMoveUnits: 0, botPeakMove: [], peakMove: [] });
 export const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
 export const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 export const median = (xs: number[]) => {
@@ -119,13 +126,32 @@ export const median = (xs: number[]) => {
 };
 const POWERS = new Set<Command['t']>(['surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown']);
 
-/** Play one match to its end or the cap; the stats are the measured proxy's. `id` tags its seat results. */
+/** Play one match to its end or the cap; the stats are the measured seat's. `id` tags its seat results. */
 export function play(g: Game, id = 0): Stats {
   const { setup, seat } = g;
   const s = stats();
   const w = createWorld(setup);
-  const proxy = new Proxy(seat, g.proxy);
+  const proxy = g.proxy ? new Proxy(seat, g.proxy) : null;
   const rivals = (g.rivals ?? []).map(([f, o]) => new Proxy(f, o));
+  let peakMove = 0, botPeakMove = 0;
+  const count = (c: Command) => {
+    s.orders++;
+    if (c.t === 'move') (s.moves++, (s.moveUnits += c.units.length), (peakMove = Math.max(peakMove, c.units.length)));
+    if (c.t === 'rally') s.rallies++;
+    if (POWERS.has(c.t)) s.powers++;
+    if (c.t === 'upgrade') s.upgrades++;
+  };
+  // Count the bots' orders (#487): a bot in the measured seat as a proxy's, the others as the bots'.
+  for (const bot of w.bots) {
+    bot.issue = (w2: World, c: Command) => {
+      if (bot.faction === seat) count(c);
+      else {
+        s.botOrders++;
+        if (c.t === 'move') (s.botMoves++, (s.botMoveUnits += c.units.length), (botPeakMove = Math.max(botPeakMove, c.units.length)));
+      }
+      applyCommand(w2, c);
+    };
+  }
   const first = [-1, -1];
   let peak = 0;
   // Who held each nest at the last check, to spot the proxy losing one (#117).
@@ -139,14 +165,8 @@ export function play(g: Game, id = 0): Stats {
   const peaks = new Map<number, number>(seatsOf.map((f) => [f, 0]));
   let bigBy = -1, cross = -1;
   while (!w.over && w.tick < g.cap) {
-    const cmds = proxy.think(w);
-    for (const c of cmds) {
-      s.orders++;
-      if (c.t === 'move') (s.moves++, (s.moveUnits += c.units.length));
-      if (c.t === 'rally') s.rallies++;
-      if (POWERS.has(c.t)) s.powers++;
-      if (c.t === 'upgrade') s.upgrades++;
-    }
+    const cmds = proxy ? proxy.think(w) : [];
+    for (const c of cmds) count(c);
     for (const r of rivals) cmds.push(...r.think(w));
     step(w, cmds);
     // Every tick, so a nest taken and lost between seconds still counts.
@@ -199,6 +219,8 @@ export function play(g: Game, id = 0): Stats {
   }
   s.n60.push(at(seat, 0));
   s.n120.push(at(seat, 1));
+  s.peakMove.push(peakMove);
+  s.botPeakMove.push(botPeakMove);
   s.peakGroup.push(peaks.get(seat)!);
   s.rivalPeakGroup.push(Math.max(0, ...seatsOf.filter((f) => f !== seat).map((f) => peaks.get(f)!)));
   if (bigBy >= 0) {
@@ -250,6 +272,7 @@ export function report(name: string, s: Stats, ffa: boolean): void {
       .filter(Boolean)
       .join('  '),
   );
+  console.log(`${''.padEnd(12)}  bots: orders/min ${(s.botOrders / mins).toFixed(1)}  dots/move ${(s.botMoveUnits / Math.max(1, s.botMoves)).toFixed(1)}  biggest order ${median(s.botPeakMove).toFixed(0)} (${BIG}+ in ${pct(s.botPeakMove.filter((k) => k >= BIG).length, s.played)})`);
   console.log(`${''.padEnd(12)}  proxy died: ${share(s.died)}`);
   console.log(`${''.padEnd(12)}  bots died:  ${share(s.botDied)}`);
 }

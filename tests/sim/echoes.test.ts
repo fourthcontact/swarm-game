@@ -272,11 +272,14 @@ describe('Echoes keep the sim deterministic (#443)', () => {
   it('on, with nobody out, a match hashes exactly as with it off', () => {
     const a = createWorld(setup(false)), b = createWorld(setup(true));
     expect(b.echoes).not.toBeNull();
-    for (let t = 0; t < 4 * 60 * TICK_HZ; t++) {
+    // Up to the first player out: since the blob plan (#487) the idle seat falls before 4 minutes.
+    let t = 0;
+    for (; t < 4 * 60 * TICK_HZ && !a.factions.some((f) => f.eliminated); t++) {
       step(a, []);
       step(b, []);
       if (t % TICK_HZ === 0) expect(worldHash(b), `tick ${t}`).toBe(worldHash(a));
     }
+    expect(t).toBeGreaterThan(2 * 60 * TICK_HZ);
   });
 
   it('a snapshot taken with a vote standing and the pool mid-spend plays on the same', () => {

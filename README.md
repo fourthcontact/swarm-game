@@ -126,6 +126,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `CHOKE='{"flank":false}'` changes chokepoint play.
   - `FLAGS='{"teamCap":3}'` changes how bots answer and send flags (#403); `FLAGS='{"read":false}'` turns answering off.
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
+  - The bots' blob plan (#487): `BLOBMASS='{"2":1,"3":1}'` turns it on by difficulty index (the share of the spare army that pushes as one mass), `BLOBPERS='{"turtler":0}'` scales it by personality, and `BLOBBOT='{"counter":1.5}'` changes its knobs.
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
   - `LEVEL='{"handover":"capture"}'` changes nest level rules, such as when a nest drops a level as it changes hands (#460).
@@ -141,6 +142,8 @@ npx vite-node scripts/probes/duel-probe.ts 12 2                 # 1v1: each pers
 npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob proxy vs split and raid plans, action rates (every 0.5 to 10 s) and bots: win rate, median length, largest detachment (#457)
 npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conquest: each plan, rate and hesitate level vs three Hard bots: nests at 60/120 s, 100+ detachments; ffamix: four plans in one match; dom, dommix: the same in Domination
 FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
+npx vite-node scripts/probes/plan-probe.ts mirror 200 small,medium 2,3   # 1v1: a bot with the blob plan vs the same bot without it (#487); MIRROR sets its mass
+npx vite-node scripts/probes/plan-probe.ts botffa 400 medium,large 2,3   # 4-player Conquest: one bot with the blob plan or without vs three plain bots (#487); botdom: in Domination, with `BLOBBOT='{"domination":true}'` (the plan is off in Domination by default)
 npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation (budget in seconds, trials)
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403)
@@ -161,7 +164,7 @@ npx vite-node scripts/probes/power-usage-probe.ts               # how often bots
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
 ```
-`proxy-probe` and `plan-probe` play their games on `WORKERS` threads (default 8, `scripts/probes/games.ts`). `plan-probe` prints a 95% interval on each win rate: 40 games is about ±15%, so a baseline wants 200.
+`proxy-probe` and `plan-probe` play their games on `WORKERS` threads (default 8, `scripts/probes/games.ts`). `plan-probe` prints a 95% interval on each win rate: 40 games is about ±15%, so a baseline wants 200. Both also print the bots' orders (#487): dots per move order and the biggest single order.
 
 **Campaign balance (#68):**
 ```bash
@@ -214,7 +217,7 @@ For sim timing without vite-node overhead:
 npx esbuild scripts/probes/bench.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/bench.mjs
 TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 ```
-`node $TMPDIR/bench.mjs --bots [minutes]` times bot thinking per match minute, for four Hard bots and for an idle player against three Beginners (#315).
+`node $TMPDIR/bench.mjs --bots [minutes]` times bot thinking per match minute, for four Hard bots, for an idle player against three Beginners (#315), and for 12 Hard and Brutal bots on a Giant map (#487).
 
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:

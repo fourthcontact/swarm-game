@@ -12,7 +12,8 @@
 //
 // Bot think cost over a long match (#315): total Bot.update time per match
 // minute, for four Hard bots in an FFA and for a human seat (idle) against
-// three Beginner bots. A cost that climbs with the minute is the bug:
+// three Beginner bots, and for 12 Hard and Brutal bots on a giant map (#487).
+// A cost that climbs with the minute is the bug:
 //   node $TMPDIR/bench.mjs --bots [minutes, default 10]
 import { gzipSync } from 'node:zlib';
 import { CAVES, EVENTS, TERRAIN } from '../env';
@@ -20,7 +21,7 @@ import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { Kind, MAX_UNITS, TICK_HZ } from '../../src/sim/constants';
 import { spawnUnit, type World } from '../../src/sim/world';
-import { BEGINNER, Bot, DIFFICULTY_NAMES } from '../../src/sim/ai/bot';
+import { BEGINNER, Bot, DIFFICULTY_NAMES, PERSONALITIES } from '../../src/sim/ai/bot';
 import { decodeSnap, encodeSnap, fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 
 /** Spawn `n` Dots split among `sides` factions, each blob marching to the centre. */
@@ -154,7 +155,19 @@ function bots(): void {
     players: (['rusher', 'turtler', 'expander', 'opportunist'] as const).map((personality, f) =>
       human && f === 0 ? { faction: 0, team: 0, human: true } : { faction: f, team: f, human: false, bot: { difficulty, personality } }),
   });
-  const cases: [string, MatchSetup][] = [['4 Hard bots', four(DIFFICULTY_NAMES.indexOf('Hard'), false)], ['idle human + 3 Beginner bots', four(BEGINNER, true)]];
+  // Giant, 12 seats (#487): the most bots thinking at once.
+  const twelve: MatchSetup = {
+    seed: 7,
+    size: 'giant',
+    terrain: 'standard',
+    events: 'normal',
+    players: Array.from({ length: 12 }, (_, f) => ({ faction: f, team: f, human: false, bot: { difficulty: 2 + (f % 2), personality: PERSONALITIES[f % 4] } })),
+  };
+  const cases: [string, MatchSetup][] = [
+    ['4 Hard bots', four(DIFFICULTY_NAMES.indexOf('Hard'), false)],
+    ['idle human + 3 Beginner bots', four(BEGINNER, true)],
+    ['12 Hard and Brutal bots, giant', twelve],
+  ];
   console.log(`Bot.update ms per match minute (${minutes} min)\n`);
   console.log(`| match | ${Array.from({ length: minutes }, (_, m) => m + 1).join(' | ')} | total |`);
   console.log(`|---|${'---|'.repeat(minutes + 1)}`);

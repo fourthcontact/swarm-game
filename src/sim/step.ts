@@ -5,6 +5,7 @@ import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateNests } from './nests';
+import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
 import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './world';
 import { queryRadius } from './spatial';
@@ -35,6 +36,7 @@ export function step(w: World, commands: readonly Command[]): void {
     if (why) pushFx(w, 'cmdFail', 0, 0, Number.isInteger(c?.p) ? c.p : -1, i, REJECTS.indexOf(why));
   });
   for (const b of w.bots) b.update(w);
+  updateEchoes(w);
   updateEvents(w);
 
   updateNests(w);

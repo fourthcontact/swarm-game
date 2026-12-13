@@ -116,6 +116,10 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       const u = r.units === undefined ? [] : units();
       return a && b && u ? { t: 'warp', p, x: a.x, y: a.y, tx: b.x, ty: b.y, units: u } : null;
     }
+    case 'echo': {
+      const at = point(w, r.x, r.y);
+      return at ? { t: 'echo', p, x: at.x, y: at.y } : null;
+    }
     default:
       return null;
   }

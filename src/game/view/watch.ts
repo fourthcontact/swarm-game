@@ -4,6 +4,7 @@
  * turn. Client only: it reads the world and moves the camera.
  */
 import { NEUTRAL } from '../../sim/constants';
+import { echoOf } from '../../sim/echoes';
 import { inArmy, type World } from '../../sim/world';
 import type { Camera } from '../../render/camera';
 
@@ -68,6 +69,8 @@ const EASE = 0.35;
 export class Watch {
   /** the faction followed; -1: nobody, the camera is free */
   faction = -1;
+  /** Echoes (#443): the faction whose wisp the camera rides instead; -1: none */
+  echo = -1;
   /** the emote picked in the bar, waiting for a tap on the map (#453); -1: none */
   armed = -1;
   /** the camera's `moves` when we last moved it: a pan since then frees it */
@@ -79,7 +82,14 @@ export class Watch {
   /** Follow f (-1: let go). */
   follow(f: number): void {
     this.faction = f;
+    this.echo = -1;
     this.moves = this.camera.moves;
+  }
+
+  /** Ride along with p's wisp (#443): its player's own Echo, from the moment it rises. */
+  followEcho(p: number): void {
+    this.follow(-1);
+    this.echo = p;
   }
 
   /** Pick emote kind k to drop with the next tap on the map, or put it down if it's already picked (#453). */
@@ -113,6 +123,11 @@ export class Watch {
 
   /** Each frame: let go if the player panned; move on if the one followed is out; ease toward them. */
   update(w: World, dt: number): void {
+    if (this.echo >= 0) {
+      const e = echoOf(w, this.echo);
+      if (this.camera.moves !== this.moves || !e) return this.follow(-1);
+      return this.camera.glide(e.x, e.y, 1 - Math.exp(-dt / EASE));
+    }
     if (this.faction < 0) return;
     if (this.camera.moves !== this.moves) return this.follow(-1);
     if (w.factions[this.faction]?.eliminated) this.cycle(w, 1);

@@ -30,6 +30,7 @@ const CMDS: Command[] = [
   { t: 'ack', p: 2, id: 0xffffffff, ok: false },
   { t: 'warp', p: 2, x: 120.5, y: 33.0625, tx: 2999.9375, ty: 0, units: [] },
   { t: 'warp', p: 2, x: 1, y: 2, tx: 3, ty: 4, units: [7, 4000000] },
+  { t: 'echo', p: 2, x: 812.5, y: 0.0625 },
 ];
 
 const roundTrip = (m: Msg) => decodeMsg(encodeMsg(m));

@@ -32,10 +32,12 @@ export class PingLayer {
         // an emote (#406): no stem, it floats up as it fades
         b.className = isEmote(s.k) ? 'ping-badge emote' : 'ping-badge';
         b.innerHTML = `<i class="ping-arrow"></i>${pingIcon(s.k)}${ACK}`;
-        b.style.setProperty('--c', hex(s.p));
         this.el.appendChild(b);
         this.badges.set(s.id, b);
       }
+      // each time: side colours can switch while a ping is up (#410)
+      const c = hex(s.p);
+      if (b.style.getPropertyValue('--c') !== c) b.style.setProperty('--c', c);
       b.classList.toggle('edge', s.edge);
       b.classList.toggle('yes', s.ack > 0);
       b.classList.toggle('no', s.ack < 0);

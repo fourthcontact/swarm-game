@@ -17,6 +17,7 @@ const CONTROLS_HTML = `
     <dt>N</dt><dd>Send the selected dots to your nearest nest (double-tap to look there)</dd>
     <dt>Ctrl+5–9, 5–9</dt><dd>Save / recall control groups</dd>
     <dt>V</dt><dd>Ping the map for your allies · hold V and move the mouse, or hold the right button and click one, to pick a flag: Attack, Going, Danger, Defend, Help</dd>
+    <dt>Y</dt><dd>Side colours in team matches: you, your allies and your enemies in three colours. Settings also has names on hover</dd>
     <dt>WASD / arrows</dt><dd>Pan · wheel zooms · middle-drag pans · 0 fits the map · C centers on selection · H goes home</dd>
     <dt>Touch</dt><dd>Drag selects, tap sends, two fingers pan and zoom, long-press flags the map for your allies</dd>
   </dl>`;
@@ -34,6 +35,7 @@ const TOUCH_CONTROLS_HTML = `
     <dt>Powers</dt><dd>Surge and Nova fire at once · nest powers: tap the button, then tap the target</dd>
     <dt>Warp</dt><dd>Large and Giant maps: tap Warp, then near a team nest for the entry, then near another for the exit</dd>
     <dt>Upgrade</dt><dd>Select one of your nests, then tap Upgrade to feed it nearby dots</dd>
+    <dt>Side colours</dt><dd>Team matches: you, your allies and your enemies in three colours. Tap the team strip, or see Settings</dd>
   </dl>`;
 
 /** Controls list for the current interface mode. */
@@ -66,7 +68,7 @@ const POWERS_HTML = `
     <dd>A rival's nest stops spawning and can't repair itself for ${secs(POWER.lockdownTicks)} seconds.
       <i>Tip:</i> lock the nest you're about to attack so no fresh dots defend it, or lock a rival's best nest before a big fight.</dd></div>
     <div><dt><b>Warp</b> <kbd>X</kbd><span class="cost">${WARP.cost}</span><span class="from">Large and Giant maps</span></dt>
-    <dd>Opens a gate between two nests your team holds, at least ${WARP.apart} px of walking apart. After ${secs(WARP.windup)} seconds it stays open for ${secs(WARP.open)}, carrying up to ${WARP.capacity} of your team's dots, a few a second. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${secs(WARP.cooldown)} seconds after it closes.
+    <dd>Opens a gate between two nests your team holds, at least ${WARP.apart} px of walking apart. After ${secs(WARP.windup)} seconds it stays open for ${secs(WARP.open)}, carrying up to ${WARP.capacity} of your team's dots in a quick burst. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${secs(WARP.cooldown)} seconds after it closes.
       <i>Tip:</i> send help to a teammate across the map, or bring your army home to a far nest under attack.</dd></div>
   </dl>`;
 

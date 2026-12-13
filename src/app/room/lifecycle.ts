@@ -12,7 +12,8 @@ import { BUILD } from '../../game/replay/recording';
 import type { Character } from '../../game/character';
 import type { GameView } from '../../game/view';
 import { allMatches, deleteMatch, loadMatch, saveMatch } from '../../game/replay/store';
-import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { FACTION_HEX } from '../../content/factions';
+import { MATCH_NAMES } from '../../render/palette';
 import type { DesyncReport } from '../../net/lockstep/desync';
 import { relayOnly } from '../../net/transport/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
@@ -30,6 +31,14 @@ import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
 import { InMatchUi } from './inMatch';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './storage';
+import { loadEchoes, saveEchoes } from './echoPref';
+import { drawEchoes } from '../../render/echoes';
+import { echoFeedback } from '../../game/view/echoFeedback';
+import { sceneHooks } from '../../render/scene';
+
+// Echoes (#443) are a room rule: their drawing and feedback come with this chunk.
+sceneHooks.echoes = drawEchoes;
+sceneHooks.echoFeedback = echoFeedback;
 
 /** the multiplayer code, loaded on first use */
 export type Mp = typeof import('../../net/mp');
@@ -217,6 +226,7 @@ export class RoomLifecycle {
           char: choices[0].seed,
           name: mp.loadName(),
           prefs: loadPrefs(),
+          echoes: loadEchoes(),
           seed: hosted?.seed ?? randomSeed(),
           clock,
           mobile: isMobile(),
@@ -311,6 +321,10 @@ export class RoomLifecycle {
             randomMap: (on) => hostLobby()?.setRandomMap(on),
             runner: (peer) => hostLobby()?.setRunner(peer),
             names: (on) => hostLobby()?.setCustomNames(on),
+            echoes: (on) => {
+              saveEchoes(on);
+              hostLobby()?.setEchoes(on);
+            },
           }
         : undefined,
     });
@@ -659,11 +673,11 @@ export class RoomLifecycle {
     return { ...spec, buttons: spec.buttons.map((b) => ({ ...b, on: b.id === 'lobby' ? () => this.backToRoom() : leave })) };
   }
 
-  /** Who sits in a seat: in a room, the name they show as (#405), else the colour's. */
+  /** Who sits in a seat: in a room, the name they show as (#405), else the match's name for it (a colour, or a side with side colours on, #410). */
   seatName(seat: number): string {
     const st = this.room?.lobby?.state;
     const row = st?.rows[seat];
-    return row?.k === 'human' && this.mp ? this.mp.playerName(st!, row)! : FACTION_NAMES[seat];
+    return row?.k === 'human' && this.mp ? this.mp.playerName(st!, row)! : MATCH_NAMES[seat];
   }
 
   /** The host left, never answered, or its link dropped for good. */

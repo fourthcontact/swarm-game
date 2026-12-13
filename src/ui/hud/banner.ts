@@ -4,6 +4,7 @@
  * in #336.
  */
 import { hex, type GameView } from '../../game/view';
+import { paletteVersion } from '../../render/palette';
 import { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyScoring, keyTarget, keyTeam, soonestKeyWin, KEYS, TICK_HZ } from '../../sim/index';
 import type { DominationStatus } from '../../sim/modes/keys';
 import { formatSecs } from '../common/format';
@@ -104,7 +105,7 @@ export class KeyStrip {
     setTitle(this.el, title);
     const myTeam = g.human >= 0 ? w.teamOf[g.human] : -1;
     const sealed = w.keySealUntil > w.tick;
-    let fought = 0, sig = sealed ? 's' : '';
+    let fought = 0, sig = `${paletteVersion}${sealed ? 's' : ''}`;
     const pips: string[] = [];
     for (const k of w.keys) {
       const n = w.nests[k];
@@ -134,7 +135,7 @@ export class KeyStrip {
     });
     // Holding key nests but not strictly the most scores nothing (#255): the titles and the strip say why.
     const topHeld = Math.max(0, ...sides.map((s) => s.held));
-    const bsig = sides.map((s) => `${s.t.team}:${s.face}:${s.t.mine ? 1 : 0}`).join('|');
+    const bsig = paletteVersion + sides.map((s) => `${s.t.team}:${s.face}:${s.t.mine ? 1 : 0}`).join('|');
     if (bsig !== this.barSig) {
       this.barSig = bsig;
       this.bars.innerHTML = sides

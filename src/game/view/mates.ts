@@ -2,7 +2,8 @@
  * Where tags go on the map at the start of a match: your YOU tag (#235) and
  * your teammates' name tags (#410), so a team knows where each of them starts.
  */
-import { FACTION_RGB, WHITE } from '../../content/factions';
+import { WHITE } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
 import type { Camera } from '../../render/camera';
 import type { Rings } from '../../render/particles';
 import { NEUTRAL } from '../../sim/index';
@@ -84,7 +85,7 @@ export class MateMarks {
   pulse(w: World, rings: Rings): void {
     for (const m of this.homes) {
       const n = w.nests[m.nest];
-      if (n?.owner === m.f) rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 2.4, dur: 0.9, c: FACTION_RGB[m.f] ?? WHITE, thick: 2 });
+      if (n?.owner === m.f) rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 2.4, dur: 0.9, c: MATCH_RGB[m.f] ?? WHITE, thick: 2 });
     }
   }
 }

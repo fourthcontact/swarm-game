@@ -20,6 +20,8 @@ export interface HostLobbyOptions {
   /** the name the host typed last time (#405), if any */
   name?: string;
   prefs: SetupPrefs;
+  /** Echoes (#443) for a new room: on unless the host turned them off last time */
+  echoes?: boolean;
   seed: string;
   clock: () => number;
   /** how long Start waits for every guest's `ready` */
@@ -144,6 +146,8 @@ export class HostLobby {
       ...(Number.isInteger(p.waves) && p.waves >= 0 && p.waves < WAVE_NAMES.length ? { waves: p.waves } : {}),
       // a new room lets players use their own names (#405); the host can turn it off
       names: true,
+      // Echoes (#443) are on in a new room unless this host turned them off last time
+      ...(o.echoes !== false ? { echoes: true } : {}),
     };
     if (o.takeOver) {
       // the room as it was, run from here now; its rows carry everyone's seals, so a reload still gets back in (#192)
@@ -334,6 +338,15 @@ export class HostLobby {
         delete this.state.names;
         this.state.rows = this.state.rows.map((r) => (r.k === 'human' && r.name !== undefined ? (({ name: _, ...rest }) => rest)(r) : r));
       }
+    });
+  }
+
+  /** Echoes on or off (#443), while the room is open. */
+  setEchoes(on: boolean): void {
+    if (this.state.phase !== 'lobby' || !!this.state.echoes === on) return;
+    this.edit(() => {
+      if (on) this.state.echoes = true;
+      else delete this.state.echoes;
     });
   }
 

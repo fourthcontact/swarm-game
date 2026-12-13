@@ -264,6 +264,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
       const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
       for (const s of slots) {
+        // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
+        if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
         w.ox[s] = x;
         w.oy[s] = y;
         w.arrive[s] = ar;

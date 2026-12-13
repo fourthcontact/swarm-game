@@ -4,7 +4,8 @@
  * and the rise. Loaded with the room chunk, which hands it to Feedback
  * (sceneHooks), so the main chunk stays small.
  */
-import { FACTION_RGB, WHITE } from '../../content/factions';
+import { WHITE } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
 import { ECHO } from '../../sim/echoes';
 import type { World } from '../../sim/world';
 import type { Services } from './index';
@@ -54,7 +55,7 @@ export function echoFeedback(w: World, human: number, now: number, s: Pick<Servi
   // one Attune chime per drop, however many voted
   let attuned = false;
   for (const e of w.fx) {
-    const c = FACTION_RGB[e.f] ?? WHITE;
+    const c = MATCH_RGB[e.f] ?? WHITE;
     if (e.type === 'echoRise') {
       // a wisp rises where its player fell
       s.rings.add({ x: e.x, y: e.y, r0: 6, r1: 90, dur: 1.2, c, thick: 3 });

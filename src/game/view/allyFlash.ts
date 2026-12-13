@@ -3,7 +3,8 @@
  * it. So the order shows the ally's chevron, big and bright, settling onto the
  * one the nest always wears: "reinforce", not "attack".
  */
-import { FACTION_RGB, WHITE } from '../../content/factions';
+import { WHITE } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
 import type { Renderer } from '../../render/renderer';
 import { allyChevron } from '../../render/scene';
 import type { World } from '../../sim/world';
@@ -42,7 +43,7 @@ export class AllyFlash {
       }
       // starts half again as big, eases down onto the resting chevron as it fades
       const e = 1 - (1 - k) * (1 - k);
-      allyChevron(r, w, n, FACTION_RGB[owner] ?? WHITE, 1.5 - 0.5 * e, 1 - e);
+      allyChevron(r, w, n, MATCH_RGB[owner] ?? WHITE, 1.5 - 0.5 * e, 1 - e);
     }
   }
 }

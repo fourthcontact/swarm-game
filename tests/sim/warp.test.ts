@@ -287,8 +287,8 @@ describe('warp gates (#407)', () => {
         return !open;
       },
     });
-    // a steady stream, never more than one a tick
-    expect(Math.max(...passed)).toBe(1);
+    // a steady stream, no more a tick than the rate allows
+    expect(Math.max(...passed)).toBe(Math.ceil(WARP.rate / TICK_HZ));
     const first = passed.slice(0, TICK_HZ * 2).reduce((a, b) => a + b, 0);
     expect(first).toBeGreaterThanOrEqual(WARP.rate * 2 - 1);
     expect(first).toBeLessThanOrEqual(WARP.rate * 2 + 1);

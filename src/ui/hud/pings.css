@@ -33,6 +33,17 @@
 /* Going's green and Attack's red, as in pingicons.ts */
 .ping-badge.no .ping-ack { background: #ff4d5e; }
 .ping-badge.yes path.yes, .ping-badge.no path.no { display: block; }
+/* Your answer (#439): a white rim on the tick. */
+.ping-badge.mine .ping-ack { border-color: #fff; }
+/* An ally's flag you can answer (#439): a faint tick in its corner, filled with the pointer on it.
+   Answered by others already: a dashed rim on their tick or cross. Taps go through the input controller. */
+.ping-badge.can:not(.yes):not(.no) .ping-ack { display: block; background: rgba(10, 13, 28, 0.85); border: 1.5px dashed #5ee07a; animation: ack-hint 1.6s ease-in-out infinite; }
+.ping-badge.can:not(.yes):not(.no) path.yes { display: block; stroke: #5ee07a; }
+.ping-badge.can.over .ping-ack { background: #5ee07a; border: 1.5px solid #fff; animation: none; }
+.ping-badge.can.over path.yes { display: block; stroke: #0b0d16; }
+.ping-badge.can.over path.no { display: none; }
+.ping-badge.can:is(.yes, .no) .ping-ack { border: 1.5px dashed #5ee07a; }
+@keyframes ack-hint { 50% { opacity: 0.55; } }
 @keyframes ping-in {
   0% { scale: 1.8; }
   60% { scale: 0.92; }

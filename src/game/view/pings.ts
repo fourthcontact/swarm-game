@@ -8,7 +8,7 @@
 import type { Camera } from '../../render/camera';
 import type { Rings } from '../../render/particles';
 import type { Renderer } from '../../render/renderer';
-import { isEmote, PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
+import { answerable, isEmote, PING, PING_KINDS, pingsFor, type Ping } from '../../sim/pings';
 import { TICK_HZ } from '../../sim/constants';
 import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
@@ -31,10 +31,28 @@ export interface PingSpot {
   age: number;
   /** allies' answer (#403): 1 someone said yes, -1 only noes, 0 none yet */
   ack: number;
+  /** the viewer may answer it now (#439) */
+  can: boolean;
+  /** the viewer answered it (#439), or just sent their answer */
+  mine: boolean;
+  /** the pointer is on it and it can be answered (#439) */
+  over: boolean;
 }
 
 /** Allies' answer to a flag (#403): a single yes is what matters ("help is coming"), so it wins over any noes. */
 export const ackOf = (g: { yes: number; no: number }): number => (g.yes ? 1 : g.no ? -1 : 0);
+/**
+ * May `viewer` answer flag g (#439)? An ally's flag that asks something
+ * (`answerable`), not their own, and only once: the sim's rules for `ack`.
+ */
+export const canAnswer = (w: World, viewer: number, g: Ping): boolean =>
+  viewer >= 0 && g.p !== viewer && answerable(g.k) && !w.hostile(g.p, viewer) && !((g.yes | g.no) & (1 << viewer));
+
+/** A flag badge's middle sits this many badge sizes above its spot on the map (ui/hud/pings.ts: translate -130%). */
+const BADGE_RISE = 0.8;
+/** The answer tick's middle, right of and above the badge's by this many badge sizes, and its radius (ui/hud/pings.css: .ping-ack). */
+const TICK_AT = 0.4, TICK_R = 0.27;
+
 /** The kinds whose colours a yes and a no take: Going's green, Attack's red. */
 const ACK_YES = PING_KINDS.indexOf('going'), ACK_NO = PING_KINDS.indexOf('attack');
 
@@ -65,6 +83,13 @@ export class PingMarks {
    * turn it off (the toggle is on the spectator's bar).
    */
   muted = false;
+  /** flags the viewer said yes to (#439), kept until the flag goes: online, the answer lands a little later */
+  readonly sent = new Set<number>();
+  /** the flag badge under the mouse that can be answered (-1: none), from `pointer` each frame (#439) */
+  hover = -1;
+  private viewer = -1;
+  /** the viewer may answer flags now: playing, not watching (#439) */
+  private answering = false;
 
   constructor(
     private readonly camera: Camera,
@@ -73,7 +98,9 @@ export class PingMarks {
   ) {}
 
   /** Announce flags that landed since the last call. Returns the kinds heard, newest last. */
-  update(w: World, viewer: number): number[] {
+  update(w: World, viewer: number, answering = false): number[] {
+    this.viewer = viewer;
+    this.answering = answering;
     this.list = pingsFor(w, viewer);
     if (this.muted) this.list = this.list.filter((g) => !isEmote(g.k) || g.p === viewer);
     const heard: number[] = [];
@@ -112,7 +139,44 @@ export class PingMarks {
       this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 46, dur: 0.55, c, thick: 3 });
     }
     for (const id of this.acks.keys()) if (!live.has(id)) this.acks.delete(id);
+    for (const id of this.sent) if (!live.has(id)) this.sent.delete(id);
   }
+
+  /**
+   * The viewer says yes to flag `id` (#439), if they may: its tick shows at
+   * once, with the pulse an answer to your own flag gets. False if they may not
+   * (or already did); the caller sends the `ack`.
+   */
+  answer(w: World, viewer: number, id: number): boolean {
+    const g = w.pings.find((q) => q.id === id);
+    if (!g || this.sent.has(id) || !canAnswer(w, viewer, g)) return false;
+    this.sent.add(id);
+    this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 46, dur: 0.55, c: PING_RGB[ACK_YES], thick: 3 });
+    return true;
+  }
+
+  /**
+   * The badge you can answer at (x, y) CSS px (#439), from the last frame's
+   * spots: within `slop` px of a badge `size` px across, or of the tick in its
+   * corner. -1: none. Badges take no pointer events themselves, so a
+   * right-click or a wheel there still reaches the map; the input controller
+   * asks this instead.
+   */
+  answerableAt(x: number, y: number, size: number, slop: number): number {
+    let best = -1, bd = Infinity;
+    const r2 = (size / 2 + slop) ** 2, t2 = (size * TICK_R + slop) ** 2;
+    for (const s of this.spots) {
+      if (!s.can) continue;
+      const cy = s.edge ? s.y : s.y - BADGE_RISE * size;
+      const d = (s.x - x) ** 2 + (cy - y) ** 2;
+      const t = (s.x + TICK_AT * size - x) ** 2 + (cy - TICK_AT * size - y) ** 2;
+      if ((d <= r2 || t <= t2) && d < bd) (bd = d), (best = s.id);
+    }
+    return best;
+  }
+
+  /** Where the mouse is (CSS px; null: off the map) and the badges' size, so the badge under it lights each frame, as the map moves too (#439). */
+  pointer: [number, number, number] | null = null;
 
   /** The pulse under each flag on the map, and the HUD's spots. */
   draw(w: World, time: number): void {
@@ -131,6 +195,7 @@ export class PingMarks {
       const off = edgeAt(camera.viewW, camera.viewH, p[0], p[1], this.edge, EDGE_X * d);
       // Off screen, keep clear of the HUD's top and bottom bars.
       const vw = camera.viewW / d, vh = camera.viewH / d;
+      const can = this.answering && !this.sent.has(g.id) && canAnswer(w, this.viewer, g);
       spots.push({
         id: g.id,
         k: g.k,
@@ -141,9 +206,15 @@ export class PingMarks {
         rot: off ? this.edge.rot : 0,
         life,
         age,
-        ack: ackOf(g),
+        ack: this.sent.has(g.id) ? 1 : ackOf(g),
+        can,
+        mine: this.sent.has(g.id) || (this.viewer >= 0 && !!((g.yes | g.no) & (1 << this.viewer))),
+        over: false,
       });
     }
+    const pt = this.pointer;
+    this.hover = pt ? this.answerableAt(pt[0], pt[1], pt[2], 2) : -1;
+    for (const s of spots) s.over = s.id === this.hover;
   }
 }
 

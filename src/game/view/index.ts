@@ -262,7 +262,7 @@ export class GameView {
     for (const e of this.world.fx) if (e.type.startsWith('warp')) this.warp.feedback(e);
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
-    const heard = this.pings.update(this.world, this.human);
+    const heard = this.pings.update(this.world, this.human, this.canAnswer);
     // a flag's sound over an emote's (#406): the call matters more than the cheer
     if (heard.length) this.s.sfx.ping([...heard].reverse().find((k) => !isEmote(k)) ?? heard[heard.length - 1]);
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
@@ -871,6 +871,19 @@ export class GameView {
 
   /** this client's own copy of the ping limit, in seconds (#402) */
   private readonly pingBudget = new PingBudget();
+
+  /** You can answer allies' flags (#439): playing, not watching. */
+  get canAnswer(): boolean {
+    return this.canPing && !this.spectating;
+  }
+
+  /** Answer an ally's flag (#439): "I'm on it", an `ack` as a bot's yes. Once per flag; see PingMarks.answer. */
+  ackFlag(id: number): boolean {
+    if (!this.canAnswer || this.waiting || !this.pings.answer(this.world, this.human, id)) return false;
+    this.session.issue({ t: 'ack', p: this.human, id, ok: true });
+    this.s.sfx.pingAck(true);
+    return true;
+  }
 
   /** Holding the line (#67): take boon `k` of the offer. */
   pickBoon(k: number): void {

@@ -393,6 +393,45 @@ describe('one teammate answers (#403)', () => {
   });
 });
 
+describe('a human answers a flag (#439)', () => {
+  /** `allies`, with a human (3) on team 0 too, beside the flagger (0) and the bot (1). */
+  function withMate(mine: number) {
+    const a = allies(mine);
+    a.w.factions[3].active = true;
+    a.w.factions[3].human = true;
+    a.w.setTeam(3, 0);
+    return a;
+  }
+
+  it("a bot stands down once a human said yes", () => {
+    const { w, bot, theirs } = withMate(30);
+    applyCommand(w, flag(0, 'help', theirs));
+    expect(applyCommand(w, { t: 'ack', p: 3, id: w.pings[0].id, ok: true })).toBeNull();
+    runTicks(w, THINK);
+    expect(w.pings[0]).toMatchObject({ yes: 1 << 3, no: 0 });
+    expect(sentTo(w, 1, theirs)).toBe(0);
+    expect(bot.flags.answered).toContain(w.pings[0].id);
+  });
+
+  it("still comes when the fight there is big", () => {
+    const { w, theirs } = withMate(60);
+    dots(w, 2, theirs.x + 20, theirs.y - 40, FLAG_BOT.more + 4);
+    applyCommand(w, flag(0, 'help', theirs));
+    applyCommand(w, { t: 'ack', p: 3, id: w.pings[0].id, ok: true });
+    runTicks(w, THINK);
+    expect(w.pings[0].yes & (1 << 1)).toBe(1 << 1);
+  });
+
+  it("a human's no leaves it to the bot", () => {
+    const { w, theirs } = withMate(30);
+    applyCommand(w, flag(0, 'help', theirs));
+    applyCommand(w, { t: 'ack', p: 3, id: w.pings[0].id, ok: false });
+    runTicks(w, THINK);
+    expect(w.pings[0].yes).toBe(1 << 1);
+    expect(sentTo(w, 1, theirs)).toBeGreaterThanOrEqual(FLAG_BOT.minSend);
+  });
+});
+
 describe('bots heed Danger flags (#451)', () => {
   /** The bot of `allies` with `count` dots at home, and two free nests: one near home, one farther. */
   function targets(count: number): { w: World; near: Nest; far: Nest } {
@@ -516,18 +555,50 @@ describe('the ack command (#403)', () => {
   }
   const ack = (p: number, id: number, ok: boolean): Command => ({ t: 'ack', p, id, ok });
 
-  it('an ally answers; a later answer replaces it; the flagger and enemies cannot', () => {
+  it('an ally answers, once (#439); the flagger and enemies cannot', () => {
     const w = three();
     applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 100, y: 100, nest: -1, unit: 0 });
     const id = w.pings[0].id;
     expect(applyCommand(w, ack(1, id, false))).toBeNull();
     expect(w.pings[0]).toMatchObject({ yes: 0, no: 2 });
-    expect(applyCommand(w, ack(1, id, true))).toBeNull();
-    expect(w.pings[0]).toMatchObject({ yes: 2, no: 0 });
+    // no second answer, either way: one per player per flag
+    expect(applyCommand(w, ack(1, id, true))).toBe('target');
+    expect(applyCommand(w, ack(1, id, false))).toBe('target');
+    expect(w.pings[0]).toMatchObject({ yes: 0, no: 2 });
     expect(applyCommand(w, ack(0, id, true))).toBe('target');
     expect(applyCommand(w, ack(2, id, true))).toBe('target');
     expect(applyCommand(w, ack(1, id + 1, true))).toBe('target');
-    expect(w.pings[0]).toMatchObject({ yes: 2, no: 0 });
+  });
+
+  it('only a flag that asks takes an answer: not a plain ping, an emote or a Danger (#439)', () => {
+    const w = three();
+    applyCommand(w, { t: 'ping', p: 0, k: 0, x: 100, y: 100, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 0, k: PING_KINDS.length, x: 100, y: 100, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 0, k: K('danger'), x: 100, y: 100, nest: -1, unit: 0 });
+    expect(w.pings).toHaveLength(3);
+    for (const g of w.pings) expect(applyCommand(w, ack(1, g.id, true))).toBe('target');
+  });
+
+  it("a player who is out can't answer, so can't steer a bot (#406, #439)", () => {
+    const w = three();
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 100, y: 100, nest: -1, unit: 0 });
+    w.factions[1].eliminated = true;
+    expect(applyCommand(w, ack(1, w.pings[0].id, true))).toBe('invalid');
+    expect(w.pings[0].yes).toBe(0);
+  });
+
+  it('the answer goes with the flag (#439)', () => {
+    const w = three();
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 100, y: 100, nest: -1, unit: 0 });
+    const id = w.pings[0].id;
+    expect(applyCommand(w, ack(1, id, true))).toBeNull();
+    w.tick = w.pings[0].until;
+    updatePings(w);
+    expect(w.pings).toEqual([]);
+    expect(applyCommand(w, ack(1, id, true))).toBe('target');
+    // a new flag takes a new answer
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 100, y: 100, nest: -1, unit: 0 });
+    expect(applyCommand(w, ack(1, w.pings[0].id, true))).toBeNull();
   });
 
   it('is sanitized', () => {

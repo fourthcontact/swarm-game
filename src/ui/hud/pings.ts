@@ -2,6 +2,11 @@
  * Flag icons over the map (#402): one badge per flag your team holds, by the
  * flag or, off screen, in an arrow at the edge. The ring is the color of who
  * flagged it. Placed every frame, after the camera moves.
+ *
+ * An ally's flag you can answer (#439) shows a faint tick in its corner, or
+ * a dashed rim when others answered it already. The input controller takes
+ * the tap, click or V on it (`PingMarks.answerableAt`): badges take no
+ * pointer events, so a right-click or a wheel over one still reaches the map.
  */
 import type { PingSpot } from '../../game/view/pings';
 import { pingIcon } from '../common/pingicons';
@@ -41,6 +46,9 @@ export class PingLayer {
       b.classList.toggle('edge', s.edge);
       b.classList.toggle('yes', s.ack > 0);
       b.classList.toggle('no', s.ack < 0);
+      b.classList.toggle('mine', s.mine);
+      b.classList.toggle('can', s.can);
+      b.classList.toggle('over', s.over);
       // an emote rises a little over its life (#406)
       const rise = isEmote(s.k) && !s.edge ? Math.min(1, s.age) * 18 : 0;
       b.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.y - rise).toFixed(1)}px) translate(-50%, ${s.edge ? '-50%' : '-130%'})`;

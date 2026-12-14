@@ -203,6 +203,7 @@ function updateControl(w: World, n: Nest): void {
       n.control = 0;
       n.controller = leadA;
       n.feedProgress = 0;
+      loseHold(w, n, prev);
       pushFx(w, 'neutralize', n.x, n.y, leadA, n.r, n.id, prev);
     }
     return;
@@ -222,6 +223,7 @@ function updateControl(w: World, n: Nest): void {
   if (n.control >= 1) {
     // Scorched earth: a fresh capture starts part-held and must recover before it spawns.
     n.control = w.factions[leadA].mods.captureControl;
+    if (n.heldBy !== undefined) changeHands(w, n, leadA);
     n.owner = leadA;
     n.spawnAcc = 0;
     n.rallyX = n.x;
@@ -231,6 +233,36 @@ function updateControl(w: World, n: Nest): void {
     f.energy = Math.min(ENERGY.max, f.energy + ENERGY.capture);
     pushFx(w, 'capture', n.x, n.y, leadA, n.r, n.id);
   }
+}
+
+/**
+ * A player's nest was knocked to unowned (#460). Neutral nests (never a
+ * player's) are left alone. With LEVEL.handover 'off' this changes nothing.
+ */
+export function loseHold(w: World, n: Nest, prev: number): void {
+  if (prev < 0 || prev === NEUTRAL) return;
+  if (LEVEL.handover === 'neutralize') {
+    if (n.level > 1) {
+      n.level--;
+      pushFx(w, 'leveldown', n.x, n.y, prev, n.r, n.id);
+    }
+  } else if (LEVEL.handover === 'capture') n.heldBy = prev;
+}
+
+/** Captured by `by`: another team taking a player's old nest gets it a level lower (#460). */
+function changeHands(w: World, n: Nest, by: number): void {
+  if (w.teamOf[n.heldBy!] !== w.teamOf[by] && n.level > 1) {
+    n.level--;
+    pushFx(w, 'leveldown', n.x, n.y, by, n.r, n.id);
+  }
+  delete n.heldBy;
+}
+
+/** Whether `team` taking this nest now would get it a level lower (#460), for bots weighing it. */
+export function dropsOnTake(w: World, n: Nest, team: number): boolean {
+  if (n.level <= 1 || LEVEL.handover === 'off') return false;
+  if (n.owner >= 0 && n.owner !== NEUTRAL) return w.teamOf[n.owner] !== team;
+  return LEVEL.handover === 'capture' && n.heldBy !== undefined && w.teamOf[n.heldBy] !== team;
 }
 
 function spawn(w: World, n: Nest): void {

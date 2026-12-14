@@ -153,8 +153,7 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
 
 /**
  * What nest levels add beyond spawn rate, so upgrading is a real choice
- * against expanding. Levels are kept when a nest changes hands: upgraded
- * nests are prizes.
+ * against expanding. `handover` says whether a level survives a capture.
  */
 export const LEVEL = {
   /** level 2+: a light turret (Bastions and capitals already have one) */
@@ -167,6 +166,17 @@ export const LEVEL = {
   powerBoost: 1.35,
   /** each dot fed to a damaged nest restores this much control before counting toward a level */
   repair: 0.1,
+  /**
+   * A nest loses a level when it changes hands (#460), so a tall player isn't
+   * building prizes for a wide one. 'capture' (the rule): a full capture
+   * damages the nest, so it drops a level when a team captures a nest another
+   * team's player held. That includes the old owner retaking a nest an enemy
+   * captured from it. Knocking a nest to unowned costs nothing, so the owner or
+   * an ally taking it back before anyone else captures it keeps the level.
+   * 'neutralize': as a player's nest is knocked to unowned. Never for a nest
+   * no player has held. 'off' keeps the level.
+   */
+  handover: 'capture' as 'off' | 'capture' | 'neutralize',
 };
 export const UPGRADE_PICK_RADIUS = 240;
 
@@ -264,7 +274,7 @@ export const POWER = {
    */
   novaRadiusBase: 70,
   novaRadiusGrowth: 5,
-  novaRadiusMax: 140,
+  novaRadiusMax: 120,
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
@@ -288,7 +298,7 @@ export const POWER = {
    * Extra budget per hostile unit under a player's strike, so a denser blob
    * loses more to one shell (#459). 0: the budget stays fixed.
    */
-  barragePerHit: 0,
+  barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
   blinkCost: 30,
   blinkRange: 180,

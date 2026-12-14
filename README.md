@@ -129,6 +129,9 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
   - `LEVEL='{"handover":"capture"}'` changes nest level rules, such as when a nest drops a level as it changes hands (#460).
   - `LEVELBOT='{"expectDrop":true}'` makes bots weigh a player's nest at the level a capture leaves it (#460).
+  - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
+  - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
+  - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -137,6 +140,10 @@ npx vite-node scripts/probes/balance.ts 4 medium 10             # players, size,
 npx vite-node scripts/probes/personality-probe.ts 4 medium 120  # win rate per bot personality (last arg: difficulty)
 npx vite-node scripts/probes/choke-probe.ts 400 2 2             # A/B: chokepoint play on vs off (games, difficulty, players)
 npx vite-node scripts/probes/duel-probe.ts 12 2                 # 1v1: each personality vs the human proxy (scripts/probes/proxy.ts)
+npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob proxy vs split and raid plans, action rates (every 0.5 to 10 s) and bots: win rate, median length, largest detachment (#457)
+npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conquest: each plan, rate and hesitate level vs three Hard bots: nests at 60/120 s, 100+ detachments; ffamix: four plans in one match; dom, dommix: the same in Domination
+FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
+npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation (budget in seconds, trials)
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403)
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)
@@ -151,11 +158,12 @@ npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match
 npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs nests held per minute
 npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks
-npx vite-node scripts/probes/power-value-probe.ts               # what each power is worth in a fight
+npx vite-node scripts/probes/power-value-probe.ts 40,100,160 30  # powers and Spear splash by army size and density; value per energy; a blob assaulting a defended nest
 npx vite-node scripts/probes/power-usage-probe.ts               # how often bots cast each power
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
 ```
+`proxy-probe` and `plan-probe` play their games on `WORKERS` threads (default 8, `scripts/probes/games.ts`). `plan-probe` prints a 95% interval on each win rate: 40 games is about ±15%, so a baseline wants 200.
 
 **Campaign balance (#68):**
 ```bash
@@ -173,7 +181,7 @@ npx vite-node scripts/balance/army-probe.ts base,vet 40  # army size vs win rate
   - `validate.ts` checks the surrogate against full runs. Re-run it whenever the battle code changes.
 - **The camp** (`scripts/balance/camp.ts`, #96): a simple policy buys at camp between battles. `CAMP=army` (for `run-probe` and `surrogate-probe`) grows the fielded broods until they reach 82 dots, where #276's production bonus tops out, then unlocks. The default `CAMP=old` grows only the biggest brood, near its cap. Both probes print the camp economy by third of the run: biomass banked, how often it could buy everything or nothing, the fielded caps, and what it spent.
 - These play their battles on a pool of worker threads (`scripts/balance/pool.ts`).
-- Results are cached in `.balance-cache/` (gitignored). The cache key covers the job and a fingerprint of the bundled battle code plus the `SUPPLY`/`BOT`/`PERS`/`CROWD`/`CHOKE` overrides, so any change to the sim, campaign or proxy starts afresh.
+- Results are cached in `.balance-cache/` (gitignored). The cache key covers the job and a fingerprint of the bundled battle code plus the `SUPPLY`/`BOT`/`PERS`/`CROWD`/`CHOKE`/`FLAGS`/`POWER`/`PIERCE`/`LINE` overrides, so any change to the sim, campaign or proxy starts afresh.
 - Environment options:
   - `WORKERS=8` sets the number of threads.
   - `BUDGET_MIN=60` stops the sweep after that many minutes. Finished battles stay cached, so re-running picks up where it stopped.
@@ -199,9 +207,9 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts` and `proxy-seat.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
-`scripts/probes/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely.
+`src/proxy/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely. Its `recorded` preset (#457) expands about three times as fast, with capture squads that Surge as they go and rallies that follow each order; `scripts/replay/proxy-fit.ts` checks it against a recording.
 
 For sim timing without vite-node overhead:
 ```bash
@@ -226,13 +234,14 @@ npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
 
 ### Recording your own games (#29)
 1. Turn on Settings → Recording → "Record my games".
-   - Each match is stored in the browser (IndexedDB) with its setup, command log and a client trace: camera, selections, input source, nest alerts, pauses, and per-faction stats every 5 s.
+   - Each match is stored in the browser (IndexedDB) with its setup, command log and a client trace: camera, selections, input source, nest alerts, pauses, game speed changes, and per-faction stats every 5 s.
    - Skirmish setup then offers fixed **Recording session** scenarios on fixed seeds.
 2. Settings → Download exports everything as one JSON file. Nothing is uploaded.
 3. Analyze the export:
    ```bash
    npx vite-node scripts/replay/replay.ts swarm-recordings-*.json         # re-run headlessly, check the final hash
    npx vite-node scripts/replay/human-profile.ts swarm-recordings-*.json  # human vs bot tempo, expansion, attention, per scenario
+   npx vite-node scripts/replay/proxy-fit.ts recordings/<file>.json 200   # the human next to the proxy in their seat, then the proxy over 200 seeds of each setup
    ```
 
 Replays only reproduce on the commit that recorded them (stored as `build`); the trace and stats work on any build. Keep exports in `recordings/` (gitignored).
@@ -245,7 +254,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Spire → Spears:** long range, shots splash onto nearby enemies.
   - **Den → Raiders:** fast, fragile, capture nests 3× faster.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
-- **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
+- **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
 - **Moving a group:** the dots pack out from the point you sent them to, so a big army sent onto a nest fills its ring. A dot across a wall from the point walks round to it. A dot that meets a fight on the way, inside its group's spread, holds there and the rest pack in behind it (#481).
 - **Terrain** (skirmish setup: None / Light / Standard / Heavy):
   - **Rock** blocks movement and line of fire. Units path around it, and gaps between rocks become chokepoints. Blink jumps over it.
@@ -285,6 +294,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 - **Pings and flags** (#402) point at a place for your team. Tap V to ping at the cursor: on an enemy's nest or dots it's an Attack flag, anywhere else a plain ping. Hold V and move the mouse (or hold V a moment, or long-press on touch) to open a wheel of flags: Attack, Going, Danger, Defend, Help; point at one and let go of V (or click). Not Alt+drag: in some browsers Alt opens the browser's menu bar and the game never sees it. Holding the right button still for a moment also opens the wheel, and it stays open: click a flag, or click anywhere else to close it. A quick right-click is still an order, sent as the button comes up. A flag on a nest stays on it and clears when the nest changes hands; a flag on enemy dots follows them. Only your team sees them, with a sound and an arrow at the screen's edge when they're off screen. Plain pings last 4 seconds and flags 10. Each player gets 3 at once, then one per 1.5 seconds, and at most 3 up at a time. Pings are `ping` commands in the log, so replays keep them and bots can read them. A player who is out keeps their flags and can still ping (#406). Emotes are more kinds of the same command: everyone sees them, for 3 seconds, at most 2 per player at a time, under the same spam limit.
 - **Bot allies and flags** (#403). A bot ally answers your Help and Defend flags with a share of the dots it can spare, and joins your Attack (or your Going onto an enemy). A bot busy with its own fight (a nest at risk, its dots fighting or marching) doesn't answer until it's calmer. To join an Attack it needs fewer dots than for a Help, and it can turn part of a group already marching elsewhere toward your flag. Short of dots with some coming home soon, it waits up to 5 seconds before it answers. It stays away from a free nest you flagged Going, and its next attack favours an enemy nest you flagged Attack or Going. A tick on your flag means help is coming; a cross means it can't. Harder bots answer more often and send more. One teammate answers each call: the bot nearest the flag, or the next one if it says no or stays silent. Once one says yes, the rest stay out unless the fight is big. Bots flag for their team, players and bots alike: Help on a nest they can't hold when an ally has dots nearby, and Attack when they launch a big attack. Each bot flags at most once per 20 seconds, has one flag up at a time, and doesn't flag the same nest twice within a minute or where a teammate's flag already is. Bots on a team have at most 2 flags up at once. Answers are `ack` commands.
 - **Bots and Warp** (#407). Normal, Hard and Brutal bots open a gate to defend a far nest of their own that nothing nearby can hold, when a group of 16 or more dots waits more than 900 px of walking away. Hard and Brutal ones also open one to answer an ally's flag or to attack, when the walk is over 900 px and the team holds a nest within 350 px of the target. A bot treats enemy dots headed into a gate that lets them out near its nest as a threat there. Beginner and Easy bots never warp.
+- **Game speed** (#458: skirmish setup, or the pause menu in any single-player match: a skirmish, a campaign battle, a tutorial mission): 0.5×, 0.75× or 1×. It runs the same match slower in real time. The match clock and its countdowns (Domination, waves, wild swarms) count game seconds, so they slow down too; the tutorial's reading pause does not. While slowed, the speed shows by the match clock. Per device, 1× by default. Not in rooms.
 - **Resign** from the pause menu, in a skirmish or a room match (#291). In a skirmish the match ends as a defeat. In a room your dots die, your nests go unowned, and you watch the rest. When the last human still playing resigns, the match ends: the live team with the most nests wins (then the most dots), and a team with a resigned player can't win this way.
 - **Domination** (skirmish mode, and campaign Domination battles) swaps the nest share for gold-ringed key nests, sealed for the first minute. Only the side holding the most key nests uncontested scores, a point a tick for each; on a tie at the top nobody scores (#255). The first side to the target wins: 45 seconds' worth per key nest, counting at most four.
 - **Tutorial** (main menu → Campaign): five short missions on hand-authored maps (moving and capturing, rally points and nest types, a first fight with Surge, upgrades with Barrage and Nova, then terrain, crystals and domination), about 10 minutes in all. It ends with a 1v1 against a Normal bot, after which the menu suggests a next step. Missions live in `src/game/tutorial/missions/`, progress in `progress.ts`; `tests/tutorial/tutorial.test.ts` plays each one headlessly.

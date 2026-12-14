@@ -145,7 +145,11 @@ function resolveBarrages(w: World): void {
     }
     hits.sort((p, q) => p.d - q.d || p.j - q.j);
     const fm = w.factions[b.owner].mods;
-    let budget = POWER.barrageBudget * (b.r / POWER.barrageRadius) * fm.barrageBudget * (b.budget ?? 1) * (fm.scorch ? VARIANTS.scorch.budget : 1);
+    let base = POWER.barrageBudget;
+    // Density (#459): more budget for each unit under the shell, so packing
+    // tighter costs something. Neutral strikes (the heart's lobs) keep theirs.
+    if (POWER.barragePerHit > 0 && b.owner !== NEUTRAL) base += POWER.barragePerHit * hits.length;
+    let budget = base * (b.r / POWER.barrageRadius) * fm.barrageBudget * (b.budget ?? 1) * (fm.scorch ? VARIANTS.scorch.budget : 1);
     for (const { j, d } of hits) {
       if (budget <= 0) break;
       const dmg = Math.min(budget, POWER.barrageDamage * (1 - 0.4 * (d / b.r)));

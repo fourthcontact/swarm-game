@@ -69,7 +69,7 @@ export const TRAITS = {
   pack: { radius: 22, perAlly: 0.07, max: 0.7 },
   /** Tanks: enemies treat a Tank as this fraction of its real distance when picking targets */
   taunt: 0.45,
-  /** Lancers: each shot also hits up to `extra` enemies within `radius` of the target */
+  /** Lancers: each shot also hits up to `extra` enemies within `radius` of the target (more in a denser blob, up to the cap: #459) */
   pierce: { radius: 14, extra: 2, damage: 0.3 },
   /** Swifts: count this many times when capturing or draining a nest */
   raidCapture: 3,
@@ -252,6 +252,13 @@ export const POWER = {
   novaDamage: 22,
   novaSacrifice: 0.2,
   novaKnock: 110,
+  /**
+   * Nova reach from the middle of the casting dots: base + growth * sqrt(dots),
+   * up to max. A lower growth or max makes a big blob's Nova less of a sweep (#459).
+   */
+  novaRadiusBase: 70,
+  novaRadiusGrowth: 5,
+  novaRadiusMax: 120,
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
@@ -271,6 +278,11 @@ export const POWER = {
   barrageRange: 450,
   /** total damage one strike spreads over everything it hits, so a packed blob isn't wiped */
   barrageBudget: 250,
+  /**
+   * Extra budget per hostile unit under a player's strike, so a denser blob
+   * loses more to one shell (#459). 0: the budget stays fixed.
+   */
+  barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
   blinkCost: 30,
   blinkRange: 180,

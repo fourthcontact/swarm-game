@@ -127,6 +127,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `FLAGS='{"teamCap":3}'` changes how bots answer and send flags (#403); `FLAGS='{"read":false}'` turns answering off.
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
+  - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -149,7 +150,7 @@ npx vite-node scripts/probes/upgrade-probe.ts turtler medium 40   # mirror match
 npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs nests held per minute
 npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks
-npx vite-node scripts/probes/power-value-probe.ts               # what each power is worth in a fight
+npx vite-node scripts/probes/power-value-probe.ts 40,100,160 30  # powers and Spear splash by army size and density; value per energy; a blob assaulting a defended nest
 npx vite-node scripts/probes/power-usage-probe.ts               # how often bots cast each power
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
@@ -171,7 +172,7 @@ npx vite-node scripts/balance/army-probe.ts base,vet 40  # army size vs win rate
   - `validate.ts` checks the surrogate against full runs. Re-run it whenever the battle code changes.
 - **The camp** (`scripts/balance/camp.ts`, #96): a simple policy buys at camp between battles. `CAMP=army` (for `run-probe` and `surrogate-probe`) grows the fielded broods until they reach 82 dots, where #276's production bonus tops out, then unlocks. The default `CAMP=old` grows only the biggest brood, near its cap. Both probes print the camp economy by third of the run: biomass banked, how often it could buy everything or nothing, the fielded caps, and what it spent.
 - These play their battles on a pool of worker threads (`scripts/balance/pool.ts`).
-- Results are cached in `.balance-cache/` (gitignored). The cache key covers the job and a fingerprint of the bundled battle code plus the `SUPPLY`/`BOT`/`PERS`/`CROWD`/`CHOKE` overrides, so any change to the sim, campaign or proxy starts afresh.
+- Results are cached in `.balance-cache/` (gitignored). The cache key covers the job and a fingerprint of the bundled battle code plus the `SUPPLY`/`BOT`/`PERS`/`CROWD`/`CHOKE`/`FLAGS`/`POWER`/`PIERCE`/`LINE` overrides, so any change to the sim, campaign or proxy starts afresh.
 - Environment options:
   - `WORKERS=8` sets the number of threads.
   - `BUDGET_MIN=60` stops the sweep after that many minutes. Finished battles stay cached, so re-running picks up where it stopped.
@@ -243,7 +244,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Spire → Spears:** long range, shots splash onto nearby enemies.
   - **Den → Raiders:** fast, fragile, capture nests 3× faster.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
-- **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
+- **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
 - **Moving a group:** the dots pack out from the point you sent them to, so a big army sent onto a nest fills its ring. A dot across a wall from the point walks round to it. A dot that meets a fight on the way, inside its group's spread, holds there and the rest pack in behind it (#481).
 - **Terrain** (skirmish setup: None / Light / Standard / Heavy):
   - **Rock** blocks movement and line of fire. Units path around it, and gaps between rocks become chokepoints. Blink jumps over it.

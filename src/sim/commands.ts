@@ -1,5 +1,6 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { loseHold } from './nests';
 import { steerEcho } from './echoes';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
@@ -461,6 +462,7 @@ function resign(w: World, p: number): void {
     n.owner = -1;
     n.control = 0;
     n.feedProgress = 0;
+    loseHold(w, n, p);
     pushFx(w, 'neutralize', n.x, n.y, p, n.r, n.id, p);
   }
   const f = w.factions[p];

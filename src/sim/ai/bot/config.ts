@@ -175,6 +175,13 @@ export const UPGRADE_BOT = {
   lateRamp: 0.5,
 };
 
+/**
+ * Weigh a player's nest at the level a capture leaves it (#460). Off: with
+ * the level drop on, it made bots attack upgraded nests less, and matches
+ * stalled more often (takeoff-probe timeouts 25 -> 42 of 400).
+ */
+export const LEVEL_BOT = { expectDrop: false };
+
 /** Supply drops and the Colossus. */
 export const EVENT_BOT = {
   /** start walking this many ticks before a drop lands */

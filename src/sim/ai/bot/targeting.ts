@@ -2,10 +2,10 @@
 // nest scored by value / defense / distance, and the best one we can afford
 // attacked, staged outside a mouth where that pays.
 import { Kind, NEUTRAL, NestType, escalation } from '../../constants';
-import { supplyCap } from '../../nests';
+import { dropsOnTake, supplyCap } from '../../nests';
 import { queryRadius } from '../../spatial';
 import type { Nest, World } from '../../world';
-import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
+import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, LEVEL_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import { keyPush } from './domination';
 import { flagValue } from './flags';
@@ -211,7 +211,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     let value = n.type === NestType.Bastion ? 0.95 * b.p.bastion : n.type === NestType.Hive ? 1 : 1.1;
     // A warlord in its stronghold stays near its walls instead of racing for the map.
     if (cit && (n.x - cit.x) ** 2 + (n.y - cit.y) ** 2 > CITADEL_BOT.home ** 2) value *= CITADEL_BOT.far;
-    value *= 0.6 + 0.4 * n.level;
+    // A player's nest comes a level lower once taken (#460).
+    value *= 0.6 + 0.4 * (LEVEL_BOT.expectDrop && dropsOnTake(w, n, myTeam) ? n.level - 1 : n.level);
     value *= counterBonus[n.type];
     value *= flagValue(b, w, n);
     const key = w.keys.includes(n.id);

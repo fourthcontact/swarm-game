@@ -38,7 +38,7 @@ export type Command =
    * still send these, and nothing else.
    */
   | { t: 'ping'; p: number; k: number; x: number; y: number; nest: number; unit: number }
-  /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't */
+  /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't. Bots and players (#439), once each per flag. */
   | { t: 'ack'; p: number; id: number; ok: boolean }
   /** Warp (#407): p opens a gate from near (x, y) to near (tx, ty), each end by a nest p's team holds */
   | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] }

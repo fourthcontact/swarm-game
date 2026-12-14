@@ -115,15 +115,17 @@ export function addPing(w: World, p: number, k: number, x: number, y: number, ne
 
 /**
  * p answers flag `id` (#403): yes or no. Only an ally of the flagger can, not
- * the flagger, and a later answer replaces p's earlier one. False if there's
- * no such live flag.
+ * the flagger, and only a flag: not a plain ping or an emote. Each player
+ * answers a flag once (#439), so a human can't spam answers; the answer goes
+ * when the flag does. False if there's no such live flag, or p answered it.
  */
 export function ackPing(w: World, p: number, id: number, ok: boolean): boolean {
   const g = w.pings.find((q) => q.id === id);
-  if (!g || isEmote(g.k) || g.p === p || w.hostile(g.p, p)) return false;
+  if (!g || g.k === 0 || isEmote(g.k) || g.p === p || w.hostile(g.p, p)) return false;
   const bit = 1 << p;
-  g.yes = ok ? g.yes | bit : g.yes & ~bit;
-  g.no = ok ? g.no & ~bit : g.no | bit;
+  if ((g.yes | g.no) & bit) return false;
+  if (ok) g.yes |= bit;
+  else g.no |= bit;
   return true;
 }
 

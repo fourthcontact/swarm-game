@@ -69,10 +69,26 @@ jobs:
       - run: npm ci
       - run: npx vitest run --shard=${{ matrix.shard }}/2
 
+  # Clients must agree bit for bit: the sim has to hash the same under
+  # JavaScriptCore (iOS Safari, via Bun) as under V8 (Node) (#160).
+  # Golden outputs (#318): a refactor must leave outcomes unchanged. A change
+  # meant to alter them regenerates them (README > Tools > Golden outputs).
+  # fullHash, as clients compare it: worldHash rounds and skips state. npm test
+  # checks the run maps (and locally a sample of the maps, skipped on CI);
+  # this checks every map.
+  # Mapdump alone is several core-minutes per runtime, so the work is split
+  # over four runners: each runtime in two shards. Each shard checks its slice
+  # against the goldens directly. Node and Bun both matching the goldens means
+  # they match each other, so no job has to join the outputs.
   goldens:
-    name: Hashes and maps, Node and Bun
+    name: Hashes and maps (${{ matrix.runtime }} ${{ matrix.shard }}/2)
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [node, bun]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
 
@@ -84,35 +100,34 @@ jobs:
       - run: npm ci
 
       - uses: oven-sh/setup-bun@v2
+        if: matrix.runtime == 'bun'
         with:
           bun-version: 1.4.4
 
-      # Clients must agree bit for bit: the sim has to hash the same under
-      # JavaScriptCore (iOS Safari, via Bun) as under V8 (Node) (#160).
-      # fullHash, as clients compare it: worldHash rounds and skips state.
-      # Golden outputs (#318): a refactor must leave outcomes unchanged, so
-      # Node's hashes must match the committed ones, not only Bun's. A change
-      # meant to alter outcomes regenerates them (README > Tools). npm test
-      # checks the run maps (and locally a sample of the maps, skipped on CI);
-      # this checks every map.
-      # Each run is single-threaded, so all of them go at once, with the map
-      # dump in two parts per runtime (scripts/mapdump.ts).
-      - name: Same hashes and maps under Node, Bun and the goldens
+      # Four single-threaded runs per runner, one per core: half of hashtrace
+      # and three of the six mapdump parts.
+      - name: Hashes and maps match the goldens
+        env:
+          RUNTIME: ${{ matrix.runtime }}
+          SHARD: ${{ matrix.shard }}
         run: |
+          run() { if [ "$RUNTIME" = bun ]; then bun "$@"; else npx vite-node "$@"; fi; }
+          # Lines k, k+n, k+2n, ... of a golden: what part k/n prints.
+          slice() { awk -v k="$1" -v n="$2" '(NR - 1) % n == k - 1' "$3"; }
+          G=tests/fixtures/golden
+          MAPS=$(seq $((SHARD * 3 - 2)) $((SHARD * 3)))
           pids=()
-          npx vite-node scripts/hashtrace.ts 60 --full > hash-node.txt & pids+=($!)
-          bun scripts/hashtrace.ts 60 --full > hash-bun.txt & pids+=($!)
-          for part in 1 2; do
-            npx vite-node scripts/mapdump.ts $part/2 > map-node-$part.txt & pids+=($!)
-            bun scripts/mapdump.ts $part/2 > map-bun-$part.txt & pids+=($!)
-          done
+          run scripts/hashtrace.ts 60 --full --part=$SHARD/2 > hash.txt & pids+=($!)
+          for p in $MAPS; do run scripts/mapdump.ts $p/6 > map-$p.txt & pids+=($!); done
           for pid in "${pids[@]}"; do wait $pid; done
-          paste -d '\n' map-node-1.txt map-node-2.txt > map-node.txt
-          paste -d '\n' map-bun-1.txt map-bun-2.txt > map-bun.txt
-          diff hash-node.txt hash-bun.txt
-          diff tests/fixtures/golden/hashtrace.txt hash-node.txt
-          diff tests/fixtures/golden/mapdump.txt map-node.txt
-          diff map-node.txt map-bun.txt
+          status=0
+          slice $SHARD 2 $G/hashtrace.txt > hash-want.txt
+          diff hash-want.txt hash.txt || status=1
+          for p in $MAPS; do
+            slice $p 6 $G/mapdump.txt > map-$p-want.txt
+            diff map-$p-want.txt map-$p.txt || status=1
+          done
+          exit $status
 
   # The site lives on the gh-pages branch: main at the root, each open PR
   # under pr-preview/pr-<n>/. Only one job writes the branch at a time.

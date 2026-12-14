@@ -103,7 +103,7 @@ While offline, keep the usual one-branch-per-issue flow and commit locally. Thes
 If you need a new dependency on the plane, there's no way to get it: note it and add it when you land.
 
 ### Deploys and CI
-`.github/workflows/ci.yml` runs three jobs at once on every push and PR: typecheck and build; the tests, split in two halves; and the golden outputs under Node and Bun. Vitest splits the suite by file, so a long match goes in a file of its own (`tests/sim/heart-finale*.test.ts`). Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
+`.github/workflows/ci.yml` runs three jobs at once on every push and PR: typecheck and build; the tests, split in two halves; and the golden outputs under Node and Bun, on four runners (each runtime in two shards). Vitest splits the suite by file, so a long match goes in a file of its own (`tests/sim/heart-finale*.test.ts`). Pushes to `main` publish `dist/` to the `gh-pages` branch. Every PR from this repo gets a playable preview at `…/pr-preview/pr-<n>/`, linked in a PR comment and removed when the PR closes. Settings → Pages → Source must be "Deploy from a branch: `gh-pages` / root".
 
 ## Tools: headless bot matches and probes
 The sim runs in Node, so balance questions are answered by running many bot-vs-bot games. Each script's header comment documents its arguments.
@@ -220,14 +220,17 @@ TERRAIN=heavy node $TMPDIR/bench.mjs 5000
 
 ### Golden outputs (#318)
 Refactors must leave outcomes bit-identical. Three dumps are committed in `tests/fixtures/golden/`, and each one is checked against fresh output:
-- `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, a 12-player Giant map, forced map forms and a campaign heart. CI checks it.
-- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress, plus Giant maps at 6, 9 and 12 players, plus the #409 layouts with teams. `npm test` checks every 7th map, except on CI, which checks all of them under Node and Bun. `mapdump.ts 2/4` prints part 2 of 4 (every 4th map from the 2nd); CI runs parts at once and joins them with `paste -d '\n'`.
+- `hashtrace.txt`: `scripts/hashtrace.ts 60 --full`, a full world hash per second for a spread of matches. It covers every bot difficulty and personality, human seats, Stronghold, Hold the line, keys, small maps, a 12-player Giant map, forced map forms and a campaign heart. CI checks it. `--part=2/4` prints every 4th case from the 2nd.
+- `mapdump.txt`: `scripts/mapdump.ts`, a hash of `generateMap` for every form × layout × size × player count × keys × fortress, plus Giant maps at 6, 9 and 12 players, plus the #409 layouts with teams. `npm test` checks every 7th map, except on CI, which checks all of them under Node and Bun. `mapdump.ts 2/4` prints part 2 of 4 (every 4th map from the 2nd).
 - `rundump.txt`: `scripts/rundump.ts`, a hash of `newRun` and of every node's battle setup, for 12 seeds × 4 difficulties. `npm test` checks it.
 
-A change meant to alter outcomes regenerates them, so the change shows in the PR diff:
+CI splits the hashtrace and mapdump work into parts over four runners. Each part is checked against the matching lines of the golden (line k, k+n, … for part k/n), so Node and Bun each match the goldens and so match each other.
+
+A change meant to alter outcomes regenerates them, so the change shows in the PR diff. Mapdump takes many minutes on one core, so run its parts at once and interleave them:
 ```bash
-npx vite-node scripts/hashtrace.ts 60 --full > tests/fixtures/golden/hashtrace.txt
-npx vite-node scripts/mapdump.ts > tests/fixtures/golden/mapdump.txt   # about a minute
+npx vite-node scripts/hashtrace.ts 60 --full > tests/fixtures/golden/hashtrace.txt   # a few minutes
+for p in 1 2 3 4 5 6; do npx vite-node scripts/mapdump.ts $p/6 > $TMPDIR/map-$p.txt & done; wait
+paste -d '\n' $TMPDIR/map-{1..6}.txt > tests/fixtures/golden/mapdump.txt
 npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
 ```
 `tests/sim/determinism.test.ts` also lints `src/sim/`. It bans engine-dependent `Math`, `Math.random`, clock reads (`Date`, `performance.now`), browser globals (`document`, `window`, …), and imports from outside `src/sim/`.

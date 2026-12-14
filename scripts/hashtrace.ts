@@ -9,6 +9,9 @@
 // difficulties and personalities, human seats, game modes, small maps and
 // forced map forms.
 // CI checks `60 --full` against tests/fixtures/golden/hashtrace.txt (README > Tools).
+//   npx vite-node scripts/hashtrace.ts 60 --full --part=2/4   (every 4th case from the 2nd)
+// CI runs the parts on separate runners and checks each against the matching
+// lines of the golden: one line per case, in CASES order.
 import { worldHash } from '../src/sim/hash';
 import { fullHash } from '../src/sim/snapshot';
 import { createWorld, type MatchSetup } from '../src/sim/setup';
@@ -103,7 +106,12 @@ const secs = Number(args.find((a) => !a.startsWith('--')) ?? 240);
 if (!(secs > 0)) throw new Error(`hashtrace: bad length ${secs}`);
 // worldHash rounds positions and skips RNG, bot and timer state; fullHash is the whole world, bit for bit
 const hash = args.includes('--full') ? fullHash : worldHash;
-for (const [name, setup, len] of CASES) {
+const partArg = args.find((a) => a.startsWith('--part='));
+const pm = partArg ? /^--part=(\d+)\/(\d+)$/.exec(partArg) : null;
+if (partArg && (!pm || +pm[1] < 1 || +pm[1] > +pm[2])) throw new Error(`hashtrace: bad ${partArg}, want --part=k/n`);
+const [part, parts] = pm ? [+pm[1] - 1, +pm[2]] : [0, 1];
+for (const [i, [name, setup, len]] of CASES.entries()) {
+  if (i % parts !== part) continue;
   const w = createWorld(setup);
   if (BLOBS[name]) blobs(w, BLOBS[name]);
   const out: string[] = [];

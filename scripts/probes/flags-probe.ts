@@ -7,11 +7,16 @@
 // Usage: npx vite-node scripts/probes/flags-probe.ts [games] [size] [difficulty]
 //   e.g. npx vite-node scripts/probes/flags-probe.ts 40 medium 2
 // MINUTES caps a game (default 30); FLAGS='{"teamCap":3}' patches FLAG_BOT.
+// DANGER=1 (#451): the stand-in also flags Danger, as a player would, on a
+// rival army closing on a team 0 nest. Compare with FLAGS='{"danger":false}'.
+// Danger shares the stand-in's ping limit, so it sends fewer other flags then.
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
 import type { MapSize } from '../../src/sim/mapgen';
+import type { Command } from '../../src/sim/commands';
 import { PING_KINDS } from '../../src/sim/pings';
+import type { World } from '../../src/sim/world';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 
@@ -19,6 +24,10 @@ const games = Number(process.argv[2] ?? 30);
 const size = (process.argv[3] ?? 'medium') as MapSize;
 const difficulty = Number(process.argv[4] ?? 2);
 const MINUTES = Number(process.env.MINUTES ?? 30);
+const DANGER = process.env.DANGER === '1';
+const DANGER_K = PING_KINDS.indexOf('danger');
+/** the stand-in looks for an army to warn of this often (ticks), within this many px of a team 0 nest, of at least this many dots */
+const LOOK = 3 * TICK_HZ, WARN_R = 650, WARN_MIN = 12;
 
 type Arm = 'none' | 'ally' | 'both';
 const ASKS = [PING_KINDS.indexOf('help'), PING_KINDS.indexOf('defend'), PING_KINDS.indexOf('attack')];
@@ -46,6 +55,29 @@ interface Game {
   lost: number;
 }
 
+/**
+ * The stand-in's Danger flag (#451), as a player might send one: on the rival
+ * dots near a team 0 nest but not yet on it, once they're an army. None while
+ * its last Danger is still up.
+ */
+function warn(w: World): Command[] {
+  if (w.tick % LOOK || w.pings.some((g) => g.p === 0 && g.k === DANGER_K)) return [];
+  for (const n of w.nests) {
+    if (n.owner < 0 || n.owner > 1) continue;
+    let k = 0, x = 0, y = 0;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.owner[i] < 2 || w.owner[i] > 3) continue;
+      const d2 = (w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2;
+      if (d2 > WARN_R ** 2 || d2 < (n.r + 90) ** 2) continue;
+      k++;
+      x += w.x[i];
+      y += w.y[i];
+    }
+    if (k >= WARN_MIN) return [{ t: 'ping', p: 0, k: DANGER_K, x: x / k, y: y / k, nest: -1, unit: 0 }];
+  }
+  return [];
+}
+
 function play(seed: number, arm: Arm): Game {
   const w = createWorld(setupOf(seed, arm));
   const sent = [PING_KINDS.map(() => 0), PING_KINDS.map(() => 0)];
@@ -60,7 +92,7 @@ function play(seed: number, arm: Arm): Game {
   let lost = 0;
   while (!w.over && w.tick < MINUTES * 60 * TICK_HZ) {
     const before = w.pings.slice();
-    step(w, []);
+    step(w, DANGER ? warn(w) : []);
     w.fx = [];
     w.deaths = [];
     for (const g of w.pings) {

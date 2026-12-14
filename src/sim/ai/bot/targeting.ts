@@ -8,7 +8,7 @@ import type { Nest, World } from '../../world';
 import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, LEVEL_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import { keyPush } from './domination';
-import { flagValue } from './flags';
+import { dangerWeigh, flagValue } from './flags';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
@@ -187,7 +187,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   // thinner reserve, take riskier fights and reach for more nests.
   const capped = myUnits >= supplyCap(w, me) * SUPPLY_BOT.near;
   const guard = cit ? Math.floor(total * CITADEL_BOT.reserve) : 0;
-  const reserve = Math.max(guard, threatened ? 0 : Math.floor(total * b.p.reserve * (capped ? SUPPLY_BOT.reserve : 1) * (opening ? b.d.openReserve : 1)));
+  // Dots guarding a nest by an ally's Danger flag (#451) are part of the reserve.
+  const reserve = Math.max(guard, threatened ? 0 : Math.max(0, Math.floor(total * b.p.reserve * (capped ? SUPPLY_BOT.reserve : 1) * (opening ? b.d.openReserve : 1)) - t.guarded));
   t.guard = guard;
   t.reserve = reserve;
   const available = idle.length - used.size - reserve;
@@ -215,6 +216,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     value *= 0.6 + 0.4 * (LEVEL_BOT.expectDrop && dropsOnTake(w, n, myTeam) ? n.level - 1 : n.level);
     value *= counterBonus[n.type];
     value *= flagValue(b, w, n);
+    // An ally's Danger (#451): avoided, or its enemies counted when we outnumber them.
+    const [avoid, danger] = dangerWeigh(t, n, available);
+    value *= avoid;
     const key = w.keys.includes(n.id);
     if (key) value *= w.keySealUntil > w.tick ? KEY_BOT.sealed : KEY_BOT.value;
     let margin = b.d.margin * b.p.margin * (capped ? SUPPLY_BOT.margin : 1);
@@ -254,7 +258,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     let score = value / (def + 4) / (1 + (dist / 420) * b.p.reach);
     if (n.id === b.focus) score *= 1.25; // stick with a plan
     score *= 1 + (b.rng.next() - 0.5) * b.d.noise;
-    const need = def * margin + 4 + n.level * 2;
+    const need = (def + danger) * margin + 4 + n.level * 2;
     if (score > bestScore) {
       bestScore = score;
       best = n;

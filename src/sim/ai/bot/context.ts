@@ -44,4 +44,14 @@ export interface ThinkCtx {
   keyUrgency: number;
   /** Warp (#407): this think already opened a gate */
   warped: boolean;
+  /** allies' Danger flags this think heeds (#451), and the dots it kept at its nests by them, set by `heedDanger` */
+  danger: DangerSpot[];
+  guarded: number;
+}
+
+/** An ally's Danger flag (#451): where it is, and the enemy strength within `FLAG_BOT.dangerNear` of it. */
+export interface DangerSpot {
+  x: number;
+  y: number;
+  h: number;
 }

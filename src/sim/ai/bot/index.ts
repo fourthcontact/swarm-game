@@ -9,7 +9,7 @@ import { contestKeys, holdKeys } from './domination';
 import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
 import { feed } from './feeding';
-import { answerFlags, copyFlagMemo, newFlagMemo, sendFlags, type FlagMemo } from './flags';
+import { answerFlags, copyFlagMemo, heedDanger, newFlagMemo, sendFlags, type FlagMemo } from './flags';
 import { guardCitadel, keepHolders, takeObjective } from './objectives';
 import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
@@ -135,6 +135,8 @@ export class Bot {
     // Domination (#401): garrison our key nests, then break an enemy's key-nest score.
     holdKeys(this, w, t);
     contestKeys(this, w, t);
+    // An ally's Danger (#451): guard a nest it warns of before dots go to other flags or an attack.
+    heedDanger(this, w, t);
     answerFlags(this, w, t);
     const before = t.used.size;
     attack(this, w, t);

@@ -1,5 +1,6 @@
 import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS, escalation } from './constants';
 import { groupArrive } from './commands';
+import { echoDrop } from './echoes';
 import type { EventSpec } from './mapgen';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { updateHeart } from './modes/heart';
@@ -215,7 +216,10 @@ function spawnDrop(w: World): void {
   let k = ev.rng.int(spots.length);
   const fav = favoured(w);
   const weak = fav >= 0 ? homeOf(w, fav) : weakestHome(w);
-  if (weak && ev.rng.next() < EVENTS.dropNearWeakest) {
+  const near = !!weak && ev.rng.next() < EVENTS.dropNearWeakest;
+  // Echoes (#443): a random-branch drop goes where the Echoes vote; the draws above stay as they were.
+  const voted = near ? null : echoDrop(w);
+  if (near && weak) {
     let bd = Infinity;
     for (let j = 0; j < spots.length; j++) {
       if (spots.length > 1 && j === ev.dropCount) continue;
@@ -225,7 +229,8 @@ function spawnDrop(w: World): void {
         k = j;
       }
     }
-  } else if (spots.length > 1 && k === ev.dropCount) k = (k + 1) % spots.length;
+  } else if (voted !== null) k = voted;
+  else if (spots.length > 1 && k === ev.dropCount) k = (k + 1) % spots.length;
   ev.dropCount = k;
   const [x, y] = spots[k];
   ev.drops.push({ x, y, lands: w.tick + EVENTS.dropTelegraph, expires: w.tick + EVENTS.dropTelegraph + EVENTS.dropLifetime, progress: 0, holder: -1 });
@@ -425,6 +430,8 @@ function regrow(w: World, every: number): void {
       n.owner = NEUTRAL;
       n.controller = NEUTRAL;
       n.control = 1;
+      // Gone wild, it's a neutral nest again: no player's to lose a level (#460).
+      if (n.heldBy !== undefined) delete n.heldBy;
       n.garrison = Math.max(EVENTS.revertGarrison, Math.min(n.garrison, EVENTS.revertGarrison * 2));
       pushFx(w, 'neutralize', n.x, n.y, NEUTRAL, n.r, n.id, -1);
     }

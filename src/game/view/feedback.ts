@@ -5,7 +5,7 @@
  */
 import { WHITE, mixRgb } from '../../content/factions';
 import { MATCH_RGB, nameOf } from '../../render/palette';
-import { BOON_RGB, FERAL } from '../../render/scene';
+import { BOON_RGB, FERAL, sceneHooks } from '../../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB } from '../../render/bloom';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
 import { DAMAGE_VS, TICK_HZ, NEST_NAMES, NEUTRAL } from '../../sim/index';
@@ -69,6 +69,8 @@ export class Feedback {
       else particles.burst(d[k], d[k + 1], MATCH_RGB[d[k + 2]], 4, 55, 2, 0.5);
       sfx.death(d[k], d[k + 1], d[k + 2]);
     }
+    // Echoes (#443): motes, beams and the rise, from the room chunk
+    if (w.echoes) sceneHooks.echoFeedback?.(w, human, now, this.s);
     w.deaths.length = 0;
     // A stronghold's walls breached: the first time you contest the citadel.
     if (!this.breached && w.citadel >= 0 && w.nests[w.citadel].contested && w.nests[w.citadel].owner !== human) {
@@ -103,6 +105,10 @@ export class Feedback {
           if (e.f === human) {
             toast(`${NEST_NAMES[nest.type]} upgraded to level ${nest.level}`, hex(e.f));
           }
+          break;
+        case 'leveldown':
+          // A captured nest loses a level (#460): a ring shrinks in, the reverse of a level-up.
+          rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.6, c: WHITE, thick: 2 });
           break;
         case 'nova': {
           rings.add({ x: e.x, y: e.y, r0: 6, r1: e.r, dur: 0.55, c: WHITE, thick: 5 });

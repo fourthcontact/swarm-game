@@ -1,5 +1,7 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { loseHold } from './nests';
+import { steerEcho } from './echoes';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
@@ -39,7 +41,9 @@ export type Command =
   /** p answers an ally's flag `id` (#403): help is coming (ok) or it isn't */
   | { t: 'ack'; p: number; id: number; ok: boolean }
   /** Warp (#407): p opens a gate from near (x, y) to near (tx, ty), each end by a nest p's team holds */
-  | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] };
+  | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] }
+  /** Echoes (#443): p, knocked out, sends their wisp drifting toward (x, y); on a drop spot it votes there */
+  | { t: 'echo'; p: number; x: number; y: number };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -136,11 +140,66 @@ function centroid(w: World, slots: number[]): [number, number] {
 
 /** How far a Nova reaches from the middle of the `n` dots casting it (`mult`: the caster's mods). */
 export function novaRadius(n: number, mult = 1): number {
-  return Math.min(140, 70 + Math.sqrt(n) * 5) * mult;
+  return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
 }
 
-/** What a Surge costs p. */
-export const surgeCost = (w: World, p: number): number => POWER.surgeCost * w.factions[p].mods.surgeCost;
+/** A Surge's price on `n` dots before mods (#469): a base plus `surgePerDot` for each dot. */
+export const surgePrice = (n: number): number => POWER.surgeCost + POWER.surgePerDot * n;
+
+/** What a Surge on `n` of p's dots costs p. */
+export function surgeCost(w: World, p: number, n: number): number {
+  return surgePrice(n) * w.factions[p].mods.surgeCost;
+}
+
+/** How many of `n` dots p can Surge with `energy` (#469): the most whose price it covers. */
+export function surgeFits(w: World, p: number, n: number, energy: number): number {
+  let k = n;
+  while (k > 0 && surgeCost(w, p, k) > energy) k--;
+  return k;
+}
+
+/** p's dots among these uids that a Surge order reaches (owned, in the army). */
+function surgeReach(w: World, p: number, uids: Iterable<number>): number {
+  let n = 0;
+  for (const u of uids) {
+    const s = w.uidToSlot.get(u);
+    if (s !== undefined && w.owner[s] === p && inArmy(w, s)) n++;
+  }
+  return n;
+}
+
+/** The full price of a Surge order on these uids: the price of the dots it reaches (#469). For the client's button. */
+export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): number {
+  return surgeCost(w, p, surgeReach(w, p, uids));
+}
+
+/**
+ * What a Surge order on these uids would spend now (#469): its full price, or,
+ * when p's energy is short, the price of the dots that energy covers. 0: none.
+ */
+export function surgeOrderSpend(w: World, p: number, uids: Iterable<number>): number {
+  const n = surgeReach(w, p, uids);
+  if (w.factions[p].mods.bloodPrice) return surgeCost(w, p, n);
+  const k = surgeFits(w, p, n, w.factions[p].energy);
+  return k ? surgeCost(w, p, k) : 0;
+}
+
+/** The `k` of `slots` nearest (x, y), ties by slot. */
+function nearest(w: World, slots: number[], k: number, x: number, y: number): number[] {
+  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
+  return [...slots].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, k);
+}
+
+/**
+ * The dots of `slots` that p can Surge (#469): all of them if `afford` passes
+ * their price, else as many as it passes, nearest (x, y) first (ties by slot),
+ * else none. Bots and the proxy pick their Surge group with this.
+ */
+export function surgePick(w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] {
+  let k = slots.length;
+  while (k > 0 && !afford(surgeCost(w, p, k))) k--;
+  return k === slots.length ? slots : k ? nearest(w, slots, k, x, y) : [];
+}
 
 export function groupArrive(n: number): number {
   return 6 + Math.sqrt(n) * 4.2;
@@ -239,6 +298,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
   if (!c) return 'invalid';
   const f = w.factions[c.p];
   // Out of the match, a player can still ping and emote (#406): nothing that changes the world.
+  // An Echo (#443) is only for players who are out, and only where the room turned them on.
+  if (c.t === 'echo') return f && !w.over && steerEcho(w, c.p, c.x, c.y) ? null : 'invalid';
   if (!f || !f.active || (f.eliminated && c.t !== 'ping') || w.over) return 'invalid';
   // Feral (#60): no powers at all; and powers the match locks (the campaign's Nova before it's unlocked).
   if (isPower(c.t) && (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK[c.t])) return 'locked';
@@ -259,6 +320,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
       const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
       for (const s of slots) {
+        // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
+        if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
         w.ox[s] = x;
         w.oy[s] = y;
         w.arrive[s] = ar;
@@ -304,7 +367,13 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     }
 
     case 'surge': {
-      const slots = pay(w, c.p, surgeCost(w, c.p), resolve(w, c.p, c.units), 1);
+      let group = resolve(w, c.p, c.units);
+      // Short of energy, Surge the dots it covers, nearest the group's middle (#469).
+      if (!f.mods.bloodPrice && group.length) {
+        const k = surgeFits(w, c.p, group.length, f.energy);
+        if (k < group.length) group = k ? nearest(w, group, k, ...centroid(w, group)) : [];
+      }
+      const slots = pay(w, c.p, surgeCost(w, c.p, group.length), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);
       for (const s of slots) w.surge[s] = until;
@@ -454,6 +523,7 @@ function resign(w: World, p: number): void {
     n.owner = -1;
     n.control = 0;
     n.feedProgress = 0;
+    loseHold(w, n, p);
     pushFx(w, 'neutralize', n.x, n.y, p, n.r, n.id, p);
   }
   const f = w.factions[p];

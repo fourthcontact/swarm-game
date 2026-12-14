@@ -107,7 +107,9 @@ describe('key-nest plan (#401)', () => {
       dots(w, 1, 6, 900, 300);
       // Empty nests near home: what a bot without the plan takes first.
       for (const [x, y] of [[380, 150], [380, 450], [420, 300]]) nest(w, -1, x, y, { control: 0, controller: -1 });
-      w.keyScore[1] = Math.round(keyTarget(w) * 0.49);
+      // Since groups pack into the nests they take (#481), the easy nests fall fast enough that a
+      // bot without the plan still beats a race from 0.49; from 0.6 it loses it.
+      w.keyScore[1] = Math.round(keyTarget(w) * 0.6);
       w.bots.push(new Bot(0, { difficulty: 3, personality: 'expander', keyPlan }, 1));
       runTicks(w, 60 * 30, { each: (ww) => ww.nests[1].owner === 0 && ww.nests[1].control >= 1 });
       return w;

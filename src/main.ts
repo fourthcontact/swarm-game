@@ -543,6 +543,7 @@ class App implements DevContext {
             }, () => this.setModal(menu()))),
           }],
           audio: this.sfx,
+          session: g.session,
           // Who's on your team (#74), in a team match.
           teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human, this.hud?.names) : undefined,
         });

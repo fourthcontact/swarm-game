@@ -5,6 +5,7 @@ import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateNests } from './nests';
+import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
 import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './world';
 import { queryRadius } from './spatial';
@@ -35,6 +36,7 @@ export function step(w: World, commands: readonly Command[]): void {
     if (why) pushFx(w, 'cmdFail', 0, 0, Number.isInteger(c?.p) ? c.p : -1, i, REJECTS.indexOf(why));
   });
   for (const b of w.bots) b.update(w);
+  updateEchoes(w);
   updateEvents(w);
 
   updateNests(w);
@@ -143,7 +145,11 @@ function resolveBarrages(w: World): void {
     }
     hits.sort((p, q) => p.d - q.d || p.j - q.j);
     const fm = w.factions[b.owner].mods;
-    let budget = POWER.barrageBudget * (b.r / POWER.barrageRadius) * fm.barrageBudget * (b.budget ?? 1) * (fm.scorch ? VARIANTS.scorch.budget : 1);
+    let base = POWER.barrageBudget;
+    // Density (#459): more budget for each unit under the shell, so packing
+    // tighter costs something. Neutral strikes (the heart's lobs) keep theirs.
+    if (POWER.barragePerHit > 0 && b.owner !== NEUTRAL) base += POWER.barragePerHit * hits.length;
+    let budget = base * (b.r / POWER.barrageRadius) * fm.barrageBudget * (b.budget ?? 1) * (fm.scorch ? VARIANTS.scorch.budget : 1);
     for (const { j, d } of hits) {
       if (budget <= 0) break;
       const dmg = Math.min(budget, POWER.barrageDamage * (1 - 0.4 * (d / b.r)));

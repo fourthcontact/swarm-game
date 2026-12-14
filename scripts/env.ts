@@ -1,7 +1,7 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { SUPPLY } from '../src/sim/constants';
+import { LEVEL, POWER, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { FLAG_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
 export const TERRAIN = (process.env.TERRAIN ?? 'none') as TerrainLevel;
@@ -12,6 +12,8 @@ export const LAYOUT = (process.env.LAYOUT ?? 'random') as MapLayout | 'random';
 
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
+// Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
+if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));
 
 // Bot difficulty overrides for one level, e.g. BOT='{"level":2,"openReserve":0}'
 if (process.env.BOT) {
@@ -31,3 +33,10 @@ if (process.env.CHOKE) Object.assign(CHOKE_BOT, JSON.parse(process.env.CHOKE));
 if (process.env.FLAGS) Object.assign(FLAG_BOT, JSON.parse(process.env.FLAGS));
 // Bot Warp knobs (#407), e.g. WARPBOT='{"far":700}'
 if (process.env.WARPBOT) Object.assign(WARP_BOT, JSON.parse(process.env.WARPBOT));
+// Bots and the nest level drop (#460), e.g. LEVELBOT='{"expectDrop":true}'
+if (process.env.LEVELBOT) Object.assign(LEVEL_BOT, JSON.parse(process.env.LEVELBOT));
+// Power and splash numbers (#459), e.g. POWER='{"barragePerHit":6,"novaRadiusMax":120}',
+// PIERCE='{"extra":4}' (Spear splash) or LINE='{"extra":5}' (the Piercing strain)
+if (process.env.POWER) Object.assign(POWER, JSON.parse(process.env.POWER));
+if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
+if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));

@@ -8,6 +8,7 @@ import { CAVE_LABEL, LAYOUT_LABEL, PERSONALITY_LABEL, SIZE_LABEL, teamLetter } f
 import { recordingEnabled } from '../../game/replay/store';
 import { buildSetup, loadPrefs, MAX_PLAYERS, PLAYER_COLORS, MATCH_MODES, MATCH_MODE_BLURB, MATCH_MODE_LABEL, prefsProblem, prefsSizeProblem, randomSeed, savePrefs, settleTeams, WAVE_NAMES, type MatchMode, type SetupPrefs } from '../../game/matchSetup';
 import { el } from '../common/dom';
+import { speedSeg } from './speed';
 
 /** `<option>`s for a bot difficulty picker, easiest first. */
 export function difficultyOptions(selected: number): string {
@@ -146,6 +147,10 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
         </div>
         <div class="mapfields"></div>
         <div class="field">
+          <label>Game speed</label>
+          <div class="speed"></div>
+        </div>
+        <div class="field">
           <label>Map seed</label>
           <div class="row"><input class="seed" spellcheck="false"><button class="small icon" data-a="dice" title="Random seed">⟳</button></div>
         </div>
@@ -162,6 +167,7 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
     render();
   });
   m.querySelector('.mapfields')!.replaceWith(fields.el);
+  m.querySelector('.speed')!.replaceWith(speedSeg());
   const swatches = m.querySelector('.swatches') as HTMLDivElement;
   const bots = m.querySelector('.bots') as HTMLDivElement;
   const seedInput = m.querySelector('.seed') as HTMLInputElement;
@@ -195,7 +201,7 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
     'click',
     (e) => {
       const t = e.target as HTMLElement;
-      if (scenario && t.tagName !== 'SELECT' && t.closest('.seg, .swatches, .bots, [data-a=add], [data-a=dice]')) scenario = null;
+      if (scenario && t.tagName !== 'SELECT' && t.closest('.seg:not([data-a=speed]), .swatches, .bots, [data-a=add], [data-a=dice]')) scenario = null;
     },
     { capture: true },
   );

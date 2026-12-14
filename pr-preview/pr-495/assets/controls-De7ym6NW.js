@@ -1,4 +1,4 @@
-import{i as r,c as d,x as e,a8 as s,l}from"./index-BgHDuq1X.js";const n=`
+import{i as r,c as d,x as e,aa as s,l}from"./index-BVfzc1Hv.js";const n=`
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
@@ -33,8 +33,8 @@ import{i as r,c as d,x as e,a8 as s,l}from"./index-BgHDuq1X.js";const n=`
   </dl>`;function u(){return r()?h:n}const a=t=>Math.round(t/l),i=`
   <p>Powers spend <b>energy</b>, which builds up over time and faster from kills and captures. Surge and Nova are always yours; each other power comes with holding a nest of its type, and a <b>level 3</b> nest makes its power last longer or reach farther.</p>
   <dl class="powers">
-    <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${e.surgeCost}</span><span class="from">always</span></dt>
-    <dd>Your selected dots move ${e.surgeSpeed}× faster, hit ${e.surgeDmg}× harder and take ${Math.round((1-e.surgeArmor)*100)}% less damage for ${a(e.surgeTicks)} seconds.
+    <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${e.surgeCost}+</span><span class="from">always</span></dt>
+    <dd>Your selected dots move ${e.surgeSpeed}× faster, hit ${e.surgeDmg}× harder and take ${Math.round((1-e.surgeArmor)*100)}% less damage for ${a(e.surgeTicks)} seconds. It costs ${e.surgePerDot} more per dot; short of energy, it surges the dots it can pay for.
       <i>Tip:</i> fire it as a fight starts, to catch a retreating group, or to dash across a rift.</dd></div>
     <div><dt><b>Nova</b> <kbd>E</kbd><span class="cost">${e.novaCost}</span><span class="from">always</span></dt>
     <dd>Sacrifices a fifth of your selected dots (at least 2; it needs 4) to blast every enemy around them and knock them back. Bigger groups blast wider, and tough units take extra damage.

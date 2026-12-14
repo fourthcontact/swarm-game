@@ -182,8 +182,8 @@ export const BASICS = [
       },
       {
         text: {
-          desktop: `Fights happen by themselves when armies meet. When yours does, select your dots and press <b>Surge (Q)</b>. It <b>spends ${POWER.surgeCost}${POWER.surgePerDot ? '+' : ''} energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
-          mobile: `Fights happen by themselves when armies meet. When yours does, select your dots and tap <b>Surge</b>. It <b>spends ${POWER.surgeCost}${POWER.surgePerDot ? '+' : ''} energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
+          desktop: `Fights happen by themselves when armies meet. When yours does, select your dots and press <b>Surge (Q)</b>. It <b>spends ${POWER.surgeCost}+ energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
+          mobile: `Fights happen by themselves when armies meet. When yours does, select your dots and tap <b>Surge</b>. It <b>spends ${POWER.surgeCost}+ energy</b>: your dots run faster and hit harder for a while. Watch the energy bar drop.`,
         },
         done: (c) => orderedSince(c, 'surge'),
         highlight: unowned([4]),

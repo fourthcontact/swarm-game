@@ -1,5 +1,9 @@
+import { echoOrder, onSocket } from './echo';
 import type { TraitId } from '../../campaign/warlords';
-import { FACTION_RGB, WHITE } from '../../content/factions';
+import { WHITE } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
+import { SideColours } from './sides';
+import { OwnerHover, type OwnerSpot } from './ownerHover';
 import { Selection } from '../../input/selection';
 import type { Camera } from '../../render/camera';
 import type { Particles, Rings } from '../../render/particles';
@@ -226,6 +230,24 @@ export class GameView {
     s.camera.fit();
     s.particles.clear();
     s.rings.list = [];
+    this.paint();
+  }
+
+  /** Side colours (#410): you, allies and enemies in three colours, in team matches. */
+  readonly sides = new SideColours();
+  private paint(): void {
+    this.sides.sync(this.world, this.human);
+  }
+
+  /** Y (or the switch in the team list): flip between player colours and side colours. */
+  toggleSides(): void {
+    this.sides.toggle(this.world, this.human, (m, c) => this.s.toast(m, c));
+  }
+
+  /** Names on hover (#410): whose dots or nest the cursor is over, for the HUD's tag. */
+  private readonly owners = new OwnerHover();
+  get ownerAt(): OwnerSpot | null {
+    return this.owners.at(this.world, this.cursor, this.human, this.now, this.s.camera, this.s.renderer.dpr);
   }
 
   get world(): World {
@@ -370,7 +392,7 @@ export class GameView {
     if (n && (n.owner !== this.human || this.result || this.spectating)) this.beacon.clear();
     this.beacon.update(time, !this.session.held && !this.session.paused && !this.session.syncing);
     if (n && this.beacon.pulse(time)) {
-      this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 3, dur: 0.9, c: FACTION_RGB[this.human] ?? WHITE, thick: 3 });
+      this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.3, r1: n.r * 3, dur: 0.9, c: MATCH_RGB[this.human] ?? WHITE, thick: 3 });
       this.mates.pulse(this.world, this.s.rings);
       // Domination (#232): the key nests on screen ping in gold with it, so the opening shows what to fight for.
       for (const k of this.world.keys) {
@@ -449,6 +471,8 @@ export class GameView {
 
   render(time: number): void {
     this.frame++;
+    // Settings (in the pause menu) can change it too
+    this.paint();
     this.now = time;
     this.feedback.sparks(this.world, this.session.paused);
     const o = this.scene;
@@ -468,7 +492,7 @@ export class GameView {
       const { renderer, camera } = this.s;
       const po = this.pendingOpts;
       po.alpha = this.session.alpha;
-      po.color = FACTION_RGB[this.human];
+      po.color = MATCH_RGB[this.human];
       po.time = time;
       po.now = this.now;
       po.zoom = camera.zoom / renderer.dpr;
@@ -581,7 +605,11 @@ export class GameView {
     if (this.spectating) {
       // an emote picked in the bar lands where you tap (#453)
       if (this.watch?.dropAt(wx, wy, (x, y, k) => this.ping(x, y, 0, k))) return true;
-      return this.inspectAt(wx, wy, radius);
+      // Echoes (#443): a click on a drop spot votes there; on a nest it inspects it; anywhere else it moves your wisp.
+      // Without a wisp, a click inspects what's under it (#183).
+      if (onSocket(this.world, wx, wy, radius * 2) && this.echoAt(wx, wy, radius * 2)) return true;
+      if (this.nestAt(wx, wy)) return this.inspectAt(wx, wy, radius);
+      return this.echoAt(wx, wy) || this.inspectAt(wx, wy, radius);
     }
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
@@ -757,7 +785,20 @@ export class GameView {
     this.s.toast(text, '#ffb627');
   }
 
+  /**
+   * Echoes (#443): out and watching with the room's Echoes on, a click sends
+   * your wisp there (onto a drop spot when near one). False when you have none.
+   */
+  echoAt(wx: number, wy: number, snap = 0): boolean {
+    const c = echoOrder(this.world, this.human, this.spectating && !this.result && !this.session.syncing, wx, wy, snap);
+    if (!c) return false;
+    this.session.issue(c);
+    this.s.rings.add({ x: c.x, y: c.y, r0: 26, r1: 6, dur: 0.5, c: MATCH_RGB[this.human] ?? WHITE, thick: 2 });
+    return true;
+  }
+
   commandAt(wx: number, wy: number): boolean {
+    if (this.echoAt(wx, wy)) return true;
     const sel = this.selection;
     if (sel.empty) return false;
     // onto a gate's ring (#407): the ring, not the nest beside it, unless the click is on the nest's body;
@@ -775,7 +816,7 @@ export class GameView {
     if (sel.nests.size) {
       sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;
     }
-    const c = FACTION_RGB[this.human];
+    const c = MATCH_RGB[this.human];
     this.s.rings.add({ x: tx, y: ty, r0: n ? n.r * 1.8 : 22, r1: n ? n.r * 1.1 : 4, dur: this.ringDur(), c, thick: 2 });
     // Onto an ally's nest: your dots help hold it, so its chevron answers (#410).
     if (sent && n && isAlly(this.world, this.human, n.owner)) this.allyFlash.add(n.id, n.owner, this.now);
@@ -794,7 +835,7 @@ export class GameView {
       this.s.toast('No nest to fall back to', '#9aa4c7');
       return null;
     }
-    const c = FACTION_RGB[this.human];
+    const c = MATCH_RGB[this.human];
     for (const o of orders) {
       const n = this.world.nests[o.nest];
       this.order({ t: 'move', p: this.human, units: o.units, x: n.x, y: n.y, nest: n.id });

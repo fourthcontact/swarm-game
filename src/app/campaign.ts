@@ -14,6 +14,7 @@ import { endRun, mapBloom, needsBattle, newRun, payRetry, resolveTurn, stranded,
 import { deleteRun, finishRun, listRuns, loadHistory, loadRun, saveRun } from '../campaign/store';
 import { loadGuide, saveGuide, wantsCampHint, wantsTour, type TourKind } from '../campaign/tour';
 import { FACTION_HEX } from '../content/factions';
+import { MATCH_HEX } from '../render/palette';
 import type { GameView } from '../game/view';
 import { MissionRun } from '../game/tutorial/run';
 import { runHub, runMap, starterPick, type MapIntro } from '../ui/campaign';
@@ -194,7 +195,7 @@ export class CampaignFlow {
     if (lord) {
       this.app.state.game!.warlord = { faction: lord.faction, trait: lord.traitId };
       this.app.state.hud?.setWarlord(lord);
-      this.app.state.hud?.toast(lord.citadel ? `♛ ${lord.name}'s stronghold: take the citadel to win` : `♛ ${lord.name}: ${lord.text}`, FACTION_HEX[lord.faction]);
+      this.app.state.hud?.toast(lord.citadel ? `♛ ${lord.name}'s stronghold: take the citadel to win` : `♛ ${lord.name}: ${lord.text}`, MATCH_HEX[lord.faction]);
       this.app.sfx.warlordSting(lord.faction);
     }
     this.briefBattle(run, node.kind, lord);

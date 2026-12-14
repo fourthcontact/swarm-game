@@ -312,11 +312,22 @@ export const FLAG_BOT = {
   more: 30,
   /** fewest dots worth sending: a bot that can't spare this many says no */
   minSend: 6,
+  /** the fewest for an Attack (#446): joining with a few dots helps when the ally's army does the bulk */
+  minJoin: 4,
+  /** Attack (#446): the most of its dots on the move a bot turns to the flag, and the px within which they're near enough to turn */
+  peel: 0.5,
+  turn: 500,
+  /** dots this close (px) to their order point are about to land, and aren't turned away */
+  landing: 120,
+  /** seconds a bot short of dots waits for those coming home before it says no (#446) */
+  defer: 5,
   /** a Help or Defend with no enemies there yet still gets this many */
   guard: 8,
   /** Going: a nest an ally is heading to is worth this share to us, within `goingNear` px of the flag */
   going: 0.3,
   goingNear: 120,
+  /** Attack (#446): a rival nest an ally flagged Attack or Going on is worth this much more to us, so our next attack goes there too */
+  aligned: 1.6,
   /** a nest a bot can't hold alone: enemies at least this strong, and stronger than all its dots within `holdReach` */
   helpMin: 8,
   holdReach: 480,

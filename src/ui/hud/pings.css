@@ -33,6 +33,15 @@
 /* Going's green and Attack's red, as in pingicons.ts */
 .ping-badge.no .ping-ack { background: #ff4d5e; }
 .ping-badge.yes path.yes, .ping-badge.no path.no { display: block; }
+/* Your answer (#439): a white rim on the tick. */
+.ping-badge.mine .ping-ack { border-color: #fff; }
+/* An ally's flag you can answer (#439): it takes a tap, and its corner holds a faint tick, filled on hover. */
+.ping-badge.can { pointer-events: auto; cursor: pointer; }
+.ping-badge.can:not(.yes):not(.no) .ping-ack { display: block; background: rgba(10, 13, 28, 0.85); border: 1.5px dashed #5ee07a; animation: ack-hint 1.6s ease-in-out infinite; }
+.ping-badge.can:not(.yes):not(.no) path.yes { display: block; stroke: #5ee07a; }
+.ping-badge.can:not(.yes):not(.no):hover .ping-ack { background: #5ee07a; border-style: solid; animation: none; }
+.ping-badge.can:not(.yes):not(.no):hover path.yes { stroke: #0b0d16; }
+@keyframes ack-hint { 50% { opacity: 0.55; } }
 @keyframes ping-in {
   0% { scale: 1.8; }
   60% { scale: 0.92; }
@@ -69,6 +78,8 @@
 body.mobile .ping-badge { width: 34px; height: 34px; }
 body.mobile .ping-badge .ping-ico { width: 22px; height: 22px; }
 body.mobile .ping-ack { width: 18px; height: 18px; }
+/* A finger needs more than the badge to hit (#439). */
+body.mobile .ping-badge.can::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; }
 /* A finger covers the middle: on touch the wheel is bigger, its name above it. */
 body.mobile .ping-wheel { scale: 1.2; }
 body.mobile .ping-name { top: auto; bottom: 104px; }

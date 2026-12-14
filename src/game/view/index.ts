@@ -31,7 +31,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
-import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
+import { canAnswer, PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
@@ -262,7 +262,7 @@ export class GameView {
     for (const e of this.world.fx) if (e.type.startsWith('warp')) this.warp.feedback(e);
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
-    const heard = this.pings.update(this.world, this.human);
+    const heard = this.pings.update(this.world, this.human, this.canAnswer);
     // a flag's sound over an emote's (#406): the call matters more than the cheer
     if (heard.length) this.s.sfx.ping([...heard].reverse().find((k) => !isEmote(k)) ?? heard[heard.length - 1]);
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
@@ -871,6 +871,25 @@ export class GameView {
 
   /** this client's own copy of the ping limit, in seconds (#402) */
   private readonly pingBudget = new PingBudget();
+
+  /** You can answer allies' flags (#439): playing, not watching. */
+  get canAnswer(): boolean {
+    return this.canPing && !this.spectating;
+  }
+
+  /**
+   * Answer an ally's flag (#439): "I'm on it", an `ack` as a bot's yes, so a
+   * bot ally that hasn't answered yet stays out unless the fight is big. Once
+   * per flag; the tick shows on the badge at once, with a chirp and a pulse.
+   */
+  ackFlag(id: number): boolean {
+    const g = this.world.pings.find((q) => q.id === id);
+    if (!g || !this.canAnswer || this.waiting || this.pings.sent.has(id) || !canAnswer(this.world, this.human, g)) return false;
+    this.session.issue({ t: 'ack', p: this.human, id, ok: true });
+    this.pings.answered(g);
+    this.s.sfx.pingAck(true);
+    return true;
+  }
 
   /** Holding the line (#67): take boon `k` of the offer. */
   pickBoon(k: number): void {

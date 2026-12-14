@@ -31,10 +31,21 @@ export interface PingSpot {
   age: number;
   /** allies' answer (#403): 1 someone said yes, -1 only noes, 0 none yet */
   ack: number;
+  /** the viewer may answer it now (#439) */
+  can: boolean;
+  /** the viewer answered it (#439), or just sent their answer */
+  mine: boolean;
 }
 
 /** Allies' answer to a flag (#403): a single yes is what matters ("help is coming"), so it wins over any noes. */
 export const ackOf = (g: { yes: number; no: number }): number => (g.yes ? 1 : g.no ? -1 : 0);
+/**
+ * May `viewer` answer flag g (#439)? An ally's flag, not their own, nor a
+ * plain ping or an emote, and only once: the sim's rules for `ack`.
+ */
+export const canAnswer = (w: World, viewer: number, g: Ping): boolean =>
+  viewer >= 0 && g.p !== viewer && g.k !== 0 && !isEmote(g.k) && !w.hostile(g.p, viewer) && !((g.yes | g.no) & (1 << viewer));
+
 /** The kinds whose colours a yes and a no take: Going's green, Attack's red. */
 const ACK_YES = PING_KINDS.indexOf('going'), ACK_NO = PING_KINDS.indexOf('attack');
 
@@ -65,6 +76,13 @@ export class PingMarks {
    * turn it off (the toggle is on the spectator's bar).
    */
   muted = false;
+  /** flags the viewer said yes to (#439), kept until the flag goes: online, the answer lands a little later */
+  readonly sent = new Set<number>();
+  /** the flag badge under the pointer that can be answered (-1: none), set by the HUD (#439) */
+  hover = -1;
+  private viewer = -1;
+  /** the viewer may answer flags now: playing, not watching (#439) */
+  private answering = false;
 
   constructor(
     private readonly camera: Camera,
@@ -73,7 +91,9 @@ export class PingMarks {
   ) {}
 
   /** Announce flags that landed since the last call. Returns the kinds heard, newest last. */
-  update(w: World, viewer: number): number[] {
+  update(w: World, viewer: number, answering = false): number[] {
+    this.viewer = viewer;
+    this.answering = answering;
     this.list = pingsFor(w, viewer);
     if (this.muted) this.list = this.list.filter((g) => !isEmote(g.k) || g.p === viewer);
     const heard: number[] = [];
@@ -112,6 +132,13 @@ export class PingMarks {
       this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 46, dur: 0.55, c, thick: 3 });
     }
     for (const id of this.acks.keys()) if (!live.has(id)) this.acks.delete(id);
+    for (const id of this.sent) if (!live.has(id)) this.sent.delete(id);
+  }
+
+  /** The viewer just said yes to flag g (#439): its tick shows at once, with the pulse an answer to your own flag gets. */
+  answered(g: Ping): void {
+    this.sent.add(g.id);
+    this.rings.add({ x: g.x, y: g.y, r0: 4, r1: 46, dur: 0.55, c: PING_RGB[ACK_YES], thick: 3 });
   }
 
   /** The pulse under each flag on the map, and the HUD's spots. */
@@ -141,7 +168,9 @@ export class PingMarks {
         rot: off ? this.edge.rot : 0,
         life,
         age,
-        ack: ackOf(g),
+        ack: this.sent.has(g.id) ? 1 : ackOf(g),
+        can: this.answering && !this.sent.has(g.id) && canAnswer(w, this.viewer, g),
+        mine: this.sent.has(g.id) || (this.viewer >= 0 && !!((g.yes | g.no) & (1 << this.viewer))),
       });
     }
   }

@@ -227,7 +227,13 @@ export class Hud {
     this.mateTags = new MateTags(this.youTag.parentElement!);
     this.ownerTag = new OwnerTag(this.youTag.parentElement!);
     this.goBanner = q('.go-banner');
-    this.pings = new PingLayer(this.el);
+    // Answer an ally's flag (#439): a tap on its badge, or V over it.
+    this.pings = new PingLayer(this.el, {
+      ack: (id) => this.game?.ackFlag(id),
+      hover: (id) => {
+        if (this.game) this.game.pings.hover = id;
+      },
+    });
     this.teamPop = q('.team-pop');
     this.teamPopList = q('.tp-list');
     this.sidesBtn = q('.team-pop .sides-switch');

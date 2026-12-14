@@ -74,7 +74,7 @@ export class InputController {
    * whether the wheel is open. Not Alt+drag: on some browsers Alt focuses
    * the browser's menu bar and the game never sees the drag.
    */
-  private keyPing: { t: number; cx: number; cy: number; wx: number; wy: number; wheel: boolean } | null = null;
+  private keyPing: { t: number; cx: number; cy: number; wx: number; wy: number; wheel: boolean; flag: number } | null = null;
   /** the touch pinging, and when it went down (ms) */
   private pinger: { id: number; t: number; wheel: boolean } | null = null;
   /** a pointer whose ping was cancelled: the rest of its press does nothing */
@@ -376,14 +376,18 @@ export class InputController {
 
   /**
    * End a V ping (#402): send it (`send`) or drop it. A tap pings by what's
-   * there; with the wheel open, the flag picked. True if one was going.
+   * there, or answers the ally's flag under the pointer (#439); with the
+   * wheel open, the flag picked. True if one was going.
    */
   private endKeyPing(send: boolean): boolean {
     const kp = this.keyPing;
     if (!kp) return false;
     this.keyPing = null;
     if (kp.wheel) this.flagWheel.hide();
-    if (send) this.game?.ping(kp.wx, kp.wy, this.pickRadius(), kp.wheel ? this.flagWheel.pick : undefined);
+    if (!send || !this.game) return true;
+    // A tap on an ally's flag answers it (#439): "I'm on it".
+    if (!kp.wheel && kp.flag >= 0 && this.game.ackFlag(kp.flag)) return true;
+    this.game.ping(kp.wx, kp.wy, this.pickRadius(), kp.wheel ? this.flagWheel.pick : undefined);
     return true;
   }
 
@@ -506,7 +510,7 @@ export class InputController {
       if (!e.repeat && !this.keyPing && g.cursor && hp && g.canPing) {
         const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
         const [wx, wy] = g.cursor;
-        this.keyPing = { t: performance.now(), cx: hp[0] / d + r.left, cy: hp[1] / d + r.top, wx, wy, wheel: false };
+        this.keyPing = { t: performance.now(), cx: hp[0] / d + r.left, cy: hp[1] / d + r.top, wx, wy, wheel: false, flag: g.pings.hover };
       }
       return;
     }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ackOf, PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
+import { ackOf, canAnswer, PingBudget, PingMarks, pingTarget } from '../../src/game/view/pings';
 import { heldPick, KEY_HOLD, keyWheelOpens, RIGHT_HOLD, rightHoldOpens, wheelPick, WHEEL_DEAD } from '../../src/input/pingwheel';
 import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
 import type { Renderer } from '../../src/render/renderer';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind, NEUTRAL } from '../../src/sim/constants';
-import { PING, PING_KINDS } from '../../src/sim/pings';
+import { PING, PING_KINDS, updatePings } from '../../src/sim/pings';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { WHEEL } from '../../src/ui/common/pingicons';
 import { arena, nest } from '../helpers';
@@ -135,7 +135,10 @@ describe('pings on screen (#402)', () => {
     expect(rings.list.length).toBeGreaterThan(ringsBefore);
     marks.update(w, 0);
     expect(marks.answers).toEqual([]); // once
-    applyCommand(w, { t: 'ack', p: 1, id, ok: true });
+    // another ally says yes (each player answers once, #439)
+    w.factions[3].active = true;
+    w.setTeam(3, 0);
+    expect(applyCommand(w, { t: 'ack', p: 3, id, ok: true })).toBeNull();
     marks.update(w, 0);
     expect(marks.answers).toEqual([1]);
     marks.draw(w, 0);
@@ -176,6 +179,67 @@ describe('pings on screen (#402)', () => {
     expect(there).toMatchObject({ edge: true, k: K('danger'), p: 1 });
     expect(there.x).toBeGreaterThan(700);
     expect(there.x).toBeLessThanOrEqual(800);
+  });
+});
+
+describe('answering an ally\'s flag (#439)', () => {
+  function rig() {
+    const w = teams();
+    const camera = new Camera();
+    camera.setView(800, 600);
+    camera.setMap(w.width, w.height, null);
+    camera.focus(500, 500, 1);
+    const marks = new PingMarks(camera, { dpr: 1, shape: () => {} } as unknown as Renderer, new Rings());
+    marks.update(w, 0, true);
+    return { w, marks };
+  }
+  const spot = (marks: PingMarks, id: number) => marks.spots.find((s) => s.id === id)!;
+
+  it("an ally's flag, once: not your own, a plain ping, an emote or an enemy's", () => {
+    const { w } = rig();
+    applyCommand(w, { t: 'ping', p: 1, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 1, k: 0, x: 500, y: 500, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 1, k: PING_KINDS.length, x: 500, y: 500, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
+    const [help, plain, emote, own] = w.pings;
+    expect(canAnswer(w, 0, help)).toBe(true);
+    expect(canAnswer(w, 0, plain)).toBe(false);
+    expect(canAnswer(w, 0, emote)).toBe(false);
+    expect(canAnswer(w, 0, own)).toBe(false);
+    expect(canAnswer(w, 2, help)).toBe(false);
+    expect(canAnswer(w, -1, help)).toBe(false);
+    applyCommand(w, { t: 'ack', p: 0, id: help.id, ok: true });
+    expect(canAnswer(w, 0, help)).toBe(false);
+  });
+
+  it('the badge takes a tap until you answer, and shows your tick at once', () => {
+    const { w, marks } = rig();
+    applyCommand(w, { t: 'ping', p: 1, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
+    marks.update(w, 0, true);
+    marks.draw(w, 0);
+    const id = w.pings[0].id;
+    expect(spot(marks, id)).toMatchObject({ can: true, mine: false, ack: 0 });
+    // online, the ack lands later: the badge shows it now
+    marks.answered(w.pings[0]);
+    marks.draw(w, 0);
+    expect(spot(marks, id)).toMatchObject({ can: false, mine: true, ack: 1 });
+    applyCommand(w, { t: 'ack', p: 0, id, ok: true });
+    marks.update(w, 0, true);
+    marks.draw(w, 0);
+    expect(spot(marks, id)).toMatchObject({ can: false, mine: true, ack: 1 });
+    // gone with the flag
+    w.tick = w.pings[0].until;
+    updatePings(w);
+    marks.update(w, 0, true);
+    expect(marks.sent.size).toBe(0);
+  });
+
+  it('nothing to tap while watching', () => {
+    const { w, marks } = rig();
+    applyCommand(w, { t: 'ping', p: 1, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
+    marks.update(w, 0, false);
+    marks.draw(w, 0);
+    expect(marks.spots[0].can).toBe(false);
   });
 });
 

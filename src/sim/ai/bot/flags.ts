@@ -7,7 +7,7 @@ import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pin
 import { queryRadius } from '../../spatial';
 import { UNIT_FEEDING, type Nest, type World } from '../../world';
 import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
-import { scratch, type ThinkCtx } from './context';
+import { scratch, type DangerSpot, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
 import type { Bot } from './index';
 import { warpFor } from './warp';
@@ -68,7 +68,7 @@ function atPlayer(w: World, g: Ping, players: number): boolean {
 }
 
 const kind = (k: PingKind): number => PING_KINDS.indexOf(k);
-const HELP = kind('help'), ATTACK = kind('attack'), DEFEND = kind('defend'), GOING = kind('going');
+const HELP = kind('help'), ATTACK = kind('attack'), DEFEND = kind('defend'), GOING = kind('going'), DANGER = kind('danger');
 
 /** What a bot remembers about flags, for snapshots: the flags it has answered, when it last flagged, and the nests it flagged [nest, tick, …]. */
 export interface FlagMemo {
@@ -308,6 +308,59 @@ export function flagValue(b: Bot, w: World, n: Nest): number {
     if ((g.x - n.x) ** 2 + (g.y - n.y) ** 2 > r2) continue;
     if (g.k === GOING) return rival ? FLAG_BOT.aligned : FLAG_BOT.going;
     if (rival && g.k === ATTACK) return FLAG_BOT.aligned;
+  }
+  return 1;
+}
+
+/**
+ * Danger (#451): an ally's warning, not a request, so no ack. Read once a
+ * think, before the bot answers flags or picks an attack: `dangerValue` then
+ * weighs targets near a flag lower, and here a nest of its own near one gets
+ * a guard, as a home threat would, before its dots go anywhere else. A bot
+ * too busy to look at flags (`stressOf`, as in `answerFlags`) misses these too.
+ */
+export function heedDanger(b: Bot, w: World, t: ThinkCtx): void {
+  if (!FLAG_BOT.danger || !w.pings.length || !reads(b)) return;
+  const { me, myTeam, mine, hostile, total } = t;
+  const spots: DangerSpot[] = [];
+  for (const g of w.pings) {
+    if (g.k !== DANGER || g.p === me || !heard(w, g) || w.hostile(g.p, me)) continue;
+    spots.push({ x: g.x, y: g.y, h: strength(w, g.x, g.y, FLAG_BOT.dangerNear, myTeam)[0] });
+  }
+  if (!spots.length) return;
+  const diff = FLAG_DIFFICULTY[b.cfg.difficulty] ?? FLAG_DIFFICULTY[1];
+  if (stressOf(w, t) > diff.calm * FLAG_PERSONALITY[b.cfg.personality].calm) return;
+  t.danger = spots;
+  // One guard's worth a think, nest by nest: a flag between two nests doesn't empty the map.
+  let budget = Math.max(FLAG_BOT.guard, Math.ceil(total * b.p.reserve * FLAG_BOT.dangerKeep));
+  for (const n of mine) {
+    // under attack already: `defend` sent what it needs
+    if (budget <= 0 || hostile[n.id] > 0) continue;
+    const r2 = (n.r + FLAG_BOT.dangerHome) ** 2;
+    if (!spots.some((d) => (d.x - n.x) ** 2 + (d.y - n.y) ** 2 <= r2)) continue;
+    // dots already there stay, then the nearest come
+    const kept = t.take(n.x, n.y, budget, n.r + 70);
+    const come = t.take(n.x, n.y, budget - kept.length, FLAG_BOT.holdReach);
+    t.send(come, n);
+    budget -= kept.length + come.length;
+  }
+}
+
+/**
+ * How an ally's Danger flag changes a target's worth (#451): `avoid` when the
+ * nest is within `dangerNear` of one, or the straight line from home to it
+ * passes that close (a cheap stand-in for the path), unless the `available`
+ * dots clearly outnumber the enemies there.
+ */
+export function dangerValue(t: ThinkCtx, n: Nest, available: number): number {
+  if (!t.danger.length) return 1;
+  const r2 = FLAG_BOT.dangerNear ** 2;
+  const ax = t.hx, ay = t.hy, dx = n.x - ax, dy = n.y - ay;
+  const len2 = dx * dx + dy * dy;
+  for (const d of t.danger) {
+    if (available >= Math.max(d.h, FLAG_BOT.dangerMin) * FLAG_BOT.outnumber) continue;
+    const u = len2 > 0 ? Math.max(0, Math.min(1, ((d.x - ax) * dx + (d.y - ay) * dy) / len2)) : 1;
+    if ((ax + u * dx - d.x) ** 2 + (ay + u * dy - d.y) ** 2 <= r2) return FLAG_BOT.avoid;
   }
   return 1;
 }

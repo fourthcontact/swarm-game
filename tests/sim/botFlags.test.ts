@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
 import { assess } from '../../src/sim/ai/bot/assess';
 import { FLAG_BOT } from '../../src/sim/ai/bot/config';
-import { botFlagsOnTeam, flagValue, responders, sendFlags, stressOf } from '../../src/sim/ai/bot/flags';
+import { botFlagsOnTeam, dangerValue, flagValue, heedDanger, responders, sendFlags, stressOf } from '../../src/sim/ai/bot/flags';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { Kind, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { PING_KINDS, updatePings, type PingKind } from '../../src/sim/pings';
@@ -390,6 +390,78 @@ describe('one teammate answers (#403)', () => {
     expect(g.no).toBe(1 << 3);
     expect(g.yes).toBe(1 << 4);
     expect(sentTo(w, 4, flagged)).toBeGreaterThan(0);
+  });
+});
+
+describe('bots heed Danger flags (#451)', () => {
+  /** The bot of `allies` with `count` dots at home, and two free nests: one near home, one farther. */
+  function targets(count: number): { w: World; near: Nest; far: Nest } {
+    const { w } = allies(count);
+    const near = nest(w, -1, 500, 300, { spawnAcc: -1e9 });
+    const far = nest(w, -1, 950, 1050, { spawnAcc: -1e9 });
+    return { w, near, far };
+  }
+
+  it('without a flag it takes the nearer nest', () => {
+    const { w, near, far } = targets(20);
+    runTicks(w, THINK);
+    expect(sentTo(w, 1, near)).toBeGreaterThan(0);
+    expect(sentTo(w, 1, far)).toBe(0);
+  });
+
+  it("avoids a target by an ally's Danger flag, and says nothing", () => {
+    const { w, near, far } = targets(20);
+    applyCommand(w, flag(0, 'danger', near));
+    runTicks(w, THINK);
+    expect(sentTo(w, 1, near)).toBe(0);
+    expect(sentTo(w, 1, far)).toBeGreaterThan(0);
+    expect(w.pings[0]).toMatchObject({ yes: 0, no: 0 });
+  });
+
+  it('goes anyway when its dots clearly outnumber what is there', () => {
+    const { w, near } = targets(60);
+    applyCommand(w, flag(0, 'danger', near));
+    runTicks(w, THINK);
+    expect(sentTo(w, 1, near)).toBeGreaterThan(0);
+  });
+
+  it("ignores an enemy's Danger flag", () => {
+    const { w, near } = targets(20);
+    applyCommand(w, flag(2, 'danger', near));
+    runTicks(w, THINK);
+    expect(sentTo(w, 1, near)).toBeGreaterThan(0);
+  });
+
+  it('weighs a target lower when the way there passes the flag', () => {
+    const { w, bot, home } = allies(0);
+    const far = nest(w, -1, 1500, 600, { spawnAcc: -1e9 });
+    const side = nest(w, -1, 500, 1100, { spawnAcc: -1e9 });
+    applyCommand(w, { t: 'ping', p: 0, k: K('danger'), x: 1000, y: 650, nest: -1, unit: 0 });
+    w.grid.build(w);
+    const t = assess(bot, w);
+    heedDanger(bot, w, t);
+    t.hx = home.x;
+    t.hy = home.y;
+    expect(t.danger).toHaveLength(1);
+    expect(dangerValue(t, far, 5)).toBe(FLAG_BOT.avoid);
+    expect(dangerValue(t, side, 5)).toBe(1);
+    expect(dangerValue(t, far, 100)).toBe(1);
+  });
+
+  it('keeps a guard at its nest an ally flagged as Danger', () => {
+    const { w, home } = allies(0);
+    dots(w, 1, 880, 600, 24);
+    applyCommand(w, flag(0, 'danger', home));
+    runTicks(w, THINK);
+    expect(sentTo(w, 1, home)).toBeGreaterThanOrEqual(FLAG_BOT.guard);
+    expect(w.pings[0]).toMatchObject({ yes: 0, no: 0 });
+  });
+
+  it('keeps no guard without the flag', () => {
+    const { w, home } = allies(0);
+    dots(w, 1, 880, 600, 24);
+    runTicks(w, THINK);
+    expect(sentTo(w, 1, home)).toBe(0);
   });
 });
 

@@ -348,6 +348,17 @@ export const FLAG_BOT = {
   repeat: 60,
   /** live flags from bots, per team */
   teamCap: 2,
+  /** Danger (#451): bots heed allies' Danger flags (a switch for A/B probes) */
+  danger: true,
+  /** a target within `dangerNear` px of an ally's Danger flag, or whose straight line from home passes that close, is worth this share */
+  avoid: 0.35,
+  dangerNear: 260,
+  /** ...unless the dots it could send are `outnumber` times the enemies at the flag, counted as at least `dangerMin` (a flag on empty ground warns of an army on its way) */
+  outnumber: 2,
+  dangerMin: 12,
+  /** a nest of its own within `dangerHome` px of a Danger flag (past the nest's edge) gets this many home reserves' worth of dots, at least `guard` */
+  dangerHome: 300,
+  dangerKeep: 1,
 };
 
 /**

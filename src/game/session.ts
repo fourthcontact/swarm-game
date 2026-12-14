@@ -112,9 +112,9 @@ export class LocalSession implements Session {
     return id;
   }
 
-  /** the next step: about a tick (more when held or paused) */
+  /** the next step: about a tick of game time (more when held or paused, or slowed, #458) */
   expectedDelayMs(): number {
-    return DT * 1000;
+    return (DT * 1000) / this.speed;
   }
 
   /** Orders issued but not yet stepped (held or paused). */

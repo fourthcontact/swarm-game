@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { SUPPLY } from '../src/sim/constants';
+import { POWER, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { FLAG_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -31,3 +31,8 @@ if (process.env.CHOKE) Object.assign(CHOKE_BOT, JSON.parse(process.env.CHOKE));
 if (process.env.FLAGS) Object.assign(FLAG_BOT, JSON.parse(process.env.FLAGS));
 // Bot Warp knobs (#407), e.g. WARPBOT='{"far":700}'
 if (process.env.WARPBOT) Object.assign(WARP_BOT, JSON.parse(process.env.WARPBOT));
+// Power and splash numbers (#459), e.g. POWER='{"barragePerHit":6,"novaRadiusMax":120}',
+// PIERCE='{"extra":4}' (Spear splash) or LINE='{"extra":5}' (the Piercing strain)
+if (process.env.POWER) Object.assign(POWER, JSON.parse(process.env.POWER));
+if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
+if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));

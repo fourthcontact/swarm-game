@@ -46,8 +46,9 @@ let drops = 0;
 const neutralize = (w: World, n: Nest, f: number) => stand(w, n, f, () => n.owner < 0);
 const capture = (w: World, n: Nest, f: number) => stand(w, n, f, () => n.owner === f);
 
+const DEFAULT = LEVEL.handover;
 afterEach(() => {
-  LEVEL.handover = 'off';
+  LEVEL.handover = DEFAULT;
   drops = 0;
 });
 
@@ -118,6 +119,23 @@ describe("nest levels change hands (#460), 'capture'", () => {
     // and it can still lose a level the next time
     capture(w, n, 0);
     expect(n.level).toBe(2);
+  });
+
+  it('the owner taking back a nest an enemy fully captured loses a level again', () => {
+    LEVEL.handover = 'capture';
+    const w = field();
+    const n = site(w, 0, 3);
+    capture(w, n, 1);
+    expect(n.level).toBe(2);
+    neutralize(w, n, 0);
+    expect(n.level).toBe(2); // knocking it to unowned costs nothing
+    capture(w, n, 0);
+    expect(n.level).toBe(1);
+    expect(drops).toBe(2);
+  });
+
+  it('is the default rule', () => {
+    expect(DEFAULT).toBe('capture');
   });
 
   it('an ally taking it back keeps the level; an enemy does not', () => {
@@ -194,6 +212,7 @@ describe("nest levels change hands (#460), 'neutralize'", () => {
 
 describe("nest levels change hands (#460), 'off'", () => {
   it('keeps the level and records nothing', () => {
+    LEVEL.handover = 'off';
     const w = field();
     const n = site(w, 1, 3);
     neutralize(w, n, 0);

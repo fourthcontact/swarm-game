@@ -168,12 +168,15 @@ export const LEVEL = {
   repair: 0.1,
   /**
    * A nest loses a level when it changes hands (#460), so a tall player isn't
-   * building prizes for a wide one. 'capture': when another team captures a
-   * nest a player held (the owner or an ally taking it back keeps the level).
+   * building prizes for a wide one. 'capture' (the rule): a full capture
+   * damages the nest, so it drops a level when a team captures a nest another
+   * team's player held. That includes the old owner retaking a nest an enemy
+   * captured from it. Knocking a nest to unowned costs nothing, so the owner or
+   * an ally taking it back before anyone else captures it keeps the level.
    * 'neutralize': as a player's nest is knocked to unowned. Never for a nest
    * no player has held. 'off' keeps the level.
    */
-  handover: 'off' as 'off' | 'capture' | 'neutralize',
+  handover: 'capture' as 'off' | 'capture' | 'neutralize',
 };
 export const UPGRADE_PICK_RADIUS = 240;
 

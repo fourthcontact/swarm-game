@@ -5,7 +5,8 @@
 
 // The scenes themselves (scenes.ts, start.ts) are their own chunk (#197): only this file is in the main one.
 export { lagLink } from './lag';
-export { PerfOverlay } from './overlay';
+// The perf overlay (overlay.ts) is its own chunk too (#493): perf.ts loads it on first use.
+export { LazyPerfOverlay } from './perf';
 export { netLog, StepTimer } from './netdebug';
 export type { DevContext } from './scenes';
 

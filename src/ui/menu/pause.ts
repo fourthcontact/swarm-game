@@ -2,6 +2,9 @@ import type { AudioEngine } from '../../audio/engine';
 import { el } from '../common/dom';
 import { controlsHtml } from './controls';
 import { settingsFields } from './settings';
+import { speedSeg } from './speed';
+import { applySpeed } from '../../game/speed';
+import type { Session } from '../../game/session';
 
 /**
  * The pause menu. In a networked match (#162) there's no restart, the title
@@ -24,6 +27,8 @@ export function pauseMenu(h: {
   more?: { label: string; on: () => void }[];
   /** a room host's buttons (#292), in a group of their own below the playing ones */
   hosting?: { label: string; on: () => void }[];
+  /** the match's session: a single-player one gets the game speed buttons (#458), which change it now */
+  session?: Session;
 }): HTMLDivElement {
   const m = el(`
     <div class="screen modal dim">
@@ -46,7 +51,11 @@ export function pauseMenu(h: {
     </div>`);
   const ctl = m.querySelector('.ctl')!;
   const showControls = () => (ctl.innerHTML = controlsHtml());
-  m.querySelector('.fields')!.replaceWith(settingsFields(h.audio, showControls));
+  const fields = settingsFields(h.audio, showControls);
+  m.querySelector('.fields')!.replaceWith(fields);
+  // first among the settings: the one a single-player match changes most (#458)
+  const sp = h.session;
+  if (sp && !sp.net) fields.prepend(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
   showControls();
   m.querySelector('[data-a=resume]')!.addEventListener('click', h.resume);
   if (h.restart) m.querySelector('[data-a=restart]')!.addEventListener('click', h.restart);

@@ -113,15 +113,20 @@ export function addPing(w: World, p: number, k: number, x: number, y: number, ne
   return true;
 }
 
+/** Can flag kind k be answered (#403, #439)? A flag that asks something: not a plain ping, an emote or a Danger warning (#451). */
+export const answerable = (k: number): boolean => k !== 0 && k !== DANGER && !isEmote(k);
+const DANGER = PING_KINDS.indexOf('danger');
+
 /**
  * p answers flag `id` (#403): yes or no. Only an ally of the flagger can, not
- * the flagger, and only a flag: not a plain ping or an emote. Each player
- * answers a flag once (#439), so a human can't spam answers; the answer goes
- * when the flag does. False if there's no such live flag, or p answered it.
+ * the flagger, and only an `answerable` flag. Each player answers a flag once
+ * (#439), so a human can't spam answers; the answer goes when the flag does.
+ * False if there's no such live flag, or p answered it. (A player who is out
+ * can't send an ack at all: `applyCommand` lets them ping, nothing else.)
  */
 export function ackPing(w: World, p: number, id: number, ok: boolean): boolean {
   const g = w.pings.find((q) => q.id === id);
-  if (!g || g.k === 0 || isEmote(g.k) || g.p === p || w.hostile(g.p, p)) return false;
+  if (!g || !answerable(g.k) || g.p === p || w.hostile(g.p, p)) return false;
   const bit = 1 << p;
   if ((g.yes | g.no) & bit) return false;
   if (ok) g.yes |= bit;

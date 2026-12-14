@@ -570,11 +570,21 @@ describe('the ack command (#403)', () => {
     expect(applyCommand(w, ack(1, id + 1, true))).toBe('target');
   });
 
-  it('only a flag takes an answer: not a plain ping or an emote (#439)', () => {
+  it('only a flag that asks takes an answer: not a plain ping, an emote or a Danger (#439)', () => {
     const w = three();
     applyCommand(w, { t: 'ping', p: 0, k: 0, x: 100, y: 100, nest: -1, unit: 0 });
     applyCommand(w, { t: 'ping', p: 0, k: PING_KINDS.length, x: 100, y: 100, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 0, k: K('danger'), x: 100, y: 100, nest: -1, unit: 0 });
+    expect(w.pings).toHaveLength(3);
     for (const g of w.pings) expect(applyCommand(w, ack(1, g.id, true))).toBe('target');
+  });
+
+  it("a player who is out can't answer, so can't steer a bot (#406, #439)", () => {
+    const w = three();
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 100, y: 100, nest: -1, unit: 0 });
+    w.factions[1].eliminated = true;
+    expect(applyCommand(w, ack(1, w.pings[0].id, true))).toBe('invalid');
+    expect(w.pings[0].yes).toBe(0);
   });
 
   it('the answer goes with the flag (#439)', () => {

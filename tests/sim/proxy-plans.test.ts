@@ -53,19 +53,20 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 // were taken before the knobs existed; a change here changes every proxy result.
 // A sim balance change can move them too without touching the proxy: the skill-0.5
 // mirror was re-taken after #459's Nova and Barrage numbers, which it now runs to the cap.
-// All three were re-taken when a full capture began costing a nest a level (#460).
+// All three were re-taken when a full capture began costing a nest a level (#460),
+// and again when Surge's price began following its selection (#469).
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([4230, 1838758573, 3656915117]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([4020, 2717873066, 1943480065]);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 603119564, 2550586028]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 2055888265, 1053919114]);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([4095, 2590117652, 2520121592]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([4080, 1786848713, 1932761148]);
   });
 });
 

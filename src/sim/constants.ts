@@ -252,7 +252,13 @@ export function escalation(tick: number): number {
 export const ENERGY = { max: 100, passive: 0.9, kill: 0.2, capture: 15 };
 
 export const POWER = {
-  surgeCost: 30,
+  /** Surge's base price; each selected dot adds `surgePerDot` (#469). */
+  surgeCost: 15,
+  /**
+   * Surge priced by its selection (#469), so surging a whole blob costs more
+   * than a detachment. Short of energy, a Surge takes the dots it can pay for.
+   */
+  surgePerDot: 0.5,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,

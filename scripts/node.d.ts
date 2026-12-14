@@ -72,6 +72,7 @@ declare module 'node:worker_threads' {
     constructor(file: string);
     on(event: 'message', listener: (message: any) => void): this;
     on(event: 'error', listener: (error: Error) => void): this;
+    on(event: 'exit', listener: (code: number) => void): this;
     postMessage(message: unknown): void;
     terminate(): Promise<number>;
   }

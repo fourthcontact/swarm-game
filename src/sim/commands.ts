@@ -142,25 +142,56 @@ export function novaRadius(n: number, mult = 1): number {
   return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
 }
 
-/** A Surge's price on `n` dots before mods (#469: past `surgeFree` dots, each adds `surgePerDot`). */
-export const surgePrice = (n: number): number => POWER.surgeCost + Math.round(POWER.surgePerDot * Math.max(0, n - POWER.surgeFree));
+/** A Surge's price on `n` dots before mods (#469): a base plus `surgePerDot` for each dot. */
+export const surgePrice = (n: number): number => POWER.surgeCost + POWER.surgePerDot * n;
 
 /** What a Surge on `n` of p's dots costs p. */
 export function surgeCost(w: World, p: number, n: number): number {
-  const m = w.factions[p].mods.surgeCost;
-  // Off, it's the flat price with the same float math as before #469.
-  if (POWER.surgePerDot === 0) return POWER.surgeCost * m;
-  return surgePrice(n) * m;
+  return surgePrice(n) * w.factions[p].mods.surgeCost;
 }
 
-/** What a Surge order on these uids would cost p: the price of those it reaches (#469). For the client's button and checks. */
-export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): number {
+/** How many of `n` dots p can Surge with `energy` (#469): the most whose price it covers. */
+export function surgeFits(w: World, p: number, n: number, energy: number): number {
+  if (surgeCost(w, p, n) <= energy) return n;
+  if (POWER.surgePerDot <= 0) return 0;
+  // A first guess from the formula, then exact checks against the float price.
+  let k = Math.floor((energy / w.factions[p].mods.surgeCost - POWER.surgeCost) / POWER.surgePerDot);
+  k = k > 0 ? Math.min(k, n) : 0;
+  while (k > 0 && surgeCost(w, p, k) > energy) k--;
+  while (k < n && surgeCost(w, p, k + 1) <= energy) k++;
+  return k;
+}
+
+/** p's dots among these uids that a Surge order reaches (owned, in the army). */
+function surgeReach(w: World, p: number, uids: Iterable<number>): number {
   let n = 0;
   for (const u of uids) {
     const s = w.uidToSlot.get(u);
     if (s !== undefined && w.owner[s] === p && inArmy(w, s)) n++;
   }
-  return surgeCost(w, p, n);
+  return n;
+}
+
+/** The full price of a Surge order on these uids: the price of the dots it reaches (#469). For the client's button. */
+export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): number {
+  return surgeCost(w, p, surgeReach(w, p, uids));
+}
+
+/**
+ * What a Surge order on these uids would spend now (#469): its full price, or,
+ * when p's energy is short, the price of the dots that energy covers. 0: none.
+ */
+export function surgeOrderSpend(w: World, p: number, uids: Iterable<number>): number {
+  const n = surgeReach(w, p, uids);
+  if (w.factions[p].mods.bloodPrice) return surgeCost(w, p, n);
+  const k = surgeFits(w, p, n, w.factions[p].energy);
+  return k ? surgeCost(w, p, k) : 0;
+}
+
+/** The `k` of `slots` nearest (x, y), ties by slot. */
+function nearest(w: World, slots: number[], k: number, x: number, y: number): number[] {
+  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
+  return [...slots].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, k);
 }
 
 /**
@@ -170,12 +201,10 @@ export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): num
  */
 export function surgePick(w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] {
   if (afford(surgeCost(w, p, slots.length))) return slots;
-  if (POWER.surgePerDot === 0) return [];
+  if (POWER.surgePerDot <= 0) return [];
   let k = slots.length - 1;
   while (k > 0 && !afford(surgeCost(w, p, k))) k--;
-  if (k === 0) return [];
-  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
-  return [...slots].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, k);
+  return k ? nearest(w, slots, k, x, y) : [];
 }
 
 export function groupArrive(n: number): number {
@@ -344,7 +373,12 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     }
 
     case 'surge': {
-      const group = resolve(w, c.p, c.units);
+      let group = resolve(w, c.p, c.units);
+      // Short of energy, Surge the dots it covers, nearest the group's middle (#469).
+      if (!f.mods.bloodPrice && group.length) {
+        const k = surgeFits(w, c.p, group.length, f.energy);
+        if (k < group.length) group = k ? nearest(w, group, k, ...centroid(w, group)) : [];
+      }
       const slots = pay(w, c.p, surgeCost(w, c.p, group.length), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);

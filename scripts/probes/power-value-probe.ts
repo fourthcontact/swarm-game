@@ -176,7 +176,7 @@ for (const [kname, kind, foe, casts] of cases) {
 // Surge's cost at each size is its price on that many dots (#469).
 const priced = new World(1, 10, 10);
 const COST = (cast: Cast, n: number) => (cast === 'nova' ? POWER.novaCost : cast === 'barrage' ? POWER.barrageCost : surgeCost(priced, 0, n));
-console.log(`\nValue per 10 energy (margin points), packed attackers. Surge price ${POWER.surgeCost} + ${POWER.surgePerDot} per dot past ${POWER.surgeFree}.`);
+console.log(`\nValue per 10 energy (margin points), packed attackers. Surge price ${POWER.surgeCost} + ${POWER.surgePerDot} per dot.`);
 console.log('dots: the same for Surge in dots of the caster\'s army (margin points times its size).');
 for (const kname of ['Swarmers', 'Shields']) {
   console.log(`  ${kname.padEnd(10)}${sizes.map((n) => String(n).padStart(8)).join('')}  dots`);

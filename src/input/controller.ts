@@ -96,6 +96,10 @@ export class InputController {
     window.addEventListener('pointerup', (e) => this.up(e));
     window.addEventListener('pointercancel', (e) => this.cancel(e));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    // off the map, no flag badge is lit (#439)
+    canvas.addEventListener('pointerleave', () => {
+      if (this.game) this.game.pings.pointer = null;
+    });
     canvas.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     window.addEventListener('keydown', (e) => this.keydown(e));
     window.addEventListener('keyup', (e) => {
@@ -135,12 +139,43 @@ export class InputController {
     return (18 * this.renderer.dpr) / this.camera.zoom;
   }
 
+  /**
+   * The ally's flag badge at (x, y) device px that you can answer (#439), or
+   * -1. Not while aiming a power or a gate: that click is for the map.
+   */
+  private flagAt(x: number, y: number, touch: boolean): number {
+    if (!this.canAnswerHere()) return -1;
+    const d = this.renderer.dpr;
+    // a finger gets more room
+    return this.game!.pings.answerableAt(x / d, y / d, this.badgeSize(), touch ? 10 : 2);
+  }
+
+  private canAnswerHere(): boolean {
+    const g = this.game;
+    return !!g && g.canAnswer && !g.aim && !g.warp.active;
+  }
+
+  /** A flag badge's size, as ui/hud/pings.css draws it (CSS px). */
+  private badgeSize(): number {
+    return document.body.classList.contains('mobile') ? 34 : 30;
+  }
+
   private down(e: PointerEvent): void {
     if (!this.game || !this.enabled) return;
     this.canvas.setPointerCapture?.(e.pointerId);
     const [x, y] = this.dev(e);
     const p: Ptr = { id: e.pointerId, type: e.pointerType, button: e.button, sx: x, sy: y, x, y, moved: false };
     this.ptrs.set(e.pointerId, p);
+
+    // A left click on an ally's flag answers it (#439): "I'm on it". The rest of the press does nothing.
+    // (A finger answers on a tap: see `up`. With V held the click sends the V ping, which answers a flag V went down on.)
+    if (e.pointerType !== 'touch' && e.button === 0 && !this.keyPing) {
+      const id = this.flagAt(x, y, false);
+      if (id >= 0 && this.game.ackFlag(id)) {
+        this.swallow = e.pointerId;
+        return;
+      }
+    }
 
     if (e.pointerType === 'touch') {
       if (this.touches().length === 2) {
@@ -191,6 +226,8 @@ export class InputController {
       if (kp.wheel) this.flagWheel.hover(e.clientX, e.clientY);
       else if (keyWheelOpens(0, e.clientX - kp.cx, e.clientY - kp.cy)) this.openKeyWheel(e.clientX, e.clientY);
     }
+    // the mouse, for the flag badge it lights (#439)
+    if (e.pointerType === 'mouse') this.game.pings.pointer = this.canAnswerHere() ? [x / this.renderer.dpr, y / this.renderer.dpr, this.badgeSize()] : null;
     const p = this.ptrs.get(e.pointerId);
     if (!p) {
       if (e.pointerType === 'mouse') this.hoverPos = [x, y];
@@ -291,7 +328,10 @@ export class InputController {
         return;
       }
       if (this.boxing) return this.endBox(true, p, false);
-      if (!p.moved) this.tap(p.x, p.y);
+      if (p.moved) return;
+      // a tap on an ally's flag answers it (#439), not a drag that began there
+      const id = this.flagAt(p.x, p.y, true);
+      if (id < 0 || !this.game.ackFlag(id)) this.tap(p.x, p.y);
       return;
     }
 
@@ -385,8 +425,8 @@ export class InputController {
     this.keyPing = null;
     if (kp.wheel) this.flagWheel.hide();
     if (!send || !this.game) return true;
-    // A tap on an ally's flag answers it (#439): "I'm on it".
-    if (!kp.wheel && kp.flag >= 0 && this.game.ackFlag(kp.flag)) return true;
+    // A tap on an ally's flag answers it (#439): "I'm on it". No ping there once it's answered; one that went meanwhile gets the ping.
+    if (!kp.wheel && kp.flag >= 0 && (this.game.ackFlag(kp.flag) || this.game.pings.sent.has(kp.flag))) return true;
     this.game.ping(kp.wx, kp.wy, this.pickRadius(), kp.wheel ? this.flagWheel.pick : undefined);
     return true;
   }
@@ -510,7 +550,7 @@ export class InputController {
       if (!e.repeat && !this.keyPing && g.cursor && hp && g.canPing) {
         const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
         const [wx, wy] = g.cursor;
-        this.keyPing = { t: performance.now(), cx: hp[0] / d + r.left, cy: hp[1] / d + r.top, wx, wy, wheel: false, flag: g.pings.hover };
+        this.keyPing = { t: performance.now(), cx: hp[0] / d + r.left, cy: hp[1] / d + r.top, wx, wy, wheel: false, flag: this.flagAt(hp[0], hp[1], false) };
       }
       return;
     }

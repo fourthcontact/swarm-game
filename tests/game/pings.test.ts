@@ -201,7 +201,10 @@ describe('answering an ally\'s flag (#439)', () => {
     applyCommand(w, { t: 'ping', p: 1, k: 0, x: 500, y: 500, nest: -1, unit: 0 });
     applyCommand(w, { t: 'ping', p: 1, k: PING_KINDS.length, x: 500, y: 500, nest: -1, unit: 0 });
     applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
-    const [help, plain, emote, own] = w.pings;
+    w.tick += 1000; // past the ping limit
+    applyCommand(w, { t: 'ping', p: 1, k: K('danger'), x: 500, y: 500, nest: -1, unit: 0 });
+    const [help, plain, emote, own, danger] = w.pings;
+    expect(canAnswer(w, 0, danger)).toBe(false); // a warning asks nothing (#451)
     expect(canAnswer(w, 0, help)).toBe(true);
     expect(canAnswer(w, 0, plain)).toBe(false);
     expect(canAnswer(w, 0, emote)).toBe(false);
@@ -220,7 +223,8 @@ describe('answering an ally\'s flag (#439)', () => {
     const id = w.pings[0].id;
     expect(spot(marks, id)).toMatchObject({ can: true, mine: false, ack: 0 });
     // online, the ack lands later: the badge shows it now
-    marks.answered(w.pings[0]);
+    expect(marks.answer(w, 0, id)).toBe(true);
+    expect(marks.answer(w, 0, id)).toBe(false);
     marks.draw(w, 0);
     expect(spot(marks, id)).toMatchObject({ can: false, mine: true, ack: 1 });
     applyCommand(w, { t: 'ack', p: 0, id, ok: true });
@@ -232,6 +236,38 @@ describe('answering an ally\'s flag (#439)', () => {
     updatePings(w);
     marks.update(w, 0, true);
     expect(marks.sent.size).toBe(0);
+  });
+
+  it('finds the badge under a click: above its spot on the map, on it at the edge', () => {
+    const { w, marks } = rig();
+    applyCommand(w, { t: 'ping', p: 1, k: K('help'), x: 500, y: 500, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 1, k: K('attack'), x: 990, y: 500, nest: -1, unit: 0 });
+    applyCommand(w, { t: 'ping', p: 0, k: K('help'), x: 300, y: 500, nest: -1, unit: 0 });
+    marks.update(w, 0, true);
+    marks.draw(w, 0);
+    const [help, edge, own] = marks.spots;
+    expect(help).toMatchObject({ x: 400, y: 300, edge: false });
+    // the badge sits above its spot (ui/hud/pings.css): its middle is 24 px up for a 30 px badge
+    expect(marks.answerableAt(400, 276, 30, 2)).toBe(help.id);
+    expect(marks.answerableAt(400, 300, 30, 2)).toBe(-1); // the spot itself is the map
+    expect(marks.answerableAt(400, 310, 30, 10)).toBe(-1); // a finger's slop, not much more
+    expect(marks.answerableAt(edge.x, edge.y, 30, 2)).toBe(edge.id);
+    expect(marks.answerableAt(own.x, own.y - 24, 30, 2)).toBe(-1); // your own flag
+    // the tick in its corner counts too
+    expect(marks.answerableAt(400 + 18, 276 - 18, 30, 2)).toBe(help.id);
+    expect(marks.answerableAt(400 + 25, 276 - 25, 30, 2)).toBe(-1);
+    // the mouse on it lights it, each frame: the map moving under a still mouse too
+    marks.pointer = [400, 276, 30];
+    marks.draw(w, 0);
+    expect(marks.spots[0].over).toBe(true);
+    marks.pointer = [400, 400, 30];
+    marks.draw(w, 0);
+    expect(marks.spots[0].over).toBe(false);
+    marks.pointer = [400, 276, 30];
+    expect(marks.answer(w, 0, help.id)).toBe(true);
+    marks.draw(w, 0);
+    expect(marks.spots[0].over).toBe(false);
+    expect(marks.answerableAt(400, 276, 30, 2)).toBe(-1);
   });
 
   it('nothing to tap while watching', () => {

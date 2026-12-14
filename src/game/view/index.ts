@@ -31,7 +31,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
-import { canAnswer, PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
+import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
@@ -877,16 +877,10 @@ export class GameView {
     return this.canPing && !this.spectating;
   }
 
-  /**
-   * Answer an ally's flag (#439): "I'm on it", an `ack` as a bot's yes, so a
-   * bot ally that hasn't answered yet stays out unless the fight is big. Once
-   * per flag; the tick shows on the badge at once, with a chirp and a pulse.
-   */
+  /** Answer an ally's flag (#439): "I'm on it", an `ack` as a bot's yes. Once per flag; see PingMarks.answer. */
   ackFlag(id: number): boolean {
-    const g = this.world.pings.find((q) => q.id === id);
-    if (!g || !this.canAnswer || this.waiting || this.pings.sent.has(id) || !canAnswer(this.world, this.human, g)) return false;
+    if (!this.canAnswer || this.waiting || !this.pings.answer(this.world, this.human, id)) return false;
     this.session.issue({ t: 'ack', p: this.human, id, ok: true });
-    this.pings.answered(g);
     this.s.sfx.pingAck(true);
     return true;
   }

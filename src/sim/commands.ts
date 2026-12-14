@@ -152,13 +152,8 @@ export function surgeCost(w: World, p: number, n: number): number {
 
 /** How many of `n` dots p can Surge with `energy` (#469): the most whose price it covers. */
 export function surgeFits(w: World, p: number, n: number, energy: number): number {
-  if (surgeCost(w, p, n) <= energy) return n;
-  if (POWER.surgePerDot <= 0) return 0;
-  // A first guess from the formula, then exact checks against the float price.
-  let k = Math.floor((energy / w.factions[p].mods.surgeCost - POWER.surgeCost) / POWER.surgePerDot);
-  k = k > 0 ? Math.min(k, n) : 0;
+  let k = n;
   while (k > 0 && surgeCost(w, p, k) > energy) k--;
-  while (k < n && surgeCost(w, p, k + 1) <= energy) k++;
   return k;
 }
 
@@ -200,11 +195,9 @@ function nearest(w: World, slots: number[], k: number, x: number, y: number): nu
  * else none. Bots and the proxy pick their Surge group with this.
  */
 export function surgePick(w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] {
-  if (afford(surgeCost(w, p, slots.length))) return slots;
-  if (POWER.surgePerDot <= 0) return [];
-  let k = slots.length - 1;
+  let k = slots.length;
   while (k > 0 && !afford(surgeCost(w, p, k))) k--;
-  return k ? nearest(w, slots, k, x, y) : [];
+  return k === slots.length ? slots : k ? nearest(w, slots, k, x, y) : [];
 }
 
 export function groupArrive(n: number): number {

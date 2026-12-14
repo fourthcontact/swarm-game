@@ -208,7 +208,7 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
   let free = 0;
   for (const s of idle) if (!used.has(s)) free++;
   // Spare dots: free ones past part of the home reserve (`FLAG_BOT.keep`). An ally's call is urgent, like a threat at home, when a bot keeps none.
-  let spare = free - Math.floor(reserve * FLAG_BOT.keep);
+  let spare = free - Math.max(0, Math.floor(reserve * FLAG_BOT.keep) - t.guarded);
   const players = b.d.gentle ? playerMask(w) : 0;
   // Found once, when a flag first needs them.
   let flying: number[] | null = null;
@@ -314,10 +314,11 @@ export function flagValue(b: Bot, w: World, n: Nest): number {
 
 /**
  * Danger (#451): an ally's warning, not a request, so no ack. Read once a
- * think, before the bot answers flags or picks an attack: `dangerValue` then
- * weighs targets near a flag lower, and here a nest of its own near one gets
- * a guard, as a home threat would, before its dots go anywhere else. A bot
- * too busy to look at flags (`stressOf`, as in `answerFlags`) misses these too.
+ * think, before the bot answers flags or picks an attack: `dangerWeigh` then
+ * weighs targets near a flag, and here a nest of its own near one gets a
+ * guard, as a home threat would, before its dots go anywhere else. The guard
+ * is part of its home reserve (`t.guarded`), not more on top. A bot too busy
+ * to look at flags (`stressOf`, as in `answerFlags`) misses these too.
  */
 export function heedDanger(b: Bot, w: World, t: ThinkCtx): void {
   if (!FLAG_BOT.danger || !w.pings.length || !reads(b)) return;
@@ -331,38 +332,54 @@ export function heedDanger(b: Bot, w: World, t: ThinkCtx): void {
   const diff = FLAG_DIFFICULTY[b.cfg.difficulty] ?? FLAG_DIFFICULTY[1];
   if (stressOf(w, t) > diff.calm * FLAG_PERSONALITY[b.cfg.personality].calm) return;
   t.danger = spots;
-  // One guard's worth a think, nest by nest: a flag between two nests doesn't empty the map.
-  let budget = Math.max(FLAG_BOT.guard, Math.ceil(total * b.p.reserve * FLAG_BOT.dangerKeep));
+  // Nests by a flag, nearest it first (ties by id), so the one about to be hit is guarded first and keeps its dots.
+  const near: [number, Nest][] = [];
   for (const n of mine) {
     // under attack already: `defend` sent what it needs
-    if (budget <= 0 || hostile[n.id] > 0) continue;
-    const r2 = (n.r + FLAG_BOT.dangerHome) ** 2;
-    if (!spots.some((d) => (d.x - n.x) ** 2 + (d.y - n.y) ** 2 <= r2)) continue;
+    if (hostile[n.id] > 0) continue;
+    let d2 = Infinity;
+    for (const d of spots) d2 = Math.min(d2, (d.x - n.x) ** 2 + (d.y - n.y) ** 2);
+    if (d2 <= (n.r + FLAG_BOT.dangerHome) ** 2) near.push([d2, n]);
+  }
+  near.sort((a, c) => a[0] - c[0] || a[1].id - c[1].id);
+  // One guard's worth a think in all: a flag between two nests doesn't empty the map.
+  let budget = Math.max(FLAG_BOT.guard, Math.ceil(total * b.p.reserve * FLAG_BOT.dangerKeep));
+  for (const [, n] of near) {
+    if (budget <= 0) break;
     // dots already there stay, then the nearest come
     const kept = t.take(n.x, n.y, budget, n.r + 70);
     const come = t.take(n.x, n.y, budget - kept.length, FLAG_BOT.holdReach);
     t.send(come, n);
     budget -= kept.length + come.length;
+    t.guarded += kept.length + come.length;
   }
 }
 
 /**
- * How an ally's Danger flag changes a target's worth (#451): `avoid` when the
- * nest is within `dangerNear` of one, or the straight line from home to it
- * passes that close (a cheap stand-in for the path), unless the `available`
- * dots clearly outnumber the enemies there.
+ * How an ally's Danger flag changes a target (#451), as [value, extra
+ * enemies]. A target is in danger when the nest, or the straight line to it
+ * from our nearest nest (a cheap stand-in for the path), passes within
+ * `dangerNear` of a flag. Then it's worth `avoid`, unless the `available`
+ * dots outnumber the enemies there `outnumber` times; if so it's worth as
+ * much, but those enemies count toward what the attack must send.
  */
-export function dangerValue(t: ThinkCtx, n: Nest, available: number): number {
-  if (!t.danger.length) return 1;
-  const r2 = FLAG_BOT.dangerNear ** 2;
-  const ax = t.hx, ay = t.hy, dx = n.x - ax, dy = n.y - ay;
-  const len2 = dx * dx + dy * dy;
-  for (const d of t.danger) {
-    if (available >= Math.max(d.h, FLAG_BOT.dangerMin) * FLAG_BOT.outnumber) continue;
-    const u = len2 > 0 ? Math.max(0, Math.min(1, ((d.x - ax) * dx + (d.y - ay) * dy) / len2)) : 1;
-    if ((ax + u * dx - d.x) ** 2 + (ay + u * dy - d.y) ** 2 <= r2) return FLAG_BOT.avoid;
+export function dangerWeigh(t: ThinkCtx, n: Nest, available: number): [number, number] {
+  if (!t.danger.length) return [1, 0];
+  let ax = t.hx, ay = t.hy, best = Infinity;
+  for (const m of t.mine) {
+    const d2 = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
+    if (d2 < best) (best = d2), (ax = m.x), (ay = m.y);
   }
-  return 1;
+  const r2 = FLAG_BOT.dangerNear ** 2;
+  const dx = n.x - ax, dy = n.y - ay;
+  const len2 = dx * dx + dy * dy;
+  let h = 0;
+  for (const d of t.danger) {
+    const u = len2 > 0 ? Math.max(0, Math.min(1, ((d.x - ax) * dx + (d.y - ay) * dy) / len2)) : 1;
+    if ((ax + u * dx - d.x) ** 2 + (ay + u * dy - d.y) ** 2 <= r2) h = Math.max(h, d.h, FLAG_BOT.dangerMin);
+  }
+  if (h === 0) return [1, 0];
+  return available >= h * FLAG_BOT.outnumber ? [1, h] : [FLAG_BOT.avoid, 0];
 }
 
 /** Live flags (not plain pings) from bots on `team` that aren't stand-ins: what the team cap counts. */

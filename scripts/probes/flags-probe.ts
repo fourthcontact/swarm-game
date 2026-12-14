@@ -9,6 +9,7 @@
 // MINUTES caps a game (default 30); FLAGS='{"teamCap":3}' patches FLAG_BOT.
 // DANGER=1 (#451): the stand-in also flags Danger, as a player would, on a
 // rival army closing on a team 0 nest. Compare with FLAGS='{"danger":false}'.
+// Danger shares the stand-in's ping limit, so it sends fewer other flags then.
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';

@@ -48,7 +48,7 @@ const secs = (ticks: number) => Math.round(ticks / TICK_HZ);
 /** Surge's price by selection size (#469), when it has one: a few examples. */
 const surgeLine = () => {
   if (!POWER.surgePerDot) return '';
-  return ` It costs ${surgePrice(POWER.surgeFree)} for up to ${POWER.surgeFree} dots, ${surgePrice(100)} for 100 and ${surgePrice(200)} for 200.`;
+  return ` It costs ${POWER.surgeCost} plus ${POWER.surgePerDot} per dot: ${surgePrice(40)} for 40 dots, ${surgePrice(100)} for 100. Short of energy, it surges as many as it can pay for, nearest the group's middle.`;
 };
 
 /** Every power: what it does and when to use it (#206). Shared by both How to play layouts; key hints hide on mobile. */

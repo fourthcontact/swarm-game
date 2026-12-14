@@ -639,12 +639,13 @@ export class Hud {
     /** Can we pay `cost` from a group of `n` (0: any of the army), keeping `keep`? */
     const afford = (cost: number, n: number, keep = 1) => (blood ? (n || army) - bloodCost(cost) >= keep : e >= cost);
     const price = (b: HTMLElement, cost: number) => setText(this.costOf(b), blood ? `−${bloodCost(cost)}●` : `${Math.round(cost)}`);
-    setDisabled(this.btn.surge, !afford(surge, nUnits) || nUnits === 0);
+    // Short of energy, a Surge takes the dots it covers (#469): usable while it covers one.
+    setDisabled(this.btn.surge, !afford(blood || !me ? surge : surgeCost(w, g.human, 1), nUnits) || nUnits === 0);
     price(this.btn.surge, surge);
     price(this.btn.nova, POWER.novaCost);
     setDisabled(this.btn.nearest, nUnits === 0);
     setDisabled(this.btn.nova, !afford(POWER.novaCost, nUnits, 4) || nUnits < 4);
-    // Nothing selected: ready if the whole army could Surge, at its price (#469).
+    // Ready: the whole selection, or with nothing selected the whole army, at its price (#469).
     this.btn.surge.classList.toggle('ready', afford(nUnits || !me ? surge : surgeCost(w, g.human, army), nUnits || army));
     // Nest powers only show while you hold the matching nest type.
     const nestPowers: [NestPower, number, boolean, boolean][] = [

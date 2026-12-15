@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { FORMATION, Kind, NEUTRAL, UNIT_STATS } from '../../src/sim/constants';
-import { formationMove } from '../../src/sim/formation';
+import { clusters, formationMove } from '../../src/sim/formation';
 import { fixedGate } from '../../src/sim/gates';
 import { createWorld } from '../../src/sim/setup';
 import { decodeSnap, fullHash, restoreWorld, serializeWorld } from '../../src/sim/snapshot';
@@ -290,7 +290,36 @@ describe('formation moves (#505)', () => {
     runTicks(w, 40 * 30, { think: (w) => (w.tick % 60 === 1 ? [move(uids, 1200, 600)] : []) });
     const d = depth(w);
     expect(d[Kind.Tank]).toBeGreaterThan(d[Kind.Dot] + 20);
-    expect(d[Kind.Dot]).toBeGreaterThan(d[Kind.Lancer] + 30);
+    // 25, not 30: with the rows sorting out over FORMATION.form = 3 s (#505) the Spear row ends ~29 px back, not ~34
+    expect(d[Kind.Dot]).toBeGreaterThan(d[Kind.Lancer] + 25);
+  });
+
+  it('clusters: units in chains within `near` group together; far ones apart', () => {
+    const w = field();
+    const a = blob(w, 300, 300, [10, 0, 0, 0]), b = blob(w, 1200, 800, [0, 0, 10, 0]);
+    const slots = [...a, ...b].map((u) => w.uidToSlot.get(u)!);
+    expect(clusters(w, slots, 100).map((g) => g.length)).toEqual([10, 10]);
+    expect(clusters(w, slots, 0)).toEqual([slots]);
+    expect(clusters(w, slots, 2000)).toHaveLength(1);
+  });
+
+  it('a wide selection marches as separate blocks: a piece far off is not waited for', () => {
+    FORMATION.on = true;
+    const w = field();
+    // Swarmers 700 px from the point, Spears 500 px from it on the other side
+    const sw = blob(w, 300, 560, [30, 0, 0, 0]), sp = blob(w, 1500, 600, [0, 0, 20, 0]);
+    applyCommand(w, move([...sw, ...sp], 1000, 600));
+    const sws = sw.map((u) => w.uidToSlot.get(u)!), sps = sp.map((u) => w.uidToSlot.get(u)!);
+    // each block keeps its own pace: the Swarmers don't drop to the Spears' 32 px/s
+    expect(w.march[sws[0]]).toBe(UNIT_STATS[Kind.Dot].speed);
+    expect(w.march[sps[0]]).toBe(UNIT_STATS[Kind.Lancer].speed);
+    // and the nearer block is due first, instead of slowing to arrive with the far one
+    expect(w.marchEnd[sps[0]]).toBeLessThan(w.marchEnd[sws[0]]);
+    const mean = (ss: number[]) => ss.reduce((t, s) => t + w.x[s], 0) / ss.length;
+    const x0 = mean(sps);
+    runTicks(w, 3 * 30);
+    // the Spears cover close to their full pace for 3 s, not a crawl
+    expect(x0 - mean(sps)).toBeGreaterThan(0.75 * 3 * UNIT_STATS[Kind.Lancer].speed);
   });
 
   it('a later plain order cancels the march pace', () => {

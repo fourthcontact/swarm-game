@@ -125,9 +125,11 @@ export const FORMATION = {
   /** a unit ahead of the march schedule slows to no less than this share of the pace, so the group keeps moving while its rows sort out */
   floor: 0.5,
   /** a unit ahead of the march schedule falls back onto it over this many seconds (0: over the whole way): longer, the rows sort out later but the front doesn't crawl */
-  form: 1,
+  form: 3,
   /** timed flanks: a group paced to a formation arrives this many seconds after it (before it, if negative) */
   lag: 0,
+  /** units within this many px of one another (in chains) march as one block on one schedule; blocks farther apart don't wait for each other. 0: the whole order is one block */
+  near: 100,
 };
 
 /**

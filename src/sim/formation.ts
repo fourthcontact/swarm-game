@@ -106,6 +106,43 @@ function scheduleFrom(ways: number[]): number {
 }
 
 /**
+ * Split `slots` into clusters of units within `near` of one another (chains of
+ * neighbours count), in slot order. near <= 0: one cluster. A wide selection
+ * then marches as separate blocks, each on its own schedule, rather than every
+ * piece slowing to arrive with pieces far away (#505).
+ */
+export function clusters(w: World, slots: number[], near: number): number[][] {
+  if (near <= 0 || slots.length < 2) return [slots];
+  const n = slots.length;
+  const root = slots.map((_, k) => k);
+  const find = (k: number): number => {
+    while (root[k] !== k) k = root[k] = root[root[k]];
+    return k;
+  };
+  // sweep along x: only pairs within `near` on x can be neighbours
+  const byX = slots.map((_, k) => k).sort((a, b) => w.x[slots[a]] - w.x[slots[b]] || a - b);
+  const r2 = near * near;
+  for (let a = 0; a < n; a++) {
+    const i = slots[byX[a]];
+    for (let b = a + 1; b < n; b++) {
+      const j = slots[byX[b]];
+      if (w.x[j] - w.x[i] > near) break;
+      if ((w.x[j] - w.x[i]) ** 2 + (w.y[j] - w.y[i]) ** 2 > r2) continue;
+      const ra = find(byX[a]), rb = find(byX[b]);
+      if (ra !== rb) root[Math.max(ra, rb)] = Math.min(ra, rb);
+    }
+  }
+  const groups = new Map<number, number[]>();
+  for (let k = 0; k < n; k++) {
+    const r = find(k);
+    const g = groups.get(r);
+    if (g) g.push(slots[k]);
+    else groups.set(r, [slots[k]]);
+  }
+  return [...groups.values()];
+}
+
+/**
  * Timed flanks: the latest tick at which p's other dots (not in `slots`),
  * marching in formation to an order point within FORMATION.sync of (x, y),
  * are due to arrive; 0 if none are.
@@ -314,19 +351,33 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   // The march (#505): a schedule for the distance left to each lane, shrinking at the slowest
   // member's speed from the farthest unit's way. A unit ahead of it slows (never below `floor` of the
   // pace) and one behind it catches up, so the rows form as the group goes and it travels as one.
-  const way = (s: number, L: Lane) => Math.max(0, Math.sqrt((L.x - w.x[s]) ** 2 + (L.y - w.y[s]) ** 2) - L.ar);
-  const ways: number[] = [];
-  for (const L of lanes) for (const s of L.units) ways.push(way(s, L));
-  const slow = slowest(w, slots);
-  if (slow === Infinity) return false;
-  // The schedule ends when the slowest covers the way of the group's middle (`from`), or later if other dots of
-  // this player are marching to the same place: a timed flank arrives together.
-  // A re-sent order to the same point (a player clicking again, bots every 2 s) keeps the schedule
-  // it has, so the group doesn't slow to sort itself out again at every click.
-  let prev = 0;
-  for (const s of slots) if (w.march[s] > 0 && w.formX[s] === x && w.formY[s] === y) prev = Math.max(prev, w.marchEnd[s]);
-  const fresh = prev > w.tick ? prev : w.tick + Math.ceil((scheduleFrom(ways) / slow) * TICK_HZ);
-  const end = Math.max(fresh, syncEnd(w, w.owner[slots[0]], slots, x, y));
+  // Each cluster of nearby units (FORMATION.near) has its own schedule: a wide selection marches as
+  // separate blocks that join the formation as they come in, not as pieces that all wait for the farthest.
+  if (slowest(w, slots) === Infinity) return false;
+  const laneOf = new Map<number, Lane>();
+  for (const L of lanes) for (const s of L.units) laneOf.set(s, L);
+  const way = (s: number) => {
+    const L = laneOf.get(s)!;
+    return Math.max(0, Math.sqrt((L.x - w.x[s]) ** 2 + (L.y - w.y[s]) ** 2) - L.ar);
+  };
+  const pace = new Map<number, number>(), due = new Map<number, number>();
+  const flank = syncEnd(w, w.owner[slots[0]], slots, x, y);
+  for (const group of clusters(w, slots, FORMATION.near)) {
+    let slow = slowest(w, group);
+    if (slow === Infinity) slow = slowest(w, slots);
+    // The schedule ends when the slowest covers the way of the cluster's middle (`from`), or later if
+    // other dots of this player are marching to the same place: a timed flank arrives together.
+    // A re-sent order to the same point (a player clicking again, bots every 2 s) keeps the schedule
+    // it has, so the group doesn't slow to sort itself out again at every click.
+    let prev = 0;
+    for (const s of group) if (w.march[s] > 0 && w.formX[s] === x && w.formY[s] === y) prev = Math.max(prev, w.marchEnd[s]);
+    const fresh = prev > w.tick ? prev : w.tick + Math.ceil((scheduleFrom(group.map(way)) / slow) * TICK_HZ);
+    const end = Math.max(fresh, flank);
+    for (const s of group) {
+      pace.set(s, slow);
+      due.set(s, end);
+    }
+  }
   for (const L of lanes) {
     for (const s of L.units) {
       // A repeated order leaves a settled pack settled (#481).
@@ -338,8 +389,8 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
       w.formY[s] = y;
       w.faceX[s] = fx;
       w.faceY[s] = fy;
-      w.march[s] = slow;
-      w.marchEnd[s] = end;
+      w.march[s] = pace.get(s)!;
+      w.marchEnd[s] = due.get(s)!;
       w.thenAr[s] = target ? finalAr : 0;
     }
   }

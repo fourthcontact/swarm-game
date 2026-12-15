@@ -1,4 +1,5 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
+import { formationMove } from './formation';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
@@ -16,7 +17,8 @@ import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type Wo
  * across machines and ticks. Selection itself is client-only state.
  */
 export type Command =
-  | { t: 'move'; p: number; units: number[]; x: number; y: number; nest: number }
+  /** `loose` (#505): skip the formation a mixed group would otherwise take (FORMATION in constants.ts) */
+  | { t: 'move'; p: number; units: number[]; x: number; y: number; nest: number; loose?: boolean }
   | { t: 'rally'; p: number; nests: number[]; x: number; y: number }
   | { t: 'upgrade'; p: number; nest: number }
   | { t: 'surge'; p: number; units: number[] }
@@ -319,12 +321,16 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       y = clamp(y, 4, w.height - 4);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
       const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
-      for (const s of slots) {
-        // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
-        if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
-        w.ox[s] = x;
-        w.oy[s] = y;
-        w.arrive[s] = ar;
+      // A mixed group takes a formation (#505) unless the order is onto a nest or loose.
+      if (nest || c.loose || !formationMove(w, slots, x, y)) {
+        for (const s of slots) {
+          // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
+          if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
+          w.ox[s] = x;
+          w.oy[s] = y;
+          w.arrive[s] = ar;
+          w.march[s] = 0;
+        }
       }
       routeMove(w, c.p, slots, x, y, ar, !!nest);
       return null;

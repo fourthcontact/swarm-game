@@ -93,6 +93,30 @@ export const POSITIONING = {
 };
 
 /**
+ * Formation moves (#505): a move order to a group of more than one type puts
+ * each type in its own row along the facing (group centre to order point),
+ * and the group travels at its slowest member's pace. Off until approved; the
+ * proposal is `on: true` with the numbers below (`?formation`, mix-probe FORM=1).
+ */
+export const FORMATION = {
+  on: false,
+  /** the Shield row's centre this far ahead of the middle row's, plus half of both rows' spread */
+  shieldAhead: 10,
+  /** the Spear row's centre this far behind the middle row's, plus half of both rows' spread */
+  spearBehind: 10,
+  /** the formation's half-width, in multiples of the whole group's arrival radius */
+  width: 0.5,
+  /** Raider wings this far outside the half-width */
+  wing: 12,
+  /** a row splits into lanes across the width, one per this many units, up to 3 */
+  perLane: 10,
+  /** a group whose centre is closer than this to the order point keeps the plain packing */
+  minTravel: 30,
+  /** a lane centre needs this much of its spread clear of walls, else the plain packing */
+  clear: 0.6,
+};
+
+/**
  * Behaviour strains (#60): campaign rewards that add a rule, not just a
  * number. Each is off unless the faction's KindMods turn it on. PROVISIONAL
  * numbers (#68).

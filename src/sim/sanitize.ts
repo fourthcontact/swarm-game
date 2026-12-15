@@ -70,7 +70,8 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
     case 'move': {
       const u = units(), at = point(w, r.x, r.y);
       if (!u || !at) return null;
-      return { t: 'move', p, units: u, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1 };
+      const move: Command = { t: 'move', p, units: u, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1 };
+      return r.loose === true ? { ...move, loose: true } : move;
     }
     case 'rally': {
       const nests = idList(r.nests, w.nests.length), at = point(w, r.x, r.y);

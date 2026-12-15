@@ -75,6 +75,7 @@ function writeCmd(w: Writer, c: Command): void {
       coord(w, c.x);
       coord(w, c.y);
       w.sv(c.nest);
+      w.u8(c.loose ? 1 : 0);
       return;
     case 'rally':
       ids(w, c.nests, MAX_NESTS);
@@ -140,7 +141,9 @@ function readCmd(r: Reader, p: number): Command {
     case 'move': {
       const units = readIds(r, FACTION_UNIT_CAP);
       const x = readCoord(r), y = readCoord(r);
-      return { t, p, units, x, y, nest: r.sv() };
+      const nest = r.sv();
+      // loose (#505) only when set, so a decoded order equals the one sent
+      return r.bool() ? { t, p, units, x, y, nest, loose: true } : { t, p, units, x, y, nest };
     }
     case 'rally': {
       const nests = readIds(r, MAX_NESTS);

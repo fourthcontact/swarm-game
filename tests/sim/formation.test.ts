@@ -1,0 +1,210 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyCommand, type Command } from '../../src/sim/commands';
+import { FORMATION, Kind, UNIT_STATS } from '../../src/sim/constants';
+import { createWorld } from '../../src/sim/setup';
+import { decodeSnap, fullHash, restoreWorld, serializeWorld } from '../../src/sim/snapshot';
+import { spawnUnit, type World } from '../../src/sim/world';
+import { arena, botMatch, nest, runTicks } from '../helpers';
+
+// Formation moves (#505): a move order to a mixed group puts Shields ahead,
+// Spears behind, Swarmers across the middle and Raiders on the wings, and the
+// group travels at its slowest member's pace. Off by default.
+
+const OFF = { ...FORMATION };
+afterEach(() => void Object.assign(FORMATION, OFF));
+
+/** A field with a home nest for each side far off, so nothing ends the match. */
+function field(): World {
+  const w = arena(5, 2000, 1200);
+  nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+  nest(w, 1, 1900, 1100, { spawnAcc: -1e9 });
+  return w;
+}
+
+/** A scrambled blob of faction 0 around (x, y): kinds mixed through it. Returns uids. */
+function blob(w: World, x: number, y: number, counts: [number, number, number, number]): number[] {
+  const kinds: number[] = [];
+  counts.forEach((n, k) => {
+    for (let m = 0; m < n; m++) kinds.push(k);
+  });
+  const uids: number[] = [];
+  const side = Math.ceil(Math.sqrt(kinds.length));
+  kinds.forEach((k, j) => {
+    // a fixed shuffle: kind order is spread through the block
+    const q = (j * 37) % kinds.length;
+    const px = x + (q % side) * 8, py = y + Math.floor(q / side) * 8;
+    uids.push(w.uid[spawnUnit(w, 0, k, px, py, px, py, 10)]);
+  });
+  return uids;
+}
+
+const move = (units: number[], x: number, y: number, o: Partial<Extract<Command, { t: 'move' }>> = {}): Command => ({ t: 'move', p: 0, units, x, y, nest: -1, ...o });
+
+/** Mean position along +x (the facing in these tests) of each kind's live units. */
+function depth(w: World): number[] {
+  const sum = [0, 0, 0, 0], n = [0, 0, 0, 0];
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.owner[i] !== 0 || w.kind[i] > 3) continue;
+    sum[w.kind[i]] += w.x[i];
+    n[w.kind[i]]++;
+  }
+  return sum.map((s, k) => (n[k] ? s / n[k] : NaN));
+}
+
+describe('formation moves (#505)', () => {
+  it('off by default: a mixed group gets the plain order, and nothing new is saved or hashed', () => {
+    expect(FORMATION.on).toBe(false);
+    const a = field(), b = field();
+    const ua = blob(a, 300, 560, [20, 10, 10, 10]);
+    blob(b, 300, 560, [20, 10, 10, 10]);
+    const ha = fullHash(a);
+    applyCommand(a, move(ua, 1200, 600));
+    for (let i = 0; i < a.n; i++) {
+      if (!a.alive[i] || a.owner[i] !== 0 || a.kind[i] > 3) continue;
+      expect([a.ox[i], a.oy[i], a.march[i]]).toEqual([1200, 600, 0]);
+    }
+    // no formation state anywhere: a snapshot is the same as one from a build without it
+    for (const k of ['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY'] as const) expect(a[k].every((v) => v === 0)).toBe(true);
+    expect(ha).toBe(fullHash(b));
+  });
+
+  it('gives each type its slot along the facing: Shields ahead, Spears behind, Raiders on the wings', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 560, [30, 12, 12, 10]);
+    expect(applyCommand(w, move(uids, 1200, 600))).toBeNull();
+    const lanes = { x: [[], [], [], []] as number[][], y: [[], [], [], []] as number[][] };
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.owner[i] !== 0 || w.kind[i] > 3 || w.ox[i] === w.x[i]) continue;
+      lanes.x[w.kind[i]].push(w.ox[i]);
+      lanes.y[w.kind[i]].push(w.oy[i]);
+    }
+    const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
+    // facing is about +x: Shields' lanes ahead of the point, Spears' behind, Swarmers on it
+    const [dot, tank, lancer] = [mean(lanes.x[Kind.Dot]), mean(lanes.x[Kind.Tank]), mean(lanes.x[Kind.Lancer])];
+    expect(tank - dot).toBeGreaterThan(FORMATION.shieldAhead);
+    expect(dot - lancer).toBeGreaterThan(FORMATION.spearBehind);
+    expect(Math.abs(dot - 1200)).toBeLessThan(5);
+    // Raiders split to the two wings, outside every other lane
+    const ry = lanes.y[Kind.Swift];
+    const inner = [...lanes.y[Kind.Dot], ...lanes.y[Kind.Tank], ...lanes.y[Kind.Lancer]];
+    expect(ry.filter((y) => y < Math.min(...inner)).length).toBe(5);
+    expect(ry.filter((y) => y > Math.max(...inner)).length).toBe(5);
+    // Swarmers spread across the middle in more than one lane
+    expect(new Set(lanes.y[Kind.Dot]).size).toBeGreaterThan(1);
+  });
+
+  it('the group travels at its slowest member pace and arrives in formation', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 560, [30, 12, 12, 10]);
+    const slow = Math.min(...[0, 1, 2, 3].map((k) => UNIT_STATS[k].speed));
+    let maxLead = 0;
+    runTicks(w, 40 * 30, {
+      think: (w) => (w.tick === 1 ? [move(uids, 1200, 600)] : []),
+      each: (w) => {
+        if (w.tick !== 15 * 30) return;
+        // mid-way: Raiders (72 px/s) have not run off ahead of the Shields (28 px/s)
+        const d = depth(w);
+        maxLead = d[Kind.Swift] - d[Kind.Tank];
+      },
+    });
+    expect(maxLead).toBeLessThan(40);
+    // arrived: rows in order along the facing
+    const d = depth(w);
+    expect(d[Kind.Tank]).toBeGreaterThan(d[Kind.Dot] + 20);
+    expect(d[Kind.Dot]).toBeGreaterThan(d[Kind.Lancer] + 30);
+    // nobody marched faster than the slowest type's speed by much (a unit catching up to its lane may)
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.march[i]) expect(w.march[i]).toBeLessThanOrEqual(slow + 1e-9);
+  });
+
+  it('without the formation the same group strings out: Raiders far ahead of Shields', () => {
+    const w = field();
+    const uids = blob(w, 300, 560, [30, 12, 12, 10]);
+    let lead = 0;
+    runTicks(w, 16 * 30, {
+      think: (w) => (w.tick === 1 ? [move(uids, 1200, 600)] : []),
+      each: (w) => {
+        if (w.tick === 15 * 30) lead = depth(w)[Kind.Swift] - depth(w)[Kind.Tank];
+      },
+    });
+    expect(lead).toBeGreaterThan(150);
+  });
+
+  it('a loose order skips the formation', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(uids, 1200, 600, { loose: true }));
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && w.ox[i] !== w.x[i]) expect([w.ox[i], w.oy[i], w.march[i]]).toEqual([1200, 600, 0]);
+  });
+
+  it('one type, a short move, a nest or a wall in the way keeps the plain packing', () => {
+    FORMATION.on = true;
+    const plain = (w: World, x: number, y: number) => {
+      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && w.ox[i] !== w.x[i] && (w.ox[i] !== x || w.oy[i] !== y)) return false;
+      return true;
+    };
+    let w = field();
+    let u = blob(w, 300, 560, [30, 0, 0, 0]);
+    applyCommand(w, move(u, 1200, 600));
+    expect(plain(w, 1200, 600)).toBe(true);
+    w = field();
+    u = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(u, 340, 590));
+    expect(plain(w, 340, 590)).toBe(true);
+    w = field();
+    const n = nest(w, 1, 1200, 600, { spawnAcc: -1e9 });
+    u = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(u, 1200 - n.r - 10, 600));
+    expect(plain(w, 1200 - n.r - 10, 600)).toBe(true);
+    // a wall across the way just past the point: the Shield row would land behind it
+    w = arena(5, 2000, 1200, { walls: [{ x1: 1230, y1: 300, x2: 1230, y2: 900, r: 8 }], fields: [], crystals: [] });
+    nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+    nest(w, 1, 1900, 1100, { spawnAcc: -1e9 });
+    u = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(u, 1200, 600));
+    expect(plain(w, 1200, 600)).toBe(true);
+  });
+
+  it('a repeated order keeps the facing once the group has arrived', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 560, [20, 10, 10, 10]);
+    // re-sent every 2 s, as bots and the proxy do
+    runTicks(w, 40 * 30, { think: (w) => (w.tick % 60 === 1 ? [move(uids, 1200, 600)] : []) });
+    const d = depth(w);
+    expect(d[Kind.Tank]).toBeGreaterThan(d[Kind.Dot] + 20);
+    expect(d[Kind.Dot]).toBeGreaterThan(d[Kind.Lancer] + 30);
+  });
+
+  it('a later plain order cancels the march pace', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(uids, 1200, 600));
+    applyCommand(w, move(uids, 900, 900, { loose: true }));
+    for (let i = 0; i < w.n; i++) expect(w.march[i]).toBe(0);
+  });
+
+  it('bot match: a world restored mid-march plays on exactly like the original', () => {
+    FORMATION.on = true;
+    const setup = botMatch(4, 2, 'small');
+    const orig = createWorld(setup);
+    // bots mostly send their dots onto nests, where the formation never applies: give one an order in the open
+    const order = (w: World): Command[] => {
+      if (w.tick !== 40 * 30) return [];
+      const units: number[] = [];
+      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3) units.push(w.uid[i]);
+      return [move(units, w.width / 2, w.height / 2)];
+    };
+    let marched = 0;
+    runTicks(orig, 45 * 30, { think: order, each: (w) => void (marched += w.march.some((v) => v > 0) ? 1 : 0) });
+    expect(marched).toBeGreaterThan(0);
+    const copy = restoreWorld(setup, decodeSnap(serializeWorld(orig)));
+    expect(fullHash(copy)).toBe(fullHash(orig));
+    runTicks(orig, 30 * 30);
+    runTicks(copy, 30 * 30);
+    expect(fullHash(copy)).toBe(fullHash(orig));
+  });
+});

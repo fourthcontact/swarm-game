@@ -5,7 +5,7 @@
 import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
-import { UNIT_FEEDING, type Nest, type World } from '../../world';
+import { orderX, orderY, UNIT_FEEDING, type Nest, type World } from '../../world';
 import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
 import { scratch, type DangerSpot, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
@@ -136,7 +136,7 @@ function inFlight(b: Bot, w: World, t: ThinkCtx): number[] {
   const out: number[] = [];
   const land2 = FLAG_BOT.landing ** 2;
   for (const i of moving(w, t)) {
-    const ox = w.ox[i], oy = w.oy[i];
+    const ox = orderX(w, i), oy = orderY(w, i);
     if (staged.has(i) || (ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= land2) continue;
     let home = false;
     for (const n of w.nests) if (n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] === t.myTeam && (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2) home = true;
@@ -163,7 +163,7 @@ function moving(w: World, t: ThinkCtx): number[] {
 function comingHome(w: World, t: ThinkCtx): number {
   let k = 0;
   for (const i of moving(w, t)) {
-    const ox = w.ox[i], oy = w.oy[i];
+    const ox = orderX(w, i), oy = orderY(w, i);
     if (!t.mine.some((n) => (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2)) continue;
     if ((ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= (UNIT_STATS[w.kind[i]].speed * FLAG_BOT.defer) ** 2) k++;
   }
@@ -247,7 +247,7 @@ export function answerFlags(b: Bot, w: World, t: ThinkCtx): void {
       }
       const d2 = (s: number) => (w.x[s] - g.x) ** 2 + (w.y[s] - g.y) ** 2;
       for (const s of flying) {
-        const far2 = Math.max(FLAG_BOT.turn ** 2, (w.ox[s] - w.x[s]) ** 2 + (w.oy[s] - w.y[s]) ** 2);
+        const far2 = Math.max(FLAG_BOT.turn ** 2, (orderX(w, s) - w.x[s]) ** 2 + (orderY(w, s) - w.y[s]) ** 2);
         // not those already going there
         if (d2(s) <= far2 && (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > FLAG_BOT.near ** 2) turn.push(s);
       }

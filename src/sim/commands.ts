@@ -1,5 +1,5 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
-import { formationMove } from './formation';
+import { formationMove, paceMove } from './formation';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
@@ -321,8 +321,9 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       y = clamp(y, 4, w.height - 4);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
       const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
-      // A mixed group takes a formation (#505) unless the order is onto a nest or loose.
-      if (nest || c.loose || !formationMove(w, slots, x, y)) {
+      // A mixed group takes a formation (#505) unless the order is loose; onto a nest, it marches in
+      // formation to a staging point, then settles on the nest.
+      if (c.loose || !formationMove(w, slots, x, y, nest ?? null, ar)) {
         for (const s of slots) {
           // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
           if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
@@ -331,6 +332,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
           w.arrive[s] = ar;
           w.march[s] = 0;
         }
+        // part of a timed flank: arrive with the dots already marching there
+        if (!c.loose) paceMove(w, c.p, slots, x, y, ar);
       }
       routeMove(w, c.p, slots, x, y, ar, !!nest);
       return null;

@@ -95,8 +95,11 @@ export const POSITIONING = {
 /**
  * Formation moves (#505): a move order to a group of more than one type puts
  * each type in its own row along the facing (group centre to order point),
- * and the group travels at its slowest member's pace. Off until approved; the
- * proposal is `on: true` with the numbers below (`?formation`, mix-probe FORM=1).
+ * and the group travels at its slowest member's pace. An order onto a nest
+ * marches to a staging point, then settles on it. A group sent where another
+ * marches in formation paces itself to arrive with it. Off until approved; the
+ * proposal is `on: true` with the numbers below (`?formation` in the dev
+ * server, `FORMATION='{"on":true}'` for probes).
  */
 export const FORMATION = {
   on: false,
@@ -114,6 +117,10 @@ export const FORMATION = {
   minTravel: 30,
   /** a lane centre needs this much of its spread clear of walls, else the plain packing */
   clear: 0.6,
+  /** an order onto a nest stages this far outside its ring before the final settle */
+  stage: 20,
+  /** timed flanks: an order within this of where other dots of the same player march arrives with them (0 = off) */
+  sync: 200,
 };
 
 /**

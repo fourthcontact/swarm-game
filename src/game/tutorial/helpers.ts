@@ -2,7 +2,7 @@ import { TICK_HZ, UPGRADE_PICK_RADIUS } from '../../sim/constants';
 import type { DemoAction } from '../../ui/menu/demo';
 import { feedNeed } from '../../sim/commands';
 import { inNova } from '../nova';
-import { inArmy, UNIT_FEEDING, WILD_SWARM } from '../../sim/world';
+import { inArmy, orderX, orderY, UNIT_FEEDING, WILD_SWARM } from '../../sim/world';
 import { queryRadius } from '../../sim/spatial';
 import type { TimedCommand } from '../session';
 import type { Lock, Hint, StepCtx, Step } from './types';
@@ -38,7 +38,7 @@ export function headingTo(c: StepCtx, spots: Spot[]): boolean[] {
     // A plain loop: no closure per unit (#313).
     for (let k = 0; k < spots.length; k++) {
       const p = spots[k];
-      if (!hit[k] && (w.ox[i] - p.x) ** 2 + (w.oy[i] - p.y) ** 2 <= p.r * p.r) {
+      if (!hit[k] && (orderX(w, i) - p.x) ** 2 + (orderY(w, i) - p.y) ** 2 <= p.r * p.r) {
         hit[k] = true;
         left--;
       }

@@ -36,7 +36,7 @@ import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, 
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { queryRadius } from '../sim/spatial';
-import { inArmy, type Nest, type World } from '../sim/world';
+import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
 
 /** `goal` while assaulting the Bloom's heart (not a nest id) */
 const HEART_GOAL = -2;
@@ -617,7 +617,7 @@ export class Proxy {
       if (goal && (goal.id !== this.goal || w.tick - this.lastOrder >= this.k.refresh * TICK_HZ)) {
         // Like a player, select only the dots not already headed there (rallies send new ones).
         const g = goal;
-        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > 40 ** 2);
+        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (orderX(w, s) - g.x) ** 2 + (orderY(w, s) - g.y) ** 2 > 40 ** 2);
         if (this.k.cap > 0) units = this.nearest(w, units, g.x, g.y, this.k.cap);
         if (units.length) out.push({ t: 'move', p: me, units: units.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
         moved = units;
@@ -756,7 +756,7 @@ export class Proxy {
    */
   private send(w: World, units: number[], n: Nest, g: Group, out: Command[]): void {
     const fresh = g.goal !== n.id || w.tick - g.lastOrder >= this.k.refresh * TICK_HZ;
-    const sel = fresh ? units : units.filter((s) => (w.ox[s] - n.x) ** 2 + (w.oy[s] - n.y) ** 2 > 40 ** 2);
+    const sel = fresh ? units : units.filter((s) => (orderX(w, s) - n.x) ** 2 + (orderY(w, s) - n.y) ** 2 > 40 ** 2);
     if (!sel.length || (!fresh && sel.length < 3)) return;
     out.push({ t: 'move', p: this.f, units: sel.map((s) => w.uid[s]), x: n.x, y: n.y, nest: n.id });
     g.goal = n.id;

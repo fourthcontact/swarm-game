@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
-import { FORMATION, Kind, UNIT_STATS } from '../../src/sim/constants';
+import { FORMATION, Kind, NEUTRAL, UNIT_STATS } from '../../src/sim/constants';
 import { createWorld } from '../../src/sim/setup';
 import { decodeSnap, fullHash, restoreWorld, serializeWorld } from '../../src/sim/snapshot';
-import { spawnUnit, type World } from '../../src/sim/world';
+import { orderX, orderY, spawnUnit, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
 
 // Formation moves (#505): a move order to a mixed group puts Shields ahead,
@@ -64,7 +64,7 @@ describe('formation moves (#505)', () => {
       expect([a.ox[i], a.oy[i], a.march[i]]).toEqual([1200, 600, 0]);
     }
     // no formation state anywhere: a snapshot is the same as one from a build without it
-    for (const k of ['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY'] as const) expect(a[k].every((v) => v === 0)).toBe(true);
+    for (const k of ['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY', 'thenAr'] as const) expect(a[k].every((v) => v === 0)).toBe(true);
     expect(ha).toBe(fullHash(b));
   });
 
@@ -206,5 +206,71 @@ describe('formation moves (#505)', () => {
     runTicks(orig, 30 * 30);
     runTicks(copy, 30 * 30);
     expect(fullHash(copy)).toBe(fullHash(orig));
+  });
+
+  it('an order onto a nest marches in formation to short of it, then settles on the nest and takes it', () => {
+    FORMATION.on = true;
+    const w = field();
+    w.factions[NEUTRAL].active = true;
+    const n = nest(w, NEUTRAL, 1200, 600, { spawnAcc: -1e9 });
+    const uids = blob(w, 300, 560, [30, 12, 12, 10]);
+    expect(applyCommand(w, move(uids, n.x, n.y, { nest: n.id }))).toBeNull();
+    // on lanes around a staging point short of the nest (Shields lead into its ring), but bots and
+    // the proxy still read the order as onto it
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.owner[i] !== 0 || w.kind[i] > 3) continue;
+      expect(w.ox[i] < n.x - 10).toBe(true);
+      expect([orderX(w, i), orderY(w, i)]).toEqual([n.x, n.y]);
+      expect(w.thenAr[i]).toBeGreaterThan(0);
+    }
+    let lead = 0;
+    // re-sent every 2 s, as bots and the proxy do: once the front has started its settle, all go in
+    runTicks(w, 60 * 30, {
+      think: (w) => (w.tick % 60 === 1 ? [move(uids, n.x, n.y, { nest: n.id })] : []),
+      each: (w) => void (w.tick === 15 * 30 && (lead = depth(w)[Kind.Swift] - depth(w)[Kind.Tank])),
+    });
+    expect(lead).toBeLessThan(40);
+    expect(n.owner).toBe(0);
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && Math.hypot(w.x[i] - n.x, w.y[i] - n.y) < 400) expect([w.ox[i], w.oy[i]]).toEqual([n.x, n.y]);
+  });
+
+  /** A main body of Shields and Spears at (300, 560) and 20 Swarmers split off 340 px to the side, both sent to (1200, 600) in one tick. */
+  function flank(on: boolean): { main: number; split: number; w: World } {
+    FORMATION.on = on;
+    const w = field();
+    const main = blob(w, 300, 560, [0, 12, 12, 0]);
+    const split = blob(w, 300, 900, [20, 0, 0, 0]);
+    const arrived = { main: 0, split: 0 };
+    const centre = (uids: number[]) => {
+      const set = new Set(uids);
+      let x = 0, y = 0, c = 0;
+      for (let i = 0; i < w.n; i++) if (w.alive[i] && set.has(w.uid[i])) (x += w.x[i]), (y += w.y[i]), c++;
+      return Math.hypot(x / c - 1200, y / c - 600);
+    };
+    runTicks(w, 50 * 30, {
+      think: (w) => (w.tick === 1 ? [move(main, 1200, 600), move(split, 1200, 600)] : []),
+      each: () => {
+        if (!arrived.main && centre(main) < 80) arrived.main = w.tick;
+        if (!arrived.split && centre(split) < 80) arrived.split = w.tick;
+      },
+    });
+    return { ...arrived, w };
+  }
+
+  it('a group split off in the same tick as a formation order paces itself to arrive with it', () => {
+    const on = flank(true);
+    expect(on.main).toBeGreaterThan(0);
+    expect(Math.abs(on.split - on.main)).toBeLessThan(3 * 30);
+    // without formations the Swarmers get there long before the rest
+    const off = flank(false);
+    expect(off.main - off.split).toBeGreaterThan(4 * 30);
+  });
+
+  it('a plain order with nobody marching near its point is not paced', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 900, [20, 0, 0, 0]);
+    applyCommand(w, move(uids, 1200, 600));
+    for (let i = 0; i < w.n; i++) expect(w.march[i]).toBe(0);
   });
 });

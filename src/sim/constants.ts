@@ -126,6 +126,8 @@ export const FORMATION = {
   floor: 0.5,
   /** a unit ahead of the march schedule falls back onto it over this many seconds (0: over the whole way): longer, the rows sort out later but the front doesn't crawl */
   form: 1,
+  /** timed flanks: a group paced to a formation arrives this many seconds after it (before it, if negative) */
+  lag: 0,
 };
 
 /**

@@ -133,8 +133,11 @@ export function syncEnd(w: World, p: number, slots: number[], x: number, y: numb
  * are none, or formations are off.
  */
 export function paceMove(w: World, p: number, slots: number[], x: number, y: number, ar: number): void {
-  const end = syncEnd(w, p, slots, x, y);
-  if (!end) return;
+  const sync = syncEnd(w, p, slots, x, y);
+  if (!sync) return;
+  // FORMATION.lag: the flank comes in this many seconds after the main body (before it, if negative)
+  const end = sync + Math.round(FORMATION.lag * TICK_HZ);
+  if (end <= w.tick) return;
   const slow = slowest(w, slots);
   const ways = slots.map((s) => Math.max(0, Math.sqrt((x - w.x[s]) ** 2 + (y - w.y[s]) ** 2) - ar));
   const far = scheduleFrom(ways);

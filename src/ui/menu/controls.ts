@@ -42,13 +42,18 @@ const TOUCH_CONTROLS_HTML = `
 const FORMATION_KEY = '<dt>Ctrl / Alt + right-click</dt><dd>Send dots in a plain move, without the formation (Shields ahead, Spears behind) a mixed group takes. Cmd works too on a Mac</dd>';
 const FORMATION_TAP = '<dt>Double tap</dt><dd>Send the selected dots in a plain move, without the formation a mixed group takes</dd>';
 
-/** Controls list for the current interface mode. */
-export function controlsHtml(): string {
-  const html = isMobile() ? TOUCH_CONTROLS_HTML : CONTROLS_HTML;
+/** A controls list, with the plain-move input while formation moves are on. */
+function withFormation(touch: boolean): string {
+  const html = touch ? TOUCH_CONTROLS_HTML : CONTROLS_HTML;
   if (!FORMATION.on) return html;
-  return isMobile()
+  return touch
     ? html.replace('<dt>Tap a nest</dt>', `${FORMATION_TAP}\n    <dt>Tap a nest</dt>`)
     : html.replace('<dt>Q / E</dt>', `${FORMATION_KEY}\n    <dt>Q / E</dt>`);
+}
+
+/** Controls list for the current interface mode. */
+export function controlsHtml(): string {
+  return withFormation(isMobile());
 }
 
 const secs = (ticks: number) => Math.round(ticks / TICK_HZ);
@@ -164,7 +169,7 @@ export function howToPlay(onBack: () => void): HTMLDivElement {
         ${POWERS_HTML}
         <p class="hint">The procedural campaign has its own How to play, with a tour of its map: open it from the campaign's run list, or with <b>?</b> on a run's map.</p>
         <h3>Controls</h3>
-        ${CONTROLS_HTML}
+        ${withFormation(false)}
         <div class="row end"><button class="primary" data-a="back">Got it</button></div>
       </div>
     </div>`);

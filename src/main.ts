@@ -33,6 +33,7 @@ import { coversDemo } from './ui/common/cover';
 import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
 import { exposeApp, lagLink, LazyPerfOverlay, netLog, StepTimer, wantsDevScene, type DevContext } from './app/dev';
+import { applyPositioning } from './app/dev/positioning';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
 
 class App implements DevContext {
@@ -177,6 +178,7 @@ class App implements DevContext {
     this.renderer.resize();
     this.camera.setView(this.renderer.width, this.renderer.height);
     const q = new URLSearchParams(location.search);
+    applyPositioning(q.get('positioning'));
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);

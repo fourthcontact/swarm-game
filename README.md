@@ -38,6 +38,7 @@ Dev URL flags:
 - `?lag=400[&jitter=80&loss=0.02]` runs skirmishes on a networked session behind a simulated link (round trip in ms), to feel and tune multiplayer latency alone.
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
+- `?positioning` turns on the proposed positioning rules (#467) for a playtest: counter-preferring targeting and weaker Spears up close. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
 
 ### Multiplayer
 Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.

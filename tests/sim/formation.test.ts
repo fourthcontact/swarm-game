@@ -242,6 +242,46 @@ describe('formation moves (#505)', () => {
     expect(w.march.every((v) => v === 0)).toBe(true);
   });
 
+  // The group never stops to sort itself out (#505): a dot ahead of the schedule slows, but keeps
+  // going at least half the march pace, past a wall as in the open.
+  it('nobody stands still to wait for the rows, past a wall either', () => {
+    FORMATION.on = true;
+    const w = arena(5, 2000, 1200, { walls: [{ x1: 700, y1: 470, x2: 700, y2: 590, r: 8 }], fields: [], crystals: [] });
+    nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+    nest(w, 1, 1900, 1100, { spawnAcc: -1e9 });
+    const uids = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(uids, 1100, 560));
+    const slots = uids.map((u) => w.uidToSlot.get(u)!);
+    const slow = Math.min(...[0, 1, 2, 3].map((k) => UNIT_STATS[k].speed));
+    let worst = 0;
+    for (let t = 0; t < 8 * 30; t++) {
+      const px = slots.map((s) => w.x[s]), py = slots.map((s) => w.y[s]);
+      runTicks(w, 1);
+      // dots still on their way (not yet packing at their lane) that moved under a quarter of the pace
+      const still = slots.filter((s, j) => w.march[s] > 0 && Math.hypot(w.x[s] - px[j], w.y[s] - py[j]) < slow / 4 / 30).length;
+      // (from rest, dots take a few ticks to get going)
+      if (t >= 3) worst = Math.max(worst, still);
+    }
+    expect(worst).toBeLessThanOrEqual(2);
+  });
+
+  it('a re-sent order keeps the schedule it has', () => {
+    FORMATION.on = true;
+    const w = field();
+    const uids = blob(w, 300, 560, [20, 10, 10, 10]);
+    applyCommand(w, move(uids, 1200, 600));
+    const end = w.marchEnd[w.uidToSlot.get(uids[0])!];
+    runTicks(w, 2 * 30);
+    applyCommand(w, move(uids, 1200, 600));
+    for (const u of uids) {
+      const s = w.uidToSlot.get(u)!;
+      if (w.march[s] > 0) expect(w.marchEnd[s]).toBe(end);
+    }
+    // a new point: a new schedule
+    applyCommand(w, move(uids, 1200, 300));
+    expect(w.marchEnd[w.uidToSlot.get(uids[0])!]).not.toBe(end);
+  });
+
   it('a repeated order keeps the facing once the group has arrived', () => {
     FORMATION.on = true;
     const w = field();

@@ -13,8 +13,8 @@
  * A row splits into lanes across the width; each lane is a small group with
  * its own order point, and packs there as any group does (#481). The group
  * then marches on a schedule at its slowest member's speed (`World.march`,
- * used in movement.ts): units ahead of it wait and units behind catch up, so
- * the rows form early and arrive together. In a fight each unit keeps its own
+ * used in movement.ts): units ahead of it slow down (never to a stop) and
+ * units behind catch up, so the rows form on the way and arrive together. In a fight each unit keeps its own
  * speed.
  *
  * An order onto a nest marches in formation to a staging point short of it,
@@ -37,6 +37,13 @@ import type { Nest, World } from './world';
 
 /** px/s of extra (or less) speed per px a unit is behind (or ahead of) the march schedule */
 const CATCH = 1;
+
+/**
+ * A unit ahead of the march schedule slows to no less than this share of the
+ * march pace: the group keeps moving while its rows sort themselves out,
+ * instead of standing still to wait for them (#505).
+ */
+const FLOOR = 0.5;
 
 interface Lane {
   units: number[];
@@ -310,8 +317,8 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   if (!apart) return false;
 
   // The march (#505): a schedule for the distance left to each lane, shrinking at the slowest
-  // member's speed from the farthest unit's way. A unit ahead of it waits and one behind it catches
-  // up, so the rows form in the first few seconds and the group then travels as one.
+  // member's speed from the farthest unit's way. A unit ahead of it slows (never below FLOOR of the
+  // pace) and one behind it catches up, so the rows form as the group goes and it travels as one.
   const way = (s: number, L: Lane) => Math.max(0, Math.sqrt((L.x - w.x[s]) ** 2 + (L.y - w.y[s]) ** 2) - L.ar);
   const ways: number[] = [];
   for (const L of lanes) for (const s of L.units) ways.push(way(s, L));
@@ -319,7 +326,12 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   if (slow === Infinity) return false;
   // The schedule ends when the slowest covers the (90th-percentile) way, or later if other dots of
   // this player are marching to the same place: a timed flank arrives together.
-  const end = Math.max(w.tick + Math.ceil((scheduleFrom(ways) / slow) * TICK_HZ), syncEnd(w, w.owner[slots[0]], slots, x, y));
+  // A re-sent order to the same point (a player clicking again, bots every 2 s) keeps the schedule
+  // it has, so the group doesn't slow to sort itself out again at every click.
+  let prev = 0;
+  for (const s of slots) if (w.march[s] > 0 && w.formX[s] === x && w.formY[s] === y) prev = Math.max(prev, w.marchEnd[s]);
+  const fresh = prev > w.tick ? prev : w.tick + Math.ceil((scheduleFrom(ways) / slow) * TICK_HZ);
+  const end = Math.max(fresh, syncEnd(w, w.owner[slots[0]], slots, x, y));
   for (const L of lanes) {
     for (const s of L.units) {
       // A repeated order leaves a settled pack settled (#481).
@@ -343,7 +355,8 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
  * A marching unit's travel speed, given its full speed `spd` now (surge and
  * ground included) and its distance `d` to its lane against arrival radius
  * `ar`: the group's pace, plus or minus how far it is off the schedule, never
- * past `spd`. With a target in sight it fights at its own speed. Clears the
+ * past `spd` and never below FLOOR of the pace. With a target in sight it
+ * fights at its own speed. Clears the
  * march once the order has changed or the unit has reached its lane's spread,
  * where it packs at its own speed; a unit bound for a nest then takes the
  * order onto it.
@@ -371,5 +384,5 @@ export function marchSpeed(w: World, i: number, spd: number, d: number, ar: numb
   const t = w.tgt[i];
   if (t >= 0 && w.alive[t] && w.uid[t] === w.tgtUid[i]) return spd;
   const left = mv * Math.max(0, w.marchEnd[i] - w.tick) * DT;
-  return Math.min(spd, Math.max(0, mv + (d - ar - left) * CATCH));
+  return Math.min(spd, Math.max(mv * FLOOR, mv + (d - ar - left) * CATCH));
 }

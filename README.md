@@ -39,7 +39,7 @@ Dev URL flags:
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
 - `?positioning` turns on the proposed positioning rules (#467) for a playtest: counter-preferring targeting and weaker Spears up close. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
-- `?formation=off` turns formation moves (#505, see How it plays) off to compare. `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200` sets the knobs (`FORMATION` in `src/sim/constants.ts`). Like `?positioning`, every player in a room needs the same flag.
+- `?formation=off` turns formation moves (#505, see How it plays) off to compare. `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200,from:0.9,floor:0.5,form:1` sets the knobs (`FORMATION` in `src/sim/constants.ts`). Like `?positioning`, every player in a room needs the same flag.
 
 ### Multiplayer
 Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.

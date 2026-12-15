@@ -38,12 +38,6 @@ import type { Nest, World } from './world';
 /** px/s of extra (or less) speed per px a unit is behind (or ahead of) the march schedule */
 const CATCH = 1;
 
-/**
- * A unit ahead of the march schedule slows to no less than this share of the
- * march pace: the group keeps moving while its rows sort themselves out,
- * instead of standing still to wait for them (#505).
- */
-const FLOOR = 0.5;
 
 interface Lane {
   units: number[];
@@ -55,8 +49,6 @@ interface Lane {
   y: number;
 }
 
-/** the share of the group (by way to go) the march schedule starts behind */
-const SCHEDULE_FROM = 0.9;
 
 /** After its schedule ends, a unit bound for a nest takes the nest order this many ticks later even if it never reached its lane. */
 const RELEASE_GRACE = 3 * TICK_HZ;
@@ -107,10 +99,10 @@ function slowest(w: World, slots: number[]): number {
   return slow;
 }
 
-/** The 90th-percentile of `ways`: a re-sent order with one straggler far back would otherwise stop the whole front. */
+/** The `FORMATION.from` share of `ways` (by default the middle): the schedule follows the bulk of the group, not its far side. */
 function scheduleFrom(ways: number[]): number {
   ways.sort((a, b) => a - b);
-  return ways[Math.floor((ways.length - 1) * SCHEDULE_FROM)];
+  return ways[Math.floor((ways.length - 1) * FORMATION.from)];
 }
 
 /**
@@ -317,14 +309,14 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   if (!apart) return false;
 
   // The march (#505): a schedule for the distance left to each lane, shrinking at the slowest
-  // member's speed from the farthest unit's way. A unit ahead of it slows (never below FLOOR of the
+  // member's speed from the farthest unit's way. A unit ahead of it slows (never below `floor` of the
   // pace) and one behind it catches up, so the rows form as the group goes and it travels as one.
   const way = (s: number, L: Lane) => Math.max(0, Math.sqrt((L.x - w.x[s]) ** 2 + (L.y - w.y[s]) ** 2) - L.ar);
   const ways: number[] = [];
   for (const L of lanes) for (const s of L.units) ways.push(way(s, L));
   const slow = slowest(w, slots);
   if (slow === Infinity) return false;
-  // The schedule ends when the slowest covers the (90th-percentile) way, or later if other dots of
+  // The schedule ends when the slowest covers the way of the group's middle (`from`), or later if other dots of
   // this player are marching to the same place: a timed flank arrives together.
   // A re-sent order to the same point (a player clicking again, bots every 2 s) keeps the schedule
   // it has, so the group doesn't slow to sort itself out again at every click.
@@ -355,7 +347,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
  * A marching unit's travel speed, given its full speed `spd` now (surge and
  * ground included) and its distance `d` to its lane against arrival radius
  * `ar`: the group's pace, plus or minus how far it is off the schedule, never
- * past `spd` and never below FLOOR of the pace. With a target in sight it
+ * past `spd` and never below `floor` of the pace. With a target in sight it
  * fights at its own speed. Clears the
  * march once the order has changed or the unit has reached its lane's spread,
  * where it packs at its own speed; a unit bound for a nest then takes the
@@ -384,5 +376,11 @@ export function marchSpeed(w: World, i: number, spd: number, d: number, ar: numb
   const t = w.tgt[i];
   if (t >= 0 && w.alive[t] && w.uid[t] === w.tgtUid[i]) return spd;
   const left = mv * Math.max(0, w.marchEnd[i] - w.tick) * DT;
-  return Math.min(spd, Math.max(mv * FLOOR, mv + (d - ar - left) * CATCH));
+  const off = d - ar - left;
+  // Behind the schedule: it catches up at once, up to its own speed.
+  if (off >= 0) return Math.min(spd, mv + off * CATCH);
+  // Ahead of it: it falls back onto the schedule over FORMATION.form seconds (0: over the whole way
+  // left), so the rows sort out without the front coming to a crawl.
+  const span = FORMATION.form > 0 ? FORMATION.form : Math.max(DT, (w.marchEnd[i] - w.tick) * DT);
+  return Math.min(spd, Math.max(mv * FORMATION.floor, mv + off / span));
 }

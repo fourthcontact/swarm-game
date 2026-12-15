@@ -120,6 +120,12 @@ export const FORMATION = {
   stage: 20,
   /** timed flanks: an order within this of where other dots of the same player march arrives with them (0 = off) */
   sync: 200,
+  /** the march schedule starts from this share of the group, by way to go (1 = the farthest; lower, a turn gets going sooner but the rows form later) */
+  from: 0.9,
+  /** a unit ahead of the march schedule slows to no less than this share of the pace, so the group keeps moving while its rows sort out */
+  floor: 0.5,
+  /** a unit ahead of the march schedule falls back onto it over this many seconds (0: over the whole way): longer, the rows sort out later but the front doesn't crawl */
+  form: 1,
 };
 
 /**

@@ -4,6 +4,7 @@
 // Positioning rules (#467), off by default: POS=1 turns on the proposed set (counter lean and Spear close damage; local taunt measured worse); POS_TAUNT, POS_COUNTER and POS_SPEAR (close damage) override one each.
 // Formation moves (#505): the last sections send one side's charge as real move orders (re-sent every 2 s, as bots do), with the formation (FORMATION in constants.ts) or loose.
 // FORM_AHEAD, FORM_BEHIND, FORM_WIDTH, FORM_WING, FORM_LANE set its knobs. ONLY=formation skips the earlier sections.
+import '../env';
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
 import { FORMATION, POSITIONING, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';

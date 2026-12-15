@@ -1,7 +1,7 @@
 /**
  * `?formation` (#505): formation moves are on; `?formation=off` turns them
  * off to compare, and
- * `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200`
+ * `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200,from:0.9,floor:0.5,form:1`
  * sets each knob. It changes the sim on this page only, so in a room every
  * player needs the same flag or the match desyncs.
  */
@@ -17,6 +17,9 @@ const KEYS: Record<string, keyof typeof FORMATION> = {
   clear: 'clear',
   stage: 'stage',
   sync: 'sync',
+  from: 'from',
+  floor: 'floor',
+  form: 'form',
 };
 
 /** Read the flag's value into FORMATION. null (no flag) leaves it alone. Returns the settings it applied. */

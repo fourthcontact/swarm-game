@@ -97,12 +97,11 @@ export const POSITIONING = {
  * each type in its own row along the facing (group centre to order point),
  * and the group travels at its slowest member's pace. An order onto a nest
  * marches to a staging point, then settles on it. A group sent where another
- * marches in formation paces itself to arrive with it. Off until approved; the
- * proposal is `on: true` with the numbers below (`?formation` in the dev
- * server, `FORMATION='{"on":true}'` for probes).
+ * marches in formation paces itself to arrive with it. On (`?formation=off` in
+ * the dev server, `FORMATION='{"on":false}'` for probes, turn it off).
  */
 export const FORMATION = {
-  on: false,
+  on: true,
   /** the Shield row's centre this far ahead of the middle row's, plus half of both rows' spread */
   shieldAhead: 10,
   /** the Spear row's centre this far behind the middle row's, plus half of both rows' spread */

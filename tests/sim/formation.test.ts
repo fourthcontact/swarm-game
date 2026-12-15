@@ -10,7 +10,7 @@ import { arena, botMatch, nest, runTicks } from '../helpers';
 
 // Formation moves (#505): a move order to a mixed group puts Shields ahead,
 // Spears behind, Swarmers across the middle and Raiders on the wings, and the
-// group travels at its slowest member's pace. Off by default.
+// group travels at its slowest member's pace. On by default.
 
 const OFF = { ...FORMATION };
 afterEach(() => void Object.assign(FORMATION, OFF));
@@ -72,8 +72,9 @@ function laneDepth(w: World): number[] {
 }
 
 describe('formation moves (#505)', () => {
-  it('off by default: a mixed group gets the plain order, and nothing new is saved or hashed', () => {
-    expect(FORMATION.on).toBe(false);
+  it('turned off: a mixed group gets the plain order, and nothing new is saved or hashed', () => {
+    expect(FORMATION.on).toBe(true);
+    FORMATION.on = false;
     const a = field(), b = field();
     const ua = blob(a, 300, 560, [20, 10, 10, 10]);
     blob(b, 300, 560, [20, 10, 10, 10]);
@@ -139,6 +140,7 @@ describe('formation moves (#505)', () => {
   });
 
   it('without the formation the same group strings out: Raiders far ahead of Shields', () => {
+    FORMATION.on = false;
     const w = field();
     const uids = blob(w, 300, 560, [30, 12, 12, 10]);
     let lead = 0;

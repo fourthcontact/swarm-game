@@ -7,7 +7,7 @@ import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { botMatch } from '../../tests/helpers';
 
-if (process.env.OFF !== '1') FORMATION.on = true;
+FORMATION.on = process.env.OFF !== '1';
 const seeds = (process.argv[2] ?? '4,5,6,7').split(',').map(Number);
 let total = 0;
 const rows: string[] = [];

@@ -6,13 +6,15 @@ let mobile = false;
 vi.mock('../../src/ui/common/mobile', () => ({ isMobile: () => mobile }));
 const { controlsHtml } = await import('../../src/ui/menu/controls');
 
+const ON = FORMATION.on;
 afterEach(() => {
-  FORMATION.on = false;
+  FORMATION.on = ON;
   mobile = false;
 });
 
 describe('controls help (#505)', () => {
   it('says nothing about formations while they are off', () => {
+    FORMATION.on = false;
     expect(controlsHtml()).not.toMatch(/formation/);
     mobile = true;
     expect(controlsHtml()).not.toMatch(/formation/);

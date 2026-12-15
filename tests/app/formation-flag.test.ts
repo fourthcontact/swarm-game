@@ -8,14 +8,15 @@ const OFF = { ...FORMATION };
 afterEach(() => void Object.assign(FORMATION, OFF));
 
 describe('?formation (#505)', () => {
-  it('no flag leaves formations off', () => {
+  it('on by default; no flag leaves it so', () => {
+    expect(FORMATION.on).toBe(true);
     expect(applyFormation(null)).toBeNull();
     expect(FORMATION).toEqual(OFF);
   });
 
-  it('the bare flag turns on the proposed numbers', () => {
-    applyFormation('');
-    expect(FORMATION).toEqual({ ...OFF, on: true });
+  it('=off turns formations off', () => {
+    applyFormation('off');
+    expect(FORMATION).toEqual({ ...OFF, on: false });
   });
 
   it('a value sets each knob, and skips what it cannot read', () => {

@@ -5,6 +5,7 @@ import { TICK_HZ } from '../../src/sim/constants';
 import { seatToBot } from '../../src/sim/seats';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
+import { orderX, orderY } from '../../src/sim/world';
 
 // #117: a Beginner bot, below Easy, for brand-new players.
 const match = (bots: number, seed = 5): MatchSetup => ({
@@ -111,7 +112,8 @@ describe('Beginner bot (#117)', () => {
     const mine = [...Array(w.n).keys()].filter((i) => w.alive[i] && w.owner[i] === 1);
     expect(mine.length).toBeGreaterThan(0);
     step(w, [{ t: 'move', p: 1, units: mine.map((i) => w.uid[i]), x: target.x, y: target.y, nest: target.id }]);
-    const at = (i: number) => (w.ox[i] - target.x) ** 2 + (w.oy[i] - target.y) ** 2 <= target.r ** 2;
+    // the point the order is for, not the formation lane the dot walks to (#505)
+    const at = (i: number) => (orderX(w, i) - target.x) ** 2 + (orderY(w, i) - target.y) ** 2 <= target.r ** 2;
     expect(mine.filter(at).length).toBeGreaterThan(0);
     // two thinks later, none still marching there: a dot fighting on the way at the first is left to
     // finish, and called back at the next (#481 shifted the dots so one of them is)

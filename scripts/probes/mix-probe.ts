@@ -28,7 +28,7 @@ function settled(w: World): boolean {
   return true;
 }
 /** How a side goes in: the probe's own (meet in the middle, then charge the enemy's centre), or by move order onto the enemy's centre (#505). */
-/** flank: Swarmers by their own loose order, the rest by formation move, as a player splitting them off would */
+/** flank: the main body by formation move, then its Swarmers by their own order, as a player splitting them off would */
 type Order = 'charge' | 'form' | 'loose' | 'flank';
 function centres(w: World): [number, number][] {
   const sx = [0, 0], sy = [0, 0], c = [0, 0];
@@ -50,7 +50,8 @@ function orders(w: World, by: [Order, Order]): Command[] {
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === f) (by[f] === 'flank' && w.kind[i] === 0 ? split : units).push(w.uid[i]);
     const [x, y] = m[1 - f];
     if (units.length) out.push({ t: 'move', p: f, units, x, y, nest: -1, ...(by[f] === 'loose' ? { loose: true } : {}) });
-    if (split.length) out.push({ t: 'move', p: f, units: split, x, y, nest: -1, loose: true });
+    // a plain order in the same tick: a timed flank (#505), so it paces itself to the main body
+    if (split.length) out.push({ t: 'move', p: f, units: split, x, y, nest: -1 });
   }
   return out;
 }

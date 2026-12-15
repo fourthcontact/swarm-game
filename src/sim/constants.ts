@@ -78,6 +78,21 @@ export const TRAITS = {
 };
 
 /**
+ * Positioning (#467): rules that make placing a type group pay. All off by
+ * default until the numbers are approved; `mix-probe` measures them with
+ * POS=1. Mutable so probes and tests can switch them on.
+ */
+export const POSITIONING = {
+  /** Shields taunt only shooters within this distance of them (0 = anywhere in notice range) */
+  tauntRange: 0,
+  /** Counter preference: 0..1, how far the distance score leans on DAMAGE_VS[attacker][target] (0 = nearest only) */
+  counter: 0,
+  /** Spears deal `closeDmg` of their damage to targets inside `close` px (1 = off) */
+  spearClose: 30,
+  spearCloseDmg: 1,
+};
+
+/**
  * Behaviour strains (#60): campaign rewards that add a rule, not just a
  * number. Each is off unless the faction's KindMods turn it on. PROVISIONAL
  * numbers (#68).

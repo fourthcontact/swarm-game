@@ -1,4 +1,4 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POWER, RETARGET, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, STRAINS, TRAITS, UNIT_STATS } from './constants';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
@@ -46,8 +46,16 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
   const r2 = radius * radius;
   const x0 = g.cx(x - radius), x1 = g.cx(x + radius);
   const y0 = g.cy(y - radius), y1 = g.cy(y + radius);
+  // Positioning (#467): a Shield only draws fire from shooters close to it,
+  // and shooters lean toward targets they counter.
+  const tr = POSITIONING.tauntRange;
+  const tauntR2 = tr > 0 ? tr * tr : Infinity;
+  const lean = POSITIONING.counter;
+  const vs = DAMAGE_VS[kind[i]];
   let best = -1;
-  let bestD = r2;
+  // A countered target can score past r2 while still in range, so the
+  // ceiling goes once the lean is on.
+  let bestD = lean > 0 ? Infinity : r2;
   let scanned = 0;
   for (let cy = y0; cy <= y1; cy++) {
     for (let cx = x0; cx <= x1; cx++) {
@@ -70,7 +78,12 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
         const raw = dx * dx + dy * dy;
         if (raw > r2) continue;
         // Echo's ghosts draw fire like Shields.
-        const d = kind[j] === Kind.Tank ? raw * TAUNT2 * w.factions[owner[j]].mods.kind[Kind.Tank].taunt : ghost[j] ? raw * TAUNT2 : raw;
+        let d = kind[j] === Kind.Tank && raw <= tauntR2 ? raw * TAUNT2 * w.factions[owner[j]].mods.kind[Kind.Tank].taunt : ghost[j] ? raw * TAUNT2 : raw;
+        if (lean > 0) {
+          // Squared, like the distances: a 1.7× counter at full lean looks 1.7× closer.
+          const v = 1 + lean * (vs[kind[j]] - 1);
+          d /= v * v;
+        }
         if (d < bestD && (!walls || w.terrain.los(x, y, xs[j], ys[j]))) {
           bestD = d;
           best = j;
@@ -133,6 +146,8 @@ export function updateCombat(w: World): void {
       let mult = (w.surge[i] > w.tick ? POWER.surgeDmg : 1) * DAMAGE_VS[k][w.kind[t]];
       if (k === Kind.Dot) mult *= 1 + Math.min(TRAITS.pack.max * km.pack, w.pack[i] * TRAITS.pack.perAlly * km.pack);
       if (w.called[i] > w.tick) mult *= 1 + km.call;
+      // Spear range payoff (#467): weaker up close, so holding Spears back pays.
+      if (k === Kind.Lancer && POSITIONING.spearCloseDmg !== 1 && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
       const dmg = st.dps * km.dps * mult * DT;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.

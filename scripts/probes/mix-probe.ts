@@ -1,10 +1,16 @@
 // Mixed-army check for the strategy review (#456, docs/reviews/2026-12-strategy-diversity.md): do unit types matter once armies are mixed?
 // Equal production-time budgets, split by share across kinds, fight in the open.
 // Usage: npx vite-node scripts/probes/mix-probe.ts [budgetSeconds] [trials]
+// Positioning rules (#467), on by default (counter lean and Spear close damage; local taunt measured worse): POS=0 turns them all off, POS=1 sets the approved set; POS_TAUNT, POS_COUNTER and POS_SPEAR (close damage) override one each.
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
-import { TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
+import { POSITIONING, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
 
+if (process.env.POS === '1') Object.assign(POSITIONING, { counter: 0.5, spearCloseDmg: 0.7 });
+if (process.env.POS === '0') Object.assign(POSITIONING, { tauntRange: 0, counter: 0, spearCloseDmg: 1 });
+if (process.env.POS_TAUNT) POSITIONING.tauntRange = Number(process.env.POS_TAUNT);
+if (process.env.POS_COUNTER) POSITIONING.counter = Number(process.env.POS_COUNTER);
+if (process.env.POS_SPEAR) POSITIONING.spearCloseDmg = Number(process.env.POS_SPEAR);
 const budget = Number(process.argv[2] ?? 120);
 const trials = Number(process.argv[3] ?? 8);
 type Mix = [number, number, number, number]; // Dot Tank Lancer Swift budget shares
@@ -24,6 +30,8 @@ function value(w: World, f: number): number {
   return v;
 }
 let layerA = false;
+// Flank (#467): the layered side's Swarmers start 200 px off to the side and come in on the enemy's flank.
+let flankA = false;
 function fight(a: Mix, ba: number, b: Mix, bb: number, seed: number): number {
   const w = new World(seed, 900, 560);
   w.endless = true;
@@ -34,7 +42,8 @@ function fight(a: Mix, ba: number, b: Mix, bb: number, seed: number): number {
     let i = 0;
     for (let k = 0; k < 4; k++) {
       const n = Math.round((bud * mix[k]) / UNIT_STATS[k].interval);
-      for (let m = 0; m < n; m++, i++) spawnUnit(w, f, k, x + (layer ? dir * depth[k] + ((i * 13) % 20) : (i * 13) % 60), 280 + ((i * 37 + seed * 11) % 200) - 100, 450, 280, 40);
+      const side = layer && flankA && k === 0 ? 200 : 0;
+      for (let m = 0; m < n; m++, i++) spawnUnit(w, f, k, x + (layer ? dir * depth[k] + ((i * 13) % 20) : (i * 13) % 60), 280 + side + ((i * 37 + seed * 11) % (side ? 60 : 200)) - (side ? 30 : 100), 450, 280, 40);
     }
   };
   army(0, a, ba, 150, layerA && seed % 2 === 0); army(1, b, bb, 680, layerA && seed % 2 === 1);
@@ -77,3 +86,7 @@ for (const ratio of [1.1, 1.2, 1.35]) { const r = duel(base, base, ratio); conso
 console.log('\nFormation: same typical blob, Shields 50px forward and Spears 50px back, vs scrambled');
 layerA = true;
 for (const [name, m] of [['typical layered', base], ['Shield 40 Swarmer 30 Spear 30 layered', [0.3, 0.4, 0.3, 0] as Mix]] as [string, Mix][]) { const r = duel(m, base); console.log(`${name.padEnd(38)} win ${Math.round(r.win * 100)}%  margin ${r.margin.toFixed(2)}`); }
+
+console.log('\nFlank: same layered armies, Swarmers coming in from the side (#467)');
+flankA = true;
+for (const [name, m] of [['typical flanked', base], ['Shield 40 Swarmer 30 Spear 30 flanked', [0.3, 0.4, 0.3, 0] as Mix]] as [string, Mix][]) { const r = duel(m, base); console.log(`${name.padEnd(38)} win ${Math.round(r.win * 100)}%  margin ${r.margin.toFixed(2)}`); }

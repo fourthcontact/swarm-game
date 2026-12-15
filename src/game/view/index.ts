@@ -799,7 +799,8 @@ export class GameView {
     return true;
   }
 
-  commandAt(wx: number, wy: number): boolean {
+  /** `loose` (#505): a move without the formation. */
+  commandAt(wx: number, wy: number, loose = false): boolean {
     if (this.echoAt(wx, wy)) return true;
     const sel = this.selection;
     if (sel.empty) return false;
@@ -813,7 +814,8 @@ export class GameView {
     const tx = n ? n.x : wx, ty = n ? n.y : wy;
     let sent = false;
     if (sel.units.size) {
-      sent = this.order({ t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 }) || sent;
+      const move: Command = { t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 };
+      sent = this.order(loose ? { ...move, loose } : move) || sent;
     }
     if (sel.nests.size) {
       sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;

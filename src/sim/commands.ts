@@ -1,4 +1,5 @@
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
+import { formationMove, paceMove } from './formation';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
@@ -16,7 +17,8 @@ import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type Wo
  * across machines and ticks. Selection itself is client-only state.
  */
 export type Command =
-  | { t: 'move'; p: number; units: number[]; x: number; y: number; nest: number }
+  /** `loose` (#505): skip the formation a mixed group would otherwise take (FORMATION in constants.ts) */
+  | { t: 'move'; p: number; units: number[]; x: number; y: number; nest: number; loose?: boolean }
   | { t: 'rally'; p: number; nests: number[]; x: number; y: number }
   | { t: 'upgrade'; p: number; nest: number }
   | { t: 'surge'; p: number; units: number[] }
@@ -319,14 +321,30 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       y = clamp(y, 4, w.height - 4);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
       const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
-      for (const s of slots) {
-        // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
-        if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
-        w.ox[s] = x;
-        w.oy[s] = y;
-        w.arrive[s] = ar;
+      const plain = () => {
+        for (const s of slots) {
+          // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
+          if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
+          w.ox[s] = x;
+          w.oy[s] = y;
+          w.arrive[s] = ar;
+          w.march[s] = w.thenAr[s] = 0;
+        }
+      };
+      // A mixed group takes a formation (#505) unless the order is loose; onto a nest, it marches in
+      // formation to a staging point, then settles on the nest.
+      const formed = !c.loose && formationMove(w, slots, x, y, nest ?? null, ar);
+      if (!formed) {
+        plain();
+        // part of a timed flank: arrive with the dots already marching there
+        if (!c.loose) paceMove(w, c.p, slots, x, y, ar);
       }
       routeMove(w, c.p, slots, x, y, ar, !!nest);
+      // A formation can't go through a gate: if any dot takes one, it's a plain order after all (#505).
+      if (formed && slots.some((s) => w.via[s] !== 0)) {
+        plain();
+        routeMove(w, c.p, slots, x, y, ar, !!nest);
+      }
       return null;
     }
 

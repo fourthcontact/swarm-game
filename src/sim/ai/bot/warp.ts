@@ -8,7 +8,7 @@
 import { WARP } from '../../constants';
 import { POWER_LOCK } from '../../mods';
 import { anchorable, warpAfford, warpEnd, warpWait, type Gate, type WarpEnd } from '../../gates';
-import type { Nest, World } from '../../world';
+import { orderX, orderY, type Nest, type World } from '../../world';
 import { WARP_BOT, WARP_DIFFICULTY, WARP_WHY, type WarpWhy } from './config';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
@@ -125,7 +125,7 @@ export function warpDefend(b: Bot, w: World, t: ThinkCtx): void {
     const on2 = (n.r + 30) ** 2;
     for (let i = 0; i < w.n; i++) {
       if (!w.alive[i] || w.owner[i] !== t.me) continue;
-      if ((w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= cover2 || (w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 <= on2) near++;
+      if ((w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= cover2 || (orderX(w, i) - n.x) ** 2 + (orderY(w, i) - n.y) ** 2 <= on2) near++;
     }
     if (near >= need) continue;
     // the team nest with the most free idle dots around it, far enough away (ties: lower id)

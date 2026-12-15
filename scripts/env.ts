@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { LEVEL, POWER, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
+import { FORMATION, LEVEL, POSITIONING, POWER, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -12,6 +12,10 @@ export const LAYOUT = (process.env.LAYOUT ?? 'random') as MapLayout | 'random';
 
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
+// Positioning rules (#467), e.g. POSITIONING='{"counter":0.5,"spearCloseDmg":0.7}'
+if (process.env.POSITIONING) Object.assign(POSITIONING, JSON.parse(process.env.POSITIONING));
+// Formation moves (#505), e.g. FORMATION='{"on":true}' (knobs as in constants.ts)
+if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMATION));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));
 

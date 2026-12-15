@@ -1,7 +1,7 @@
 // Gentle bots (#117, split out in #344): who counts as a player, whose turn it
 // is to attack players, and calling groups back outside a bot's turn.
 import { NEUTRAL } from '../../constants';
-import type { Nest, World } from '../../world';
+import { orderX, orderY, type Nest, type World } from '../../world';
 import { RECALL_NEAR, type Gentle } from './config';
 import type { Bot } from './index';
 
@@ -101,7 +101,7 @@ export function recallFromPlayers(b: Bot, w: World, mine: Nest[], players: numbe
     if (!w.alive[i] || w.owner[i] !== me || w.engaged[i]) continue;
     for (let k = 0; k < targets.length; k++) {
       const n = targets[k];
-      if ((w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 > n.r * n.r) continue;
+      if ((orderX(w, i) - n.x) ** 2 + (orderY(w, i) - n.y) ** 2 > n.r * n.r) continue;
       if ((w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2 <= (n.r + RECALL_NEAR) ** 2) continue;
       groups[k].push(i);
     }

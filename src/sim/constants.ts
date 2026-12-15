@@ -94,6 +94,46 @@ export const POSITIONING = {
 };
 
 /**
+ * Formation moves (#505): a move order to a group of more than one type puts
+ * each type in its own row along the facing (group centre to order point),
+ * and the group travels at its slowest member's pace. An order onto a nest
+ * marches to a staging point, then settles on it. A group sent where another
+ * marches in formation paces itself to arrive with it. On (`?formation=off` in
+ * the dev server, `FORMATION='{"on":false}'` for probes, turn it off).
+ */
+export const FORMATION = {
+  on: true,
+  /** the Shield row's centre this far ahead of the middle row's, plus half of both rows' spread */
+  shieldAhead: 10,
+  /** the Spear row's centre this far behind the middle row's, plus half of both rows' spread */
+  spearBehind: 10,
+  /** the formation's half-width, in multiples of the whole group's arrival radius */
+  width: 0.5,
+  /** Raider wings this far outside the half-width */
+  wing: 12,
+  /** a row splits into lanes across the width, one per this many units, up to 3 */
+  perLane: 10,
+  /** a group whose centre is closer than this to the order point keeps the plain packing */
+  minTravel: 30,
+  /** a lane centre needs this much of its spread clear of walls, else the plain packing */
+  clear: 0.6,
+  /** an order onto a nest stages this far outside its ring before the final settle */
+  stage: 20,
+  /** timed flanks: an order within this of where other dots of the same player march arrives with them (0 = off) */
+  sync: 200,
+  /** the march schedule starts from this share of the group, by way to go (1 = the farthest; lower, a turn gets going sooner but the rows form later) */
+  from: 0.9,
+  /** a unit ahead of the march schedule slows to no less than this share of the pace, so the group keeps moving while its rows sort out */
+  floor: 0.5,
+  /** a unit ahead of the march schedule falls back onto it over this many seconds (0: over the whole way): longer, the rows sort out later but the front doesn't crawl */
+  form: 3,
+  /** timed flanks: a group paced to a formation arrives this many seconds after it (before it, if negative) */
+  lag: 0,
+  /** units within this many px of one another (in chains) march as one block on one schedule; blocks farther apart don't wait for each other. 0: the whole order is one block */
+  near: 100,
+};
+
+/**
  * Behaviour strains (#60): campaign rewards that add a rule, not just a
  * number. Each is off unless the faction's KindMods turn it on. PROVISIONAL
  * numbers (#68).

@@ -13,6 +13,8 @@ import { botMatch } from '../helpers';
 const CMDS: Command[] = [
   { t: 'move', p: 2, units: [3, 4, 90, 7001], x: 120.5, y: 33.0625, nest: 4 },
   { t: 'move', p: 2, units: [], x: 0, y: 0, nest: -1 },
+  // a loose order (#505): skips the formation
+  { t: 'move', p: 2, units: [5, 9], x: 40, y: 60, nest: -1, loose: true },
   { t: 'rally', p: 2, nests: [0, 3, 11], x: 999.9375, y: 1 },
   { t: 'upgrade', p: 2, nest: 7 },
   { t: 'surge', p: 2, units: [1] },

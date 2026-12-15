@@ -85,7 +85,8 @@ function chaos(t: Transport, salt: number): Transport {
 describe('NetSession (#159)', () => {
   it('over loopback with no delay, plays exactly like LocalSession', () => {
     const s = setup([0]);
-    const secs = 60;
+    // long enough for the proxy to send over 20 orders (60 s fell to 19 with formation moves, #505)
+    const secs = 90;
 
     const local = new LocalSession(s);
     const pa = new Proxy(0, { skill: 1 });

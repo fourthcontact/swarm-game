@@ -4,7 +4,7 @@
 import { Kind, NEUTRAL, NestType, escalation } from '../../constants';
 import { dropsOnTake, supplyCap } from '../../nests';
 import { queryRadius } from '../../spatial';
-import type { Nest, World } from '../../world';
+import { orderX, orderY, type Nest, type World } from '../../world';
 import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, LEVEL_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import { keyPush } from './domination';
@@ -49,7 +49,7 @@ export function crowdPressure(w: World, myTeam: number): Float64Array {
     if (!w.alive[i]) continue;
     const o = w.owner[i];
     if (o === NEUTRAL || w.teamOf[o] === myTeam) continue;
-    const ox = w.ox[i], oy = w.oy[i];
+    const ox = orderX(w, i), oy = orderY(w, i);
     const x0 = cx(ox), y0 = cy(oy);
     let first = -1;
     for (let y = Math.max(0, y0 - 1); y <= Math.min(rows - 1, y0 + 1); y++) {

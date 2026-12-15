@@ -1,5 +1,6 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
+import { marchSpeed } from './formation';
 import { maxHp, pushFx, removeUnit, UNIT_FEEDING, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 
 const MAX_SEP_SCAN = 22;
@@ -182,15 +183,17 @@ export function updateMovement(w: World): void {
       // a unit keeps closing in until it reaches the middle or meets the group packed ahead of it.
       settle = d <= ar && ar > SETTLE_IN;
       home = d <= stop;
+      // A formation's march pace (#505): travel only, so the chase below and a fight keep full speed.
+      const go = marchSpeed(w, i, spd, d, ar, SETTLE_IN);
       if (d > stop) {
         const f = Math.min(1, (d - stop) / 12);
         // Route around walls and bad ground; straight when nothing is in the way.
         if (tr.hasPaths && (d > ar + 8 || walled) && tr.steer(x, y, w.ox[i], w.oy[i], w.tick)) {
-          desX = tr.ox * spd * f;
-          desY = tr.oy * spd * f;
+          desX = tr.ox * go * f;
+          desY = tr.oy * go * f;
         } else {
-          desX = (dx / line) * spd * f;
-          desY = (dy / line) * spd * f;
+          desX = (dx / line) * go * f;
+          desY = (dy / line) * go * f;
         }
       }
       const t = w.tgt[i];

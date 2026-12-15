@@ -434,6 +434,25 @@ export class World {
   readonly viaX = new Float64Array(MAX_UNITS);
   readonly viaY = new Float64Array(MAX_UNITS);
   readonly viaArrive = new Float64Array(MAX_UNITS);
+  /**
+   * Formation moves (#505, src/sim/formation.ts). `march` is the group's travel
+   * pace (0: none) and `marchEnd` the tick its schedule reaches the lanes. It holds while the
+   * order is still the lane (laneX, laneY) it was given: any other order
+   * cancels it. (formX, formY) is the order point (a nest's centre for an
+   * order onto it) and (faceX, faceY) the facing, so a repeated order keeps
+   * its facing; a paced plain order has no facing (0, 0). All stay 0 with formations
+   * off, and snapshots leave them out while they are (snapshot.ts SPARSE).
+   */
+  readonly march = new Float64Array(MAX_UNITS);
+  readonly marchEnd = new Int32Array(MAX_UNITS);
+  readonly laneX = new Float64Array(MAX_UNITS);
+  readonly laneY = new Float64Array(MAX_UNITS);
+  readonly formX = new Float64Array(MAX_UNITS);
+  readonly formY = new Float64Array(MAX_UNITS);
+  readonly faceX = new Float64Array(MAX_UNITS);
+  readonly faceY = new Float64Array(MAX_UNITS);
+  /** bound for a nest (#505): the arrival radius of the order onto it, taken once the march ends; 0 otherwise */
+  readonly thenAr = new Float64Array(MAX_UNITS);
 
   readonly free: number[] = [];
   readonly uidToSlot = new Map<number, number>();
@@ -567,6 +586,19 @@ export class World {
   }
 }
 
+/**
+ * Where unit i's order sends it (#505). A formation order gives each unit a
+ * lane beside or short of the point it was sent to; this is that point. Bots
+ * and the proxy read it to ask "is this dot headed onto nest n?". With
+ * formations off, (ox, oy).
+ */
+export function orderX(w: World, i: number): number {
+  return w.laneX[i] !== 0 && w.laneX[i] === w.ox[i] && w.laneY[i] === w.oy[i] ? w.formX[i] : w.ox[i];
+}
+export function orderY(w: World, i: number): number {
+  return w.laneX[i] !== 0 && w.laneX[i] === w.ox[i] && w.laneY[i] === w.oy[i] ? w.formY[i] : w.oy[i];
+}
+
 export function spawnUnit(
   w: World,
   owner: number,
@@ -592,6 +624,8 @@ export function spawnUnit(
   w.oy[i] = oy;
   w.arrive[i] = arrive;
   w.settled[i] = 0;
+  w.march[i] = 0;
+  w.laneX[i] = 0;
   w.owner[i] = owner;
   w.grid.touch(i, owner);
   w.kind[i] = kind;

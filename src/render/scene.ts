@@ -9,6 +9,7 @@ import { domThrob } from './throb';
 import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
+import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
 export interface SceneOpts {
   alpha: number;
@@ -294,11 +295,11 @@ function drawBeams(r: Renderer, w: World, o: SceneOpts): void {
     // Counters read in the fight: strong hits are thick and hot, weak ones thin and dim.
     if (s >= 0) {
       const eff = DAMAGE_VS[w.kind[s]][w.kind[t]];
-      if (eff >= 1.3) {
+      if (eff >= STRONG) {
         width *= 1.6;
         c = mixRgb(c, WHITE, 0.35);
         alpha = Math.max(alpha, 190);
-      } else if (eff <= 0.75) {
+      } else if (eff <= WEAK) {
         width *= 0.6;
         alpha = Math.round(alpha * 0.4);
       }
@@ -307,8 +308,13 @@ function drawBeams(r: Renderer, w: World, o: SceneOpts): void {
   }
 }
 
+/** who counters whom this frame (#470), and a countered unit's flinch */
+const hits = new CounterHits();
+const fl: Flinch = { dx: 0, dy: 0, c: WHITE };
+
 function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
   const a = o.alpha;
+  hits.scan(w, o.time);
   const sel = o.selected;
   const surgeGlow = 0.5 + 0.5 * Math.sin(o.time * 18);
   const lit: RGB[] = MATCH_RGB.map((c) => mixRgb(c, WHITE, SELECT_MIX));
@@ -322,8 +328,8 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
   const wildC = mixRgb(BLOOM_RGB, BLOOM_GLOW, 0.3 * breath);
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i]) continue;
-    const x = w.px[i] + (w.x[i] - w.px[i]) * a;
-    const y = w.py[i] + (w.y[i] - w.py[i]) * a;
+    let x = w.px[i] + (w.x[i] - w.px[i]) * a;
+    let y = w.py[i] + (w.y[i] - w.py[i]) * a;
     const owner = w.owner[i];
     const kind = w.kind[i];
     const wild = w.wild[i];
@@ -390,6 +396,12 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     // sized by how far apart its kind keeps, so Shields, Spears and Raiders merge too.
     if (wild !== 0 && kind !== Kind.Colossus) r.gooBlob(x, y, UNIT_STATS[kind].sep * 2.05);
     const shape = (blob ? 5 : kind) + (w.fortify[i] > w.tick ? 10 : 0);
+    // Counter hits (#470): a countered unit flinches, flashes and sheds chips; a resisted hit glances off.
+    if (flinch(hits, w, i, x, y, size, c, o.time, fl)) {
+      x += fl.dx;
+      y += fl.dy;
+      c = fl.c;
+    }
     if (lords) {
       if (trait === 'swarmlord' && kind === Kind.Dot) size *= swarmBeat;
       r.unit(x, y, size * 1.7, halo[0], halo[1], halo[2], 70, shape, angle);
@@ -404,6 +416,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
       }
     }
     r.unit(x, y, size, c[0], c[1], c[2], alpha, shape, angle);
+    drawHitMarks(r, hits, w, i, x, y, size, c, alpha, shape, angle, o.time);
   }
 }
 

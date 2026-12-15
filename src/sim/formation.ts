@@ -19,9 +19,13 @@
  *
  * An order onto a nest marches in formation to a staging point short of it,
  * then each unit takes the plain order onto the nest for the final settle.
- * Near walls, chokepoints and other nests the order keeps the plain packing.
- * So does an order that sends any dot through a gate (commands.ts), and one
- * with `loose` set (the player's choice).
+ * The formation fits itself to the room it has (walls, the map's edge, other
+ * nests): the rows close up across to the width there is, the Shield and
+ * Spear rows come in to the depth there is, and a lane that still doesn't fit
+ * is pulled in toward the order point. Only when every lane ends up on the
+ * order point does the order keep the plain packing. So does an order that
+ * sends any dot through a gate (commands.ts), and one with `loose` set (the
+ * player's choice).
  *
  * Timed flanks: an order to a point near where other dots of the same player
  * are already marching takes their schedule, so a group split off for a
@@ -36,9 +40,12 @@ const CATCH = 1;
 
 interface Lane {
   units: number[];
+  /** wanted place: along the facing, and across it */
+  fwd: number;
+  side: number;
+  ar: number;
   x: number;
   y: number;
-  ar: number;
 }
 
 /** the share of the group (by way to go) the march schedule starts behind */
@@ -49,6 +56,37 @@ const RELEASE_GRACE = 3 * TICK_HZ;
 
 /** Most lanes a row splits into. */
 const MAX_LANES = 3;
+
+/** Step (px) when measuring the room around an order point. A step no longer than the clearance at each point can't cross a wall. */
+const ROOM_STEP = 4;
+
+/**
+ * Can a lane of arrival radius r stand at (x, y)? On the map, and clear of
+ * walls and of every nest's ring but the order's own target by r·FORMATION.clear
+ * (at least a room step from walls) (#505).
+ */
+function fits(w: World, x: number, y: number, r: number, target: Nest | null): boolean {
+  if (x < 4 || y < 4 || x > w.width - 4 || y > w.height - 4) return false;
+  const gap = r * FORMATION.clear;
+  for (const n of w.nests) if (n !== target && (n.x - x) ** 2 + (n.y - y) ** 2 < (n.r + gap) ** 2) return false;
+  return !w.terrain.hasWalls || w.terrain.clearance(x, y) >= Math.max(gap, ROOM_STEP);
+}
+
+/**
+ * How far from (ax, ay) along the unit vector (dx, dy) a lane of radius r
+ * can stand, up to `want`: the walk stops at the first step that doesn't fit
+ * (a wall, the map's edge, another nest).
+ */
+function room(w: World, ax: number, ay: number, dx: number, dy: number, want: number, r: number, target: Nest | null): number {
+  let got = 0;
+  const steps = Math.ceil(want / ROOM_STEP);
+  for (let k = 1; k <= steps; k++) {
+    const t = Math.min(want, k * ROOM_STEP);
+    if (!fits(w, ax + dx * t, ay + dy * t, r, target)) break;
+    got = t;
+  }
+  return got;
+}
 
 const pace = (w: World, s: number) => UNIT_STATS[w.kind[s]].speed * w.factions[w.owner[s]].mods.kind[w.kind[s]].speed;
 
@@ -118,9 +156,9 @@ export function paceMove(w: World, p: number, slots: number[], x: number, y: num
  * Give `slots` (one player's army, at least one unit) a formation order to
  * (x, y), or onto nest `target` (at x, y) with final arrival radius `finalAr`.
  * Returns false, changing nothing, when the plain packing should be used
- * instead: formations off, one type only, too short a move, a lane that would
- * land in a wall, past a chokepoint, off the map or on another nest, or a
- * nest order whose group has started its final settle.
+ * instead: formations off, one type only, too short a move, no room for any
+ * lane off the order point, a nest whose staging point is blocked, or a nest
+ * order whose group has started its final settle.
  */
 export function formationMove(w: World, slots: number[], x: number, y: number, target: Nest | null = null, finalAr = 0): boolean {
   if (!FORMATION.on || slots.length < 2) return false;
@@ -195,7 +233,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   ];
   const lanes: Lane[] = [];
   const lane = (units: number[], fwd: number, side: number) => {
-    if (units.length) lanes.push({ units, x: ax + fx * fwd + sx * side, y: ay + fy * fwd + sy * side, ar: groupArrive(units.length) });
+    if (units.length) lanes.push({ units, fwd, side, ar: groupArrive(units.length), x: ax, y: ay });
   };
   for (const [k, fwd] of rows) {
     const m = byKind[k].length;
@@ -215,14 +253,61 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
     }
   }
 
-  // Fall back to the plain packing where a lane wouldn't fit.
+  // Fit the formation to the room there is (#505). The staging point short of a nest must itself
+  // fit and see the nest; an order point is the player's, so it always does.
   const tr = w.terrain;
-  for (const L of lanes) {
-    if (L.x < 4 || L.y < 4 || L.x > w.width - 4 || L.y > w.height - 4) return false;
-    for (const n of w.nests) if (n !== target && (n.x - L.x) ** 2 + (n.y - L.y) ** 2 < (n.r + L.ar) ** 2) return false;
-    if (tr.hasWalls && (tr.clearance(L.x, L.y) < L.ar * FORMATION.clear || !tr.los(ax, ay, L.x, L.y))) return false;
+  if (target && (!fits(w, ax, ay, 0, target) || (tr.hasWalls && !tr.los(ax, ay, x, y)))) return false;
+  let rMin = Infinity;
+  for (const L of lanes) rMin = Math.min(rMin, L.ar);
+  // Across: each side closes up to the width it has, measured for the smallest lane.
+  for (const dir of [-1, 1]) {
+    let want = 0;
+    for (const L of lanes) if (L.side * dir > 0) want = Math.max(want, Math.abs(L.side));
+    if (want <= 0) continue;
+    const f = room(w, ax, ay, sx * dir, sy * dir, want, rMin, target) / want;
+    for (const L of lanes) if (L.side * dir > 0) L.side *= f;
   }
-  if (target && tr.hasWalls && !tr.los(ax, ay, x, y)) return false;
+  // Along: with too little depth ahead (a wall just past the point), the whole formation steps
+  // back, as far as there is depth behind; then the Shield row comes back, and the Spear row up,
+  // to the depth there is. Measured for each row's biggest lane.
+  let wantF = 0, wantB = 0, rF = 0, rB = 0;
+  for (const L of lanes) {
+    if (L.fwd > 0) (wantF = Math.max(wantF, L.fwd)), (rF = Math.max(rF, L.ar));
+    if (L.fwd < 0) (wantB = Math.max(wantB, -L.fwd)), (rB = Math.max(rB, L.ar));
+  }
+  const roomF = wantF > 0 ? room(w, ax, ay, fx, fy, wantF, rF, target) : 0;
+  if (roomF < wantF) {
+    const roomB = room(w, ax, ay, -fx, -fy, wantB + wantF - roomF, Math.max(rB, rMin), target);
+    const back = Math.min(wantF - roomF, Math.max(0, roomB - wantB));
+    for (const L of lanes) L.fwd -= back;
+  }
+  for (const dir of [-1, 1]) {
+    let want = 0;
+    for (const L of lanes) if (L.fwd * dir > 0) want = Math.max(want, Math.abs(L.fwd));
+    if (want <= 0) continue;
+    const got = room(w, ax, ay, fx * dir, fy * dir, want, dir > 0 ? rF : Math.max(rB, rMin), target);
+    // a row past the room it has comes in to it; one within it stays
+    for (const L of lanes) if (L.fwd * dir > got) L.fwd = got * dir;
+  }
+  // Each lane: its place if it fits and the anchor sees it; else the first place on the way in to
+  // the anchor that does; else the anchor itself.
+  let apart = false;
+  for (const L of lanes) {
+    const px = fx * L.fwd + sx * L.side, py = fy * L.fwd + sy * L.side;
+    const d = Math.sqrt(px * px + py * py);
+    const steps = Math.ceil(d / ROOM_STEP);
+    for (let k = 0; k < steps; k++) {
+      const t = 1 - k / steps;
+      const lx = ax + fx * L.fwd * t + sx * L.side * t, ly = ay + fy * L.fwd * t + sy * L.side * t;
+      if (fits(w, lx, ly, L.ar, target) && (!tr.hasWalls || tr.los(ax, ay, lx, ly))) {
+        L.x = lx;
+        L.y = ly;
+        apart = true;
+        break;
+      }
+    }
+  }
+  if (!apart) return false;
 
   // The march (#505): a schedule for the distance left to each lane, shrinking at the slowest
   // member's speed from the farthest unit's way. A unit ahead of it waits and one behind it catches

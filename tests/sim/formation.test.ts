@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { FORMATION, Kind, NEUTRAL, UNIT_STATS } from '../../src/sim/constants';
+import { formationMove } from '../../src/sim/formation';
 import { fixedGate } from '../../src/sim/gates';
 import { createWorld } from '../../src/sim/setup';
 import { decodeSnap, fullHash, restoreWorld, serializeWorld } from '../../src/sim/snapshot';
@@ -47,6 +48,24 @@ function depth(w: World): number[] {
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.owner[i] !== 0 || w.kind[i] > 3) continue;
     sum[w.kind[i]] += w.x[i];
+    n[w.kind[i]]++;
+  }
+  return sum.map((s, k) => (n[k] ? s / n[k] : NaN));
+}
+
+/** Distinct order points of faction 0's units that have one (the lanes, or the one plain point). */
+function lanePoints(w: World): Set<string> {
+  const pts = new Set<string>();
+  for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && w.ox[i] !== w.x[i]) pts.add(`${w.ox[i]},${w.oy[i]}`);
+  return pts;
+}
+
+/** Mean order-point x of each kind (the facing is +x in these tests). */
+function laneDepth(w: World): number[] {
+  const sum = [0, 0, 0, 0], n = [0, 0, 0, 0];
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.owner[i] !== 0 || w.kind[i] > 3) continue;
+    sum[w.kind[i]] += w.ox[i];
     n[w.kind[i]]++;
   }
   return sum.map((s, k) => (n[k] ? s / n[k] : NaN));
@@ -140,32 +159,85 @@ describe('formation moves (#505)', () => {
     for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && w.ox[i] !== w.x[i]) expect([w.ox[i], w.oy[i], w.march[i]]).toEqual([1200, 600, 0]);
   });
 
-  it('one type, a short move, a nest or a wall in the way keeps the plain packing', () => {
+  it('one type or a short move keeps the plain packing', () => {
     FORMATION.on = true;
-    const plain = (w: World, x: number, y: number) => {
-      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && w.ox[i] !== w.x[i] && (w.ox[i] !== x || w.oy[i] !== y)) return false;
-      return true;
-    };
     let w = field();
     let u = blob(w, 300, 560, [30, 0, 0, 0]);
     applyCommand(w, move(u, 1200, 600));
-    expect(plain(w, 1200, 600)).toBe(true);
+    expect(lanePoints(w).size).toBe(1);
     w = field();
     u = blob(w, 300, 560, [20, 10, 10, 10]);
     applyCommand(w, move(u, 340, 590));
-    expect(plain(w, 340, 590)).toBe(true);
-    w = field();
+    expect(lanePoints(w).size).toBe(1);
+  });
+
+  // Fitting to the room there is (#505): on generated maps walls and nests are everywhere, so the
+  // formation closes up instead of giving up.
+  it('next to another nest the formation forms with no lane on the nest', () => {
+    FORMATION.on = true;
+    const w = field();
     const n = nest(w, 1, 1200, 600, { spawnAcc: -1e9 });
-    u = blob(w, 300, 560, [20, 10, 10, 10]);
+    const u = blob(w, 300, 560, [20, 10, 10, 10]);
     applyCommand(w, move(u, 1200 - n.r - 10, 600));
-    expect(plain(w, 1200 - n.r - 10, 600)).toBe(true);
-    // a wall across the way just past the point: the Shield row would land behind it
-    w = arena(5, 2000, 1200, { walls: [{ x1: 1230, y1: 300, x2: 1230, y2: 900, r: 8 }], fields: [], crystals: [] });
+    const pts = lanePoints(w);
+    expect(pts.size).toBeGreaterThan(3);
+    for (const p of pts) {
+      const [x, y] = p.split(',').map(Number);
+      // the order point itself is the player's; every other lane keeps off the ring
+      if (x !== 1200 - n.r - 10 || y !== 600) expect(Math.hypot(x - n.x, y - n.y)).toBeGreaterThanOrEqual(n.r);
+    }
+    // Shields still ahead of Spears
+    const d = laneDepth(w);
+    expect(d[Kind.Tank]).toBeGreaterThan(d[Kind.Lancer]);
+  });
+
+  it('a wall just past the point: the Shield row comes back to this side of it', () => {
+    FORMATION.on = true;
+    const w = arena(5, 2000, 1200, { walls: [{ x1: 1222, y1: 300, x2: 1222, y2: 900, r: 8 }], fields: [], crystals: [] });
     nest(w, 0, 100, 100, { spawnAcc: -1e9 });
     nest(w, 1, 1900, 1100, { spawnAcc: -1e9 });
-    u = blob(w, 300, 560, [20, 10, 10, 10]);
-    applyCommand(w, move(u, 1200, 600));
-    expect(plain(w, 1200, 600)).toBe(true);
+    applyCommand(w, move(blob(w, 300, 560, [20, 10, 10, 10]), 1200, 600));
+    expect(lanePoints(w).size).toBeGreaterThan(3);
+    for (const p of lanePoints(w)) expect(Number(p.split(',')[0])).toBeLessThan(1222 - 8);
+    const d = laneDepth(w);
+    expect(d[Kind.Tank]).toBeGreaterThan(d[Kind.Dot]);
+    expect(d[Kind.Dot]).toBeGreaterThan(d[Kind.Lancer]);
+  });
+
+  it('in a corridor the rows close up across and keep their order along it', () => {
+    FORMATION.on = true;
+    // a 50 px corridor along +x
+    const w = arena(5, 2000, 1200, { walls: [{ x1: 600, y1: 567, x2: 1600, y2: 567, r: 8 }, { x1: 600, y1: 633, x2: 1600, y2: 633, r: 8 }], fields: [], crystals: [] });
+    nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+    nest(w, 1, 1900, 1100, { spawnAcc: -1e9 });
+    applyCommand(w, move(blob(w, 300, 590, [20, 10, 10, 10]), 1200, 600));
+    const pts = lanePoints(w);
+    expect(pts.size).toBeGreaterThan(2);
+    for (const p of pts) {
+      const y = Number(p.split(',')[1]);
+      expect(y).toBeGreaterThan(575);
+      expect(y).toBeLessThan(625);
+    }
+    const d = laneDepth(w);
+    expect(d[Kind.Tank]).toBeGreaterThan(d[Kind.Dot] + 5);
+    expect(d[Kind.Dot]).toBeGreaterThan(d[Kind.Lancer] + 5);
+  });
+
+  it('with no room for any lane off the point, the plain packing', () => {
+    FORMATION.on = true;
+    // a pocket 12 px across, walls on all four sides
+    const box = [
+      { x1: 1186, y1: 586, x2: 1214, y2: 586, r: 8 },
+      { x1: 1186, y1: 614, x2: 1214, y2: 614, r: 8 },
+      { x1: 1186, y1: 586, x2: 1186, y2: 614, r: 8 },
+      { x1: 1214, y1: 586, x2: 1214, y2: 614, r: 8 },
+    ];
+    const w = arena(5, 2000, 1200, { walls: box, fields: [], crystals: [] });
+    nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+    nest(w, 1, 1900, 1100, { spawnAcc: -1e9 });
+    const u = blob(w, 300, 560, [20, 10, 10, 10]).map((id) => w.uidToSlot.get(id)!);
+    expect(formationMove(w, u, 1200, 600)).toBe(false);
+    expect(w.march.every((v) => v === 0)).toBe(true);
   });
 
   it('a repeated order keeps the facing once the group has arrived', () => {

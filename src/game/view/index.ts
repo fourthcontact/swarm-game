@@ -31,6 +31,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
+import { CounterMarks } from './counters';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { AllyFlash } from './allyFlash';
@@ -156,6 +157,8 @@ export class GameView {
   private readonly coach: Coach;
   /** edge arrows for what's off screen */
   private readonly markers: EdgeMarkers;
+  /** composition rings and the advantage edge (#470) */
+  private readonly counters: CounterMarks;
   /** rings, sparks, sounds and toasts for what happened */
   private readonly feedback: Feedback;
   /** the Bloom's nests (#94): their client-side growth and swell */
@@ -201,6 +204,7 @@ export class GameView {
     this.human = this.session.localSeat;
     this.coach = new Coach(s, this.session);
     this.markers = new EdgeMarkers(s.camera, s.renderer);
+    this.counters = new CounterMarks(s.camera, s.renderer);
     this.feedback = new Feedback(s);
     this.bloom = new BloomFx(s.particles);
     this.aimMarks = new AimMarks(s.renderer);
@@ -506,6 +510,8 @@ export class GameView {
     this.allyFlash.draw(this.s.renderer, this.world, time);
     this.markers.draw(this.world, this.human, this.warlord?.faction, this.youAt, time, this.matesAt);
     this.pings.draw(this.world, time);
+    const pick = (18 * this.s.renderer.dpr) / this.s.camera.zoom;
+    this.counters.draw(this.world, this.human, this.selection.units.size ? sel.selectionMix(this.world, this.selection.units) : null, this.cursor, pick, time);
     if (this.brush) {
       const b = this.brush;
       this.s.renderer.shape(true, b.x, b.y, b.r, 0, 1, 0, 1.5 / b.r, WHITE, 120);
@@ -822,6 +828,7 @@ export class GameView {
     this.s.rings.add({ x: tx, y: ty, r0: n ? n.r * 1.8 : 22, r1: n ? n.r * 1.1 : 4, dur: this.ringDur(), c, thick: 2 });
     // Onto an ally's nest: your dots help hold it, so its chevron answers (#410).
     if (sent && n && isAlly(this.world, this.human, n.owner)) this.allyFlash.add(n.id, n.owner, this.now);
+    this.counters.ordered(wx, wy, this.now);
     this.s.sfx.order();
     return true;
   }

@@ -115,3 +115,15 @@ export function paintPlayers(): void {
   if (!sidesShown) return;
   paint(FACTION_HEX, FACTION_NAMES, false);
 }
+
+/**
+ * A colour per unit type, for counter sparks and composition rings: warm
+ * Swarmers, cool Shields, hot-pink Spears, pale Raiders. Owners stay on the
+ * dots themselves (#470); these only ever show beside them.
+ */
+export const TYPE_RGB: readonly RGB[] = [
+  [255, 186, 60], // Swarmer
+  [80, 165, 255], // Shield
+  [255, 90, 220], // Spear
+  [205, 210, 220], // Raider
+];

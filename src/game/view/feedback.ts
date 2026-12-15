@@ -3,12 +3,13 @@
  * toasts for each fx event and death, and sparks where shots land. Client
  * only: none of it feeds back into the world. Split out of gameView.ts in #338.
  */
-import { WHITE, mixRgb } from '../../content/factions';
-import { MATCH_RGB, nameOf } from '../../render/palette';
+import { WHITE, mixRgb, type RGB } from '../../content/factions';
+import { MATCH_RGB, nameOf, TYPE_RGB } from '../../render/palette';
+import { hitClass } from './counters';
 import { BOON_RGB, FERAL, sceneHooks } from '../../render/scene';
 import { BLOOM_GLOW, BLOOM_RGB } from '../../render/bloom';
 import { BOONS, SIEGE, WAVE_KINDS, waveSize } from '../../sim/modes/siege';
-import { DAMAGE_VS, TICK_HZ, NEST_NAMES, NEUTRAL } from '../../sim/index';
+import { TICK_HZ, NEST_NAMES, NEUTRAL } from '../../sim/index';
 import type { World } from '../../sim/world';
 import { possessive, teamName, verb } from '../../ui/hud/teams';
 import type { BloomFx } from './bloom';
@@ -28,6 +29,9 @@ export function isNearMine(w: World, human: number, x: number, y: number, r: num
   return false;
 }
 
+/** A weak hit's glint (#470): grey, so it reads as a shot that did little. */
+const DULL: RGB = [140, 144, 160];
+
 export class Feedback {
   /** the citadel's walls were breached (sounded once) */
   private breached = false;
@@ -39,10 +43,14 @@ export class Feedback {
 
   constructor(private readonly s: Services) {}
 
-  /** Sparks where counters land, glints where shots bounce off. Sampled, client-only. */
+  /**
+   * Sparks where counters land, glints where shots bounce off. Sampled,
+   * client-only. A counter (#470) throws sparks in the winning type's colour
+   * and a quick bright flash; a weak hit only a dull grey glint.
+   */
   sparks(w: World, paused: boolean): void {
     if (w.beamCount === 0 || paused) return;
-    const { particles, camera } = this.s;
+    const { particles, rings, camera } = this.s;
     for (let n = 0; n < 8; n++) {
       const k = Math.floor(Math.random() * w.beamCount);
       const a = w.beams[k * 2], t = w.beams[k * 2 + 1];
@@ -50,11 +58,13 @@ export class Feedback {
       const p = camera.toScreenInto(w.x[t], w.y[t], this.pt);
       const sx = p[0], sy = p[1];
       if (sx < 0 || sy < 0 || sx > camera.viewW || sy > camera.viewH) continue;
-      const eff = DAMAGE_VS[w.kind[a]][w.kind[t]];
-      if (eff >= 1.3 && Math.random() < 0.5) {
-        particles.burst(w.x[t], w.y[t], mixRgb(MATCH_RGB[w.owner[a]], WHITE, 0.5), 2, 70, 1.6, 0.22);
-      } else if (eff <= 0.75 && Math.random() < 0.2) {
-        particles.burst(w.x[t], w.y[t], [170, 176, 196], 1, 50, 1.2, 0.15);
+      const hit = hitClass(w.kind[a], w.kind[t]);
+      if (hit > 0 && Math.random() < 0.5) {
+        const c = TYPE_RGB[w.kind[a]] ?? WHITE;
+        particles.burst(w.x[t], w.y[t], mixRgb(c, WHITE, 0.25), 3, 85, 1.8, 0.26);
+        if (Math.random() < 0.35) rings.add({ x: w.x[t], y: w.y[t], r0: 2, r1: 11, dur: 0.2, c: mixRgb(c, WHITE, 0.45), thick: 2 });
+      } else if (hit < 0 && Math.random() < 0.2) {
+        particles.burst(w.x[t], w.y[t], DULL, 1, 40, 1.1, 0.14);
       }
     }
   }

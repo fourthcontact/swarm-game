@@ -1,5 +1,5 @@
 import { WHITE, mixRgb, type RGB } from '../content/factions';
-import { MATCH_RGB } from './palette';
+import { MATCH_RGB, TYPE_RGB } from './palette';
 import { bastionRange, keyRates, keyScores, DAMAGE_VS, EVENTS, KEYS, Kind, NEUTRAL, NestType, POWER, TERRAIN, UNIT_FEEDING, UNIT_RETREAT, UNIT_STATS, UPGRADE_COST, VARIANTS } from '../sim/index';
 import { HEART, heartSlot, standingNests } from '../sim/modes/heart';
 import { SIEGE } from '../sim/modes/siege';
@@ -291,14 +291,15 @@ function drawBeams(r: Renderer, w: World, o: SceneOpts): void {
     let c = MATCH_RGB[owner] ?? UNOWNED;
     const lancer = s >= 0 && w.kind[s] === Kind.Lancer;
     let alpha = s < 0 || lancer ? 200 + Math.round(55 * hash01(k, flick)) : Math.round(50 + 170 * hash01(k, flick));
-    // Counters read in the fight: strong hits are thick and hot, weak ones thin and dim.
+    // Counters read in the fight: strong hits are thick and hot, tinted by the
+    // winning type (#470); weak ones thin and dim. Any edge on the table counts.
     if (s >= 0) {
       const eff = DAMAGE_VS[w.kind[s]][w.kind[t]];
-      if (eff >= 1.3) {
+      if (eff > 1) {
         width *= 1.6;
-        c = mixRgb(c, WHITE, 0.35);
-        alpha = Math.max(alpha, 190);
-      } else if (eff <= 0.75) {
+        c = mixRgb(mixRgb(c, TYPE_RGB[w.kind[s]] ?? WHITE, 0.5), WHITE, 0.3);
+        alpha = Math.max(alpha, 200);
+      } else if (eff < 1) {
         width *= 0.6;
         alpha = Math.round(alpha * 0.4);
       }

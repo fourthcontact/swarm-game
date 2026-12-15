@@ -19,8 +19,9 @@
  *
  * An order onto a nest marches in formation to a staging point short of it,
  * then each unit takes the plain order onto the nest for the final settle.
- * Near walls, chokepoints, other nests and gates the order keeps the plain
- * packing, and so does an order with `loose` set (the player's choice).
+ * Near walls, chokepoints and other nests the order keeps the plain packing.
+ * So does an order that sends any dot through a gate (commands.ts), and one
+ * with `loose` set (the player's choice).
  *
  * Timed flanks: an order to a point near where other dots of the same player
  * are already marching takes their schedule, so a group split off for a
@@ -122,7 +123,7 @@ export function paceMove(w: World, p: number, slots: number[], x: number, y: num
  * nest order whose group has started its final settle.
  */
 export function formationMove(w: World, slots: number[], x: number, y: number, target: Nest | null = null, finalAr = 0): boolean {
-  if (!FORMATION.on || slots.length < 2 || w.gates.length) return false;
+  if (!FORMATION.on || slots.length < 2) return false;
   const byKind: number[][] = [];
   for (let k = 0; k < PLAYER_KINDS; k++) byKind.push([]);
   let kinds = 0;

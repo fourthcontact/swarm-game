@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { FORMATION, Kind, NEUTRAL, UNIT_STATS } from '../../src/sim/constants';
+import { fixedGate } from '../../src/sim/gates';
 import { createWorld } from '../../src/sim/setup';
 import { decodeSnap, fullHash, restoreWorld, serializeWorld } from '../../src/sim/snapshot';
 import { orderX, orderY, spawnUnit, type World } from '../../src/sim/world';
@@ -272,5 +273,41 @@ describe('formation moves (#505)', () => {
     const uids = blob(w, 300, 900, [20, 0, 0, 0]);
     applyCommand(w, move(uids, 1200, 600));
     for (let i = 0; i < w.n; i++) expect(w.march[i]).toBe(0);
+  });
+
+  /** field() with a map gate from near (200, 150) to (1650, 950); `held`: team 0 holds both ends, so its dots can take it. */
+  function gated(held: boolean): World {
+    const w = field();
+    const g = fixedGate(w, { nest: 0, x: 200, y: 150 }, { nest: 1, x: 1650, y: 950 });
+    if (held) g.hold = [0, 0];
+    return w;
+  }
+  const lanes = (w: World) => {
+    const pts = new Set<string>();
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3 && w.ox[i] !== w.x[i]) pts.add(`${w.ox[i]},${w.oy[i]}`);
+    return pts.size;
+  };
+
+  it('a gate on the map does not stop the formation when no dot takes it', () => {
+    FORMATION.on = true;
+    const w = gated(false);
+    applyCommand(w, move(blob(w, 300, 560, [20, 10, 10, 10]), 1550, 900));
+    expect(lanes(w)).toBeGreaterThan(3);
+    expect(w.march.some((v) => v > 0)).toBe(true);
+  });
+
+  it('an order that sends dots through a gate is a plain one', () => {
+    FORMATION.on = true;
+    const w = gated(true);
+    applyCommand(w, move(blob(w, 300, 560, [20, 10, 10, 10]), 1550, 900));
+    let through = 0;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.owner[i] !== 0 || w.kind[i] > 3 || w.ox[i] === w.x[i]) continue;
+      expect(w.march[i]).toBe(0);
+      if (w.via[i]) through++;
+      // either into the gate or straight to the point: never a lane
+      else expect([w.ox[i], w.oy[i]]).toEqual([1550, 900]);
+    }
+    expect(through).toBeGreaterThan(0);
   });
 });

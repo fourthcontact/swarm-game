@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { beatPhase, CounterHits, flinch, FLINCH, type Flinch } from '../../src/render/counterHits';
+import { beatPhase, CounterHits, flinch, FLINCH, FLINCH_MAX, STALE_SECS, type Flinch } from '../../src/render/counterHits';
 import { Kind } from '../../src/sim/constants';
 import { spawnUnit } from '../../src/sim/world';
 import { arena, runTicks } from '../helpers';
+import type { World } from '../../src/sim/world';
 
 /** two units of the given kinds facing off, 16 apart, after a tick of fighting */
 function duel(a: number, b: number) {
@@ -11,7 +12,7 @@ function duel(a: number, b: number) {
   const j = spawnUnit(w, 1, b, 216, 200, 216, 200, 0);
   runTicks(w, 2);
   const h = new CounterHits();
-  h.scan(w);
+  h.scan(w, 0, false);
   return { w, h, i, j };
 }
 
@@ -41,6 +42,41 @@ describe('counter hits (#470)', () => {
     expect(Math.hypot(out.dx, out.dy)).toBeCloseTo(4 * FLINCH, 3);
     expect(out.c[0]).toBeGreaterThan(100);
     expect(flinch(h, w, i, w.x[i], w.y[i], 4, [100, 100, 100], t, out)).toBe(false);
+  });
+
+  /** the push at the start of unit j's beat, for a unit of `size` */
+  const pushAt = (h: CounterHits, w: World, j: number, size: number): number => {
+    const out: Flinch = { dx: 0, dy: 0, c: [0, 0, 0] };
+    const t = (1 - ((j * 0.618034) % 1)) / 4;
+    flinch(h, w, j, w.x[j], w.y[j], size, [100, 100, 100], t, out);
+    return Math.hypot(out.dx, out.dy);
+  };
+
+  it('caps the flinch for big units', () => {
+    const { w, h, j } = duel(Kind.Lancer, Kind.Colossus);
+    expect(h.strong[j]).toBeGreaterThan(0);
+    expect(pushAt(h, w, j, 18)).toBeCloseTo(FLINCH_MAX, 3);
+  });
+
+  it('flashes without moving under prefers-reduced-motion', () => {
+    const { w, h, j } = duel(Kind.Lancer, Kind.Tank);
+    h.scan(w, 0, true);
+    expect(h.strong[j]).toBeGreaterThan(0);
+    expect(pushAt(h, w, j, 6)).toBe(0);
+  });
+
+  it('stops reacting once the sim stops ticking, as when paused', () => {
+    const { w, h, j } = duel(Kind.Lancer, Kind.Tank);
+    // Frames between ticks keep the last tick's shots...
+    h.scan(w, STALE_SECS * 0.5, false);
+    expect(h.strong[j]).toBeGreaterThan(0);
+    // ...but a board that hasn't ticked for a while goes still.
+    h.scan(w, STALE_SECS * 2, false);
+    expect(h.strong[j]).toBe(0);
+    // And wakes on the next tick.
+    runTicks(w, 1);
+    h.scan(w, STALE_SECS * 3, false);
+    expect(h.strong[j]).toBeGreaterThan(0);
   });
 
   it('keeps every beat phase in [0, 1)', () => {

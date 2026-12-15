@@ -9,6 +9,7 @@
 import { WHITE, mixRgb, type RGB } from '../content/factions';
 import { DAMAGE_VS, MAX_UNITS } from '../sim/index';
 import type { World } from '../sim/world';
+import { stillMotion } from '../ui/common/motion';
 import type { Renderer } from './renderer';
 
 /** a hit at or above this multiplier is a counter: Spear on Shield is 1.2 */
@@ -20,6 +21,14 @@ export const WEAK = 0.8;
 const BEAT_HZ = 4;
 /** how far a countered unit flinches, in units of its size */
 export const FLINCH = 0.6;
+/** the most a unit flinches, and the biggest chip, in world units: a Colossus shrugs, it doesn't lurch */
+export const FLINCH_MAX = 3.5;
+const CHIP_MAX = 3;
+/**
+ * Seconds without a new tick before reactions stop: the beam list keeps the
+ * last tick's shots while paused, held or over, and a frozen board shouldn't twitch.
+ */
+export const STALE_SECS = 0.25;
 
 /**
  * Per unit slot, this frame: who counters it and who it resists, as the
@@ -30,10 +39,20 @@ export class CounterHits {
   readonly weak = new Int32Array(MAX_UNITS);
   private strongEff = new Float32Array(MAX_UNITS);
   private weakEff = new Float32Array(MAX_UNITS);
+  private lastTick = -1;
+  private tickAt = 0;
+  /** prefers-reduced-motion: flash and glint only, nothing moves (#470) */
+  still = false;
 
-  scan(w: World): void {
+  /** `time`: the render clock in seconds, to tell a paused sim from a running one */
+  scan(w: World, time: number, still = stillMotion()): void {
+    this.still = still;
     this.strong.fill(0, 0, w.n);
     this.weak.fill(0, 0, w.n);
+    if (w.tick !== this.lastTick) {
+      this.lastTick = w.tick;
+      this.tickAt = time;
+    } else if (time - this.tickAt > STALE_SECS) return;
     for (let k = 0; k < w.beamCount; k++) {
       const s = w.beams[k * 2];
       const t = w.beams[k * 2 + 1];
@@ -63,9 +82,13 @@ export interface Flinch {
  * pulse in step.
  */
 export function beatPhase(i: number, time: number): number {
-  const p = time * BEAT_HZ + ((i * 0.618034) % 1);
+  const p = beatClock(i, time);
   return p - Math.floor(p);
 }
+
+/** which beat this unit is on, to vary each one */
+const beatCount = (i: number, time: number): number => Math.floor(beatClock(i, time));
+const beatClock = (i: number, time: number): number => time * BEAT_HZ + ((i * 0.618034) % 1);
 
 /**
  * Where a countered unit is drawn and in what colour: knocked back from the
@@ -78,7 +101,7 @@ export function flinch(h: CounterHits, w: World, i: number, x: number, y: number
   const ax = x - w.x[s], ay = y - w.y[s];
   const d = Math.hypot(ax, ay) || 1;
   const k = 1 - beatPhase(i, time);
-  const push = size * FLINCH * k * k;
+  const push = h.still ? 0 : Math.min(size * FLINCH, FLINCH_MAX) * k * k;
   out.dx = (ax / d) * push;
   out.dy = (ay / d) * push;
   out.c = mixRgb(c, WHITE, 0.8 * k * k);
@@ -110,7 +133,7 @@ export function drawHitMarks(r: Renderer, h: CounterHits, w: World, i: number, x
   const ux = tx / d, uy = ty / d;
   const k = 1 - beatPhase(i, time);
   const cx = x + ux * size * 1.35, cy = y + uy * size * 1.35;
-  const half = size * 1.05;
+  const half = Math.min(size * 1.05, 8);
   const pc = mixRgb(c, WHITE, 0.7);
   r.beam(cx - uy * half, cy + ux * half, cx + uy * half, cy - ux * half, pc[0], pc[1], pc[2], Math.round(alpha * (0.35 + 0.55 * k * k)), 1.5 + 1.1 * k);
 }

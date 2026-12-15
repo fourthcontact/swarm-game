@@ -314,7 +314,7 @@ const fl: Flinch = { dx: 0, dy: 0, c: WHITE };
 
 function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
   const a = o.alpha;
-  hits.scan(w);
+  hits.scan(w, o.time);
   const sel = o.selected;
   const surgeGlow = 0.5 + 0.5 * Math.sin(o.time * 18);
   const lit: RGB[] = MATCH_RGB.map((c) => mixRgb(c, WHITE, SELECT_MIX));
@@ -328,8 +328,8 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
   const wildC = mixRgb(BLOOM_RGB, BLOOM_GLOW, 0.3 * breath);
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i]) continue;
-    const x = w.px[i] + (w.x[i] - w.px[i]) * a;
-    const y = w.py[i] + (w.y[i] - w.py[i]) * a;
+    let x = w.px[i] + (w.x[i] - w.px[i]) * a;
+    let y = w.py[i] + (w.y[i] - w.py[i]) * a;
     const owner = w.owner[i];
     const kind = w.kind[i];
     const wild = w.wild[i];
@@ -396,6 +396,12 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     // sized by how far apart its kind keeps, so Shields, Spears and Raiders merge too.
     if (wild !== 0 && kind !== Kind.Colossus) r.gooBlob(x, y, UNIT_STATS[kind].sep * 2.05);
     const shape = (blob ? 5 : kind) + (w.fortify[i] > w.tick ? 10 : 0);
+    // Counter hits (#470): a countered unit flinches, flashes and sheds chips; a resisted hit glances off.
+    if (flinch(hits, w, i, x, y, size, c, o.time, fl)) {
+      x += fl.dx;
+      y += fl.dy;
+      c = fl.c;
+    }
     if (lords) {
       if (trait === 'swarmlord' && kind === Kind.Dot) size *= swarmBeat;
       r.unit(x, y, size * 1.7, halo[0], halo[1], halo[2], 70, shape, angle);
@@ -409,9 +415,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
         r.unit(x + Math.cos(k) * size * 1.6, y + Math.sin(k) * size * 1.6, 2.2, 220, 235, 255, 240);
       }
     }
-    // Counter hits (#470): a countered unit flinches and sheds chips; a resisted hit glances off.
-    if (flinch(hits, w, i, x, y, size, c, o.time, fl)) r.unit(x + fl.dx, y + fl.dy, size, fl.c[0], fl.c[1], fl.c[2], alpha, shape, angle);
-    else r.unit(x, y, size, c[0], c[1], c[2], alpha, shape, angle);
+    r.unit(x, y, size, c[0], c[1], c[2], alpha, shape, angle);
     drawHitMarks(r, hits, w, i, x, y, size, c, alpha, shape, angle, o.time);
   }
 }

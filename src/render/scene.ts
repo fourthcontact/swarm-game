@@ -9,6 +9,7 @@ import { domThrob } from './throb';
 import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
+import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
 export interface SceneOpts {
   alpha: number;
@@ -294,11 +295,11 @@ function drawBeams(r: Renderer, w: World, o: SceneOpts): void {
     // Counters read in the fight: strong hits are thick and hot, weak ones thin and dim.
     if (s >= 0) {
       const eff = DAMAGE_VS[w.kind[s]][w.kind[t]];
-      if (eff >= 1.3) {
+      if (eff >= STRONG) {
         width *= 1.6;
         c = mixRgb(c, WHITE, 0.35);
         alpha = Math.max(alpha, 190);
-      } else if (eff <= 0.75) {
+      } else if (eff <= WEAK) {
         width *= 0.6;
         alpha = Math.round(alpha * 0.4);
       }
@@ -307,8 +308,13 @@ function drawBeams(r: Renderer, w: World, o: SceneOpts): void {
   }
 }
 
+/** who counters whom this frame (#470), and a countered unit's flinch */
+const hits = new CounterHits();
+const fl: Flinch = { dx: 0, dy: 0, c: WHITE };
+
 function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
   const a = o.alpha;
+  hits.scan(w);
   const sel = o.selected;
   const surgeGlow = 0.5 + 0.5 * Math.sin(o.time * 18);
   const lit: RGB[] = MATCH_RGB.map((c) => mixRgb(c, WHITE, SELECT_MIX));
@@ -403,7 +409,10 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
         r.unit(x + Math.cos(k) * size * 1.6, y + Math.sin(k) * size * 1.6, 2.2, 220, 235, 255, 240);
       }
     }
-    r.unit(x, y, size, c[0], c[1], c[2], alpha, shape, angle);
+    // Counter hits (#470): a countered unit flinches and sheds chips; a resisted hit glances off.
+    if (flinch(hits, w, i, x, y, size, c, o.time, fl)) r.unit(x + fl.dx, y + fl.dy, size, fl.c[0], fl.c[1], fl.c[2], alpha, shape, angle);
+    else r.unit(x, y, size, c[0], c[1], c[2], alpha, shape, angle);
+    drawHitMarks(r, hits, w, i, x, y, size, c, alpha, shape, angle, o.time);
   }
 }
 

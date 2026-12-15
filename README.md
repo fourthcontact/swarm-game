@@ -38,7 +38,7 @@ Dev URL flags:
 - `?lag=400[&jitter=80&loss=0.02]` runs skirmishes on a networked session behind a simulated link (round trip in ms), to feel and tune multiplayer latency alone.
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
-- `?positioning` turns on the proposed positioning rules (#467) for a playtest: counter-preferring targeting and weaker Spears up close. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
+- `?positioning=off` turns the positioning rules (#467: counter-preferring targeting and weaker Spears up close) off to compare. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
 - `?formation=off` turns formation moves (#505, see How it plays) off to compare. `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200,from:0.9,floor:0.5,form:3,lag:0,near:100` sets the knobs (`FORMATION` in `src/sim/constants.ts`). Like `?positioning`, every player in a room needs the same flag.
 
 ### Multiplayer
@@ -133,7 +133,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `LEVELBOT='{"expectDrop":true}'` makes bots weigh a player's nest at the level a capture leaves it (#460).
   - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
   - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
-  - `POSITIONING='{"counter":0.5,"spearCloseDmg":0.7}'` turns on positioning rules (#467), and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
+  - `POSITIONING='{"counter":0,"spearCloseDmg":1}'` turns the positioning rules (#467) off, and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
   - `PROXY='{"react":2}'` changes the human proxy.
 
@@ -147,8 +147,8 @@ npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob 
 npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conquest: each plan, rate and hesitate level vs three Hard bots: nests at 60/120 s, 100+ detachments; ffamix: four plans in one match; dom, dommix: the same in Domination
 FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
 npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation, flank (budget in seconds, trials)
-POS=1 npx vite-node scripts/probes/mix-probe.ts 120 16          # the same with the positioning rules on (#467); POS_TAUNT, POS_COUNTER, POS_SPEAR set one each (src/sim/constants.ts POSITIONING)
-ONLY=formation POS=1 npx vite-node scripts/probes/mix-probe.ts 120 32  # formation moves (#505) only: by move order, loose or in formation, and the flank against a formation; FORM_AHEAD, FORM_BEHIND, FORM_WIDTH, FORM_WING, FORM_LANE set its knobs
+POS=0 npx vite-node scripts/probes/mix-probe.ts 120 16          # the same with the positioning rules (#467) off; POS_TAUNT, POS_COUNTER, POS_SPEAR set one each (src/sim/constants.ts POSITIONING)
+ONLY=formation npx vite-node scripts/probes/mix-probe.ts 120 32  # formation moves (#505) only: by move order, loose or in formation, and the flank against a formation; FORM_AHEAD, FORM_BEHIND, FORM_WIDTH, FORM_WING, FORM_LANE set its knobs
 npx vite-node scripts/probes/march-probe.ts                     # formation moves (#505) in 4-bot matches: unit-marches per 5 minutes (OFF=1: formations off; TERRAIN and CAVES apply)
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403); DANGER=1: the stand-in flags Danger too (#451)
@@ -258,9 +258,10 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 ## How it plays
 
 - **Nests** spawn units in a rock-paper-scissors loop: **Spears pierce Shields, Shields stop Swarmers, Swarmers overrun Spears.**
+  - **Targeting (#467):** units lean toward shooting what they counter, so a Spear row picks Shields out of a mixed crowd.
   - **Hive → Swarmers:** pack bonus, more damage with friendly Swarmers nearby.
   - **Forge → Shields:** draw enemy fire.
-  - **Spire → Spears:** long range, shots splash onto nearby enemies.
+  - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467).
   - **Den → Raiders:** fast, fragile, capture nests 3× faster.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.

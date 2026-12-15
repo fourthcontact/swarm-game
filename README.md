@@ -39,6 +39,7 @@ Dev URL flags:
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
 - `?positioning` turns on the proposed positioning rules (#467) for a playtest: counter-preferring targeting and weaker Spears up close. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
+- `?formation` turns on formation moves (#505) for a playtest. A move order to a group of more than one type puts Shields in a row ahead, Swarmers across the middle, Spears behind and Raiders on the wings, and the group marches at its slowest member's speed. It keeps the plain packing near walls, nests and gates, and for a short move. Ctrl or Alt+right-click (a double tap on touch) sends a move without it. `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10` sets the knobs (`FORMATION` in `src/sim/constants.ts`). Like `?positioning`, every player in a room needs the same flag.
 
 ### Multiplayer
 Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.
@@ -132,6 +133,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `LEVELBOT='{"expectDrop":true}'` makes bots weigh a player's nest at the level a capture leaves it (#460).
   - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
   - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
+  - `POSITIONING='{"counter":0.5,"spearCloseDmg":0.7}'` turns on positioning rules (#467), and `FORMATION='{"on":true}'` formation moves (#505), for any probe.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
   - `PROXY='{"react":2}'` changes the human proxy.
 
@@ -146,6 +148,7 @@ npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conqu
 FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
 npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation, flank (budget in seconds, trials)
 POS=1 npx vite-node scripts/probes/mix-probe.ts 120 16          # the same with the positioning rules on (#467); POS_TAUNT, POS_COUNTER, POS_SPEAR set one each (src/sim/constants.ts POSITIONING)
+ONLY=formation POS=1 npx vite-node scripts/probes/mix-probe.ts 120 32  # formation moves (#505) only: by move order, loose or in formation, and the flank against a formation; FORM_AHEAD, FORM_BEHIND, FORM_WIDTH, FORM_WING, FORM_LANE set its knobs
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403); DANGER=1: the stand-in flags Danger too (#451)
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)

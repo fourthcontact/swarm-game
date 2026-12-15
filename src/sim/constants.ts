@@ -78,18 +78,19 @@ export const TRAITS = {
 };
 
 /**
- * Positioning (#467): rules that make placing a type group pay. All off by
- * default until the numbers are approved; `mix-probe` measures them with
- * POS=1. Mutable so probes and tests can switch them on.
+ * Positioning (#467): rules that make placing a type group pay. The counter
+ * lean and Spear close damage are on, as approved in the #467 PR; local taunt
+ * stays off (it measured worse). `?positioning=off` and POS=0 in `mix-probe`
+ * turn them all off to compare. Mutable so probes and tests can switch them.
  */
 export const POSITIONING = {
   /** Shields taunt only shooters within this distance of them (0 = anywhere in notice range) */
   tauntRange: 0,
   /** Counter preference: 0..1, how far the distance score leans on DAMAGE_VS[attacker][target] (0 = nearest only) */
-  counter: 0,
+  counter: 0.5,
   /** Spears deal `closeDmg` of their damage to targets inside `close` px (1 = off) */
   spearClose: 30,
-  spearCloseDmg: 1,
+  spearCloseDmg: 0.7,
 };
 
 /**

@@ -1,13 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyPositioning, PROPOSED } from '../../src/app/dev/positioning';
+import { applyPositioning, OFF as ALL_OFF, PROPOSED } from '../../src/app/dev/positioning';
 import { POSITIONING } from '../../src/sim/constants';
 
 // The ?positioning playtest flag (#467).
-const OFF = { ...POSITIONING };
+const OFF = { ...POSITIONING }; // the defaults
 afterEach(() => void Object.assign(POSITIONING, OFF));
 
 describe('?positioning (#467)', () => {
-  it('no flag leaves the rules off', () => {
+  it('the defaults are the approved set, with taunt off', () => {
+    expect(POSITIONING).toEqual({ ...ALL_OFF, ...PROPOSED });
+  });
+
+  it('=off turns every rule off', () => {
+    applyPositioning('off');
+    expect(POSITIONING).toEqual(ALL_OFF);
+  });
+
+  it('no flag leaves the rules as they are', () => {
     expect(applyPositioning(null)).toBeNull();
     expect(POSITIONING).toEqual(OFF);
   });

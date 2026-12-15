@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { OFF as ALL_OFF } from '../../src/app/dev/positioning';
 import { Kind, POSITIONING } from '../../src/sim/constants';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, runTicks } from '../helpers';
 
-// Positioning rules (#467). They ship off; each test turns one on.
-const OFF = { ...POSITIONING };
-afterEach(() => void Object.assign(POSITIONING, OFF));
+// Positioning rules (#467). Each test starts with every rule off and turns one on.
+const DEFAULTS = { ...POSITIONING };
+beforeEach(() => void Object.assign(POSITIONING, ALL_OFF));
+afterEach(() => void Object.assign(POSITIONING, DEFAULTS));
 
 /** A unit that holds its spot. */
 function put(w: World, f: number, k: number, x: number, y: number): number {

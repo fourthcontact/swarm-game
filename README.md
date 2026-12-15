@@ -38,7 +38,7 @@ Dev URL flags:
 - `?lag=400[&jitter=80&loss=0.02]` runs skirmishes on a networked session behind a simulated link (round trip in ms), to feel and tune multiplayer latency alone.
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
-- `?positioning` turns on the proposed positioning rules (#467) for a playtest: counter-preferring targeting and weaker Spears up close. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
+- `?positioning=off` turns the positioning rules (#467: counter-preferring targeting and weaker Spears up close) off to compare. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
 
 ### Multiplayer
 Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.
@@ -145,7 +145,7 @@ npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob 
 npx vite-node scripts/probes/plan-probe.ts ffa 200              # 4-player Conquest: each plan, rate and hesitate level vs three Hard bots: nests at 60/120 s, 100+ detachments; ffamix: four plans in one match; dom, dommix: the same in Domination
 FFAPLANS='blob,{"hesitate":20}' MIX='blob,split,raid,raid3' npx vite-node scripts/probes/plan-probe.ts ffamix 200   # plan lists: names or JSON knobs; MIX lineups of four, split by ;
 npx vite-node scripts/probes/mix-probe.ts 120 10                # mixed armies vs a typical blob: counter mixes, army size, formation, flank (budget in seconds, trials)
-POS=1 npx vite-node scripts/probes/mix-probe.ts 120 16          # the same with the positioning rules on (#467); POS_TAUNT, POS_COUNTER, POS_SPEAR set one each (src/sim/constants.ts POSITIONING)
+POS=0 npx vite-node scripts/probes/mix-probe.ts 120 16          # the same with the positioning rules (#467) off; POS_TAUNT, POS_COUNTER, POS_SPEAR set one each (src/sim/constants.ts POSITIONING)
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403); DANGER=1: the stand-in flags Danger too (#451)
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)
@@ -254,9 +254,10 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 ## How it plays
 
 - **Nests** spawn units in a rock-paper-scissors loop: **Spears pierce Shields, Shields stop Swarmers, Swarmers overrun Spears.**
+  - **Targeting (#467):** units lean toward shooting what they counter, so a Spear row picks Shields out of a mixed crowd.
   - **Hive → Swarmers:** pack bonus, more damage with friendly Swarmers nearby.
   - **Forge → Shields:** draw enemy fire.
-  - **Spire → Spears:** long range, shots splash onto nearby enemies.
+  - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467).
   - **Den → Raiders:** fast, fragile, capture nests 3× faster.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.

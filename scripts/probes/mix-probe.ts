@@ -1,12 +1,13 @@
 // Mixed-army check for the strategy review (#456, docs/reviews/2026-12-strategy-diversity.md): do unit types matter once armies are mixed?
 // Equal production-time budgets, split by share across kinds, fight in the open.
 // Usage: npx vite-node scripts/probes/mix-probe.ts [budgetSeconds] [trials]
-// Positioning rules (#467), off by default: POS=1 turns on the proposed set (counter lean and Spear close damage; local taunt measured worse); POS_TAUNT, POS_COUNTER and POS_SPEAR (close damage) override one each.
+// Positioning rules (#467), on by default (counter lean and Spear close damage; local taunt measured worse): POS=0 turns them all off, POS=1 sets the approved set; POS_TAUNT, POS_COUNTER and POS_SPEAR (close damage) override one each.
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
 import { POSITIONING, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
 
 if (process.env.POS === '1') Object.assign(POSITIONING, { counter: 0.5, spearCloseDmg: 0.7 });
+if (process.env.POS === '0') Object.assign(POSITIONING, { tauntRange: 0, counter: 0, spearCloseDmg: 1 });
 if (process.env.POS_TAUNT) POSITIONING.tauntRange = Number(process.env.POS_TAUNT);
 if (process.env.POS_COUNTER) POSITIONING.counter = Number(process.env.POS_COUNTER);
 if (process.env.POS_SPEAR) POSITIONING.spearCloseDmg = Number(process.env.POS_SPEAR);

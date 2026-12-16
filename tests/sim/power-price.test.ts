@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { castGroup } from '../../src/sim/ai/bot/powers';
+import { resolveDamage } from '../../src/sim/combat';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind, NestType, POWER } from '../../src/sim/constants';
 import { groupPick, oneDotCost, orderCost, orderSpend, slotsCost } from '../../src/sim/powerPrice';
@@ -119,5 +120,41 @@ describe('Own-kind power prices (#469)', () => {
     expect(castGroup(w, 'fortify', mixed, 4).every((s) => w.kind[s] === Kind.Tank)).toBe(true);
     // Too few Shields to be worth it alone: the whole group.
     expect(castGroup(w, 'fortify', mixed, 8)).toBe(mixed);
+  });
+});
+
+describe('Fortify cover (#469)', () => {
+  /** A Swarmer of faction f at (x, y) hit for 10, beside a Shield of faction 0 at (200, 200). */
+  function hit(o: { fortified?: boolean; x?: number; f?: number } = {}) {
+    const w = arena(1, 600, 400);
+    const shield = spawnUnit(w, 0, Kind.Tank, 200, 200, 200, 200, 0);
+    if (o.fortified ?? true) w.fortify[shield] = w.tick + 60;
+    if ((o.f ?? 0) === 1) w.setTeam(1, 0);
+    const dot = spawnUnit(w, o.f ?? 0, Kind.Dot, o.x ?? 220, 200, o.x ?? 220, 200, 0);
+    const hp0 = [w.hp[shield], w.hp[dot]];
+    w.dmg[dot] = 10;
+    w.lastHit[dot] = 1;
+    w.grid.build(w);
+    resolveDamage(w);
+    return { shield: hp0[0] - w.hp[shield], dot: hp0[1] - w.hp[dot] };
+  }
+
+  it('is off by default', () => {
+    expect(POWER.fortifyCover).toBe(0);
+    expect(hit()).toEqual({ shield: 0, dot: 10 });
+  });
+
+  it('passes a share of a nearby dot’s damage to the fortified Shield, which takes it with its armour', () => {
+    Object.assign(POWER, { fortifyCover: 0.5, fortifyCoverRadius: 32 });
+    const r = hit();
+    expect(r.dot).toBeCloseTo(5, 9);
+    expect(r.shield).toBeCloseTo(5 * POWER.fortifyArmor, 9);
+  });
+
+  it('covers only its own player’s dots, near it, while fortified', () => {
+    Object.assign(POWER, { fortifyCover: 0.5, fortifyCoverRadius: 32 });
+    expect(hit({ x: 240 })).toEqual({ shield: 0, dot: 10 });
+    expect(hit({ fortified: false })).toEqual({ shield: 0, dot: 10 });
+    expect(hit({ f: 1 })).toEqual({ shield: 0, dot: 10 });
   });
 });

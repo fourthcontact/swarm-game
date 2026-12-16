@@ -244,8 +244,41 @@ function taken(w: World, i: number): number {
   return w.armor[i] * surged * fortified * phalanx;
 }
 
+const coverScratch: number[] = [];
+
+/**
+ * Cover (#469): each of a player's damaged dots that isn't a Shield passes
+ * POWER.fortifyCover of its damage to the nearest fortified Shield of the same
+ * player within reach (ties by slot), which takes it with its own armour.
+ * Shields don't pass theirs on, so it never chains.
+ */
+function cover(w: World): void {
+  const share = POWER.fortifyCover;
+  if (share <= 0) return;
+  let any = false;
+  for (let i = 0; i < w.n && !any; i++) any = !!w.alive[i] && w.kind[i] === Kind.Tank && w.fortify[i] > w.tick;
+  if (!any) return;
+  const R = POWER.fortifyCoverRadius;
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.dmg[i] === 0 || w.kind[i] === Kind.Tank || w.ghost[i] || w.wild[i]) continue;
+    queryRadius(w, w.x[i], w.y[i], R, coverScratch);
+    let best = -1, bd = R * R;
+    for (const s of coverScratch) {
+      if (w.kind[s] !== Kind.Tank || w.owner[s] !== w.owner[i] || w.fortify[s] <= w.tick || w.ghost[s] || !w.alive[s]) continue;
+      const d = (w.x[s] - w.x[i]) ** 2 + (w.y[s] - w.y[i]) ** 2;
+      if (d < bd || (d === bd && (best < 0 || s < best))) (bd = d), (best = s);
+    }
+    if (best < 0) continue;
+    const moved = w.dmg[i] * share;
+    w.dmg[i] -= moved;
+    w.dmg[best] += moved;
+    w.lastHit[best] = w.lastHit[i];
+  }
+}
+
 /** Apply accumulated damage; remove the dead and credit kills. */
 export function resolveDamage(w: World): void {
+  cover(w);
   const n = w.n;
   for (let i = 0; i < n; i++) {
     if (!w.alive[i] || w.dmg[i] === 0) continue;

@@ -347,6 +347,13 @@ export const POWER = {
   fortifyTicks: 5 * TICK_HZ,
   fortifyArmor: 0.5,
   fortifySlow: 0.55,
+  /**
+   * Cover (#469): a fortified Shield takes this share of the damage dealt to
+   * its owner's other dots within `fortifyCoverRadius`, so Fortify on the
+   * Shields guards the army around them. 0: off.
+   */
+  fortifyCover: 0,
+  fortifyCoverRadius: 32,
   /** Spire: telegraphed artillery strike at a point, launched from one of your nests */
   barrageCost: 40,
   /** the shell flies at a fixed speed (px/s) after a short launch, so longer shots give more warning */

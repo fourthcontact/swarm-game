@@ -171,6 +171,57 @@ Each PR lands its mechanism off by default (an exact no-op, so the golden hashtr
 - Attunes per player per match: median 2 to 5.
 - Re-run `mix-probe`, `scripts/balance/validate.ts`, the tutorial suite, and `hashtrace` on Node and Bun.
 
+## Considered and set aside
+
+### Fog of war
+
+- **What it would add:** scouting (a third Raider job), hidden harass and flanks, and doctrine reads that must be earned.
+- **What it would cost the design:**
+  - Doctrine counters become guesses unless scouting is cheap.
+  - The counter visuals (#470) teach less when you lose to a mix you never saw.
+  - A hidden leader works against the bounty (#464).
+  - The comeback rules get even less visible.
+  - Fast players gain the most, which widens the gap #456 is trying to close.
+- **Lockstep:** every peer simulates the full world, so fog is a client-side filter. A patched client sees everything. That's fine for friends' rooms, not for anything ranked.
+- **Engineering cost:**
+  - Fog in all-human rooms is about M:
+    - a derived vision grid that isn't hashed (about 0.3 ms on a Giant map);
+    - renderer masking and last-seen nest state;
+    - fx and audio leaks (Barrage, Nova, death bursts, turret beams onto hidden units);
+    - a `MatchSetup.fog` field.
+  - Fair bots are a separate L project. About 8 of 13 `ai/` files read the whole world directly, and every personality and probe would need retuning.
+- **If it's ever added:**
+  - Optional, inside the Tactical preset (#466).
+  - Partial: units hidden, but nest owner, type and level stay visible, and each player's doctrine shows as a chip.
+  - All-human rooms first.
+  - Every doctrine probe would then run twice, since Raid gets stronger with fog on.
+- **Doesn't block** #461, #468 or #469. The design is tuned for full information.
+
+### Typeless neutrals, typed by the captor
+
+- **For:**
+  - The seed no longer decides your doctrine.
+  - The campaign's `nestTypes` unlocks map onto it cleanly.
+  - Bots get a simpler type pick.
+- **Against:**
+  - Every capture becomes a free attune, so width pays twice. That is the reason the free pick on capture was rejected above.
+  - With full information, the captor picks the counter to the army they can see at no cost. The reacting player gains, not the one who commits.
+  - Nests stop being distinct prizes ("the Spire on the ridge"), and maps play alike.
+  - Every power is unlocked within about four captures, which brings back hotkey overload.
+  - A doctrine arrives at the second capture.
+- **Variants:**
+  - *A choice at each capture:* too many decisions mid-fight, worst on a phone. In lockstep it also needs pending state and a timeout.
+  - *A standing "new nests become X" setting*, sent as a command and read at the capture tick: fewer decisions, but the same free width-driven typing. A player who never touches it ends up all-Hive, a pure Swarmer blob.
+  - *Type set by the kinds that captured it:* Raiders capture fastest, so speed decides doctrine again.
+- **Cost if the default:** the tutorial's typed-capture steps break, campaign unlocks mean something new, and every probe baseline needs re-running. Mapgen must keep its RNG draws, or every seeded map changes.
+- **Worth a follow-up issue (optional):** one or two "wild" nests per map, on contested ground.
+  - Typed by whoever takes them, and locked while held.
+  - A new captor picks again, after the #460 level drop.
+  - Never a Bastion.
+  - Placed fairly per pod on Giant maps.
+  - A readable prize that doesn't reward width.
+- **If seed fairness is the worry:** check in mapgen that each start has fair walking access to a Forge, a Spire and a Den, with seat win-rate checks.
+
 ## Open questions
 
 1. Attune cost: 25 energy (chosen), or 12 dots like an upgrade (the casual view)?

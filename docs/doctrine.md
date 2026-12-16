@@ -214,7 +214,7 @@ Each PR lands its mechanism off by default (an exact no-op, so the golden hashtr
   - *A standing "new nests become X" setting*, sent as a command and read at the capture tick: fewer decisions, but the same free width-driven typing. A player who never touches it ends up all-Hive, a pure Swarmer blob.
   - *Type set by the kinds that captured it:* Raiders capture fastest, so speed decides doctrine again.
 - **Cost if the default:** the tutorial's typed-capture steps break, campaign unlocks mean something new, and every probe baseline needs re-running. Mapgen must keep its RNG draws, or every seeded map changes.
-- **Worth a follow-up issue (optional):** one or two "wild" nests per map, on contested ground.
+- **Follow-up, #508:** one or two "wild" nests per map, on contested ground, marked by Bloom tendrils.
   - Typed by whoever takes them, and locked while held.
   - A new captor picks again, after the #460 level drop.
   - Never a Bastion.

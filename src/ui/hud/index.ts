@@ -1,6 +1,7 @@
 import { hex, type GameView } from '../../game/view';
+import { inArmy, type World } from '../../sim/world';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
-import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeCost, surgeOrderCost } from '../../sim/index';
+import { type GroupPower, type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, oneDotCost, orderCost, siphonWait, slotsCost, surgeCost, surgeOrderCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';
 import { setHtml, setStyle, setText, setTitle } from '../common/patch';
 import { formatTime } from '../common/format';
@@ -301,6 +302,15 @@ export class Hud {
     this.actionsEl = q('.actions');
     window.addEventListener(LAYOUT_EVENT, this.onLayout);
     this.measure();
+  }
+
+  private army: number[] = [];
+  /** What `power` on p's whole army costs (#469): the price a cast with nothing selected readies for. */
+  private armyCost(w: World, p: number, power: GroupPower): number {
+    const a = this.army;
+    a.length = 0;
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === p && inArmy(w, i)) a.push(i);
+    return slotsCost(w, p, power, a);
   }
 
   /** A button's cost label, found once (#312). */
@@ -651,20 +661,24 @@ export class Hud {
     setDisabled(this.btn.nova, !afford(POWER.novaCost, nUnits, 4) || nUnits < 4);
     // Ready: the whole selection, or with nothing selected the whole army, at its price (#469).
     this.btn.surge.classList.toggle('ready', afford(nUnits || !me ? surge : surgeCost(w, g.human, army), nUnits || army));
+    // Fortify and Blink are priced by the selection (#469), the whole army when nothing is selected.
+    const sel = (p: GroupPower) => (me ? orderCost(w, g.human, p, g.selection.units) : 0);
+    const whole = (p: GroupPower) => (me ? (nUnits ? sel(p) : this.armyCost(w, g.human, p)) : 0);
     // Nest powers only show while you hold the matching nest type.
-    const nestPowers: [NestPower, number, boolean, boolean][] = [
-      ['fortify', POWER.fortifyCost, nUnits > 0, true],
-      ['barrage', POWER.barrageCost, true, false],
-      ['blink', POWER.blinkCost, nUnits > 0, true],
-      ['lockdown', POWER.lockdownCost, true, false],
+    const nestPowers: [NestPower, number, boolean, boolean, number][] = [
+      // Short of energy, a Fortify takes the dots it covers, like Surge: usable while it covers one.
+      ['fortify', sel('fortify'), nUnits > 0, true, me && !blood ? oneDotCost(w, g.human, 'fortify') : sel('fortify')],
+      ['barrage', POWER.barrageCost, true, false, POWER.barrageCost],
+      ['blink', sel('blink'), nUnits > 0, true, sel('blink')],
+      ['lockdown', POWER.lockdownCost, true, false, POWER.lockdownCost],
     ];
-    for (const [p, cost, ok, group] of nestPowers) {
+    for (const [p, cost, ok, group, least] of nestPowers) {
       const b = this.btn[p];
       const owned = g.canUse(p) && !g.locked.has(p);
       setStyle(b, 'display', owned ? '' : 'none');
-      const can = afford(cost, group ? nUnits : 0);
+      const can = afford(least, group ? nUnits : 0);
       setDisabled(b, !can || !ok);
-      b.classList.toggle('ready', group ? afford(cost, nUnits || army) : can);
+      b.classList.toggle('ready', group ? afford(whole(p as GroupPower), nUnits || army) : can);
       b.classList.toggle('aiming', g.aim === p);
       price(b, cost);
     }

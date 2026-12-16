@@ -171,6 +171,49 @@ describe('proxy plans (#457)', () => {
     expect(back).toBeDefined();
   });
 
+  /** Our blob of Swarmers and Spears, and a lightly held enemy nest it can take. */
+  const besiege = () => {
+    const w = arena(4, 1400, 900);
+    w.endless = true;
+    nest(w, 0, 200, 450, { capital: true, spawnAcc: -1e9 });
+    nest(w, 1, 900, 450, { spawnAcc: -1e9 });
+    units(w, 0, Kind.Dot, 30, 230, 440);
+    units(w, 0, Kind.Lancer, 12, 230, 500);
+    units(w, 1, Kind.Dot, 4, 900, 450);
+    return w;
+  };
+  const kinds = (w: World) => {
+    const k = new Map<number, number>();
+    for (let i = 0; i < w.n; i++) k.set(w.uid[i], w.kind[i]);
+    return k;
+  };
+
+  it('by default the Spears go onto an enemy nest with the rest', () => {
+    const w = besiege();
+    const ms = orders(w, {}, 2);
+    const k = kinds(w);
+    expect(ms.filter((m) => m.nest === 1).flatMap((m) => m.units).some((u) => k.get(u) === Kind.Lancer)).toBe(true);
+  });
+
+  it('siege (#468): the Spears stand off at an enemy nest\'s ring on the near side, the rest go onto it', () => {
+    const w = besiege();
+    const ms = orders(w, { knobs: { siege: true } }, 2);
+    const k = kinds(w);
+    const onto = ms.filter((m) => m.nest === 1).flatMap((m) => m.units);
+    expect(onto.length).toBeGreaterThan(0);
+    expect(onto.every((u) => k.get(u) !== Kind.Lancer)).toBe(true);
+    const off = ms.filter((m) => m.nest === -1);
+    expect(off.length).toBeGreaterThan(0);
+    for (const m of off) {
+      expect(m.units.every((u) => k.get(u) === Kind.Lancer)).toBe(true);
+      // Past the ring, within Spear range of it, and on our side.
+      const d = Math.hypot(m.x - 900, m.y - 450);
+      expect(d).toBeGreaterThan(26);
+      expect(d).toBeLessThan(26 + 52);
+      expect(m.x).toBeLessThan(900);
+    }
+  });
+
   it('hesitate: the blob waits for that many more dots before it takes a neutral nest', () => {
     const neutral = (ms: Extract<Command, { t: 'move' }>[]) => ms.filter((m) => m.nest === 1 || m.nest === 2);
     // A neutral with no guards needs 3 dots (margin × 0 + 3); with hesitate, 3 more than hesitate.

@@ -123,6 +123,12 @@ export interface ProxyKnobs {
   rallyMove: boolean;
   /** each order into a fight (a defended neutral or an enemy nest) gets a Surge, energy allowing */
   surgeMove: boolean;
+  /**
+   * The siege plan (#468): on an enemy-held nest, the blob's Spears stand off
+   * at its ring, where they siege it, while the rest go onto it. false: they
+   * all go onto it.
+   */
+  siege: boolean;
   /** most dots one attack order (a squad, the blob) moves, the nearest its target; answers to a wave are not capped (0: no cap) */
   cap: number;
   /** no level-ups before this many seconds: the recordings expand first (0: any time) */
@@ -155,6 +161,7 @@ export const EXPERT: ProxyKnobs = {
   squadShare: 0,
   rallyMove: false,
   surgeMove: false,
+  siege: false,
   cap: 0,
   upgradeFrom: 0,
 };
@@ -218,6 +225,15 @@ const NO_SKIP: number[] = [];
 const inWing = (uid: number, share: number) => (Math.imul(uid, 0x9e3779b1) >>> 0) / 2 ** 32 < share;
 
 /** The mean position of some units. */
+/** Where Spears stand to siege nest `n` (#468): on the line from (x, y) to it, a little past its ring, well within Spear range of it. */
+function standoff(n: Nest, x: number, y: number): [number, number] {
+  const d = Math.hypot(n.x - x, n.y - y);
+  // A group already on the nest stands off on its own side.
+  if (d < n.r + 36) return [n.x - n.r - 36, n.y];
+  const k = (n.r + 36) / d;
+  return [n.x + (x - n.x) * k, n.y + (y - n.y) * k];
+}
+
 function centre(w: World, units: number[]): [number, number] {
   let x = 0, y = 0;
   for (const s of units) (x += w.x[s]), (y += w.y[s]);
@@ -618,9 +634,16 @@ export class Proxy {
       if (goal && (goal.id !== this.goal || w.tick - this.lastOrder >= this.k.refresh * TICK_HZ)) {
         // Like a player, select only the dots not already headed there (rallies send new ones).
         const g = goal;
-        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (orderX(w, s) - g.x) ** 2 + (orderY(w, s) - g.y) ** 2 > 40 ** 2);
+        // The siege plan (#468): on an enemy-held nest, Spears stand off at its ring and break it while the rest go on.
+        const siege = this.k.siege && this.hostile(w, g.owner);
+        const [sx, sy] = siege ? standoff(g, mx, my) : [g.x, g.y];
+        const off = (s: number) => siege && w.kind[s] === Kind.Lancer;
+        const headed = (s: number, x: number, y: number) => (orderX(w, s) - x) ** 2 + (orderY(w, s) - y) ** 2 <= 40 ** 2;
+        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (off(s) ? !headed(s, sx, sy) : !headed(s, g.x, g.y)));
         if (this.k.cap > 0) units = this.nearest(w, units, g.x, g.y, this.k.cap);
-        if (units.length) out.push({ t: 'move', p: me, units: units.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
+        const onto = siege ? units.filter((s) => !off(s)) : units, back = siege ? units.filter(off) : [];
+        if (onto.length) out.push({ t: 'move', p: me, units: onto.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
+        if (back.length) out.push({ t: 'move', p: me, units: back.map((s) => w.uid[s]), x: sx, y: sy, nest: -1 });
         moved = units;
         if (this.k.rallyMove) {
           if (units.length) this.rallyFrom(w, mine, units, g, out);

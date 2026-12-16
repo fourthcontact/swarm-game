@@ -1,4 +1,5 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { drainNest, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
@@ -136,7 +137,11 @@ export function updateCombat(w: World): void {
         w.tgt[i] = t;
         w.tgtUid[i] = t >= 0 ? w.uid[t] : 0;
       }
-      if (t < 0) continue;
+      if (t < 0) {
+        // Garrisons and the Bloom only defend: they don't siege.
+        if (w.kind[i] === Kind.Lancer && SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) siege(w, i);
+        continue;
+      }
       const dx = w.x[t] - w.x[i], dy = w.y[t] - w.y[i];
       d2 = dx * dx + dy * dy;
     }
@@ -171,6 +176,19 @@ export function updateCombat(w: World): void {
       w.beams[b + 1] = t;
     }
   }
+}
+
+/**
+ * Spear siege (#468): with no unit to shoot, a Spear drains the enemy-held
+ * nest in its range, contested or not. Applied at once, in slot order, so it
+ * stays deterministic; the nest falls to unowned, never to the Spear's side.
+ */
+function siege(w: World, i: number): void {
+  const id = siegeNest(w, i);
+  if (id < 0) return;
+  const n = w.nests[id];
+  n.siegedAt = w.tick;
+  drainNest(w, n, siegeDrain(n), w.owner[i]);
 }
 
 const alertScratch: number[] = [];

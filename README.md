@@ -134,7 +134,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `PROXY='{"react":2}'` changes the human proxy. Its plan knobs (#457) are off by default: `split` (share of the army in a second group with its own goal), `raid` (share detached to raid enemy nests, Raiders first) and `hesitate` (extra dots it waits for before taking a neutral nest, to slow its expansion).
   - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
   - `POSITIONING='{"counter":0,"spearCloseDmg":1}'` turns the positioning rules (#467) off, and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
-  - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain.
+  - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain. `SPEAR_SIEGE='{"drain":0.02}'` changes Spear siege (#468).
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -165,6 +165,7 @@ npx vite-node scripts/probes/supply-probe.ts 20                 # army size vs n
 npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder vs bots under supply cap variants
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks
 npx vite-node scripts/probes/power-value-probe.ts 40,100,160 30 100,160 40 100,50  # powers and Spear splash by army size and density; value per energy (Surge at its price for that many dots, #469); a blob assaulting a defended nest over 40 layouts, surging what 100 or 50 energy pays for
+npx vite-node scripts/probes/nest-drain-probe.ts 30  # Spear siege (#468): seconds for 10 of a kind to knock a nest down, by level; a Shield screen with Spears standing off vs the same army together on a defended nest
 npx vite-node scripts/probes/power-usage-probe.ts               # how often bots cast each power
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
@@ -261,7 +262,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Targeting (#467):** units lean toward shooting what they counter, so a Spear row picks Shields out of a mixed crowd.
   - **Hive → Swarmers:** pack bonus, more damage with friendly Swarmers nearby.
   - **Forge → Shields:** draw enemy fire.
-  - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467).
+  - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467). They siege (#468): with nothing to shoot, they drain an enemy nest in range, even while it's contested, and their hits on units standing on an enemy nest drain it too. Siege never captures: the nest falls to unowned. Capitals take half.
   - **Den → Raiders:** fast, fragile, capture nests 3× faster.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower, and a fortified Shield takes half the damage to its side's dots near it. It costs 10 plus 0.4 per dot, 0.1 per Shield. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point, for 12 plus 0.4 per dot, 0.1 per Raider; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.

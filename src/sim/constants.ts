@@ -96,12 +96,13 @@ export const POSITIONING = {
 /**
  * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
  * enemy-held nest whose ring is in its range and drains its control, even
- * while the nest is contested. Drain only: Spears never capture. Off (0)
- * until its numbers are measured. Mutable so probes and tests can set it.
+ * while the nest is contested, and its hits on a unit standing on one drain
+ * that nest too. Drain only: Spears never capture. 0.04: 10 Spears standing
+ * off break a level-1 nest in about 11 s. Mutable so probes and tests can set it.
  */
 export const SPEAR_SIEGE = {
   /** control one Spear drains a second from a level-1 nest; higher levels hold out longer, as in captureRate */
-  drain: 0,
+  drain: 0.04,
   /** a capital takes this share of it */
   capital: 0.5,
 };

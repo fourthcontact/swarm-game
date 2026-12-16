@@ -65,6 +65,20 @@ describe('Spear siege (#468)', () => {
     expect(n.control).toBe(1);
   });
 
+  it('drains the nest when its hits land on a unit standing on it, not one beside it', () => {
+    SPEAR_SIEGE.drain = 0.01;
+    const on = field();
+    on.w.hp[spawnUnit(on.w, 1, Kind.Tank, 395, 200, 395, 200, 0)] = 1e9;
+    spears(on.w, 3, 345); // the Shield is within range, so they shoot it
+    run(on.w, 30);
+    expect(on.n.control).toBeLessThan(1);
+    const off = field();
+    off.w.hp[spawnUnit(off.w, 1, Kind.Tank, 360, 240, 360, 240, 0)] = 1e9; // outside the ring
+    spears(off.w, 3, 330);
+    run(off.w, 30);
+    expect(off.n.control).toBe(1);
+  });
+
   it('drains while the nest is contested, which freezes standing drain', () => {
     SPEAR_SIEGE.drain = 0.01;
     const { w, n } = field({ r: 60 });

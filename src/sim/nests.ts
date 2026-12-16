@@ -268,6 +268,23 @@ export function siegeNest(w: World, i: number): number {
   return best;
 }
 
+/**
+ * The enemy-held nest unit `t` stands on, to a shooter of `team` (#468): the
+ * first by id whose ring holds it; -1 if none. A Spear's hit on it drains the
+ * nest too, so Spears break nests in the assault itself.
+ */
+export function nestUnder(w: World, t: number, team: number): number {
+  const x = w.x[t], y = w.y[t];
+  const sealed = w.keySealUntil > w.tick;
+  for (const n of w.nests) {
+    if (n.owner < 0 || n.owner === NEUTRAL || w.teamOf[n.owner] === team) continue;
+    if ((n.x - x) ** 2 + (n.y - y) ** 2 > n.r * n.r) continue;
+    if (sealed && w.keys.includes(n.id)) continue;
+    return n.id;
+  }
+  return -1;
+}
+
 /** Sieged last tick (#468): combat runs after nests in a step, so last tick's siege holds this tick's recovery. */
 function sieged(w: World, n: Nest): boolean {
   return n.siegedAt !== undefined && n.siegedAt >= w.tick - 1;

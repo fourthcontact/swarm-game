@@ -1,8 +1,8 @@
 import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
-import { drainNest, siegeDrain, siegeNest } from './nests';
+import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
-import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
+import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 import { colossusSlain } from './events';
 import { gleanDeath } from './echoes';
 import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
@@ -169,6 +169,11 @@ export function updateCombat(w: World): void {
       if (k === Kind.Lancer) {
         if (km.pierceLine) pierceLine(w, i, t, st.dps * km.dps * DT);
         else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
+        // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
+        if (SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) {
+          const id = nestUnder(w, t, w.teamOf[w.owner[i]]);
+          if (id >= 0) drainSiege(w, w.nests[id], w.owner[i]);
+        }
       }
       w.engaged[i] = 1;
       const b = w.beamCount++ * 2;
@@ -180,15 +185,20 @@ export function updateCombat(w: World): void {
 
 /**
  * Spear siege (#468): with no unit to shoot, a Spear drains the enemy-held
- * nest in its range, contested or not. Applied at once, in slot order, so it
+ * nest in its range, contested or not. (Its hits on units standing on one
+ * drain that nest too: see updateCombat.) Applied at once, in slot order, so it
  * stays deterministic; the nest falls to unowned, never to the Spear's side.
  */
 function siege(w: World, i: number): void {
   const id = siegeNest(w, i);
   if (id < 0) return;
-  const n = w.nests[id];
+  drainSiege(w, w.nests[id], w.owner[i]);
+}
+
+/** One Spear's siege tick on `n` for faction `by`: drain it, and hold its recovery next tick. */
+function drainSiege(w: World, n: Nest, by: number): void {
   n.siegedAt = w.tick;
-  drainNest(w, n, siegeDrain(n), w.owner[i]);
+  drainNest(w, n, siegeDrain(n), by);
 }
 
 const alertScratch: number[] = [];

@@ -314,13 +314,13 @@ export const POWER = {
    * Surge priced by its selection (#469), so surging a whole blob costs more
    * than a detachment. Short of energy, a Surge takes the dots it can pay for.
    */
-  surgePerDot: 0.5,
+  surgePerDot: 0.75,
   /**
    * Own-kind pricing (#469): a dot of a power's own kind (POWER_OWN) adds this
    * instead of the per-dot price, so selecting that type is the cheap way to
    * cast. Equal to the per-dot price: no difference (off).
    */
-  surgePerOwn: 0.5,
+  surgePerOwn: 0.4,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,
@@ -340,10 +340,10 @@ export const POWER = {
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
-  fortifyCost: 25,
+  fortifyCost: 10,
   /** Fortify priced by its selection (#469): each dot adds this, each Shield `fortifyPerOwn`. 0 and 0: a flat price. */
-  fortifyPerDot: 0,
-  fortifyPerOwn: 0,
+  fortifyPerDot: 0.4,
+  fortifyPerOwn: 0.1,
   fortifyTicks: 5 * TICK_HZ,
   fortifyArmor: 0.5,
   fortifySlow: 0.55,
@@ -352,7 +352,7 @@ export const POWER = {
    * its owner's other dots within `fortifyCoverRadius`, so Fortify on the
    * Shields guards the army around them. 0: off.
    */
-  fortifyCover: 0,
+  fortifyCover: 0.5,
   fortifyCoverRadius: 32,
   /** Spire: telegraphed artillery strike at a point, launched from one of your nests */
   barrageCost: 40,
@@ -372,10 +372,10 @@ export const POWER = {
    */
   barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
-  blinkCost: 30,
+  blinkCost: 12,
   /** Blink priced by its selection (#469): each dot adds this, each Raider `blinkPerOwn`. 0 and 0: a flat price. */
-  blinkPerDot: 0,
-  blinkPerOwn: 0,
+  blinkPerDot: 0.4,
+  blinkPerOwn: 0.1,
   blinkRange: 180,
   /** Bastion: stop an enemy nest from spawning or recovering control */
   lockdownCost: 35,

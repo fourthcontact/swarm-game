@@ -30,7 +30,8 @@ function field(): World {
 }
 
 describe('Own-kind power prices (#469)', () => {
-  it('is off by default: Fortify and Blink keep their flat price, Surge one per-dot price', () => {
+  it('with the per-dot prices at 0, Fortify and Blink cost their flat price, and Surge one per-dot price', () => {
+    Object.assign(POWER, { fortifyPerDot: 0, fortifyPerOwn: 0, blinkPerDot: 0, blinkPerOwn: 0, surgePerOwn: POWER.surgePerDot });
     const w = field();
     const mixed = [...row(w, 30, Kind.Dot), ...row(w, 10, Kind.Tank, 200, 240), ...row(w, 10, Kind.Swift, 200, 280)];
     expect(slotsCost(w, 0, 'fortify', mixed)).toBe(POWER.fortifyCost);
@@ -115,6 +116,7 @@ describe('Own-kind power prices (#469)', () => {
   it('bots cast on the power’s own kind only while it is cheaper', () => {
     const w = field();
     const mixed = [...row(w, 6, Kind.Tank), ...row(w, 20, Kind.Dot, 200, 240)];
+    Object.assign(POWER, { fortifyPerDot: 0, fortifyPerOwn: 0 });
     expect(castGroup(w, 'fortify', mixed, 4)).toBe(mixed);
     Object.assign(POWER, { fortifyPerDot: 0.4, fortifyPerOwn: 0.1 });
     expect(castGroup(w, 'fortify', mixed, 4).every((s) => w.kind[s] === Kind.Tank)).toBe(true);
@@ -139,8 +141,8 @@ describe('Fortify cover (#469)', () => {
     return { shield: hp0[0] - w.hp[shield], dot: hp0[1] - w.hp[dot] };
   }
 
-  it('is off by default', () => {
-    expect(POWER.fortifyCover).toBe(0);
+  it('is off at a share of 0', () => {
+    POWER.fortifyCover = 0;
     expect(hit()).toEqual({ shield: 0, dot: 10 });
   });
 

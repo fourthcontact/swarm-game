@@ -51,7 +51,7 @@ Since #467, the review's best mix (Shield/Spear) no longer wins. Swarmers and Sh
   - The nest icon morphs inside the existing recovery ring. No text.
 
 **Choices made:**
-- *Energy, not dots.* Dots make attuning a second kind of upgrade, so it would compete with feeding in the same currency. Energy makes it compete with powers. The casual view preferred 12 dots, so it's an open question below.
+- *Energy, not dots.* Dots make attuning a second kind of upgrade, so it would compete with feeding in the same currency. Energy makes it compete with powers. Decided: energy. If attunes plus powers leave players short, raise energy income (`ENERGY.passive` 0.9/s, `capture` 15) or lower the cost, measured by attunes and casts per match.
 - *Lose one level, not reset to level 1.* A reset makes an upgraded nest never worth attuning, which forces "doctrine or tall". One level is also the rule a capture already applies (#460): "a nest that changes hands or type loses a level."
 - *No separate channel.* The strategist's point: the control reset already gives downtime and a contest window, with no new code.
 - *No free pick on capture.* It rewards width twice, and allies could trade a nest back and forth for free retypes.
@@ -224,7 +224,7 @@ Each PR lands its mechanism off by default (an exact no-op, so the golden hashtr
 
 ## Open questions
 
-1. Attune cost: 25 energy (chosen), or 12 dots like an upgrade (the casual view)?
-2. On attune: lose one level (chosen), or reset to level 1 as #461 says?
-3. Den doctrine: Arsonist (chosen, fits the job) or Skirmish (Raiders survive)?
-4. Should Raiders lose some drain weight (3 to 1) so Spears are the only nest breakers? The strategist wanted it. It would cut today's Raider-detachment plan (60 to 63% vs the blob), so it's left out unless probes ask.
+Decided (owner, 2026-12-16): attunes cost energy (25 to start; income or cost adjusted if energy gets too tight), and an attune loses one level, not a reset to level 1.
+
+1. Den doctrine: Arsonist (chosen, fits the job) or Skirmish (Raiders survive)?
+2. Should Raiders lose some drain weight (3 to 1) so Spears are the only nest breakers? The strategist wanted it. It would cut today's Raider-detachment plan (60 to 63% vs the blob), so it's left out unless probes ask.

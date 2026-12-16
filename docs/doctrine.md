@@ -222,9 +222,10 @@ Each PR lands its mechanism off by default (an exact no-op, so the golden hashtr
   - A readable prize that doesn't reward width.
 - **If seed fairness is the worry:** check in mapgen that each start has fair walking access to a Forge, a Spire and a Den, with seat win-rate checks.
 
-## Open questions
+## Decisions
 
-Decided (owner, 2026-12-16): attunes cost energy (25 to start; income or cost adjusted if energy gets too tight), and an attune loses one level, not a reset to level 1.
-
-1. Den doctrine: Arsonist (chosen, fits the job) or Skirmish (Raiders survive)?
-2. Should Raiders lose some drain weight (3 to 1) so Spears are the only nest breakers? The strategist wanted it. It would cut today's Raider-detachment plan (60 to 63% vs the blob), so it's left out unless probes ask.
+Owner, 2026-12-16:
+- Attunes cost energy: 25 to start. If attunes plus powers leave players short, raise energy income or lower the cost.
+- An attune loses one level, not a reset to level 1.
+- The Den doctrine gives Arsonist.
+- Raiders keep their 3× drain weight. Once Spear siege lands, re-run the Raider plans in `plan-probe`; if Raid stays above 60%, propose a trim (about 2×) with probe numbers.

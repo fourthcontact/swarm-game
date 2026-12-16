@@ -18,6 +18,9 @@
 // nearest the defended nest first, as a player picking a subgroup would.
 // Every assault fight has its own layout: the blob's approach, both
 // formations jittered, and the seed.
+// Right type vs whole army (#469): Fortify and Surge cast on all of a typical
+// mixed army or on the power's own kinds, value per energy. ONLY=type runs
+// just that section.
 // Usage: npx vite-node scripts/probes/power-value-probe.ts [sizes] [trials] [assault sizes] [assault trials] [assault energies]
 //   defaults 40,100,160 10 100,160 40 100. Takes POWER, PIERCE and LINE overrides (README > Tools).
 import '../env';
@@ -136,6 +139,10 @@ function fight(cast: Cast, seed: number, kind: number, foe: number, size: number
 }
 
 const pct = (x: number) => `${String(Math.round(x * 100)).padStart(4)}%`;
+if (process.env.ONLY === 'type') {
+  typeCasts();
+  process.exit(0);
+}
 const POWERS: Cast[] = ['none', 'nova', 'barrage', 'barrage x1.5', 'surge'];
 const cases: [string, number, number, Cast[]][] = [
   ['Swarmers', Kind.Dot, Kind.Dot, POWERS],
@@ -190,20 +197,21 @@ for (const kname of ['Swarmers', 'Shields']) {
 }
 
 // Assault: the blob hits a defence at its own nest.
-type Answer = 'none' | 'nova' | 'barrage' | 'fortify';
+type Answer = 'none' | 'nova' | 'barrage' | 'fortify' | 'fortify own';
 /** Unit counts by kind for n dots of the typical Swarmer-heavy mix (40/20/20/20 by production time). */
 function mix(n: number): number[] {
   const share = [0.4, 0.2, 0.2, 0.2].map((s, k) => s / UNIT_STATS[k].interval);
   const sum = share.reduce((a, b) => a + b, 0);
   return share.map((s) => Math.round((n * s) / sum));
 }
-const worth = (w: World, f: number) => {
+function worth(w: World, f: number): number {
   let v = 0;
   for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === f) v += UNIT_STATS[w.kind[i]].interval;
   return v;
-};
-const holder = (id: number, owner: number, x: number, y: number, type: number, level: number): Nest =>
-  ({ id, x, y, r: 26, type, owner, level, control: 1, controller: owner, spawnAcc: -1e9, rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0 });
+}
+function holder(id: number, owner: number, x: number, y: number, type: number, level: number): Nest {
+  return { id, x, y, r: 26, type, owner, level, control: 1, controller: owner, spawnAcc: -1e9, rallyX: x, rallyY: y, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0 };
+}
 
 /** A small seeded generator for the layout (#469), apart from the sim's own. */
 function layoutRng(seed: number): () => number {
@@ -249,7 +257,7 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
   const v0 = worth(w, 0), v1 = worth(w, 1);
   w.factions[0].energy = energy;
   w.factions[1].energy = 100;
-  let surged = 0;
+  let surged = 0, spent1 = 0;
   let cast = false, still = 0, met = false;
   for (let t = 0; t < 120 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0; t++) {
     // Cast once the main body is in the fight (a mixed blob strings out on the
@@ -269,6 +277,12 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
       }
       if (answer === 'nova') applyCommand(w, { t: 'nova', p: 1, units: defenders });
       if (answer === 'fortify') applyCommand(w, { t: 'fortify', p: 1, units: defenders });
+      // Only the Shields (#469), as a player selecting them would.
+      if (answer === 'fortify own') applyCommand(w, { t: 'fortify', p: 1, units: defenders.filter((u) => {
+        const s = w.uidToSlot.get(u);
+        return s !== undefined && w.kind[s] === Kind.Tank;
+      }) });
+      spent1 = 100 - w.factions[1].energy;
       if (answer === 'barrage') {
         // At the attackers already at the defence.
         let ex = 0, ey = 0, m = 0;
@@ -284,7 +298,7 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
     // A stall (spread defenders out of reach): both sides close in, as players would.
     if (still >= TICK_HZ) charge(w);
   }
-  return { won: w.unitCount[1] === 0, margin: worth(w, 0) / v0 - worth(w, 1) / v1, surged };
+  return { won: w.unitCount[1] === 0, margin: worth(w, 0) / v0 - worth(w, 1) / v1, surged, spent1 };
 }
 
 console.log(`\nAssault: a typical blob attacks an equal-value typical army at its level-2 nest, ${assaultTrials} layouts per cell. win: attackers wiped the defence in 120 s.`);
@@ -309,5 +323,107 @@ for (const n of assaultSizes) {
       const label = surge ? `Surge ${e}, ${Math.round(share * 100)}%` : 'no power';
       console.log(`  ${label.padEnd(16)} defence: ${cells.join('   ')}`);
     }
+  }
+}
+
+/**
+ * Right type vs whole army (#469): two typical mixed armies, mirror images, meet in the open;
+ * side 0 holds a Forge and casts Fortify or Surge at first contact, on its
+ * whole army or on the power's own kinds only (Fortify: Shields, as the
+ * defence of the assault; Surge: Swarmers and Raiders, in the open). Value: margin points over no cast; per 10 energy:
+ * that over what the cast spent. Prices follow POWER (fortifyPerDot/PerOwn,
+ * surgePerDot/PerOwn); with them off, a cast on fewer dots buys less.
+ */
+function typeCasts(): void {
+  type TypeCast = 'none' | 'surge all' | 'surge own';
+  const casts: TypeCast[] = ['none', 'surge all', 'surge own'];
+  function duel(cast: TypeCast, seed: number, n: number) {
+    const w = new World(seed, 1200, 700);
+    for (const f of [0, 1]) {
+      w.factions[f].active = true;
+      w.setTeam(f, f);
+    }
+    w.nests.push({ id: 0, x: 120, y: 40, r: 28, type: NestType.Forge, owner: 0, level: 1, control: 1, controller: 0, spawnAcc: -1e9, rallyX: 120, rallyY: 40, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0 });
+    const order = mix(n).flatMap((c, k) => Array.from({ length: c }, () => k));
+    const kinds = order.map((_, i) => order[(i * 37) % order.length]);
+    const side = Math.ceil(Math.sqrt(kinds.length));
+    const half = (side * 7.5) / 2;
+    // Mirror images marching to meet in the middle, so neither side has the holder's edge.
+    const mid = 600 + (seed % 5) - 2;
+    const mine: number[] = [];
+    kinds.forEach((k, i) => {
+      const dx = ((i % side) - (side - 1) / 2) * 7.5, dy = (Math.floor(i / side) - (side - 1) / 2) * 7.5;
+      mine.push(spawnUnit(w, 0, k, 300 + dx, 350 + dy, mid - half - 3 + dx, 350 + dy, 0));
+      spawnUnit(w, 1, k, 900 - dx, 350 + dy, mid + half + 3 - dx, 350 + dy, 0);
+    });
+    const v0 = worth(w, 0), v1 = worth(w, 1);
+    w.factions[0].energy = 100;
+    let spent = 0, done = false, met = -1, still = 0, charging = false;
+    for (let t = 0; t < 180 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0; t++) {
+      if (!done && w.beamCount > 10 && cast !== 'none') {
+        done = true;
+        w.grid.build(w);
+        const own = (k: number) => k === Kind.Dot || k === Kind.Swift;
+        const g = mine.filter((s) => w.alive[s] && w.owner[s] === 0 && (cast === 'surge all' || own(w.kind[s])));
+        if (g.length) applyCommand(w, { t: 'surge', p: 0, units: g.map((s) => w.uid[s]) });
+        spent = 100 - w.factions[0].energy;
+      }
+      step(w, []);
+      w.fx = [];
+      w.deaths = [];
+      if (met < 0 && w.beamCount > 0) met = w.tick;
+      if (!charging && met >= 0) {
+        still = w.beamCount === 0 ? still + 1 : 0;
+        charging = still >= TICK_HZ || w.tick - met >= 5 * TICK_HZ;
+      }
+      if (charging) charge(w);
+    }
+    return { margin: worth(w, 0) / v0 - worth(w, 1) / v1, spent };
+  }
+  console.log(`\nRight type vs whole army (#469): typical mixed armies meeting in the open, ${trials} trials. Side 0 casts at contact on all its dots or on the power's own kinds.`);
+  console.log(`Fortify ${POWER.fortifyCost} + ${POWER.fortifyPerDot}/dot, ${POWER.fortifyPerOwn}/Shield. Surge ${POWER.surgeCost} + ${POWER.surgePerDot}/dot, ${POWER.surgePerOwn}/Swarmer or Raider.`);
+  console.log('value: margin points over no cast. /10e: value per 10 energy spent. own/all: how much more each energy buys on the right type.');
+  for (const n of sizes) {
+    console.log(`${n} dots each`);
+    const per = new Map<TypeCast, number>();
+    let ref = 0;
+    for (const cast of casts) {
+      let margin = 0, spent = 0;
+      for (let t = 0; t < trials; t++) {
+        const r = duel(cast, 600 + t, n);
+        margin += r.margin / trials;
+        spent += r.spent / trials;
+      }
+      if (cast === 'none') ref = margin;
+      const v = (margin - ref) * 100;
+      per.set(cast, spent > 0 ? (v / spent) * 10 : 0);
+      const extra = cast === 'none' ? '' : `  value ${((v >= 0 ? '+' : '') + v.toFixed(0)).padStart(4)}  spent ${spent.toFixed(1).padStart(5)}  /10e ${((v >= 0 ? '+' : '') + per.get(cast)!.toFixed(1)).padStart(6)}`;
+      console.log(`  ${cast.padEnd(12)} margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${extra}`);
+    }
+    const all = per.get('surge all')!, own = per.get('surge own')!;
+    console.log(`  surge own/all per energy: ${all !== 0 ? (own / all).toFixed(2) : 'n/a'}`);
+  }
+  // Fortify holds ground (a cast while marching only slows the march), so it's
+  // measured where it's used: the defence of the assault below, packed.
+  console.log(`Fortify: the defence at its level-2 nest against the typical blob (the assault below), packed, ${assaultTrials} layouts. value: the defenders' margin points over no cast.`);
+  for (const n of assaultSizes) {
+    console.log(`${n} dots each`);
+    const per = new Map<Answer, number>();
+    let ref = 0;
+    for (const answer of ['none', 'fortify', 'fortify own'] as Answer[]) {
+      let margin = 0, spent = 0;
+      for (let t = 0; t < assaultTrials; t++) {
+        const r = assault(400 + t, n, 1, false, answer, 100);
+        margin -= r.margin / assaultTrials;
+        spent += r.spent1 / assaultTrials;
+      }
+      if (answer === 'none') ref = margin;
+      const v = (margin - ref) * 100;
+      per.set(answer, spent > 0 ? (v / spent) * 10 : 0);
+      const extra = answer === 'none' ? '' : `  value ${((v >= 0 ? '+' : '') + v.toFixed(0)).padStart(4)}  spent ${spent.toFixed(1).padStart(5)}  /10e ${((v >= 0 ? '+' : '') + per.get(answer)!.toFixed(1)).padStart(6)}`;
+      console.log(`  ${(answer === 'fortify' ? 'fortify all' : answer).padEnd(12)} margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${extra}`);
+    }
+    const all = per.get('fortify')!, own = per.get('fortify own')!;
+    console.log(`  fortify own/all per energy: ${all !== 0 ? (own / all).toFixed(2) : 'n/a'}`);
   }
 }

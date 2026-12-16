@@ -32,6 +32,7 @@
  */
 
 import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
+import { orderCost } from '../sim/powerPrice';
 import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
@@ -883,7 +884,7 @@ export class Proxy {
       if (c.t === 'surge') spent += surgeOrderCost(w, this.f, c.units);
       else if (c.t === 'nova') spent += POWER.novaCost;
       else if (c.t === 'barrage') spent += POWER.barrageCost;
-      else if (c.t === 'fortify') spent += POWER.fortifyCost;
+      else if (c.t === 'fortify') spent += orderCost(w, this.f, 'fortify', c.units);
     }
     if (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK.surge) return;
     // What the energy left pays for, nearest the group's centre (#469: a big group costs more).
@@ -981,7 +982,7 @@ export class Proxy {
     const novaLocked = this.novaLocked || (w.factions[me].mods.lockedPowers & POWER_LOCK.nova) !== 0;
     if (!novaLocked && most >= 20 && own.length >= 15 && e >= POWER.novaCost && this.ready(w, 'nova')) cast({ t: 'nova', p: me, units: own });
     else if (ne >= 12 && e >= POWER.barrageCost && this.ready(w, 'barrage') && hasPower(w, me, 'barrage') && barrageLaunch(w, me, ex / ne, ey / ne)) cast({ t: 'barrage', p: me, x: ex / ne, y: ey / ne });
-    else if (this.mode === 'punish' && own.length >= 10 && e >= POWER.fortifyCost && this.ready(w, 'fortify') && hasPower(w, me, 'fortify')) cast({ t: 'fortify', p: me, units: own });
+    else if (this.mode === 'punish' && own.length >= 10 && e >= orderCost(w, me, 'fortify', own) && this.ready(w, 'fortify') && hasPower(w, me, 'fortify')) cast({ t: 'fortify', p: me, units: own });
     else if (own.length >= (flush ? 3 : 6) && (flush || this.ready(w, 'surge'))) {
       // What the energy pays for, nearest the fight first (#469: a big group costs more).
       const g = surgePick(w, me, (cost) => e >= cost, mine, w.x[center], w.y[center]);

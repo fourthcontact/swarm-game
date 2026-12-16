@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { brisk, BRISK, loadProgress, MISSIONS, MissionRun, missionUnlocked, type Lock } from '../../src/game/tutorial';
 import type { TimedCommand } from '../../src/game/session';
 import { applyCommand, hasPower, type Command } from '../../src/sim/commands';
+import { slotsCost } from '../../src/sim/powerPrice';
 import { NEUTRAL, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { defaultMods } from '../../src/sim/mods';
@@ -61,7 +62,7 @@ function autopilot(w: World, me: number, run: MissionRun, locked: Set<Lock>): Co
   if (!locked.has('fortify') && hasPower(w, me, 'fortify') && energy >= POWER.fortifyCost && run.current?.pulse === '[data-a=fortify]') {
     out.push({ t: 'fortify', p: me, units: uids(army) });
   }
-  if (!locked.has('blink') && hasPower(w, me, 'blink') && energy >= POWER.blinkCost && tgt && tgt.owner !== me && run.current?.pulse === '[data-a=blink]') {
+  if (!locked.has('blink') && hasPower(w, me, 'blink') && energy >= slotsCost(w, me, 'blink', army) && tgt && tgt.owner !== me && run.current?.pulse === '[data-a=blink]') {
     out.push({ t: 'blink', p: me, units: uids(army), x: tgt.x, y: tgt.y });
   }
   if (!locked.has('lockdown') && hasPower(w, me, 'lockdown') && energy >= POWER.lockdownCost && run.current?.pulse === '[data-a=lockdown]') {

@@ -315,6 +315,12 @@ export const POWER = {
    * than a detachment. Short of energy, a Surge takes the dots it can pay for.
    */
   surgePerDot: 0.5,
+  /**
+   * Own-kind pricing (#469): a dot of a power's own kind (POWER_OWN) adds this
+   * instead of the per-dot price, so selecting that type is the cheap way to
+   * cast. Equal to the per-dot price: no difference (off).
+   */
+  surgePerOwn: 0.5,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,
@@ -335,6 +341,9 @@ export const POWER = {
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
   fortifyCost: 25,
+  /** Fortify priced by its selection (#469): each dot adds this, each Shield `fortifyPerOwn`. 0 and 0: a flat price. */
+  fortifyPerDot: 0,
+  fortifyPerOwn: 0,
   fortifyTicks: 5 * TICK_HZ,
   fortifyArmor: 0.5,
   fortifySlow: 0.55,
@@ -357,11 +366,26 @@ export const POWER = {
   barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
   blinkCost: 30,
+  /** Blink priced by its selection (#469): each dot adds this, each Raider `blinkPerOwn`. 0 and 0: a flat price. */
+  blinkPerDot: 0,
+  blinkPerOwn: 0,
   blinkRange: 180,
   /** Bastion: stop an enemy nest from spawning or recovering control */
   lockdownCost: 35,
   lockdownTicks: 8 * TICK_HZ,
 };
+
+/**
+ * Each selection power's own kinds (#469), a bit per Kind: the dots it prices
+ * at its `PerOwn` rate. Surge suits the fast attackers, Fortify the Shields,
+ * Blink the Raiders.
+ */
+export const POWER_OWN = {
+  surge: (1 << Kind.Dot) | (1 << Kind.Swift),
+  fortify: 1 << Kind.Tank,
+  blink: 1 << Kind.Swift,
+} as const;
+export type GroupPower = keyof typeof POWER_OWN;
 
 /**
  * Warp (#407): a gate a player opens between two nests their team holds, on

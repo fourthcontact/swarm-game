@@ -223,17 +223,18 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
 
 /**
  * Attune (#461): a player spends energy to retype one of their nests. It
- * loses a level (as a capture does, #460) and drops to `control`, so it
- * spawns nothing until it recovers and can be knocked down meanwhile. Not a
- * capital, and never to or from a Bastion. Off until its numbers are
- * measured. Mutable so probes and tests can set it.
+ * loses a level (as a capture does, #460) and keeps spawning: no pause, as
+ * decided, since a pause made attuning too costly. Below 1, `control` would
+ * stop its spawns until it recovers. Not a capital, and never to or from a
+ * Bastion. Off until the unit hierarchy is settled (#511). Mutable so probes
+ * and tests can set it.
  */
 export const ATTUNE = {
   on: false,
   /** energy */
   cost: 25,
-  /** control the nest drops to: 0.25 recovers in about 9 s unattended */
-  control: 0.25,
+  /** control the nest drops to: 1 keeps it spawning; 0.25 would pause it about 9 s unattended */
+  control: 1,
   /** levels the nest loses (never below 1) */
   levels: 1,
 };

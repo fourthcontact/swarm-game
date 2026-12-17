@@ -40,8 +40,20 @@ describe('attune (#461)', () => {
     expect(w.factions[0].energy).toBe(60);
   });
 
-  it('retypes the nest for its cost: a level down, control to ATTUNE.control, no spawns until it recovers', () => {
+  it('keeps spawning by default: no pause after an attune', () => {
     ATTUNE.on = true;
+    const { w, n } = field();
+    expect(applyCommand(w, attune(n, NestType.Spire))).toBeNull();
+    expect(n.control).toBe(1);
+    for (let t = 0; t < 100; t++) step(w, []);
+    let spears = 0;
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] === Kind.Lancer) spears++;
+    expect(spears).toBeGreaterThan(0);
+  });
+
+  it('retypes the nest for its cost: a level down, and with ATTUNE.control below 1 no spawns until it recovers', () => {
+    ATTUNE.on = true;
+    ATTUNE.control = 0.25;
     const { w, n } = field();
     expect(applyCommand(w, attune(n, NestType.Spire))).toBeNull();
     expect(n.type).toBe(NestType.Spire);

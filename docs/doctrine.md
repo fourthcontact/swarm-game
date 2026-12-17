@@ -1,6 +1,6 @@
 # Doctrine: attunement, unit jobs and type powers (#461, #468, #469)
 
-A design note for three linked issues from the strategy review (#456, `docs/reviews/2026-12-strategy-diversity.md`). It was drafted from four views: a ladder player, a casual trackpad and phone player, a strategist, and a sim and bot engineer. Where they disagreed, the choice and the reason are given. Nothing here is built yet, and every number is a starting point that needs probe results and an OK.
+A design note for three linked issues from the strategy review (#456, `docs/reviews/2026-12-strategy-diversity.md`). It was drafted from four views: a ladder player, a casual trackpad and phone player, a strategist, and a sim and bot engineer. Where they disagreed, the choice and the reason are given. #469 (own-kind prices) and #468 (Spear siege) are built with their numbers in. #461 (attune and doctrine) is built and off; see "What the probes found" at the end. Every number is a starting point that needs probe results and an OK.
 
 ## The idea
 
@@ -35,10 +35,7 @@ Since #467, the review's best mix (Shield/Spear) no longer wins. Swarmers and Sh
 - **Cost:** 25 energy.
 - **What happens:**
   - The nest loses one level (minimum 1).
-  - Its control drops to `mods.captureControl`, the state a fresh capture is in.
-  - It spawns nothing until control recovers (about 9 s unattended).
-  - While low it is easy to neutralize, so the change can be contested.
-  - This reuses the recovery rule and its ring, so there is no new channel, progress or cancel state.
+  - It keeps spawning, now the new kind. There is no pause: probes showed a pause made attuning too costly, and the owner decided against one (2026-12-17). `ATTUNE.control` below 1 would bring one back for probes.
 - **Limits:**
   - Not the capital: everyone keeps some Swarmers.
   - Not to or from a Bastion: Lockdown stays tied to a place on the map.
@@ -48,12 +45,13 @@ Since #467, the review's best mix (Shield/Spear) no longer wins. Swarmers and Sh
 - **UI:**
   - Desktop: an owned nest's card shows four kind icons, with the current one lit. Click one.
   - Phone: tap the nest, then tap an icon. Same card.
-  - The nest icon morphs inside the existing recovery ring. No text.
+  - The nest icon morphs, with a ring and a burst. No text.
+  - Built: with one of your nests selected alone, four kind buttons sit beside the actions (a full row on a phone). The hover card can't hold buttons on desktop.
 
 **Choices made:**
 - *Energy, not dots.* Dots make attuning a second kind of upgrade, so it would compete with feeding in the same currency. Energy makes it compete with powers. Decided: energy. If attunes plus powers leave players short, raise energy income (`ENERGY.passive` 0.9/s, `capture` 15) or lower the cost, measured by attunes and casts per match.
 - *Lose one level, not reset to level 1.* A reset makes an upgraded nest never worth attuning, which forces "doctrine or tall". One level is also the rule a capture already applies (#460): "a nest that changes hands or type loses a level."
-- *No separate channel.* The strategist's point: the control reset already gives downtime and a contest window, with no new code.
+- *No separate channel, and no pause.* The first draft reused the control reset as downtime and a contest window. Decided against: attuning has to be worth doing.
 - *No free pick on capture.* It rewards width twice, and allies could trade a nest back and forth for free retypes.
 
 ## 2. Doctrine (the set bonus)
@@ -229,3 +227,19 @@ Owner, 2026-12-16:
 - An attune loses one level, not a reset to level 1.
 - The Den doctrine gives Arsonist.
 - Raiders keep their 3× drain weight. Once Spear siege lands, re-run the Raider plans in `plan-probe`; if Raid stays above 60%, propose a trim (about 2×) with probe numbers.
+
+## What the probes found (#461, 2026-12-17)
+
+Attune and doctrine are built, off by default. Measured on `feat/461-doctrine` (Conquest FFA, the blob proxy against three Hard bots, 200 games each):
+
+| | Blob wins |
+|---|---|
+| Attune off | 65% |
+| Doctrine only (need 2) | 64% |
+| Bots attune, as designed (25 energy, −1 level, 9 s pause) | 76% |
+| Cheaper, no level loss, no pause, nearest rival only, or never touching a Hive | 73–81% |
+| Free (no cost, level loss or pause) | 79% |
+
+- Doctrine alone changes nothing: everyone picks one up from the nests they happen to hold.
+- Bots that attune lose ground at every price, even free. Their picks follow the counter wheel, and the wheel doesn't hold at typical army sizes: Shields beat Swarmers only below about 40 Swarmers (`matchup-probe`). That's #511.
+- So bots don't attune by default (`ATTUNE_BOT.chance` 0). Once #511 settles the hierarchy, re-run these probes with `ATTUNE='{"on":true}' DOCTRINE='{"need":2}' ATTUNE_BOT='{"chance":0.08}'`.

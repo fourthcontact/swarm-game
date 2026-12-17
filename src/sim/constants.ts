@@ -234,6 +234,8 @@ export const ATTUNE = {
   cost: 25,
   /** control the nest drops to: 0.25 recovers in about 9 s unattended */
   control: 0.25,
+  /** levels the nest loses (never below 1) */
+  levels: 1,
 };
 /** The types a nest can be attuned to, in the card's order (#461). */
 export const ATTUNE_TYPES: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];

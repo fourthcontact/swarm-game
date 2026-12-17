@@ -73,7 +73,7 @@ export function attuneBlock(w: World, p: number, n: Nest | undefined, type: numb
   return null;
 }
 
-/** Retype nest `n` (#461): one level down, control to ATTUNE.control, spawning starts over. The caller has paid. */
+/** Retype nest `n` (#461): ATTUNE.levels down, control to ATTUNE.control, spawning starts over. The caller has paid. */
 export function attuneNest(w: World, n: Nest, type: number, p: number): void {
   const prev = n.type;
   n.type = type;
@@ -81,8 +81,9 @@ export function attuneNest(w: World, n: Nest, type: number, p: number): void {
   n.controller = p;
   n.spawnAcc = 0;
   n.feedProgress = 0;
-  if (n.level > 1) {
-    n.level--;
+  const level = Math.max(1, n.level - ATTUNE.levels);
+  if (level < n.level) {
+    n.level = level;
     pushFx(w, 'leveldown', n.x, n.y, p, n.r, n.id);
   }
   pushFx(w, 'attune', n.x, n.y, p, n.r, n.id, prev);

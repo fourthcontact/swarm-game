@@ -177,7 +177,7 @@ export const ATTUNE_BOT = {
   spare: 15,
   /** least gain in counter value worth an attune (counterBonus units) */
   gain: 0.35,
-  /** a level-2 nest needs this much more gain: it loses its level */
+  /** a level-2 nest needs this much more gain per level an attune costs (ATTUNE.levels) */
   level2: 0.2,
   /** value of a type that completes a doctrine, or adds to the one held */
   pair: 0.3,

@@ -59,6 +59,15 @@ describe('attune (#461)', () => {
     expect(spears).toBeGreaterThan(0);
   });
 
+  it('loses ATTUNE.levels levels, none at 0', () => {
+    ATTUNE.on = true;
+    ATTUNE.levels = 0;
+    const { w, n } = field({ level: 3 });
+    expect(applyCommand(w, attune(n, NestType.Forge))).toBeNull();
+    expect(n.level).toBe(3);
+    expect(w.fx.some((e) => e.type === 'leveldown')).toBe(false);
+  });
+
   it('keeps a level-1 nest at level 1', () => {
     ATTUNE.on = true;
     const { w, n } = field({ level: 1 });

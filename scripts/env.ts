@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { FORMATION, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
+import { ATTUNE, DOCTRINE, FORMATION, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -44,5 +44,8 @@ if (process.env.LEVELBOT) Object.assign(LEVEL_BOT, JSON.parse(process.env.LEVELB
 if (process.env.POWER) Object.assign(POWER, JSON.parse(process.env.POWER));
 // Spear siege (#468), e.g. SPEAR_SIEGE='{"drain":0.01}'
 if (process.env.SPEAR_SIEGE) Object.assign(SPEAR_SIEGE, JSON.parse(process.env.SPEAR_SIEGE));
+// Attune and doctrine (#461), e.g. ATTUNE='{"on":true,"cost":25}' DOCTRINE='{"need":2}'
+if (process.env.ATTUNE) Object.assign(ATTUNE, JSON.parse(process.env.ATTUNE));
+if (process.env.DOCTRINE) Object.assign(DOCTRINE, JSON.parse(process.env.DOCTRINE));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));

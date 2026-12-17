@@ -1,6 +1,7 @@
 // Plays proxy matches (proxy-match.ts) on worker threads (#457), the way the
 // balance pool does (scripts/balance/pool.ts): the worker is bundled with
 // esbuild, so probes keep running under vite-node. No cache: every run plays.
+// `playOn` runs any worker script the same way (personality-probe's, #461).
 //   WORKERS=8   threads (default 8)
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,10 +12,19 @@ import { CACHE_DIR, sha } from '../balance/cache';
 import type { Game, Stats } from './proxy-match';
 
 /** Each game's stats, in the order of `games`. */
-export async function playAll(games: Game[], workers = Number(process.env.WORKERS ?? 8)): Promise<Stats[]> {
+export function playAll(games: Game[], workers = Number(process.env.WORKERS ?? 8)): Promise<Stats[]> {
+  return playOn<Game, Stats>(new URL('./game-worker.ts', import.meta.url), games, workers);
+}
+
+/**
+ * Each job's result from worker script `entry`, in the order of `jobs`. The
+ * worker answers `{ id, game }` with `{ id, stats }` (or `{ id, error }`).
+ */
+export async function playOn<J, R>(entry: URL, jobs: J[], workers = Number(process.env.WORKERS ?? 8)): Promise<R[]> {
+  const games = jobs;
   if (!(workers >= 1)) throw new Error(`WORKERS must be a number of threads, not ${process.env.WORKERS}`);
   const out = await build({
-    entryPoints: [fileURLToPath(new URL('./game-worker.ts', import.meta.url))],
+    entryPoints: [fileURLToPath(entry)],
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -25,7 +35,7 @@ export async function playAll(games: Game[], workers = Number(process.env.WORKER
   mkdirSync(CACHE_DIR, { recursive: true });
   const file = join(CACHE_DIR, `games-${sha(bundle).slice(0, 16)}.mjs`);
   writeFileSync(file, bundle);
-  const results: Stats[] = new Array(games.length);
+  const results: R[] = new Array(games.length);
   let next = 0;
   const run = (w: Worker) =>
     new Promise<void>((resolve, reject) => {
@@ -34,7 +44,7 @@ export async function playAll(games: Game[], workers = Number(process.env.WORKER
         const id = next++;
         w.postMessage({ id, game: games[id] });
       };
-      w.on('message', (m: { id: number; stats?: Stats; error?: string }) => {
+      w.on('message', (m: { id: number; stats?: R; error?: string }) => {
         if (m.error !== undefined) return reject(new Error(`game ${m.id} failed: ${m.error}`));
         results[m.id] = m.stats!;
         give();

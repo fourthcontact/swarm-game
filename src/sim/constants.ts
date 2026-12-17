@@ -94,6 +94,20 @@ export const POSITIONING = {
 };
 
 /**
+ * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
+ * enemy-held nest whose ring is in its range and drains its control, even
+ * while the nest is contested, and its hits on a unit standing on one drain
+ * that nest too. Drain only: Spears never capture. 0.04: 10 Spears standing
+ * off break a level-1 nest in about 11 s. Mutable so probes and tests can set it.
+ */
+export const SPEAR_SIEGE = {
+  /** control one Spear drains a second from a level-1 nest; higher levels hold out longer, as in captureRate */
+  drain: 0.04,
+  /** a capital takes this share of it */
+  capital: 0.5,
+};
+
+/**
  * Formation moves (#505): a move order to a group of more than one type puts
  * each type in its own row along the facing (group centre to order point),
  * and the group travels at its slowest member's pace. An order onto a nest

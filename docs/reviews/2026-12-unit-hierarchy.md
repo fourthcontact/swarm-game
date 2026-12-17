@@ -191,3 +191,38 @@ Levers to measure (none built):
 3. **Map gen:** no flanking Hives, a non-Hive natural, Bastions making something else. Smaller on its own (home and Bastions are under 15% of Swarmers).
 
 Each of these changes every map's outcomes (goldens, pinned tests), the tutorial's scripted missions if starts change, and the campaign, where a locked nest type already spawns Swarmers.
+
+## 8. Elbow room (built, off)
+
+A unit can be hit by at most 4 short-range attackers at once, 6 on a Shield. Spears are exempt: range is their trait. Extra shooters pass over a target that was full last tick, and a shooter left out doesn't fire and presses on. `ELBOW` in `src/sim/constants.ts`, off by default; `ELBOW='{"on":true}'` turns it on for any probe. It removes the cause section 2 found (more Swarmers reach each Shield as armies grow) without touching the pack bonus or `DAMAGE_VS`.
+
+Kind against kind, 1600×1000 arena, 40 trials (`hierarchy-probe`), off → on:
+
+| | 30 s | 60 s | 90 s | 120 s | 150 s | 250 s | 400 s |
+|---|---|---|---|---|---|---|---|
+| Shield > Swarmer | 95% → 100% | 75% → 100% | 25% → 100% | 20% → 98% | 28% → 100% | 13% → 100% | 3% → 100% |
+| Raider > Spear | 100% → 100% | 100% → 100% | 100% → 100% | 100% → 93% | 100% → 78% | 100% → 45% | 45% → 0% |
+
+Spear > Shield, Swarmer > Spear, Swarmer > Raider and Shield > Raider stay at 100%. In the 800×500 arena, Shield > Swarmer is 100% at every size (margin +0.40 to +0.52).
+
+Mixes against the typical Swarmer-heavy blob (`mix-probe`, 16 trials), off → on:
+
+| | 120 s | 250 s |
+|---|---|---|
+| pure Swarmer | +0.61 → +0.48 | +0.51 → +0.30 |
+| pure Shield | −0.45 → −0.42 | −0.46 → −0.41 |
+| pure Raider | +0.05 → −0.39 | +0.08 → −0.49 |
+| Shield-heavy 60/0/40/0 | −0.01 → +0.17 | −0.09 → +0.25 |
+| Shield+Spear 50/50 | +0.02 → +0.15 | −0.15 → +0.26 |
+| +20% size (typical) | | +0.49 → +0.43 |
+
+- Counters pay inside mixes. No pure army becomes a must-pick, and pure Shield still loses.
+- Swarmers stay the best single kind, by less.
+- A bigger army still wins.
+- Raiders lose their fight role: that is the capture job in #513.
+
+Matches, elbow room on (baselines from section 5):
+- `plan-probe ffa 200`, blob vs three Hard bots: 60% (53–66%), was 65% (58–71%). Median 9.4 min, was 9.0. Split 79%, raid 77%.
+- `personality-probe 4 medium 120 2`: turtler 39%, expander 27%, opportunist 21%, rusher 13%. Was 45/23/21/12, within noise.
+
+Turning it on is a balance change and needs the user's OK.

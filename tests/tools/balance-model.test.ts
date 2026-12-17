@@ -39,7 +39,7 @@ describe('balance surrogate fight (#68)', () => {
     fp: 'test',
     typical: [20, 30, 40, 40],
     battles: KINDS.flatMap((kind) => [0, 1, 2, 3].map((band) => ({ kind, band }) as Panel['battles'][number])),
-    weights: Object.fromEntries(KINDS.map((k) => [k, [1, 0.5, 0, -0.5, 0, 0, 0, 0, 0, 1, -1]])),
+    weights: Object.fromEntries(KINDS.map((k) => [k, [1, 0.5, 0, -0.5, 0, 0, 0, 0, 0.5, -0.5, -1, 1, -1]])),
     hardness: Object.fromEntries(KINDS.map((k) => [k, 1])),
     outcomes: Object.fromEntries(KINDS.map((k) => [k, [0, 1, 2, 3].map(() => [{ n: 1, survive: 5, nests: 6, seconds: 200, capped: 0 }, { n: 1, survive: 0, nests: 0, seconds: 300, capped: 0.5 }])])),
   };
@@ -52,8 +52,10 @@ describe('balance surrogate fight (#68)', () => {
     const at = { run, id, fielded, army: 24 };
     const fight = surrogateFight(panel);
     expect(await fight(job, at)).toEqual(await fight(job, at));
-    const where = { band: 1, difficulty: 1, rivals: 2, pressure: 0, strength: 0, shift: 0, ratio: 1, skill: 1 };
+    const where = { band: 1, difficulty: 1, rivals: 2, pressure: 0, strength: 0, run: 'standard' as const, ratio: 1, skill: 1 };
     expect(winOdds(panel, 'conquest', where, 1)).toBeLessThan(winOdds(panel, 'conquest', where, 0));
     expect(winOdds(panel, 'conquest', { ...where, skill: 0.5 })).toBeLessThan(winOdds(panel, 'conquest', where));
+    // #516: each run difficulty has its own offset, so Standard and Hard (the same bot shift) differ.
+    expect(winOdds(panel, 'conquest', { ...where, run: 'hard' })).toBeLessThan(winOdds(panel, 'conquest', where));
   });
 });

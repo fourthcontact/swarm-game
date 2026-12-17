@@ -57,19 +57,21 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 // and again when Surge's price began following its selection (#469), and when
 // formation moves were turned on (#505), when their march stopped waiting (#505), and when the
 // rows took 3 s to sort out and far-apart blocks of an order stopped waiting for each other (#505),
-// and when the positioning rules (counter lean, weaker Spears up close) were turned on (#467).
+// and when the positioning rules (counter lean, weaker Spears up close) were turned on (#467),
+// and when Fortify and Blink took own-kind prices and Fortify's cover was turned on (#469),
+// and when Spear siege was turned on (#468).
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([5010, 2131358649, 1534279122]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([4290, 2414851290, 2325019967]);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([4845, 3703547130, 672041519]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([7410, 729631532, 3188459027]);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([4350, 2309105419, 3828865021]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([5820, 3014109014, 4264013708]);
   });
 });
 
@@ -168,6 +170,49 @@ describe('proxy plans (#457)', () => {
     run(3);
     const back = moves.slice(at).find((m) => m.nest !== 1 && raid.units.every((u) => m.units.includes(u)));
     expect(back).toBeDefined();
+  });
+
+  /** Our blob of Swarmers and Spears, and a lightly held enemy nest it can take. */
+  const besiege = () => {
+    const w = arena(4, 1400, 900);
+    w.endless = true;
+    nest(w, 0, 200, 450, { capital: true, spawnAcc: -1e9 });
+    nest(w, 1, 900, 450, { spawnAcc: -1e9 });
+    units(w, 0, Kind.Dot, 30, 230, 440);
+    units(w, 0, Kind.Lancer, 12, 230, 500);
+    units(w, 1, Kind.Dot, 4, 900, 450);
+    return w;
+  };
+  const kinds = (w: World) => {
+    const k = new Map<number, number>();
+    for (let i = 0; i < w.n; i++) k.set(w.uid[i], w.kind[i]);
+    return k;
+  };
+
+  it('by default the Spears go onto an enemy nest with the rest', () => {
+    const w = besiege();
+    const ms = orders(w, {}, 2);
+    const k = kinds(w);
+    expect(ms.filter((m) => m.nest === 1).flatMap((m) => m.units).some((u) => k.get(u) === Kind.Lancer)).toBe(true);
+  });
+
+  it('siege (#468): the Spears stand off at an enemy nest\'s ring on the near side, the rest go onto it', () => {
+    const w = besiege();
+    const ms = orders(w, { knobs: { siege: true } }, 2);
+    const k = kinds(w);
+    const onto = ms.filter((m) => m.nest === 1).flatMap((m) => m.units);
+    expect(onto.length).toBeGreaterThan(0);
+    expect(onto.every((u) => k.get(u) !== Kind.Lancer)).toBe(true);
+    const off = ms.filter((m) => m.nest === -1);
+    expect(off.length).toBeGreaterThan(0);
+    for (const m of off) {
+      expect(m.units.every((u) => k.get(u) === Kind.Lancer)).toBe(true);
+      // Past the ring, within Spear range of it, and on our side.
+      const d = Math.hypot(m.x - 900, m.y - 450);
+      expect(d).toBeGreaterThan(26);
+      expect(d).toBeLessThan(26 + 52);
+      expect(m.x).toBeLessThan(900);
+    }
   });
 
   it('hesitate: the blob waits for that many more dots before it takes a neutral nest', () => {

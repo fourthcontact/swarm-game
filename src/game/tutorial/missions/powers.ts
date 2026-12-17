@@ -2,7 +2,7 @@ import { NestType, POWER } from '../../../sim/constants';
 import { nestIcon } from '../../../ui/common/nesticon';
 import type { Mission } from '../types';
 import { nest, wall, map, solo, versus } from '../maps';
-import { unowned, won, orderedSince, nestSpot, headingAny, notMine, energyFor, fortified, lockedLeft, onTheWay, same, waitTake, feedStatus, selectArmy, at, sendTo, SWARM_LEAD, swarmStatus } from '../helpers';
+import { unowned, won, orderedSince, nestSpot, headingAny, notMine, energyFor, armyEnergyFor, fortified, lockedLeft, onTheWay, same, waitTake, feedStatus, selectArmy, at, sendTo, SWARM_LEAD, swarmStatus } from '../helpers';
 
 /** The tutorial missions: nest powers, then upgrades and Nova. */
 export const POWERS = [
@@ -65,7 +65,7 @@ export const POWERS = [
         },
         done: (c) => fortified(c),
         pulse: '[data-a=fortify]',
-        status: energyFor('Fortify', POWER.fortifyCost),
+        status: armyEnergyFor('Fortify', 'fortify'),
         demo: (c) => [...selectArmy(c), { t: 'button', a: 'fortify' }],
       },
       {
@@ -112,7 +112,7 @@ export const POWERS = [
         done: (c) => orderedSince(c, 'blink'),
         highlight: () => [4],
         pulse: '[data-a=blink]',
-        status: energyFor('Blink', POWER.blinkCost),
+        status: armyEnergyFor('Blink', 'blink'),
         demo: (c) => [...selectArmy(c), { t: 'button', a: 'blink' }, { t: 'tap', at: at(c, 4) }],
       },
       {

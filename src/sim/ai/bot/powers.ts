@@ -2,6 +2,7 @@
 // and powers at the biggest fight.
 import { NEUTRAL, POWER } from '../../constants';
 import { barrageLaunch, hasPower, surgePick } from '../../commands';
+import { groupPrice, isOwn, slotsCost, type GroupPower } from '../../powerPrice';
 import { shieldedHeart } from '../../modes/heart';
 import { queryRadius } from '../../spatial';
 import { inArmy, type Nest, type World } from '../../world';
@@ -51,6 +52,16 @@ export function spendable(b: Bot, w: World, cost: number): boolean {
   return w.factions[b.faction].energy >= cost + reserve;
 }
 
+/**
+ * The dots of `group` to cast `power` on (#469): while its own kind is priced
+ * lower, those of its own kind if there are at least `min`; else the group.
+ */
+export function castGroup(w: World, power: GroupPower, group: number[], min: number): number[] {
+  if (groupPrice(power, 0, 1) >= groupPrice(power, 1, 0)) return group;
+  const own = group.filter((s) => isOwn(power, w.kind[s]));
+  return own.length >= min ? own : group;
+}
+
 /** Powers that help an attack just launched: Lockdown the target, Blink to close distance. */
 export function supportAttack(b: Bot, w: World, group: number[], target: Nest): void {
   const me = b.faction;
@@ -60,7 +71,7 @@ export function supportAttack(b: Bot, w: World, group: number[], target: Nest): 
     b.issue(w, { t: 'lockdown', p: me, nest: target.id });
     return;
   }
-  if (spendable(b, w, POWER.blinkCost + 15) && group.length >= 8 && hasPower(w, me, 'blink')) {
+  if (group.length >= 8 && spendable(b, w, slotsCost(w, me, 'blink', group) + 15) && hasPower(w, me, 'blink')) {
     let cx = 0, cy = 0;
     for (const s of group) {
       cx += w.x[s];
@@ -127,6 +138,10 @@ export function usePowers(b: Bot, w: World): void {
     if (g.length >= min) b.issue(w, { t: 'surge', p: me, units: g === own ? uids : g.map((s) => w.uid[s]) });
   };
   const has = (cost: number) => fa.energy >= cost;
+  // Fortify the Shields here when they're the cheap way to dig in (#469), else everyone.
+  const dig = castGroup(w, 'fortify', own, 4);
+  const digCost = slotsCost(w, me, 'fortify', dig);
+  const fortify = () => b.issue(w, { t: 'fortify', p: me, units: dig === own ? uids : dig.map((s) => w.uid[s]) });
   // Near full energy: income is being wasted, so spend on whatever fight this is.
   if (fa.energy >= b.d.dumpAt && own.length >= 6 && bestH >= 6) {
     if (fa.energy >= POWER.novaCost && bestH >= 12) b.issue(w, { t: 'nova', p: me, units: uids });
@@ -152,14 +167,12 @@ export function usePowers(b: Bot, w: World): void {
   // In a brawl, save energy toward Nova rather than spending it piecemeal;
   // only dig in if badly outnumbered. Rushers can't help themselves.
   if (brawl && !b.p.eagerSurge) {
-    if (bestH > own.length * 1.5 && spendable(b, w, POWER.fortifyCost) && hasPower(w, me, 'fortify')) {
-      b.issue(w, { t: 'fortify', p: me, units: uids });
-    }
+    if (bestH > own.length * 1.5 && spendable(b, w, digCost) && hasPower(w, me, 'fortify')) fortify();
     return;
   }
-  if (spendable(b, w, POWER.fortifyCost) && bestH >= 10 && own.length >= 8 && hasPower(w, me, 'fortify') && (b.cfg.personality === 'turtler' || bestH > own.length)) {
+  if (spendable(b, w, digCost) && bestH >= 10 && own.length >= 8 && hasPower(w, me, 'fortify') && (b.cfg.personality === 'turtler' || bestH > own.length)) {
     // Dig in when outnumbered (Turtlers always like to).
-    b.issue(w, { t: 'fortify', p: me, units: uids });
+    fortify();
   } else if (b.p.eagerSurge && bestH >= 6 && own.length >= 6) {
     // Rushers spend energy on Surge the moment a fight starts.
     surge(has, 1);

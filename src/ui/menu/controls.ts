@@ -57,24 +57,27 @@ export function controlsHtml(): string {
 }
 
 const secs = (ticks: number) => Math.round(ticks / TICK_HZ);
+/** A power's per-dot price (#469), and its own kinds' price when that differs. */
+const perDot = (per: number, own: number, kinds: string) => `${per} more per dot${own !== per ? ` (${own} per ${kinds})` : ''}`;
+
 /** Every power: what it does and when to use it (#206). Shared by both How to play layouts; key hints hide on mobile. */
 const POWERS_HTML = `
   <p>Powers spend <b>energy</b>, which builds up over time and faster from kills and captures. Surge and Nova are always yours; each other power comes with holding a nest of its type, and a <b>level 3</b> nest makes its power last longer or reach farther.</p>
   <dl class="powers">
     <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${POWER.surgeCost}+</span><span class="from">always</span></dt>
-    <dd>Your selected dots move ${POWER.surgeSpeed}× faster, hit ${POWER.surgeDmg}× harder and take ${Math.round((1 - POWER.surgeArmor) * 100)}% less damage for ${secs(POWER.surgeTicks)} seconds. It costs ${POWER.surgePerDot} more per dot; short of energy, it surges the dots it can pay for.
+    <dd>Your selected dots move ${POWER.surgeSpeed}× faster, hit ${POWER.surgeDmg}× harder and take ${Math.round((1 - POWER.surgeArmor) * 100)}% less damage for ${secs(POWER.surgeTicks)} seconds. It costs ${perDot(POWER.surgePerDot, POWER.surgePerOwn, 'Swarmer or Raider')}; short of energy, it surges the dots it can pay for.
       <i>Tip:</i> fire it as a fight starts, to catch a retreating group, or to dash across a rift.</dd></div>
     <div><dt><b>Nova</b> <kbd>E</kbd><span class="cost">${POWER.novaCost}</span><span class="from">always</span></dt>
     <dd>Sacrifices a fifth of your selected dots (at least 2; it needs 4) to blast every enemy around them and knock them back. Bigger groups blast wider, and tough units take extra damage.
       <i>Tip:</i> walk a big group into a packed enemy army or onto a nest's guards, then fire. A small group's Nova costs more than it kills.</dd></div>
-    <div><dt><b>Fortify</b> <kbd>R</kbd><span class="cost">${POWER.fortifyCost}</span><span class="from"><i class="n-sq"></i>Forge</span></dt>
-    <dd>Your selected dots take half damage but move at ${Math.round(POWER.fortifySlow * 100)}% speed for ${secs(POWER.fortifyTicks)} seconds.
+    <div><dt><b>Fortify</b> <kbd>R</kbd><span class="cost">${POWER.fortifyCost}${POWER.fortifyPerDot || POWER.fortifyPerOwn ? '+' : ''}</span><span class="from"><i class="n-sq"></i>Forge</span></dt>
+    <dd>Your selected dots take half damage but move at ${Math.round(POWER.fortifySlow * 100)}% speed for ${secs(POWER.fortifyTicks)} seconds.${POWER.fortifyCover > 0 ? ` A fortified Shield also takes ${Math.round(POWER.fortifyCover * 100)}% of the damage to your dots around it.` : ''}${POWER.fortifyPerDot || POWER.fortifyPerOwn ? ` It costs ${perDot(POWER.fortifyPerDot, POWER.fortifyPerOwn, 'Shield')}; short of energy, it fortifies the dots it can pay for.` : ''}
       <i>Tip:</i> hold a nest against a wave, or push into turret fire. Don't use it to chase.</dd></div>
     <div><dt><b>Barrage</b> <kbd>F</kbd><span class="cost">${POWER.barrageCost}</span><span class="from"><i class="n-dia"></i>Spire</span></dt>
     <dd>Your nearest nest fires a shell that lands where you aim, up to ${POWER.barrageRange} px from one of your nests, and hurts only enemies. It flies for a moment first, and one shell has a damage limit, so it wipes out a small group but only dents a big one.
       <i>Tip:</i> clear a neutral nest's guards before you capture it, or break a group sitting on your nest. Aim at dots that are standing still.</dd></div>
-    <div><dt><b>Blink</b> <kbd>G</kbd><span class="cost">${POWER.blinkCost}</span><span class="from"><i class="n-tri"></i>Den</span></dt>
-    <dd>Your selected dots jump up to ${POWER.blinkRange} px toward where you aim, even over walls.
+    <div><dt><b>Blink</b> <kbd>G</kbd><span class="cost">${POWER.blinkCost}${POWER.blinkPerDot || POWER.blinkPerOwn ? '+' : ''}</span><span class="from"><i class="n-tri"></i>Den</span></dt>
+    <dd>Your selected dots jump up to ${POWER.blinkRange} px toward where you aim, even over walls.${POWER.blinkPerDot || POWER.blinkPerOwn ? ` It costs ${perDot(POWER.blinkPerDot, POWER.blinkPerOwn, 'Raider')}.` : ''}
       <i>Tip:</i> get inside a fortress, take a nest from behind its defenders, or pull a losing group out of a fight.</dd></div>
     <div><dt><b>Lockdown</b> <kbd>T</kbd><span class="cost">${POWER.lockdownCost}</span><span class="from"><i class="n-oct"></i>Bastion</span></dt>
     <dd>A rival's nest stops spawning and can't repair itself for ${secs(POWER.lockdownTicks)} seconds.
@@ -148,7 +151,7 @@ export function howToPlay(onBack: () => void): HTMLDivElement {
             <ul class="nests">
               <li><i class="n-hex"></i><b>Hive</b> Swarmers: stronger in packs</li>
               <li><i class="n-sq"></i><b>Forge</b> Shields: draw enemy fire · power <b>Fortify</b></li>
-              <li><i class="n-dia"></i><b>Spire</b> Spears: long range, splash · power <b>Barrage</b></li>
+              <li><i class="n-dia"></i><b>Spire</b> Spears: long range, splash, break enemy nests · power <b>Barrage</b></li>
               <li><i class="n-tri"></i><b>Den</b> Raiders: capture 3× faster · power <b>Blink</b></li>
               <li><i class="n-oct"></i><b>Bastion</b> turret, shields allies · power <b>Lockdown</b></li>
             </ul>

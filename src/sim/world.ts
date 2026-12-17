@@ -45,6 +45,11 @@ export interface Nest {
    * LEVEL.handover 'capture'; with it off, nests snapshot as they did before.
    */
   heldBy?: number;
+  /**
+   * The last tick a Spear sieged it (#468): it doesn't recover control the
+   * tick after. Unset until a siege, so nests snapshot as they did before.
+   */
+  siegedAt?: number;
 }
 
 export interface FactionStats {

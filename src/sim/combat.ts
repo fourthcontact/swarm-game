@@ -1,7 +1,8 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
-import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
+import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 import { colossusSlain } from './events';
 import { gleanDeath } from './echoes';
 import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
@@ -136,7 +137,11 @@ export function updateCombat(w: World): void {
         w.tgt[i] = t;
         w.tgtUid[i] = t >= 0 ? w.uid[t] : 0;
       }
-      if (t < 0) continue;
+      if (t < 0) {
+        // Garrisons and the Bloom only defend: they don't siege.
+        if (w.kind[i] === Kind.Lancer && SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) siege(w, i);
+        continue;
+      }
       const dx = w.x[t] - w.x[i], dy = w.y[t] - w.y[i];
       d2 = dx * dx + dy * dy;
     }
@@ -164,6 +169,11 @@ export function updateCombat(w: World): void {
       if (k === Kind.Lancer) {
         if (km.pierceLine) pierceLine(w, i, t, st.dps * km.dps * DT);
         else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
+        // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
+        if (SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) {
+          const id = nestUnder(w, t, w.teamOf[w.owner[i]]);
+          if (id >= 0) drainSiege(w, w.nests[id], w.owner[i]);
+        }
       }
       w.engaged[i] = 1;
       const b = w.beamCount++ * 2;
@@ -171,6 +181,24 @@ export function updateCombat(w: World): void {
       w.beams[b + 1] = t;
     }
   }
+}
+
+/**
+ * Spear siege (#468): with no unit to shoot, a Spear drains the enemy-held
+ * nest in its range, contested or not. (Its hits on units standing on one
+ * drain that nest too: see updateCombat.) Applied at once, in slot order, so it
+ * stays deterministic; the nest falls to unowned, never to the Spear's side.
+ */
+function siege(w: World, i: number): void {
+  const id = siegeNest(w, i);
+  if (id < 0) return;
+  drainSiege(w, w.nests[id], w.owner[i]);
+}
+
+/** One Spear's siege tick on `n` for faction `by`: drain it, and hold its recovery next tick. */
+function drainSiege(w: World, n: Nest, by: number): void {
+  n.siegedAt = w.tick;
+  drainNest(w, n, siegeDrain(n), by);
 }
 
 const alertScratch: number[] = [];
@@ -244,8 +272,50 @@ function taken(w: World, i: number): number {
   return w.armor[i] * surged * fortified * phalanx;
 }
 
+const coverScratch: number[] = [];
+
+/**
+ * The fortified Shield of `i`'s owner that covers it (#469): the nearest
+ * within POWER.fortifyCoverRadius, ties by slot; -1 if none. The renderer
+ * draws its links with this too.
+ */
+export function coverer(w: World, i: number): number {
+  const R = POWER.fortifyCoverRadius;
+  queryRadius(w, w.x[i], w.y[i], R, coverScratch);
+  let best = -1, bd = R * R;
+  for (const s of coverScratch) {
+    if (w.kind[s] !== Kind.Tank || w.owner[s] !== w.owner[i] || w.fortify[s] <= w.tick || w.ghost[s] || !w.alive[s]) continue;
+    const d = (w.x[s] - w.x[i]) ** 2 + (w.y[s] - w.y[i]) ** 2;
+    if (d < bd || (d === bd && (best < 0 || s < best))) (bd = d), (best = s);
+  }
+  return best;
+}
+
+/**
+ * Cover (#469): each of a player's damaged dots that isn't a Shield passes
+ * POWER.fortifyCover of its damage to the Shield covering it, which takes it
+ * with its own armour. Shields don't pass theirs on, so it never chains.
+ */
+function cover(w: World): void {
+  const share = POWER.fortifyCover;
+  if (share <= 0) return;
+  let any = false;
+  for (let i = 0; i < w.n && !any; i++) any = !!w.alive[i] && w.kind[i] === Kind.Tank && w.fortify[i] > w.tick;
+  if (!any) return;
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.dmg[i] === 0 || w.kind[i] === Kind.Tank || w.ghost[i] || w.wild[i]) continue;
+    const best = coverer(w, i);
+    if (best < 0) continue;
+    const moved = w.dmg[i] * share;
+    w.dmg[i] -= moved;
+    w.dmg[best] += moved;
+    w.lastHit[best] = w.lastHit[i];
+  }
+}
+
 /** Apply accumulated damage; remove the dead and credit kills. */
 export function resolveDamage(w: World): void {
+  cover(w);
   const n = w.n;
   for (let i = 0; i < n; i++) {
     if (!w.alive[i] || w.dmg[i] === 0) continue;

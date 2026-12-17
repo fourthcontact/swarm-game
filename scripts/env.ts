@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { FORMATION, LEVEL, POSITIONING, POWER, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
+import { FORMATION, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -42,5 +42,7 @@ if (process.env.LEVELBOT) Object.assign(LEVEL_BOT, JSON.parse(process.env.LEVELB
 // Power and splash numbers (#459), e.g. POWER='{"barragePerHit":6,"novaRadiusMax":120}',
 // PIERCE='{"extra":4}' (Spear splash) or LINE='{"extra":5}' (the Piercing strain)
 if (process.env.POWER) Object.assign(POWER, JSON.parse(process.env.POWER));
+// Spear siege (#468), e.g. SPEAR_SIEGE='{"drain":0.01}'
+if (process.env.SPEAR_SIEGE) Object.assign(SPEAR_SIEGE, JSON.parse(process.env.SPEAR_SIEGE));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));

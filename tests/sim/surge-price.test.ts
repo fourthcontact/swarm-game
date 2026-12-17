@@ -14,7 +14,8 @@ import { arena, botMatch, runTicks } from '../helpers';
 
 const power = { ...POWER };
 afterEach(() => void Object.assign(POWER, power));
-const on = (base = 15, perDot = 0.5) => Object.assign(POWER, { surgeCost: base, surgePerDot: perDot });
+// Own kinds (#469) at the same per-dot price, so these rows of Swarmers price like any dots.
+const on = (base = 15, perDot = 0.5) => Object.assign(POWER, { surgeCost: base, surgePerDot: perDot, surgePerOwn: perDot });
 
 /** n of faction 0's Swarmers in a row from (x, y), 6 px apart; their slots. */
 function row(w: World, n: number, x = 200, y = 200, f = 0): number[] {

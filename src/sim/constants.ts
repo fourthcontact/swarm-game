@@ -94,6 +94,20 @@ export const POSITIONING = {
 };
 
 /**
+ * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
+ * enemy-held nest whose ring is in its range and drains its control, even
+ * while the nest is contested, and its hits on a unit standing on one drain
+ * that nest too. Drain only: Spears never capture. 0.04: 10 Spears standing
+ * off break a level-1 nest in about 11 s. Mutable so probes and tests can set it.
+ */
+export const SPEAR_SIEGE = {
+  /** control one Spear drains a second from a level-1 nest; higher levels hold out longer, as in captureRate */
+  drain: 0.04,
+  /** a capital takes this share of it */
+  capital: 0.5,
+};
+
+/**
  * Formation moves (#505): a move order to a group of more than one type puts
  * each type in its own row along the facing (group centre to order point),
  * and the group travels at its slowest member's pace. An order onto a nest
@@ -314,7 +328,13 @@ export const POWER = {
    * Surge priced by its selection (#469), so surging a whole blob costs more
    * than a detachment. Short of energy, a Surge takes the dots it can pay for.
    */
-  surgePerDot: 0.5,
+  surgePerDot: 0.75,
+  /**
+   * Own-kind pricing (#469): a dot of a power's own kind (POWER_OWN) adds this
+   * instead of the per-dot price, so selecting that type is the cheap way to
+   * cast. Equal to the per-dot price: no difference (off).
+   */
+  surgePerOwn: 0.4,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,
@@ -334,10 +354,20 @@ export const POWER = {
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
-  fortifyCost: 25,
+  fortifyCost: 10,
+  /** Fortify priced by its selection (#469): each dot adds this, each Shield `fortifyPerOwn`. 0 and 0: a flat price. */
+  fortifyPerDot: 0.4,
+  fortifyPerOwn: 0.1,
   fortifyTicks: 5 * TICK_HZ,
   fortifyArmor: 0.5,
   fortifySlow: 0.55,
+  /**
+   * Cover (#469): a fortified Shield takes this share of the damage dealt to
+   * its owner's other dots within `fortifyCoverRadius`, so Fortify on the
+   * Shields guards the army around them. 0: off.
+   */
+  fortifyCover: 0.5,
+  fortifyCoverRadius: 32,
   /** Spire: telegraphed artillery strike at a point, launched from one of your nests */
   barrageCost: 40,
   /** the shell flies at a fixed speed (px/s) after a short launch, so longer shots give more warning */
@@ -356,12 +386,27 @@ export const POWER = {
    */
   barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
-  blinkCost: 30,
+  blinkCost: 12,
+  /** Blink priced by its selection (#469): each dot adds this, each Raider `blinkPerOwn`. 0 and 0: a flat price. */
+  blinkPerDot: 0.4,
+  blinkPerOwn: 0.1,
   blinkRange: 180,
   /** Bastion: stop an enemy nest from spawning or recovering control */
   lockdownCost: 35,
   lockdownTicks: 8 * TICK_HZ,
 };
+
+/**
+ * Each selection power's own kinds (#469), a bit per Kind: the dots it prices
+ * at its `PerOwn` rate. Surge suits the fast attackers, Fortify the Shields,
+ * Blink the Raiders.
+ */
+export const POWER_OWN = {
+  surge: (1 << Kind.Dot) | (1 << Kind.Swift),
+  fortify: 1 << Kind.Tank,
+  blink: 1 << Kind.Swift,
+} as const;
+export type GroupPower = keyof typeof POWER_OWN;
 
 /**
  * Warp (#407): a gate a player opens between two nests their team holds, on

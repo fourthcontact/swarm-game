@@ -110,6 +110,13 @@ export class Feedback {
           // A captured nest loses a level (#460): a ring shrinks in, the reverse of a level-up.
           rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.6, c: WHITE, thick: 2 });
           break;
+        case 'attune':
+          // Attune (#461): the nest turns over in its owner's colour; the recovery ring then fills as usual.
+          rings.add({ x: e.x, y: e.y, r0: e.r * 0.2, r1: e.r * 1.1, dur: 0.45, c, thick: 0, disc: true });
+          rings.add({ x: e.x, y: e.y, r0: e.r * 1.8, r1: e.r * 0.9, dur: 0.6, c, thick: 3 });
+          particles.burst(e.x, e.y, c, 18, e.r * 1.4, 1.6, 0.8);
+          sfx.levelUp(e.x, e.y, e.f === human);
+          break;
         case 'nova': {
           rings.add({ x: e.x, y: e.y, r0: 6, r1: e.r, dur: 0.55, c: WHITE, thick: 5 });
           rings.add({ x: e.x, y: e.y, r0: 4, r1: e.r * 1.15, dur: 0.8, c, thick: 3 });

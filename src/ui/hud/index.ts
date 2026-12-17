@@ -3,7 +3,8 @@ import { inArmy, type World } from '../../sim/world';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
 import { type GroupPower, type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, oneDotCost, orderCost, siphonWait, slotsCost, surgeCost, surgeOrderCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';
-import { setHtml, setStyle, setText, setTitle } from '../common/patch';
+import { setDisabled, setHtml, setStyle, setText, setTitle } from '../common/patch';
+import { AttuneStrip } from './attune';
 import { formatTime } from '../common/format';
 import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
@@ -21,10 +22,6 @@ import { sidesSwitch } from './sides';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
-const setDisabled = (b: HTMLButtonElement, v: boolean): void => {
-  if (b.disabled !== v) b.disabled = v;
-};
-
 const TIPS = [
   'Drag to select your dots, right-click to send them. Tap on touch.',
   'On a trackpad, hold Space and sweep the cursor to paint-select dots. WASD pans the map.',
@@ -117,6 +114,8 @@ export class Hud {
   private readonly keys: KeyStrip;
   private readonly domination: DominationPanel;
   private readonly cards: SelectionCards;
+  /** Attune (#461): the nest-type buttons for a selected nest */
+  private readonly attune: AttuneStrip;
   private tip: HTMLDivElement;
   private aimHint: HTMLDivElement;
   private bottom: HTMLDivElement;
@@ -221,6 +220,7 @@ export class Hud {
     root.appendChild(this.el);
     const q = <T extends HTMLElement>(s: string) => this.el.querySelector(s) as T;
     this.cards = new SelectionCards(this.el, () => this.game);
+    this.attune = new AttuneStrip(q('.actions'), () => this.game);
     this.bar = q('.strength');
     this.chips = q('.chips');
     this.teamBanner = q('.team-banner');
@@ -704,6 +704,7 @@ export class Hud {
     setDisabled(this.btn.clear, g.selection.empty);
 
     this.cards.update(g, mobile, layout.team, this.names);
+    this.attune.update(g);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
   }

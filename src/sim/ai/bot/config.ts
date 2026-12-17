@@ -184,6 +184,8 @@ export const ATTUNE_BOT = {
   held: 0.15,
   /** 1: counter only the rival whose nests are nearest home, not every rival's army together */
   nearest: 0,
+  /** 1: never retype a Hive, nor make one: attunes only move between Forge, Spire and Den */
+  keepHive: 0,
 };
 
 export const UPGRADE_BOT = {

@@ -229,6 +229,14 @@ describe('bots attune (#461)', () => {
     expect(n.type).toBe(NestType.Forge);
   });
 
+  it('with ATTUNE_BOT.keepHive, leaves a Hive alone', () => {
+    ATTUNE.on = true;
+    ATTUNE_BOT.keepHive = 1;
+    const { w, n } = scene();
+    for (let t = 0; t < 3000; t++) step(w, []);
+    expect(n.type).toBe(NestType.Hive);
+  });
+
   it('retypes a safe nest toward the counter of what rivals field: Forge against Swarmers', () => {
     ATTUNE.on = true;
     const { w, n } = scene();

@@ -45,9 +45,10 @@ export function attune(b: Bot, w: World, t: ThinkCtx): void {
   for (const n of mine) {
     // Never one under threat, nor a level-3 nest while attuning costs levels.
     if (hostile[n.id] > 0 || (n.level >= 3 && ATTUNE.levels > 0)) continue;
+    if (ATTUNE_BOT.keepHive && n.type === NestType.Hive) continue;
     const now = typeValue(w, me, n.type, share, held);
     for (const type of ATTUNE_TYPES) {
-      if (attuneBlock(w, me, n, type)) continue;
+      if (attuneBlock(w, me, n, type) || (ATTUNE_BOT.keepHive && type === NestType.Hive)) continue;
       const gain = typeValue(w, me, type, share, held) - now - (n.level >= 2 ? ATTUNE_BOT.level2 * ATTUNE.levels : 0);
       if (gain > best) {
         best = gain;

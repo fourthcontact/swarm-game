@@ -1,0 +1,154 @@
+# Unit hierarchy: why the counter wheel breaks, and options (#511)
+
+December 2026, on `feat/456-strategy-diversity` at c81cdbc. Part of #456. New tool: `scripts/probes/hierarchy-probe.ts` runs one pairing at one budget and reports how the fight went. `mix-probe` now takes `MIXES` and `BASE`, and every probe takes `UNITS`, `DVS` and `PACK` (README > Tools). Spikes on Shields were tested with a local patch to the default faction mods, which is not committed.
+
+## Summary
+
+- `matchup-probe` reproduces the #511 table exactly. One correction: the 50/50 at 250 and 400 s comes from the arena, not the units. In a bigger arena, Swarmers win 87 to 97% at those sizes.
+- In a straight fight, Shields and Swarmers are close to even. The Swarmer pack bonus (×1.65 on average while firing) cancels the Shield's counter multipliers (1.4 dealt, 0.6 taken), with a little to spare. Shields win small fights only because a small Swarmer group isn't fully packed yet.
+- Taunt and the counter lean (#467) do nothing in a one-kind fight, because there is no other target to pick.
+- Every flat counter multiplier weakens as armies grow: the side with more, smaller units gets more of them in reach of each target. Spikes on Shields was the only lever tried that held at every size.
+- In mixed armies the wheel barely matters today. What decides a fight is fighting value per production second (Swarmers first, Raiders far last), not the counters. Raiders in a charging army cost about as much as a 35% smaller army.
+- No option tried makes attune pay. With attune on, the blob proxy wins 74 to 80% in every option, against 65 to 68% with attune off. So fixing the wheel alone won't give attune a job. The attune bot rule and Raiders in fights also need work.
+
+## 1. The current balance
+
+`matchup-probe <budget> 40`: equal production time, in the open. Each cell is the row's win rate. `hierarchy-probe` adds the margin: the row's surviving share minus the other side's, averaged (+1 is a flawless win). Up to 150 s the arena is the probe's 800×500. The 250 and 400 s columns use 1600×1000 (see below).
+
+| Budget | Swarmers / Shields / Spears / Raiders | Shield > Swarmer | Spear > Shield | Swarmer > Spear | Raider > Spear | Swarmer > Raider | Shield > Raider |
+|---|---|---|---|---|---|---|---|
+| 30 s | 21 / 9 / 14 / 33 | 98% (+0.39) | 100% (+0.88) | 100% (+0.70) | 100% (+0.66) | 100% (+0.62) | 100% (+0.86) |
+| 60 s | 43 / 18 / 27 / 67 | 70% (+0.11) | 100% (+0.90) | 100% (+0.67) | 100% (+0.63) | 100% (+0.59) | 100% (+0.77) |
+| 90 s | 64 / 26 / 41 / 100 | 3% (−0.25) | 100% (+0.93) | 100% (+0.62) | 100% (+0.54) | 100% (+0.56) | 100% (+0.69) |
+| 120 s | 86 / 35 / 55 / 133 | 3% (−0.28) | 100% (+0.92) | 100% (+0.57) | 100% (+0.48) | 100% (+0.56) | 100% (+0.66) |
+| 150 s | 107 / 44 / 68 / 167 | 15% (−0.17) | 100% (+0.91) | 100% (+0.54) | 100% (+0.43) | 100% (+0.54) | 100% (+0.69) |
+| 250 s | 179 / 74 / 114 / 278 | 13% (−0.25) | 100% (+0.94) | 100% (+0.42) | 100% (+0.23) | 100% (+0.46) | 100% (+0.61) |
+| 400 s | 286 / 118 / 182 / 444 | 3% (−0.34) | 100% (+0.95) | 100% (+0.29) | 45% (−0.04) | 100% (+0.37) | 78% (+0.36) |
+
+- **The 50/50 at 250 and 400 s is the arena.** In 800×500 the right-hand army won all 40 fights at both budgets (`side0 0/40`), whatever its kind. In 1600×1000 Swarmers win 87% and 97%.
+- **Decisive fights are big.** In `plan-probe ffa 200`, the blob's largest detachment has a median of 320 dots, and the bots' 145. A counter has to hold at the 250 to 400 s budgets, not only at 60 to 110 Swarmers.
+- Spear > Shield is a blowout at every size: Spears keep about 90% of their army.
+- Every other counter weakens with size. Raider > Spear is even by 400 s.
+
+Other numbers, unchanged from #511 or from the base branch:
+- `mix-probe 120 16` (~75 dots, against the typical blob of 40% Swarmers and 20% each of the others): pure Swarmer 100% (+0.61), Swarmer+Shield 100%, Shield 40 / Swarmer 30 / Spear 30 100%, pure Shield 0% (−0.45), pure Spear 0% (−0.60).
+- `plan-probe ffa 200`, blob only: the blob proxy wins 65% against three Hard bots, with a median match of 9.0 minutes.
+- `personality-probe 4 medium 120 2`: turtler 45%, expander 23%, opportunist 21%, rusher 12% (fair is 25%, ±8% at 120 games).
+- `kill-matrix` doesn't split kills by unit kind: losers' dots die 48% to the winner and 52% to each other.
+
+## 2. Why Shields lose to Swarmers past about 40
+
+Each test changes one thing. Rows are Shield > Swarmer, win rate and margin.
+
+| Test | 30 s | 60 s | 90 s | 120 s | 150 s | 250 s | 400 s |
+|---|---|---|---|---|---|---|---|
+| as is (800×500) | 98% | 70% | 3% | 3% | 15% | 50%* | 50%* |
+| pack bonus off (`PACK='{"max":0}'`) | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| taunt off (`TAUNT=1`) | same as as is, in every fight | | | | | | |
+| counter lean off (`POSITIONING='{"counter":0}'`) | same as as is, in every fight | | | | | | |
+| narrow corridor (2400×170) | 95% | 33% | 0% | 13% | 45% | 50% | 40% |
+
+\* side-decided, see above.
+
+Pack off makes Shields win everywhere, and taunt or the lean make no difference. The corridor rules out a wide front as the cause: Swarmers still win in a 170 px lane. So it comes down to the pack bonus, plus something that grows with size. Two more tests separate those:
+
+| Budgets where both counts round evenly (23.8 s steps) | 7 v 17 | 14 v 34 | 21 v 51 | 28 v 68 | 35 v 85 | 70 v 170 | 105 v 255 |
+|---|---|---|---|---|---|---|---|
+| as is, 800×500 | 95% +0.34 | 57% +0.10 | 18% −0.14 | 3% −0.24 | 8% −0.23 | side-decided | side-decided |
+| pack held full from the first dot (`PACK='{"perAlly":1}'`), 1600×1000 | 33% −0.05 | 25% −0.10 | 28% −0.10 | 23% −0.12 | 15% −0.17 | 15% −0.25 | 15% −0.30 |
+
+- **With the pack bonus full, Swarmers beat Shields at every size.** Small Swarmer groups average ×1.53 while firing, against ×1.65 from about 40 Swarmers up. That gap is what makes Shields win small fights. Count rounding also helps Shields a little at 30 s, where they get 4% more budget.
+- **The Swarmer edge then grows with size** (margin −0.05 at 7 Shields, −0.30 at 105). More Swarmers reach each Shield: shooters per target rise from 3.3 at 30 s to 6.4 at 120 s and 11.3 at 400 s. Shields can't do the same back: 1.6, 2.4, 3.5.
+- In numbers: per second of production, a Swarmer gives 7.1 hp and 2.9 dps, and a Shield gives 10 hp and 1.3 dps. When everyone fires (Lanchester's square law), strength against each other is dps × multiplier × hp ÷ interval². That gives Shields 18.5. Swarmers get 12.2 unpacked, 18.7 at ×1.53 and 20.2 at ×1.65. So the matchup sits right on the line, and the pack bonus decides it.
+- The other counters fade for the same reason, plus Spear splash, which grows with density (#459). Spear > Shield doesn't fade: range 52 against 20 lets every Spear fire before Shields arrive.
+
+## 3. Levers, kind against kind
+
+1600×1000. Win rate and margin for Shield > Swarmer. The other five pairings stay at 100% to 250 s under each lever, except where noted.
+
+| Lever | 30 s | 60 s | 90 s | 120 s | 150 s | 250 s | 400 s |
+|---|---|---|---|---|---|---|---|
+| as is | 95% +0.37 | 75% +0.15 | 25% −0.13 | 20% −0.17 | 28% −0.14 | 13% −0.25 | 3% −0.34 |
+| A1: pack max 0.7 → 0.35 | 100% +0.51 | 100% +0.49 | 100% +0.41 | 100% +0.41 | 100% +0.40 | 90% +0.31 | 53% +0.13 |
+| A2: pack max 0.45 | 100% +0.48 | 100% +0.41 | 100% +0.32 | 98% +0.28 | 95% +0.28 | 57% +0.12 | 48% +0.00 |
+| A3: Shield → Swarmer 1.4 → 1.8 | 100% +0.54 | 100% +0.50 | 100% +0.42 | 100% +0.39 | 100% +0.38 | 90% +0.31 | 50% +0.08 |
+| Swarmer → Shield 0.6 → 0.45 | 100% | 100% | 100% | 100% | 100% | 100% | 57% |
+| Shield hp 34 → 42 | 100% | 100% | 100% | 100% | 100% | 93% | 50% |
+| B: Shield spikes 0.3 | 100% +0.53 | 100% +0.52 | 100% +0.45 | 100% +0.42 | 100% +0.42 | 100% +0.39 | 98% +0.31 |
+| Shield spikes 0.15 | 100% +0.47 | 100% +0.40 | 100% +0.30 | 98% +0.25 | 98% +0.25 | 68% +0.14 | 43% −0.07 |
+
+- Every flat multiplier fixes the matchup up to about 150 s, then fades by 400 s.
+- Spikes (a share of the damage a Shield takes goes back to whoever hit it) scale with the number of attackers, so they hold. The cost: Spear > Shield drops a little (+0.88 to +0.77 at 30 s), and Shield > Raider rises.
+- A1 also weakens Swarmer > Raider (+0.63 to +0.49 at 30 s) and Swarmer > Spear slightly. It removes one of the blob rewards listed in #456.
+
+## 4. Inside mixed armies
+
+`mix-probe` with `MIXES` and `BASE`, 16 trials. The question is attune's: if I retype a nest toward the counter of what my rival fields, do I win more? Swapping one nest moves 10% of the budget.
+
+Against the typical blob (40/20/20/20), every swap away from a Hive loses, in every option:
+
+| 1 Hive → Forge, margin | as is | A1 | A3 | B |
+|---|---|---|---|---|
+| 120 s | −0.13 | −0.08 | −0.11 | −0.07 |
+| 250 s | −0.28 | −0.29 | −0.23 | −0.16 |
+
+Against a rival heavy in what the counter beats (row is the typical army plus the swap; margin, 250 s):
+
+| Rival | Swap | as is | A1 | A3 | B |
+|---|---|---|---|---|---|
+| Swarmer-heavy 70/10/10/10 | none | −0.50 | −0.46 | −0.48 | −0.47 |
+| | 2 Hives → Forge | −0.56 | −0.48 | −0.51 | −0.49 |
+| Shield-heavy 25/50/10/15 | none | −0.03 | −0.03 | −0.12 | −0.18 |
+| | 1 Hive → Spire | +0.09 | +0.14 | +0.06 | −0.07 |
+| Spear-heavy 25/10/50/15 | none | +0.29 | +0.25 | +0.31 | +0.31 |
+| | 1 Spire → Hive | +0.41 | +0.35 | +0.41 | +0.40 |
+
+- Swarmers counter Spears in a mix, and Spears counter Shields a little. Shields don't counter Swarmers in a mix under any option, even where pure Shields beat pure Swarmers.
+- **The bigger factor is Raiders.** Against the Swarmer-heavy rival, the typical army scores −0.58 at 120 s. The same army without its Raiders scores +0.38. Moving one nest from Den to anything gains about +0.6, as much as a 35% bigger army. Raiders are fastest (72), run ahead of the charge, and die alone.
+- With Raiders out and A1 on, the Shield counter works in a mix: against the Swarmer-heavy rival at 250 s, 0, 1 and 2 Hives to Forge give +0.12, +0.22 and +0.33 (today: +0.17, +0.21, +0.18). Shield speed matters too: under A1, Shields at Swarmer speed (40) take the typical army from −0.46 to −0.28.
+
+These are probe charges, not bot play. Bots and formation moves (#505) may keep Raiders out of the main fight. But the probe shows how much a mix's value depends on what each kind does in a fight, not on the wheel.
+
+## 5. What each option costs in matches
+
+`plan-probe ffa 200` (blob proxy against three Hard bots, Conquest) on `feat/461-doctrine`. Attune on is `ATTUNE='{"on":true,"control":1}' ATTUNE_BOT='{"chance":0.08}'`. Personality: `personality-probe 4 medium 120 2` on the base branch.
+
+| Option | Blob wins, attune off | Blob wins, attune on | Median length | Turtler / expander / opportunist / rusher |
+|---|---|---|---|---|
+| as is | 65% (58–71) | 76% (69–81) | 9.0 m | 45 / 23 / 21 / 12% |
+| A1 pack 0.35 | 65% (58–71) | 80% (73–85) | 9.1 m | 38 / 23 / 27 / 12% |
+| A3 Shield → Swarmer 1.8 | 68% (61–74) | 75% (69–80) | 9.2 m | 38 / 22 / 24 / 17% |
+| B Shield spikes 0.3 | 65% (58–71) | 74% (67–79) | 9.2 m | 39 / 27 / 20 / 14% |
+
+- No option changes the blob's win rate or match length. Every army gets the same change, so these are about counters, not about the blob.
+- Attune still costs bots ground in every option. Their largest detachment drops from 145–163 dots to 112–117 when they attune, in each option.
+- The personality shifts are within noise (±8% at 120 games).
+
+Why attune still loses, from the above:
+- The bot rule (`typeValue` in `src/sim/ai/bot/attune.ts`) scores a type only by the share of rival units it beats. It never counts the type's own fighting value or what beats it. Rival armies are Swarmer-heavy by count, so it turns Hives (the best unit) into Forges.
+- Inside mixes, the Shield counter doesn't pay as long as Raiders feed the fight (section 4).
+
+## 6. Hierarchy options
+
+**Option A: a real wheel up to mid-size fights (pack bonus 0.7 → 0.35).**
+- Shields beat Swarmers at every size to 150 s (100%, margin +0.40 to +0.51), 90% at 250 s (+0.31), and even at 400 s. The other pairings stay as they are.
+- Swarmers stay the best all-rounder in mixes, a bit less so (pure Swarmer against the typical blob: +0.61 → +0.52).
+- One number, and it removes a blob reward from #456. A3 (Shield → Swarmer 1.4 → 1.8) gives the same matchup and keeps the pack bonus.
+- Cost: no change to blob win rate or match length. Attune on: 80%.
+
+**Option B: Shields that punish swarms (spikes 0.3 as a Shield trait).**
+- Shields beat Swarmers at every size, 98% at 400 s (+0.31): the only option that holds in 300-dot fights. The counter grows with how many attackers a Shield has, which fits #459 (punish density).
+- Shields get stronger in general: pure Shield beats the typical blob (+0.25, was −0.45), and Shield > Raider rises. Spear > Shield is still a blowout.
+- Needs sim code: a default Shield trait in `TRAITS`, merged with the campaign's Spikes strain, plus a visual so players can read it (#470).
+- Cost: no change to blob win rate or match length. Attune on: 74%.
+
+**Option C: Swarmers as the core, the others as specialists (keep the numbers, write it down).**
+- Swarmers are the fighting core. Shields win small fights and hold nests. Spears beat Shields and siege (#468). Raiders capture (×3).
+- Attune's job would then be jobs, not counters: Spires for siege, Dens for raids, Forges for holding. The counter-picking bot rule goes.
+- Cost: none. Kind against kind stays as in section 1.
+
+**Whichever option is picked, two things need fixing before attune is measured again:**
+1. The attune bot rule should value a type's own fighting value and what beats it, not only what it beats.
+2. Raiders in a charging mix lose fights. Either bots keep Raiders out of the main army, or Raiders stop rushing ahead (a formation pace for them, #505).
+
+My recommendation: A (pack 0.35) as the base, because it is one number and removes a blob reward. Add B if the counter must hold in the 300-dot fights that decide matches. Then fix the two items above and re-run the attune probe. The numbers above need your OK before anything goes into `constants.ts`.

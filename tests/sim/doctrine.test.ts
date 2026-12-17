@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
 import { ATTUNE, DOCTRINE, DT, Kind, NestType } from '../../src/sim/constants';
+import { ATTUNE_BOT } from '../../src/sim/ai/bot/config';
 import { applyCommand } from '../../src/sim/commands';
 import { arsonOf, doctrineOf, phalanxOf, pierceLineOf, updateDoctrine } from '../../src/sim/doctrine';
 import { sanitizeCommand } from '../../src/sim/sanitize';
@@ -11,10 +12,11 @@ import { arena, nest } from '../helpers';
 // Attune and doctrine (#461). Each test sets what it needs, so it holds
 // whatever constants.ts says.
 
-const attuneWas = { ...ATTUNE }, doctrineWas = { ...DOCTRINE };
+const attuneWas = { ...ATTUNE }, doctrineWas = { ...DOCTRINE }, botWas = { ...ATTUNE_BOT };
 afterEach(() => {
   Object.assign(ATTUNE, attuneWas);
   Object.assign(DOCTRINE, doctrineWas);
+  Object.assign(ATTUNE_BOT, botWas);
 });
 
 /** A 2-faction arena where faction 0 holds a level-2 Hive at (400, 200), with energy to spare. */
@@ -211,6 +213,20 @@ describe('bots attune (#461)', () => {
     const { w, n } = scene();
     for (let t = 0; t < 3000; t++) step(w, []);
     expect(n.type).toBe(NestType.Hive);
+  });
+
+  it('with ATTUNE_BOT.nearest, counters the nearest rival, not every rival together', () => {
+    ATTUNE.on = true;
+    ATTUNE_BOT.nearest = 1;
+    const { w, n } = scene();
+    // A far rival fields more Shields than the near one's Swarmers: together they'd call for Spears.
+    w.factions[2].active = true;
+    w.setTeam(2, 2);
+    nest(w, 2, 2300, 1100, { spawnAcc: -1e9, capital: true });
+    for (let k = 0; k < 60; k++) spawnUnit(w, 2, Kind.Tank, 2250 + (k % 8) * 6, 1050 + Math.floor(k / 8) * 6, 2250, 1050, 0);
+    nest(w, 0, 900, 600, { spawnAcc: -1e9 });
+    for (let t = 0; t < 3000 && n.type === NestType.Hive; t++) step(w, []);
+    expect(n.type).toBe(NestType.Forge);
   });
 
   it('retypes a safe nest toward the counter of what rivals field: Forge against Swarmers', () => {

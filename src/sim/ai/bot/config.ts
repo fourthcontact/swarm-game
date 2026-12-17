@@ -182,6 +182,8 @@ export const ATTUNE_BOT = {
   /** value of a type that completes a doctrine, or adds to the one held */
   pair: 0.3,
   held: 0.15,
+  /** 1: counter only the rival whose nests are nearest home, not every rival's army together */
+  nearest: 0,
 };
 
 export const UPGRADE_BOT = {

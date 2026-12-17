@@ -27,11 +27,13 @@ export function attune(b: Bot, w: World, t: ThinkCtx): void {
   if (w.factions[me].energy < ATTUNE.cost + ATTUNE_BOT.spare) return;
   if (b.rng.next() >= b.d.upgradeSkill * ATTUNE_BOT.chance) return;
 
-  // What rivals field, as in targeting's counter-picking.
+  // What rivals field, as in targeting's counter-picking: all of them, or the nearest one.
+  const only = ATTUNE_BOT.nearest ? nearestRival(w, t) : -1;
   const mix = [0, 0, 0, 0];
   let total = 0;
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.owner[i] === NEUTRAL || w.teamOf[w.owner[i]] === myTeam) continue;
+    if (only >= 0 && w.owner[i] !== only) continue;
     mix[w.kind[i]]++;
     total++;
   }
@@ -55,4 +57,18 @@ export function attune(b: Bot, w: World, t: ThinkCtx): void {
     }
   }
   if (pick) b.issue(w, { t: 'attune', p: me, nest: pick.id, type: to });
+}
+
+/** The rival faction with a nest nearest this bot's home (t.hx, t.hy), ties to the lower id; -1 if none. */
+function nearestRival(w: World, t: ThinkCtx): number {
+  let best = -1, bd = Infinity;
+  for (const n of w.nests) {
+    if (n.owner < 0 || n.owner === NEUTRAL || w.teamOf[n.owner] === t.myTeam) continue;
+    const d = (n.x - t.hx) ** 2 + (n.y - t.hy) ** 2;
+    if (d < bd || (d === bd && n.owner < best)) {
+      bd = d;
+      best = n.owner;
+    }
+  }
+  return best;
 }

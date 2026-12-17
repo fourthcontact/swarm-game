@@ -1,19 +1,10 @@
-import { surgeCost } from '../../../sim/commands';
-import { inArmy } from '../../../sim/world';
 import { NEUTRAL, NestType, POWER } from '../../../sim/constants';
 import { nestIcon } from '../../../ui/common/nesticon';
-import type { Mission, StepCtx } from '../types';
+import type { Mission } from '../types';
 import { nest, wall, map, solo, versus } from '../maps';
-import { ALL_POWERS, owned, unowned, won, orderedSince, nestSpot, headingAny, notMine, energyFor, onTheWay, waitTake, selectArmy, at, sendTo } from '../helpers';
+import { ALL_POWERS, owned, unowned, won, orderedSince, nestSpot, headingAny, notMine, armyEnergyFor, onTheWay, waitTake, selectArmy, at, sendTo } from '../helpers';
 
 /** The tutorial missions: moving and capturing, rally points and nest types, a first fight. */
-/** The player's dots a Surge can reach (#469). */
-function armyDots(c: StepCtx): number {
-  let n = 0;
-  for (let i = 0; i < c.w.n; i++) if (c.w.owner[i] === c.human && inArmy(c.w, i)) n++;
-  return n;
-}
-
 export const BASICS = [
   {
     id: 'move',
@@ -189,7 +180,7 @@ export const BASICS = [
         highlight: unowned([4]),
         pulse: '.energy',
         // The price of surging the whole army, as the demo does (#469).
-        status: (c) => energyFor('Surge', surgeCost(c.w, c.human, armyDots(c)))(c),
+        status: armyEnergyFor('Surge', 'surge'),
         demo: (c) => [...selectArmy(c), { t: 'button', a: 'surge' }],
       },
       {

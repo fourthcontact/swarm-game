@@ -13,6 +13,7 @@ import { isAlly } from '../../ui/hud/teams';
 import type { AudioEngine } from '../../audio/engine';
 import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeOrderSpend } from '../../sim/commands';
+import { orderCost, orderSpend } from '../../sim/powerPrice';
 import { inArmy, type Nest, type World } from '../../sim/world';
 import { isEmote, pingWait } from '../../sim/pings';
 import type { Watch } from './watch';
@@ -944,8 +945,10 @@ export class GameView {
   fortify(): void {
     if (this.blocked('fortify')) return;
     if (!this.selection.units.size) return this.s.toast('Select dots first, then Fortify', '#9aa4c7');
-    if (!this.power('fortify', POWER.fortifyCost)) return;
-    this.order({ t: 'fortify', p: this.human, units: [...this.selection.units] }, POWER.fortifyCost);
+    // Priced by the selection (#469); short of energy, it fortifies the dots the energy covers.
+    const cost = orderSpend(this.world, this.human, 'fortify', this.selection.units);
+    if (!this.power('fortify', cost || Infinity)) return;
+    this.order({ t: 'fortify', p: this.human, units: [...this.selection.units] }, cost);
   }
 
   /** Targeted powers: cast at a world point. */
@@ -962,7 +965,9 @@ export class GameView {
       this.order({ t: 'barrage', p: this.human, x: wx, y: wy }, POWER.barrageCost);
     } else if (power === 'blink') {
       if (!this.selection.units.size) return this.s.toast('Select dots first, then Blink', '#9aa4c7');
-      if (!this.power('blink', POWER.blinkCost)) return;
+      // Priced by the selection (#469), all or nothing.
+      const cost = orderCost(this.world, this.human, 'blink', this.selection.units);
+      if (!this.power('blink', cost)) return;
       // A cast past the reach lands short: flash the ring so the limit is learned (#97).
       const from = this.selectionCenter();
       const range = this.blinkRange();
@@ -970,7 +975,7 @@ export class GameView {
         const k = range / Math.hypot(wx - from[0], wy - from[1]);
         this.aimMarks.flashBlink(from[0], from[1], range, from[0] + (wx - from[0]) * k, from[1] + (wy - from[1]) * k, this.now);
       }
-      this.order({ t: 'blink', p: this.human, units: [...this.selection.units], x: wx, y: wy }, POWER.blinkCost);
+      this.order({ t: 'blink', p: this.human, units: [...this.selection.units], x: wx, y: wy }, cost);
     } else {
       const n = this.nestAt(wx, wy, 1.6);
       if (!n || n.owner < 0 || n.owner === NEUTRAL || !this.world.hostile(n.owner, this.human)) {

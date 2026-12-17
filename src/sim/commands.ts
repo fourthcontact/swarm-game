@@ -8,6 +8,7 @@ import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
+import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type World } from './world';
 
@@ -160,48 +161,22 @@ export function surgeFits(w: World, p: number, n: number, energy: number): numbe
   return k;
 }
 
-/** p's dots among these uids that a Surge order reaches (owned, in the army). */
-function surgeReach(w: World, p: number, uids: Iterable<number>): number {
-  let n = 0;
-  for (const u of uids) {
-    const s = w.uidToSlot.get(u);
-    if (s !== undefined && w.owner[s] === p && inArmy(w, s)) n++;
-  }
-  return n;
-}
-
 /** The full price of a Surge order on these uids: the price of the dots it reaches (#469). For the client's button. */
-export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): number {
-  return surgeCost(w, p, surgeReach(w, p, uids));
-}
+export const surgeOrderCost = (w: World, p: number, uids: Iterable<number>): number => orderCost(w, p, 'surge', uids);
 
 /**
  * What a Surge order on these uids would spend now (#469): its full price, or,
  * when p's energy is short, the price of the dots that energy covers. 0: none.
  */
-export function surgeOrderSpend(w: World, p: number, uids: Iterable<number>): number {
-  const n = surgeReach(w, p, uids);
-  if (w.factions[p].mods.bloodPrice) return surgeCost(w, p, n);
-  const k = surgeFits(w, p, n, w.factions[p].energy);
-  return k ? surgeCost(w, p, k) : 0;
-}
-
-/** The `k` of `slots` nearest (x, y), ties by slot. */
-function nearest(w: World, slots: number[], k: number, x: number, y: number): number[] {
-  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
-  return [...slots].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, k);
-}
+export const surgeOrderSpend = (w: World, p: number, uids: Iterable<number>): number => orderSpend(w, p, 'surge', uids);
 
 /**
  * The dots of `slots` that p can Surge (#469): all of them if `afford` passes
  * their price, else as many as it passes, nearest (x, y) first (ties by slot),
  * else none. Bots and the proxy pick their Surge group with this.
  */
-export function surgePick(w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] {
-  let k = slots.length;
-  while (k > 0 && !afford(surgeCost(w, p, k))) k--;
-  return k === slots.length ? slots : k ? nearest(w, slots, k, x, y) : [];
-}
+export const surgePick = (w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] =>
+  groupPick(w, p, 'surge', afford, slots, x, y);
 
 export function groupArrive(n: number): number {
   return 6 + Math.sqrt(n) * 4.2;
@@ -253,6 +228,17 @@ function sacrifice(w: World, p: number, slots: number[], n: number, x: number, y
     removeUnit(w, s);
   }
   return order.slice(n);
+}
+
+/**
+ * Short of energy, a Surge or Fortify takes the dots it covers, nearest the
+ * group's middle (#469); none, and the group is empty. Under Blood price the
+ * whole group (it pays in units).
+ */
+function afford(w: World, p: number, power: 'surge' | 'fortify', group: number[]): number[] {
+  const f = w.factions[p];
+  if (f.mods.bloodPrice || !group.length) return group;
+  return groupPick(w, p, power, (cost) => f.energy >= cost, group, ...centroid(w, group));
 }
 
 /**
@@ -385,13 +371,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     }
 
     case 'surge': {
-      let group = resolve(w, c.p, c.units);
-      // Short of energy, Surge the dots it covers, nearest the group's middle (#469).
-      if (!f.mods.bloodPrice && group.length) {
-        const k = surgeFits(w, c.p, group.length, f.energy);
-        if (k < group.length) group = k ? nearest(w, group, k, ...centroid(w, group)) : [];
-      }
-      const slots = pay(w, c.p, surgeCost(w, c.p, group.length), group, 1);
+      const group = afford(w, c.p, 'surge', resolve(w, c.p, c.units));
+      const slots = pay(w, c.p, slotsCost(w, c.p, 'surge', group), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);
       for (const s of slots) w.surge[s] = until;
@@ -439,7 +420,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
 
     case 'fortify': {
       if (!hasPower(w, c.p, 'fortify')) return 'power';
-      const slots = pay(w, c.p, POWER.fortifyCost, resolve(w, c.p, c.units), 1);
+      const group = afford(w, c.p, 'fortify', resolve(w, c.p, c.units));
+      const slots = pay(w, c.p, slotsCost(w, c.p, 'fortify', group), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.fortifyTicks * powerBoost(w, c.p, 'fortify'));
       for (const s of slots) w.fortify[s] = until;
@@ -469,7 +451,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
 
     case 'blink': {
       if (!hasPower(w, c.p, 'blink')) return 'power';
-      const slots = pay(w, c.p, POWER.blinkCost, resolve(w, c.p, c.units), 1);
+      const group = resolve(w, c.p, c.units);
+      const slots = pay(w, c.p, slotsCost(w, c.p, 'blink', group), group, 1);
       if (!slots) return 'cost';
       const [cx, cy] = centroid(w, slots);
       let dx = c.x - cx, dy = c.y - cy;

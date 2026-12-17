@@ -192,7 +192,7 @@ Levers to measure (none built):
 
 Each of these changes every map's outcomes (goldens, pinned tests), the tutorial's scripted missions if starts change, and the campaign, where a locked nest type already spawns Swarmers.
 
-## 8. Elbow room (built, off)
+## 8. Elbow room (on, as approved)
 
 A unit can be hit by at most 4 short-range attackers at once, 6 on a Shield. Spears are exempt: range is their trait. Extra shooters pass over a target that was full last tick, and a shooter left out doesn't fire and presses on. `ELBOW` in `src/sim/constants.ts`, off by default; `ELBOW='{"on":true}'` turns it on for any probe. It removes the cause section 2 found (more Swarmers reach each Shield as armies grow) without touching the pack bonus or `DAMAGE_VS`.
 
@@ -225,7 +225,9 @@ Matches, elbow room on (baselines from section 5):
 - `plan-probe ffa 200`, blob vs three Hard bots: 60% (53–66%), was 65% (58–71%). Median 9.4 min, was 9.0. Split 79%, raid 77%.
 - `personality-probe 4 medium 120 2`: turtler 39%, expander 27%, opportunist 21%, rusher 13%. Was 45/23/21/12, within noise.
 
-Turning it on is a balance change and needs the user's OK.
+Approved and turned on in the #515 PR. It changes outcomes: the hashtrace golden was regenerated, and three pinned tests were re-pinned or re-set (proxy-plans hashes, the formation restore test, the rejoin test's rival bot). Old replays stop reproducing.
+
+Campaign (`scripts/balance/validate.ts`, 36 full runs per difficulty), off → on. Full-run win rates: Gentle 72% → 78%, Standard 58% → 56%, Hard 36% → 33%, Brutal 8% → 3%. At 36 runs each is good to about ±14 points. The surrogate passes off; on, it passes Gentle, Hard and Brutal, and misses Standard's loss-shape limit by 0.01 (0.31 against 0.30; win rate within limits). Re-run on Standard with 72 full runs, it passes: full 50%, surrogate 44%, shape 0.18.
 
 ## 9. Outriders: Raiders peel off to weak nests (proxy only)
 
@@ -241,3 +243,30 @@ The idea (#513): when a mixed group fights, its Raiders leave the line and drain
 | median match | 9.0 min | 8.4 min | 7.7 min |
 
 Sending the Raiders off gets most of the raid plan's 1v1 gain at nearly the blob's order rate. Here only the proxy did it. As a sim rule every army's Raiders would do it, bots included. The next test is that rule behind a flag, measured after elbow room, since both change how Raiders fight. It isn't built.
+
+## 10. Outriders as a sim rule (built, off)
+
+Section 9's knob as a sim rule (`OUTRIDERS` in `src/sim/constants.ts`, `src/sim/outriders.ts`, off by default). A Raider in a mixed group that is fighting (a groupmate of another kind within 160 px of it, by order point, and it or one of them in a fight) runs for the nearest undefended enemy or neutral nest within 400 px and drains it:
+- It holds fire on the way, and fights once on the nest.
+- "Undefended": no enemy unit within the ring plus 40 px. Bastions (they shoot back) and sealed key nests are skipped. Nearest first, ties by id.
+- It goes back to its order once the nest is its side's, or a defender comes. The same order re-sent keeps it out; a new order frees it.
+- A Raider-only order fights as usual. Every army's Raiders do it, bots included.
+
+All runs below have elbow room on. 200 games per row, 95% ranges. "outriders" is the proxy knob plan from section 9.
+
+| | rule off | rule on |
+|---|---|---|
+| 1v1 blob vs blob | 51% | 50% |
+| 1v1 raid vs blob | 62% (55–68) | 60% (53–67) |
+| 1v1 outriders vs blob | 64% (57–70) | 59% (52–66) |
+| FFA blob vs three Hard bots | 60% (53–66), 9.4 min | **47% (40–53)**, 9.0 min |
+| FFA raid | 77% (70–82) | 67% (60–73) |
+| FFA outriders (proxy knob) | 70% (63–76) | 53% (46–59) |
+
+- As a sim rule, the blob gets outriders for free, so the proxy knob's edge over the blob in 1v1 shrinks (64% → 59%).
+- The big change is the bots: their Raiders stop feeding fights and take nests instead. The blob's edge over three Hard bots falls from 60% to 47%, every proxy plan loses ground to the bots, and match length stays about the same.
+- `personality-probe 4 medium 120 2`, rule on: turtler 40%, expander 28%, opportunist 15%, rusher 18% (off: 39/27/21/13). Within noise.
+- `hierarchy-probe` and `mix-probe` fight in an open arena with no nests, so the rule never acts there; not re-run.
+
+Turning it on is a balance change and needs the user's OK. If it goes on, it needs the same follow-through as elbow room: goldens, pinned tests, campaign validation.
+

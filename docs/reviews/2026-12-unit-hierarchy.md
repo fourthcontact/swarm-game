@@ -244,7 +244,7 @@ The idea (#513): when a mixed group fights, its Raiders leave the line and drain
 
 Sending the Raiders off gets most of the raid plan's 1v1 gain at nearly the blob's order rate. Here only the proxy did it. As a sim rule every army's Raiders would do it, bots included. The next test is that rule behind a flag, measured after elbow room, since both change how Raiders fight. It isn't built.
 
-## 10. Outriders as a sim rule (built, off)
+## 10. Outriders as a sim rule (on, as approved)
 
 Section 9's knob as a sim rule (`OUTRIDERS` in `src/sim/constants.ts`, `src/sim/outriders.ts`, off by default). A Raider in a mixed group that is fighting (a groupmate of another kind within 160 px of it, by order point, and it or one of them in a fight) runs for the nearest undefended enemy or neutral nest within 400 px and drains it:
 - It holds fire on the way, and fights once on the nest.
@@ -268,5 +268,17 @@ All runs below have elbow room on. 200 games per row, 95% ranges. "outriders" is
 - `personality-probe 4 medium 120 2`, rule on: turtler 40%, expander 28%, opportunist 15%, rusher 18% (off: 39/27/21/13). Within noise.
 - `hierarchy-probe` and `mix-probe` fight in an open arena with no nests, so the rule never acts there; not re-run.
 
-Turning it on is a balance change and needs the user's OK. If it goes on, it needs the same follow-through as elbow room: goldens, pinned tests, campaign validation.
+Approved and turned on in the #515 PR. It changes outcomes: the hashtrace golden was regenerated, and the two proxy mirror pins were re-taken (both now run to the 300 s cap). Old replays stop reproducing.
+
+Campaign (`scripts/balance/validate.ts`), full-run win rates at skill 1, with each step's surrogate check:
+
+| | target | before #511 (36 runs) | elbow room (36; 72) | + outriders (36; 72) |
+|---|---|---|---|---|
+| Gentle | 90% | 72% | 78% | 81% |
+| Standard | 70% | 58% | 56%; 50% | 50%; 40% |
+| Hard | 45% | 36% | 33% | 14%; 22% |
+| Brutal | 20% | 8% | 3% | 8% |
+
+- With outriders on, the surrogate fails Standard (Δ 15%) and Hard (Δ 16%) at 36 runs, and passes both at 72 (Δ 5% and 7%).
+- The campaign gets harder on Standard and Hard, by about 10 points, and was already under its targets. Campaign foes' Raiders now take nests instead of feeding fights. Retuning the campaign (`run-probe`, the surrogate) is a follow-up.
 

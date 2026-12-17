@@ -171,8 +171,12 @@ export const SUPPLY_BOT = { near: 0.92, reserve: 0.4, margin: 0.85, value: 1.3 }
  * toward the counter of what its rivals field, or to complete a doctrine.
  */
 export const ATTUNE_BOT = {
-  /** chance per think, times upgradeSkill, so easy bots attune less */
-  chance: 0.08,
+  /**
+   * chance per think, times upgradeSkill, so easy bots attune less. 0 (#461):
+   * every attune policy probed left bots weaker, since the counter wheel
+   * doesn't hold in fights yet; probes set it (ATTUNE_BOT) to measure again.
+   */
+  chance: 0,
   /** energy kept over the cost, for powers */
   spare: 15,
   /** least gain in counter value worth an attune (counterBonus units) */

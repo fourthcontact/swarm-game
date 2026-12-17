@@ -208,8 +208,16 @@ describe('bots attune (#461)', () => {
     return { w, n };
   }
 
+  it("doesn't attune at the default chance, 0", () => {
+    ATTUNE.on = true;
+    const { w, n } = scene();
+    for (let t = 0; t < 3000; t++) step(w, []);
+    expect(n.type).toBe(NestType.Hive);
+  });
+
   it("doesn't attune while ATTUNE is off", () => {
     ATTUNE.on = false;
+    ATTUNE_BOT.chance = 0.08;
     const { w, n } = scene();
     for (let t = 0; t < 3000; t++) step(w, []);
     expect(n.type).toBe(NestType.Hive);
@@ -217,6 +225,7 @@ describe('bots attune (#461)', () => {
 
   it('with ATTUNE_BOT.nearest, counters the nearest rival, not every rival together', () => {
     ATTUNE.on = true;
+    ATTUNE_BOT.chance = 0.08;
     ATTUNE_BOT.nearest = 1;
     const { w, n } = scene();
     // A far rival fields more Shields than the near one's Swarmers: together they'd call for Spears.
@@ -231,6 +240,7 @@ describe('bots attune (#461)', () => {
 
   it('with ATTUNE_BOT.keepHive, leaves a Hive alone', () => {
     ATTUNE.on = true;
+    ATTUNE_BOT.chance = 0.08;
     ATTUNE_BOT.keepHive = 1;
     const { w, n } = scene();
     for (let t = 0; t < 3000; t++) step(w, []);
@@ -239,6 +249,7 @@ describe('bots attune (#461)', () => {
 
   it('retypes a safe nest toward the counter of what rivals field: Forge against Swarmers', () => {
     ATTUNE.on = true;
+    ATTUNE_BOT.chance = 0.08;
     const { w, n } = scene();
     for (let t = 0; t < 3000 && n.type === NestType.Hive; t++) step(w, []);
     expect(n.type).toBe(NestType.Forge);

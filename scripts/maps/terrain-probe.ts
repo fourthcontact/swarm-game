@@ -7,6 +7,8 @@
 // rifts (#58) the times a unit walks in, unit-seconds inside, damage dealt and
 // units that die inside. Report only; tuning is #68.
 // Usage: npx vite-node scripts/maps/terrain-probe.ts match [games] [players] [preset]
+// Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+import { mapJobs } from '../probes/threads';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { DT, TICK_HZ } from '../../src/sim/constants';
 import { generateMap, MAP_SIZES, type MapSize, type TerrainLevel } from '../../src/sim/mapgen';
@@ -19,13 +21,13 @@ if (process.argv[2] === 'match') {
   const players = Number(process.argv[4] ?? 2);
   const preset = (process.argv[5] ?? 'standard') as TerrainLevel;
   const CAP = 12 * 60 * TICK_HZ;
-  let held = 0, crystals = 0, crystalSec = 0, nebula = 0, rift = 0, riftSec = 0, entries = 0, riftDeaths = 0, unitSec = 0, mins = 0;
-  for (let g = 0; g < games; g++) {
+  /** One game's terrain-use totals. */
+  const playOne = (g: number) => {
+    let held = 0, rift = 0, nebula = 0, riftSec = 0, entries = 0, riftDeaths = 0, unitSec = 0;
     const w = createWorld({
       seed: 3300 + g, size: players > 2 ? 'medium' : 'small', terrain: preset,
       players: Array.from({ length: players }, (_, f) => ({ faction: f, team: f, human: false, bot: { difficulty: 2, personality: PERSONALITIES[(f + g) % 4] } })),
     });
-    crystals += w.crystals.length;
     // Units in a rift last tick, by uid: who walked in, and who died inside.
     let inside = new Set<number>();
     while (!w.over && w.tick < CAP) {
@@ -50,8 +52,13 @@ if (process.argv[2] === 'match') {
       }
       inside = now;
     }
-    mins += w.tick / TICK_HZ / 60;
-    crystalSec += (w.crystals.length * w.tick) / TICK_HZ;
+    return { held, rift, nebula, riftSec, entries, riftDeaths, unitSec, crystals: w.crystals.length, mins: w.tick / TICK_HZ / 60, crystalSec: (w.crystals.length * w.tick) / TICK_HZ };
+  };
+  const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne);
+  let held = 0, crystals = 0, crystalSec = 0, nebula = 0, rift = 0, riftSec = 0, entries = 0, riftDeaths = 0, unitSec = 0, mins = 0;
+  for (const r of played) {
+    held += r.held, crystals += r.crystals, crystalSec += r.crystalSec, nebula += r.nebula, rift += r.rift, riftSec += r.riftSec;
+    entries += r.entries, riftDeaths += r.riftDeaths, unitSec += r.unitSec, mins += r.mins;
   }
   console.log(
     `${players}p ${preset}, ${games} games, avg ${(mins / games).toFixed(1)} min: ` +
@@ -67,30 +74,35 @@ const preset = (process.argv[2] ?? 'standard') as TerrainLevel;
 const seeds = Number(process.argv[3] ?? 40);
 const asciiSeed = process.argv[4];
 
-for (const size of Object.keys(MAP_SIZES) as MapSize[]) {
-  for (const players of [2, 3, 4, 6]) {
-    {
-      let walls = 0, neb = 0, rift = 0, crys = 0, bad = 0, ms = 0, blocked = 0;
-      for (let s = 0; s < seeds; s++) {
-        const t0 = performance.now();
-        const m = generateMap({ seed: 5000 + s, size, players, terrain: preset });
-        const tr = new Terrain(m.terrain, m.width, m.height);
-        ms += performance.now() - t0;
-        walls += m.terrain.walls.length;
-        neb += m.terrain.fields.filter((f) => f.kind === 'nebula').length;
-        rift += m.terrain.fields.filter((f) => f.kind === 'rift').length;
-        crys += m.terrain.crystals.length;
-        if (!tr.connected(m.nests.map((n) => [n.x, n.y]))) bad++;
-        let b = 0;
-        for (const f of tr.flags) if (f & T_BLOCK) b++;
-        blocked += b / tr.flags.length;
-      }
-      console.log(
-        `${size.padEnd(6)} ${players}p: walls ${(walls / seeds).toFixed(1)}, nebula ${(neb / seeds).toFixed(1)}, rifts ${(rift / seeds).toFixed(1)}, crystals ${(crys / seeds).toFixed(1)}, blocked ${((100 * blocked) / seeds).toFixed(1)}%, disconnected ${bad}, gen ${(ms / seeds).toFixed(1)} ms`,
-      );
-    }
-  }
+/** One seed's map: feature counts, whether the nests connect, the blocked share and the build time. */
+function generate(j: { size: MapSize; players: number; s: number }) {
+  const t0 = performance.now();
+  const m = generateMap({ seed: 5000 + j.s, size: j.size, players: j.players, terrain: preset });
+  const tr = new Terrain(m.terrain, m.width, m.height);
+  const ms = performance.now() - t0;
+  let b = 0;
+  for (const f of tr.flags) if (f & T_BLOCK) b++;
+  return {
+    walls: m.terrain.walls.length,
+    neb: m.terrain.fields.filter((f) => f.kind === 'nebula').length,
+    rift: m.terrain.fields.filter((f) => f.kind === 'rift').length,
+    crys: m.terrain.crystals.length,
+    bad: !tr.connected(m.nests.map((n) => [n.x, n.y])),
+    ms,
+    blocked: b / tr.flags.length,
+  };
 }
+
+const cells = (Object.keys(MAP_SIZES) as MapSize[]).flatMap((size) => [2, 3, 4, 6].map((players) => ({ size, players })));
+const gen = await mapJobs(import.meta.url, cells.flatMap((c) => Array.from({ length: seeds }, (_, s) => ({ ...c, s }))), generate);
+cells.forEach(({ size, players }, k) => {
+  const rs = gen.slice(k * seeds, (k + 1) * seeds);
+  const sum = (f: (r: (typeof rs)[number]) => number) => rs.reduce((a, r) => a + f(r), 0);
+  const walls = sum((r) => r.walls), neb = sum((r) => r.neb), rift = sum((r) => r.rift), crys = sum((r) => r.crys), bad = sum((r) => +r.bad), ms = sum((r) => r.ms), blocked = sum((r) => r.blocked);
+  console.log(
+    `${size.padEnd(6)} ${players}p: walls ${(walls / seeds).toFixed(1)}, nebula ${(neb / seeds).toFixed(1)}, rifts ${(rift / seeds).toFixed(1)}, crystals ${(crys / seeds).toFixed(1)}, blocked ${((100 * blocked) / seeds).toFixed(1)}%, disconnected ${bad}, gen ${(ms / seeds).toFixed(1)} ms`,
+  );
+});
 
 if (asciiSeed) {
   const m = generateMap({ seed: Number(asciiSeed), size: 'medium', players: Number(process.argv[5] ?? 3), terrain: preset });

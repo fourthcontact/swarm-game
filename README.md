@@ -140,7 +140,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
 **Balance and bots:**
 ```bash
 npx vite-node scripts/probes/balance.ts 4 medium 10             # players, size, games: length, lead changes, stragglers
-npx vite-node scripts/probes/personality-probe.ts 4 medium 120  # win rate per bot personality (last arg: difficulty); games on WORKERS threads (default 8)
+npx vite-node scripts/probes/personality-probe.ts 4 medium 120  # win rate per bot personality (last arg: difficulty)
 npx vite-node scripts/probes/choke-probe.ts 400 2 2             # A/B: chokepoint play on vs off (games, difficulty, players)
 npx vite-node scripts/probes/duel-probe.ts 12 2                 # 1v1: each personality vs the human proxy (scripts/probes/proxy.ts)
 npx vite-node scripts/probes/plan-probe.ts all 200              # 1v1: the blob proxy vs split and raid plans, action rates (every 0.5 to 10 s) and bots: win rate, median length, largest detachment (#457)
@@ -170,7 +170,7 @@ npx vite-node scripts/probes/power-usage-probe.ts               # how often bots
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
 ```
-`proxy-probe` and `plan-probe` play their games on `WORKERS` threads (default 8, `scripts/probes/games.ts`). `plan-probe` prints a 95% interval on each win rate: 40 games is about ±15%, so a baseline wants 200.
+Probes play their games on `WORKERS` threads (default 8), and so do the map and replay tools that loop over many seeds or recordings. Results come back in game order, so they match a run on one thread. A probe that is its own worker uses `mapJobs` in `scripts/probes/threads.ts`; `trace`, `bench`, `mix-probe` and the one-match tools stay on one thread. `plan-probe` prints a 95% interval on each win rate: 40 games is about ±15%, so a baseline wants 200.
 
 **Campaign balance (#68):**
 ```bash

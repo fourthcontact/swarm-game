@@ -25,20 +25,7 @@ export function playAll(games: Game[], workers = Number(process.env.WORKERS ?? 8
 export async function playOn<J, R>(entry: URL, jobs: J[], workers = Number(process.env.WORKERS ?? 8)): Promise<R[]> {
   const games = jobs;
   if (!(workers >= 1)) throw new Error(`WORKERS must be a number of threads, not ${process.env.WORKERS}`);
-  const out = await build({
-    entryPoints: [fileURLToPath(entry)],
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    write: false,
-    logLevel: 'warning',
-    // A probe that is its own worker (threads.ts) imports this file; workers never build.
-    external: ['esbuild'],
-  });
-  const bundle = out.outputFiles[0].text;
-  mkdirSync(CACHE_DIR, { recursive: true });
-  const file = join(CACHE_DIR, `games-${sha(bundle).slice(0, 16)}.mjs`);
-  writeFileSync(file, bundle);
+  const file = await bundled(entry);
   const results: R[] = new Array(games.length);
   let next = 0;
   const run = (w: Worker) =>
@@ -65,4 +52,31 @@ export async function playOn<J, R>(entry: URL, jobs: J[], workers = Number(proce
     await Promise.all(pool.map((w) => w.terminate()));
   }
   return results;
+}
+
+/** The bundled worker for `entry`, built once per run: a probe that starts many pools (mix-probe) builds it once. */
+const built = new Map<string, Promise<string>>();
+function bundled(entry: URL): Promise<string> {
+  let p = built.get(entry.href);
+  if (!p) {
+    p = (async () => {
+      const out = await build({
+        entryPoints: [fileURLToPath(entry)],
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        write: false,
+        logLevel: 'warning',
+        // A probe that is its own worker (threads.ts) imports this file; workers never build.
+        external: ['esbuild'],
+      });
+      const bundle = out.outputFiles[0].text;
+      mkdirSync(CACHE_DIR, { recursive: true });
+      const file = join(CACHE_DIR, `games-${sha(bundle).slice(0, 16)}.mjs`);
+      writeFileSync(file, bundle);
+      return file;
+    })();
+    built.set(entry.href, p);
+  }
+  return p;
 }

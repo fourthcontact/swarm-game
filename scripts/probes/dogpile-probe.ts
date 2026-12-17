@@ -2,6 +2,8 @@
 // of bot attack dots aimed at the proxy (fair share: 1 in 3 rivals) next to the proxy's
 // share of all units, so "everyone jumps the human the moment it leads" shows up.
 // Usage: npx vite-node scripts/probes/dogpile-probe.ts [games] [difficulty]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
 import type { Command } from '../../src/sim/commands';
@@ -16,8 +18,8 @@ const difficulty = Number(process.argv[3] ?? 2);
 const WINDOW = 30 * TICK_HZ;
 const WINDOWS = 12;
 
-// Per window: bot attack dots on any player, on the proxy; proxy unit share samples.
-const all = new Array(WINDOWS).fill(0), onProxy = new Array(WINDOWS).fill(0), share: number[][] = Array.from({ length: WINDOWS }, () => []);
+// Per window, for the game being played: bot attack dots on any player, on the proxy; proxy unit share samples.
+let all: number[] = [], onProxy: number[] = [], share: number[][] = [];
 let proxySeat = 0;
 /** each dot counts once per rival it is sent at (bots re-send dots already fighting there) */
 let seen = new Set<string>();
@@ -40,10 +42,13 @@ proto.issue = function (this: Bot, w: World, c: Command) {
   real.call(this, w, c);
 };
 
-let proxyWins = 0;
-for (let g = 0; g < games; g++) {
+/** One game: its per-window attack counts and share samples, and whether the proxy won. */
+function playOne(g: number) {
   proxySeat = g % 4;
   seen = new Set();
+  all = new Array(WINDOWS).fill(0);
+  onProxy = new Array(WINDOWS).fill(0);
+  share = Array.from({ length: WINDOWS }, () => []);
   const w = createWorld({
     seed: 7300 + g,
     size: 'medium',
@@ -64,7 +69,21 @@ for (let g = 0; g < games; g++) {
       share[Math.floor((w.tick - 1) / WINDOW)]?.push(w.unitCount[proxySeat] / Math.max(1, tot));
     }
   }
-  if (w.over && w.winnerTeam === w.teamOf[proxySeat]) proxyWins++;
+  return { all, onProxy, share, won: w.over && w.winnerTeam === w.teamOf[proxySeat] };
+}
+
+const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne);
+let proxyWins = 0;
+all = new Array(WINDOWS).fill(0);
+onProxy = new Array(WINDOWS).fill(0);
+share = Array.from({ length: WINDOWS }, () => []);
+for (const r of played) {
+  if (r.won) proxyWins++;
+  for (let k = 0; k < WINDOWS; k++) {
+    all[k] += r.all[k];
+    onProxy[k] += r.onProxy[k];
+    share[k].push(...r.share[k]);
+  }
 }
 console.log(`4p medium, proxy + 3 bots at difficulty ${difficulty}, ${games} games; proxy won ${proxyWins} within ${(WINDOWS * WINDOW) / TICK_HZ / 60} min`);
 console.log('window    proxy unit share   bot attack dots on proxy (fair 33%)');

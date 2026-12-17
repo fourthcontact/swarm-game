@@ -10,6 +10,8 @@
 // DANGER=1 (#451): the stand-in also flags Danger, as a player would, on a
 // rival army closing on a team 0 nest. Compare with FLAGS='{"danger":false}'.
 // Danger shares the stand-in's ping limit, so it sends fewer other flags then.
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
@@ -115,11 +117,11 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 const kinds = (s: number[]) => PING_KINDS.map((k, i) => (s[i] ? `${k} ${s[i]}` : '')).filter(Boolean).join(', ') || 'none';
 
+const ARM_NAMES = ['none', 'ally', 'both'] as const;
+const jobs = Array.from({ length: games }, (_, g) => ARM_NAMES.map((arm) => ({ seed: 2000 + g * 7, arm }))).flat();
+const played = await mapJobs(import.meta.url, jobs, (j: { seed: number; arm: Arm }) => play(j.seed, j.arm));
 const arms: Record<Arm, Game[]> = { none: [], ally: [], both: [] };
-for (let g = 0; g < games; g++) {
-  const seed = 2000 + g * 7;
-  for (const arm of ['none', 'ally', 'both'] as const) arms[arm].push(play(seed, arm));
-}
+played.forEach((r, i) => arms[jobs[i].arm].push(r));
 
 console.log(`\n=== flags 2v2 on ${size}, difficulty ${difficulty}: ${games} seeds, stand-in + ally (team 0) vs two bots`);
 for (const [name, list] of Object.entries(arms)) {

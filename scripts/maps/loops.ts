@@ -10,6 +10,8 @@
 //   3+%     starts with three or more neighbours
 //   inner%  neutral nests nearer the middle than any start
 // Rows: each layout, `random` (what a seed picks), and `all` (the layouts summed).
+// Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+import { mapJobs } from '../probes/threads';
 import { MAP_LAYOUTS, generateMap, type MapLayout, type MapSize } from '../../src/sim/mapgen';
 import { loopScore } from './loopscore';
 
@@ -18,16 +20,23 @@ const size = (process.argv[3] ?? 'giant') as MapSize;
 const counts = (process.argv[4] ?? '8,12').split(',').map(Number);
 const layouts = (process.argv[5]?.split(',') ?? [...MAP_LAYOUTS.filter((l) => l !== 'sides' && l !== 'strip'), 'random']) as (MapLayout | 'random')[];
 const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(0)}%`;
+/** One seed's map for one row, scored. */
+function score(j: { players: number; layout: MapLayout | 'random'; k: number }) {
+  return loopScore(generateMap({ seed: 4820 + j.k * 31, size, players: j.players, layout: j.layout, terrain: 'standard' }));
+}
+
+const rows = counts.flatMap((players) => layouts.map((layout) => ({ players, layout })));
+const done = await mapJobs(import.meta.url, rows.flatMap((r) => Array.from({ length: SEEDS }, (_, k) => ({ ...r, k }))), score);
 console.log(`${size}, ${SEEDS} seeds, terrain standard, free-for-all`);
 console.log('players  layout    ring%  nbrs      3+%   inner%');
 for (const players of counts) {
   const all = { contested: 0, ring: 0, nb: [] as number[], neutral: 0, inner: 0 };
   for (const layout of [...layouts, 'all' as const]) {
+    const at = rows.findIndex((r) => r.players === players && r.layout === layout);
     const s = { contested: 0, ring: 0, nb: [] as number[], neutral: 0, inner: 0 };
     if (layout === 'all') Object.assign(s, all);
     else {
-      for (let k = 0; k < SEEDS; k++) {
-        const r = loopScore(generateMap({ seed: 4820 + k * 31, size, players, layout, terrain: 'standard' }));
+      for (const r of done.slice(at * SEEDS, (at + 1) * SEEDS)) {
         s.contested += r.contested, s.ring += r.ring, s.neutral += r.neutral, s.inner += r.inner;
         s.nb.push(...r.neighbours);
       }

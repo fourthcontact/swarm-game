@@ -2,6 +2,7 @@ import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXT
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
+import { onOutNest } from './outriders';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 import { colossusSlain } from './events';
 import { gleanDeath } from './echoes';
@@ -115,6 +116,8 @@ export function updateCombat(w: World): void {
     w.engaged[i] = 0;
     // Retreating Raiders (Skirmish) don't stop to fight; Echo's ghosts never do.
     if (!w.alive[i] || w.state[i] === UNIT_RETREAT || w.ghost[i]) continue;
+    // Outriders (#513) run for their nest without stopping to fight, then fight on it.
+    if (w.outNest[i] && !onOutNest(w, i)) continue;
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
     const range = st.range * km.range;

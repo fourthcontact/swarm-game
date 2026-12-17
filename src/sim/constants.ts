@@ -107,6 +107,25 @@ export const ELBOW = {
 };
 
 /**
+ * Outriders (#513, #511): when a mixed group fights, its Raiders leave the
+ * line for the nearest undefended enemy or neutral nest within `reach` and
+ * drain it, instead of rushing in and dying first. They go back to their
+ * order once the nest is their side's or a defender comes. A Raider-only
+ * order fights as usual. Off by default; probes switch it on (OUTRIDERS='{"on":true}').
+ */
+export const OUTRIDERS = {
+  on: false,
+  /** how far from the Raider a nest may be (px) */
+  reach: 400,
+  /** groupmates within this of the Raider count: one of another kind makes the group mixed, one fighting makes it engaged */
+  group: 160,
+  /** a nest is defended while an enemy unit stands within its ring plus this (px) */
+  guard: 40,
+  /** ticks between a Raider's checks */
+  every: 10,
+};
+
+/**
  * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
  * enemy-held nest whose ring is in its range and drains its control, even
  * while the nest is contested, and its hits on a unit standing on one drain

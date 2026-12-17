@@ -226,3 +226,18 @@ Matches, elbow room on (baselines from section 5):
 - `personality-probe 4 medium 120 2`: turtler 39%, expander 27%, opportunist 21%, rusher 13%. Was 45/23/21/12, within noise.
 
 Turning it on is a balance change and needs the user's OK.
+
+## 9. Outriders: Raiders peel off to weak nests (proxy only)
+
+The idea (#513): when a mixed group fights, its Raiders leave the line and drain an undefended nest nearby instead of rushing in and dying first. Tested first as a human-proxy knob, `raidKind` in `src/proxy/proxy.ts` (off by default): the proxy's raiding detachment is exactly its Raiders, re-picked each decision. `plan-probe` runs it as the `outriders` plan. The sim is unchanged.
+
+200 games per row, 95% ranges:
+
+| | blob | outriders | raid (20%) |
+|---|---|---|---|
+| 1v1 vs the blob | 52% (45–58) | 58% (51–65) | 60% (53–66) |
+| orders/min | 19.9 | 21.5 | 22.1 |
+| Conquest FFA vs three Hard bots | 65% (58–71) | 72% (65–77) | 79% (73–84) |
+| median match | 9.0 min | 8.4 min | 7.7 min |
+
+Sending the Raiders off gets most of the raid plan's 1v1 gain at nearly the blob's order rate. Here only the proxy did it. As a sim rule every army's Raiders would do it, bots included. The next test is that rule behind a flag, measured after elbow room, since both change how Raiders fight. It isn't built.

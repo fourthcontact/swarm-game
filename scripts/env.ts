@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { DAMAGE_VS, FORMATION, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
+import { DAMAGE_VS, ELBOW, FORMATION, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -16,6 +16,8 @@ if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
 if (process.env.POSITIONING) Object.assign(POSITIONING, JSON.parse(process.env.POSITIONING));
 // Formation moves (#505), e.g. FORMATION='{"on":true}' (knobs as in constants.ts)
 if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMATION));
+// Elbow room (#511), e.g. ELBOW='{"on":true}' or ELBOW='{"on":true,"cap":[5,8,5,5,0]}'
+if (process.env.ELBOW) Object.assign(ELBOW, JSON.parse(process.env.ELBOW));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));
 

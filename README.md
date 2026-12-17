@@ -136,6 +136,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `POSITIONING='{"counter":0,"spearCloseDmg":1}'` turns the positioning rules (#467) off, and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain. `SPEAR_SIEGE='{"drain":0.02}'` changes Spear siege (#468).
   - `UNITS='{"1":{"dps":5.5}}'` changes unit stats by kind (0 Swarmer, 1 Shield, 2 Spear, 3 Raider), `DVS='{"1":{"0":1.8}}'` a counter multiplier (`DAMAGE_VS[attacker][target]`), and `PACK='{"max":0.35}'` the Swarmer pack bonus (#511).
+  - `ELBOW='{"on":true}'` turns on elbow room (#511): a unit takes at most 4 short-range attackers at once (6 on a Shield; Spears are exempt). `cap` sets the limits by target kind. Off by default.
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**

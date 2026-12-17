@@ -411,6 +411,8 @@ export class World {
   readonly attackerUid = new Uint32Array(MAX_UNITS);
   /** last tick this unit alerted its neighbors (rate limit) */
   readonly alertTick = new Int32Array(MAX_UNITS);
+  /** Elbow room (#511): short-range attackers that hit this unit last tick */
+  readonly crowd = new Uint8Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
   readonly pack = new Uint8Array(MAX_UNITS);
   /** Swarm-call (#60): tick until which the unit is roused */
@@ -644,6 +646,7 @@ export function spawnUnit(
   w.surge[i] = 0;
   w.fortify[i] = 0;
   w.pack[i] = 0;
+  w.crowd[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;
   w.guard[i] = 0;

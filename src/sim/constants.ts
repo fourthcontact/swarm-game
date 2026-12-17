@@ -94,6 +94,19 @@ export const POSITIONING = {
 };
 
 /**
+ * Elbow room (#511): a unit can be hit by at most `cap[kind]` short-range
+ * attackers at once (every kind but the Spear, whose trait is range). Extra
+ * attackers pick another target or press on. It stops a big Swarmer blob
+ * crowding every Shield, which is why counters fade as armies grow (#511).
+ * Off by default; probes and tests switch it on (ELBOW='{"on":true}').
+ */
+export const ELBOW = {
+  on: false,
+  /** by target kind: Swarmer, Shield, Spear, Raider, Colossus (0 = no cap) */
+  cap: [4, 6, 4, 4, 0],
+};
+
+/**
  * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
  * enemy-held nest whose ring is in its range and drains its control, even
  * while the nest is contested, and its hits on a unit standing on one drain

@@ -27,7 +27,10 @@ function scene(kinds: number[], owner = NEUTRAL): { w: World; raiders: number[];
 const mixed = [Kind.Dot, Kind.Dot, Kind.Dot, Kind.Dot, Kind.Tank, Kind.Swift, Kind.Swift, Kind.Swift];
 
 describe('outriders (#513)', () => {
-  it('is off by default: Raiders stay with their group, and nothing is saved', () => {
+  it('is on by default', () => expect(OUTRIDERS.on).toBe(true));
+
+  it('off, Raiders stay with their group, and nothing is saved', () => {
+    OUTRIDERS.on = false;
     const { w, raiders } = scene(mixed);
     runTicks(w, 60);
     for (const r of raiders) expect([w.outNest[r], w.ox[r], w.oy[r]]).toEqual([0, 300, 300]);
@@ -35,7 +38,6 @@ describe('outriders (#513)', () => {
   });
 
   it('Raiders of a mixed group that is fighting peel off to an empty nest, take it, and go back', () => {
-    OUTRIDERS.on = true;
     const { w, raiders, n } = scene(mixed);
     runTicks(w, 30);
     for (const r of raiders) if (w.alive[r]) expect([w.outNest[r], w.ox[r], w.oy[r]]).toEqual([n.id + 1, n.x, n.y]);
@@ -51,14 +53,12 @@ describe('outriders (#513)', () => {
   });
 
   it('a Raider-only order fights as usual', () => {
-    OUTRIDERS.on = true;
     const { w, raiders } = scene([Kind.Swift, Kind.Swift, Kind.Swift, Kind.Swift]);
     runTicks(w, 60);
     for (const r of raiders) expect(w.outNest[r]).toBe(0);
   });
 
   it('leaves a defended nest alone, and a nest of its own side', () => {
-    OUTRIDERS.on = true;
     const guarded = scene(mixed);
     spawnUnit(guarded.w, 1, Kind.Tank, 530, 300, 530, 300, 1000);
     runTicks(guarded.w, 60);
@@ -69,7 +69,6 @@ describe('outriders (#513)', () => {
   });
 
   it('the same order re-sent keeps them out; a new order brings them back', () => {
-    OUTRIDERS.on = true;
     const { w, raiders, n } = scene(mixed);
     runTicks(w, 30);
     const out = raiders.filter((r) => w.alive[r] && w.outNest[r]);
@@ -84,7 +83,6 @@ describe('outriders (#513)', () => {
   });
 
   it('bot match: bots\' Raiders peel off too, and a world restored mid-match plays on exactly like the original', () => {
-    OUTRIDERS.on = true;
     const setup = botMatch(6, 4, 'medium');
     const orig = createWorld(setup);
     let peeled = 0;

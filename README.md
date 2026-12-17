@@ -137,7 +137,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain. `SPEAR_SIEGE='{"drain":0.02}'` changes Spear siege (#468).
   - `UNITS='{"1":{"dps":5.5}}'` changes unit stats by kind (0 Swarmer, 1 Shield, 2 Spear, 3 Raider), `DVS='{"1":{"0":1.8}}'` a counter multiplier (`DAMAGE_VS[attacker][target]`), and `PACK='{"max":0.35}'` the Swarmer pack bonus (#511).
   - `ELBOW='{"on":false}'` turns off elbow room (#511): a unit takes at most 4 short-range attackers at once (6 on a Shield; Spears are exempt). `cap` sets the limits by target kind, e.g. `ELBOW='{"cap":[5,8,5,5,0]}'`.
-  - `OUTRIDERS='{"on":true}'` turns on outriders (#513), off by default: when a mixed group fights, its Raiders run for the nearest undefended enemy or neutral nest within `reach` (400 px) and drain it, then go back to their order once it's taken or a defender comes. A Raider-only order fights as usual.
+  - `OUTRIDERS='{"on":false}'` turns off outriders (#513), and `reach` sets how far a Raider looks for a nest (400 px).
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -267,7 +267,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Hive → Swarmers:** pack bonus, more damage with friendly Swarmers nearby.
   - **Forge → Shields:** draw enemy fire.
   - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467). They siege (#468): with nothing to shoot, they drain an enemy nest in range, even while it's contested, and their hits on units standing on an enemy nest drain it too. Siege never captures: the nest falls to unowned. Capitals take half.
-  - **Den → Raiders:** fast, fragile, capture nests 3× faster.
+  - **Den → Raiders:** fast, fragile, capture nests 3× faster. **Outriders (#513):** when a mixed group fights, its Raiders leave the line for the nearest undefended enemy or neutral nest within reach and drain it, then rejoin their order once it's taken or a defender comes. Send Raiders on their own to keep them in a fight.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower, and a fortified Shield takes half the damage to its side's dots near it. It costs 10 plus 0.4 per dot, 0.1 per Shield. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point, for 12 plus 0.4 per dot, 0.1 per Raider; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
 - **Moving a group:** the dots pack out from the point you sent them to, so a big army sent onto a nest fills its ring. A dot across a wall from the point walks round to it. A dot that meets a fight on the way, inside its group's spread, holds there and the rest pack in behind it (#481).

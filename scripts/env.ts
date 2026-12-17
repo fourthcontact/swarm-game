@@ -18,7 +18,7 @@ if (process.env.POSITIONING) Object.assign(POSITIONING, JSON.parse(process.env.P
 if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMATION));
 // Elbow room (#511), e.g. ELBOW='{"on":false}' or ELBOW='{"cap":[5,8,5,5,0]}'
 if (process.env.ELBOW) Object.assign(ELBOW, JSON.parse(process.env.ELBOW));
-// Outriders (#513), e.g. OUTRIDERS='{"on":true}' or OUTRIDERS='{"on":true,"reach":300}'
+// Outriders (#513), e.g. OUTRIDERS='{"on":false}' or OUTRIDERS='{"reach":300}'
 if (process.env.OUTRIDERS) Object.assign(OUTRIDERS, JSON.parse(process.env.OUTRIDERS));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));

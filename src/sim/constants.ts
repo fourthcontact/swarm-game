@@ -111,10 +111,10 @@ export const ELBOW = {
  * line for the nearest undefended enemy or neutral nest within `reach` and
  * drain it, instead of rushing in and dying first. They go back to their
  * order once the nest is their side's or a defender comes. A Raider-only
- * order fights as usual. Off by default; probes switch it on (OUTRIDERS='{"on":true}').
+ * order fights as usual. On, as approved in the #515 PR. OUTRIDERS='{"on":false}' turns it off in probes.
  */
 export const OUTRIDERS = {
-  on: false,
+  on: true,
   /** how far from the Raider a nest may be (px) */
   reach: 400,
   /** groupmates within this of the Raider count: one of another kind makes the group mixed, one fighting makes it engaged */

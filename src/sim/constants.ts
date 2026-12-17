@@ -98,10 +98,10 @@ export const POSITIONING = {
  * attackers at once (every kind but the Spear, whose trait is range). Extra
  * attackers pick another target or press on. It stops a big Swarmer blob
  * crowding every Shield, which is why counters fade as armies grow (#511).
- * Off by default; probes and tests switch it on (ELBOW='{"on":true}').
+ * On, as approved in the #511 PR. ELBOW='{"on":false}' turns it off in probes.
  */
 export const ELBOW = {
-  on: false,
+  on: true,
   /** by target kind: Swarmer, Shield, Spear, Raider, Colossus (0 = no cap) */
   cap: [4, 6, 4, 4, 0],
 };

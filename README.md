@@ -136,7 +136,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `POSITIONING='{"counter":0,"spearCloseDmg":1}'` turns the positioning rules (#467) off, and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain. `SPEAR_SIEGE='{"drain":0.02}'` changes Spear siege (#468).
   - `UNITS='{"1":{"dps":5.5}}'` changes unit stats by kind (0 Swarmer, 1 Shield, 2 Spear, 3 Raider), `DVS='{"1":{"0":1.8}}'` a counter multiplier (`DAMAGE_VS[attacker][target]`), and `PACK='{"max":0.35}'` the Swarmer pack bonus (#511).
-  - `ELBOW='{"on":true}'` turns on elbow room (#511): a unit takes at most 4 short-range attackers at once (6 on a Shield; Spears are exempt). `cap` sets the limits by target kind. Off by default.
+  - `ELBOW='{"on":false}'` turns off elbow room (#511): a unit takes at most 4 short-range attackers at once (6 on a Shield; Spears are exempt). `cap` sets the limits by target kind, e.g. `ELBOW='{"cap":[5,8,5,5,0]}'`.
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -262,6 +262,7 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 
 - **Nests** spawn units in a rock-paper-scissors loop: **Spears pierce Shields, Shields stop Swarmers, Swarmers overrun Spears.**
   - **Targeting (#467):** units lean toward shooting what they counter, so a Spear row picks Shields out of a mixed crowd.
+  - **Elbow room (#511):** at most 4 short-range attackers can hit a unit at once, 6 on a Shield. The rest look for another target or press on, so a big Swarmer crowd can't swamp a Shield line. Spears fire over it, since range is their trait.
   - **Hive → Swarmers:** pack bonus, more damage with friendly Swarmers nearby.
   - **Forge → Shields:** draw enemy fire.
   - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467). They siege (#468): with nothing to shoot, they drain an enemy nest in range, even while it's contested, and their hits on units standing on an enemy nest drain it too. Siege never captures: the nest falls to unowned. Capitals take half.

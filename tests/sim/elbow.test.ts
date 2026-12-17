@@ -35,7 +35,10 @@ function ring(target: number, kind: number, count: number, r: number): { most: n
 }
 
 describe('elbow room (#511)', () => {
-  it('is off by default: every Swarmer in reach fires, and nothing is saved', () => {
+  it('is on by default', () => expect(ELBOW.on).toBe(true));
+
+  it('off, every Swarmer in reach fires, and nothing is saved', () => {
+    ELBOW.on = false;
     const { most, w } = ring(Kind.Tank, Kind.Dot, 14, 16);
     expect(most).toBe(14);
     expect(w.crowd.every((c) => c === 0)).toBe(true);
@@ -43,19 +46,16 @@ describe('elbow room (#511)', () => {
   });
 
   it('caps short-range attackers by target kind', () => {
-    ELBOW.on = true;
     expect(ring(Kind.Tank, Kind.Dot, 14, 16).most).toBe(6);
     expect(ring(Kind.Dot, Kind.Dot, 14, 16).most).toBe(4);
     expect(ring(Kind.Dot, Kind.Swift, 14, 14).most).toBe(4);
   });
 
   it('leaves Spears out of the cap', () => {
-    ELBOW.on = true;
     expect(ring(Kind.Tank, Kind.Lancer, 10, 45).most).toBe(10);
   });
 
   it('keeps last tick\'s counts in the world, so snapshots carry them', () => {
-    ELBOW.on = true;
     const { w } = ring(Kind.Tank, Kind.Dot, 14, 16);
     expect(w.crowd[0]).toBe(6);
     expect(snapshotWorld(w).arrays.some(([k]) => k === 'crowd')).toBe(true);

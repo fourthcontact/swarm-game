@@ -16,7 +16,7 @@ if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
 if (process.env.POSITIONING) Object.assign(POSITIONING, JSON.parse(process.env.POSITIONING));
 // Formation moves (#505), e.g. FORMATION='{"on":true}' (knobs as in constants.ts)
 if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMATION));
-// Elbow room (#511), e.g. ELBOW='{"on":true}' or ELBOW='{"on":true,"cap":[5,8,5,5,0]}'
+// Elbow room (#511), e.g. ELBOW='{"on":false}' or ELBOW='{"cap":[5,8,5,5,0]}'
 if (process.env.ELBOW) Object.assign(ELBOW, JSON.parse(process.env.ELBOW));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));

@@ -135,6 +135,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
   - `POSITIONING='{"counter":0,"spearCloseDmg":1}'` turns the positioning rules (#467) off, and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain. `SPEAR_SIEGE='{"drain":0.02}'` changes Spear siege (#468).
+  - `UNITS='{"1":{"dps":5.5}}'` changes unit stats by kind (0 Swarmer, 1 Shield, 2 Spear, 3 Raider), `DVS='{"1":{"0":1.8}}'` a counter multiplier (`DAMAGE_VS[attacker][target]`), and `PACK='{"max":0.35}'` the Swarmer pack bonus (#511).
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -214,7 +215,7 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `hierarchy-probe.ts` (one unit pairing at one army size, with fight details: margin, shooters per target, pack bonus; `ARENA`, `SHAPE`, `TAUNT`, `MODS`, #511), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
 `src/proxy/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely. Its `recorded` preset (#457) expands about three times as fast, with capture squads that Surge as they go and rallies that follow each order; `scripts/replay/proxy-fit.ts` checks it against a recording.
 

@@ -335,15 +335,16 @@ describe('formation moves (#505)', () => {
     FORMATION.on = true;
     const setup = botMatch(4, 2, 'small');
     const orig = createWorld(setup);
-    // bots mostly send their dots onto nests, where the formation never applies: give one an order in the open
+    // bots mostly send their dots onto nests, where the formation never applies: give one an order in the open.
+    // At 50 s, not 40: with elbow room on (#511) this seat's army is still all Swarmers at 40 s, and one type never marches.
     const order = (w: World): Command[] => {
-      if (w.tick !== 40 * 30) return [];
+      if (w.tick !== 50 * 30) return [];
       const units: number[] = [];
       for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] <= 3) units.push(w.uid[i]);
       return [move(units, w.width / 2, w.height / 2)];
     };
     let marched = 0;
-    runTicks(orig, 45 * 30, { think: order, each: (w) => void (marched += w.march.some((v) => v > 0) ? 1 : 0) });
+    runTicks(orig, 55 * 30, { think: order, each: (w) => void (marched += w.march.some((v) => v > 0) ? 1 : 0) });
     expect(marched).toBeGreaterThan(0);
     const copy = restoreWorld(setup, decodeSnap(serializeWorld(orig)));
     expect(fullHash(copy)).toBe(fullHash(orig));

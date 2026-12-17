@@ -59,19 +59,19 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 // rows took 3 s to sort out and far-apart blocks of an order stopped waiting for each other (#505),
 // and when the positioning rules (counter lean, weaker Spears up close) were turned on (#467),
 // and when Fortify and Blink took own-kind prices and Fortify's cover was turned on (#469),
-// and when Spear siege was turned on (#468).
+// and when Spear siege was turned on (#468), and when elbow room was turned on (#511).
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([4290, 2414851290, 2325019967]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([3675, 1922073630, 3195178389]);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([7410, 729631532, 3188459027]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([8985, 2391794365, 1822822599]);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([5820, 3014109014, 4264013708]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([7800, 582885499, 2280430645]);
   });
 });
 

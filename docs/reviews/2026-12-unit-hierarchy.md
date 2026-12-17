@@ -152,3 +152,42 @@ Why attune still loses, from the above:
 2. Raiders in a charging mix lose fights. Either bots keep Raiders out of the main army, or Raiders stop rushing ahead (a formation pace for them, #505).
 
 My recommendation: A (pack 0.35) as the base, because it is one number and removes a blob reward. Add B if the counter must hold in the 300-dot fights that decide matches. Then fix the two items above and re-run the attune probe. The numbers above need your OK before anything goes into `constants.ts`.
+
+## 7. Where the Swarmers come from (map gen)
+
+A design review after this write-up found that the counter wheel is downstream of two other problems: how the bots fight, and the unit mix nobody chooses. Nest types fix the mix. Map gen fixes where those types sit:
+- Every start is a Hive (`src/sim/mapgen/layout.ts:211`), and a player holds it all match.
+- Half the maps without a natural add two small Hives by each start (`layout.ts:288`). The natural is a Hive, Forge or Spire, one third each (`layout.ts:274`). Some layouts put a Hive in the centre (`layout.ts:217`).
+- Bastions spawn Swarmers at half rate (`NEST_KIND`, `NEST_SPAWN_MULT`).
+- Neutral nests (`scripts/maps/map-mix.ts`): Hive 26%, Forge 24%, Spire 23%, Den 16%, Bastion 10%.
+
+`origin-probe.ts` tags every spawned unit by the nest that made it. 48 Conquest FFAs, medium and large, a blob proxy against three Hard bots, 12 minute cap. "Home" is a nest whose nearest start is its own and closer than 0.28 × the start gap (the naturals and flanking Hives; 0.4 also catches the next ring). Shares by units:
+
+| | army Swarmer share | own start | home | centre | rivals' starts | field |
+|---|---|---|---|---|---|---|
+| proxy 0–4 min | 57% | 28% | 19% | 3% | 2% | 47% |
+| proxy 8–12 min | 54% | 14% | 7% | 2% | 12% | 65% |
+| bots 0–4 min | 51% | 29% | 24% | 2% | 0% | 46% |
+| bots 8–12 min | 43% | 17% | 16% | 3% | 3% | 61% |
+
+The Swarmers alone, by source:
+
+| | own start | home | centre | rivals' starts | field |
+|---|---|---|---|---|---|
+| proxy 0–4 min | 49% | 11% | 6% | 4% | 30% |
+| proxy 8–12 min | 26% | 4% | 4% | 22% | 44% |
+| bots 0–4 min | 55% | 17% | 3% | 1% | 24% |
+| bots 8–12 min | 39% | 10% | 7% | 7% | 37% |
+
+What this shows:
+- **Starts are the biggest single lever.** The own start makes half of everyone's Swarmers in the first 4 minutes. Late on, the blob proxy's taken rival starts add another 22%, so starts (own and taken) make about half its Swarmers all match. Each elimination hands the winner another Swarmer-only nest.
+- **The nests by the start matter less.** Home nests make 7–24% of an army, and only about 30% of their output is Swarmers. Dropping the flanking Hives moves the mix by a few points.
+- **Field nests** make 26–38% Swarmers, about what the neutral mix gives (Hive plus Bastion are 36% of neutral nests).
+- **Rough upper bound:** if every start made the field's mix, the proxy's late army would be about 36% Swarmers instead of 54%, and the bots' about 26% instead of 43% (taking out the all-Swarmer output of starts and the centre and scaling the rest up). By production time the shift is smaller, because Shields and Spears take longer to make.
+
+Levers to measure (none built):
+1. **Choose your start** (#462 "choose your hand"): each player picks the type of their start, or of their natural. This is the only one that gives the player the choice, and the only one that touches the biggest source. Bots need a rule for picking.
+2. **A mixed start:** the start cycles through kinds, or makes the kind of the nest type you hold most. It keeps the map as it is but removes the default.
+3. **Map gen:** no flanking Hives, a non-Hive natural, Bastions making something else. Smaller on its own (home and Bastions are under 15% of Swarmers).
+
+Each of these changes every map's outcomes (goldens, pinned tests), the tutorial's scripted missions if starts change, and the campaign, where a locked nest type already spawns Swarmers.

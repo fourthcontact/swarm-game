@@ -8,6 +8,7 @@ import { assess, defend } from './assess';
 import { contestKeys, holdKeys } from './domination';
 import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
+import { attune } from './attune';
 import { feed } from './feeding';
 import { answerFlags, copyFlagMemo, heedDanger, newFlagMemo, sendFlags, type FlagMemo } from './flags';
 import { guardCitadel, keepHolders, takeObjective } from './objectives';
@@ -146,6 +147,8 @@ export class Bot {
     // No front rally: new spawns gather at home and join the next attack as a
     // group. Streaming them to the front fed fights one dot at a time (#28).
     feed(this, w, t);
+    // Attune (#461): only while it's on.
+    attune(this, w, t);
     // 4) Powers at the biggest fight.
     if (this.d.powers && w.factions[this.faction].energy >= surgeCost(w, this.faction, 0)) usePowers(this, w);
   }

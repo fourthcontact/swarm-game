@@ -1,4 +1,7 @@
-import { FACTION_UNIT_CAP, NEUTRAL } from './constants';
+import { FACTION_UNIT_CAP, NEST_KIND, NEUTRAL } from './constants';
+
+/** Nest types there are (NestType). */
+const NEST_TYPES = NEST_KIND.length;
 import type { Command } from './commands';
 import { clamp } from './mathx';
 import { KIND_COUNT } from './pings';
@@ -81,6 +84,9 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
     case 'upgrade':
     case 'lockdown':
       return nestOk(w, r.nest) ? { t: r.t, p, nest: r.nest } : null;
+    case 'attune':
+      // Any nest type the sim knows; the sim decides whether this one may be attuned (#461).
+      return nestOk(w, r.nest) && isInt(r.type) && r.type >= 0 && r.type < NEST_TYPES ? { t: 'attune', p, nest: r.nest, type: r.type } : null;
     case 'surge':
     case 'nova':
     case 'fortify': {

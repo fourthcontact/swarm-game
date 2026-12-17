@@ -166,6 +166,24 @@ export const CITADEL_BOT = {
 export const SUPPLY_BOT = { near: 0.92, reserve: 0.4, margin: 0.85, value: 1.3 };
 
 /** Feeding nests. */
+/**
+ * Attuning nests (#461), only while ATTUNE is on. A bot retypes a safe nest
+ * toward the counter of what its rivals field, or to complete a doctrine.
+ */
+export const ATTUNE_BOT = {
+  /** chance per think, times upgradeSkill, so easy bots attune less */
+  chance: 0.08,
+  /** energy kept over the cost, for powers */
+  spare: 15,
+  /** least gain in counter value worth an attune (counterBonus units) */
+  gain: 0.35,
+  /** a level-2 nest needs this much more gain: it loses its level */
+  level2: 0.2,
+  /** value of a type that completes a doctrine, or adds to the one held */
+  pair: 0.3,
+  held: 0.15,
+};
+
 export const UPGRADE_BOT = {
   /** repair an owned nest below this control once nobody threatens it */
   repairBelow: 0.75,

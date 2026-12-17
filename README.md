@@ -182,8 +182,8 @@ npx vite-node scripts/balance/validate.ts                # surrogate vs 36 full 
 npx vite-node scripts/balance/army-probe.ts base,vet 40  # army size vs win rate per node kind, with supply and ward stats (#274); variants for #276 (SLOW)
 ```
 - **The run surrogate** (`scripts/balance/model.ts`) uses the real run logic and policies, but draws each battle's outcome from a model fitted to a fixed battle panel.
-  - The panel crosses node kind, depth band, army size and bot shift, about 1500 battles taken from snapshots of real runs.
-  - The model's win odds use the node's bot level and rivals, the Bloom's pressure and strength, the army, the proxy's skill, and each node's own hardness, which retries share.
+  - The panel crosses node kind, depth band, army size and run difficulty, about 1400 battles taken from snapshots of real runs.
+  - The model's win odds use the node's bot level and rivals, the Bloom's pressure and strength, the run's bot shift, the army, the proxy's skill, and each node's own hardness, which retries share.
   - Measuring the panel takes about 6 min on fresh code. After that the surrogate gives win rates per difficulty, losses by depth, run minutes, the biomass curve and warlords in seconds.
   - `validate.ts` checks the surrogate against full runs. Re-run it whenever the battle code changes.
 - **The camp** (`scripts/balance/camp.ts`, #96): a simple policy buys at camp between battles. `CAMP=army` (for `run-probe` and `surrogate-probe`) grows the fielded broods until they reach 82 dots, where #276's production bonus tops out, then unlocks. The default `CAMP=old` grows only the biggest brood, near its cap. Both probes print the camp economy by third of the run: biomass banked, how often it could buy everything or nothing, the fielded caps, and what it spent.

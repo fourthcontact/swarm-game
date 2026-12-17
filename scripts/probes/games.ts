@@ -19,6 +19,8 @@ export function playAll(games: Game[], workers = Number(process.env.WORKERS ?? 8
 /**
  * Each job's result from worker script `entry`, in the order of `jobs`. The
  * worker answers `{ id, game }` with `{ id, stats }` (or `{ id, error }`).
+ * Workers get this process's arguments, so a probe that is its own worker
+ * (threads.ts) reads the same settings.
  */
 export async function playOn<J, R>(entry: URL, jobs: J[], workers = Number(process.env.WORKERS ?? 8)): Promise<R[]> {
   const games = jobs;
@@ -30,6 +32,8 @@ export async function playOn<J, R>(entry: URL, jobs: J[], workers = Number(proce
     format: 'esm',
     write: false,
     logLevel: 'warning',
+    // A probe that is its own worker (threads.ts) imports this file; workers never build.
+    external: ['esbuild'],
   });
   const bundle = out.outputFiles[0].text;
   mkdirSync(CACHE_DIR, { recursive: true });
@@ -54,7 +58,7 @@ export async function playOn<J, R>(entry: URL, jobs: J[], workers = Number(proce
       w.on('exit', (code) => reject(new Error(`a game worker exited (code ${code}) with games left`)));
       give();
     });
-  const pool = Array.from({ length: Math.max(1, Math.min(workers, games.length)) }, () => new Worker(file));
+  const pool = Array.from({ length: Math.max(1, Math.min(workers, games.length)) }, () => new Worker(file, { argv: process.argv.slice(2) }));
   try {
     await Promise.all(pool.map(run));
   } finally {

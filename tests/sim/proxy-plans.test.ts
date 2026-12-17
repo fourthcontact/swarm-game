@@ -60,6 +60,7 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 // and when the positioning rules (counter lean, weaker Spears up close) were turned on (#467),
 // and when Fortify and Blink took own-kind prices and Fortify's cover was turned on (#469),
 // and when Spear siege was turned on (#468), and when elbow room was turned on (#511).
+// The two mirrors were re-taken when outriders were turned on (#513): both now run to the 300 s cap.
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
@@ -67,11 +68,11 @@ describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([8985, 2391794365, 1822822599]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 3779545080, 3209414297]);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([7800, 582885499, 2280430645]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 2476373131, 2146249712]);
   });
 });
 

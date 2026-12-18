@@ -20,14 +20,27 @@ export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates,
  * the same inputs always produce the same state, which is what lockstep
  * multiplayer and replays rely on.
  */
+/** Start picks (#514) sent in the opening; every other order waits for GO. */
+function openingPicks(w: World, commands: readonly Command[]): void {
+  commands.forEach((c, i) => {
+    if (c?.t !== 'start') return;
+    const why = applyCommand(w, c);
+    if (why) pushFx(w, 'cmdFail', 0, 0, c.p, i, REJECTS.indexOf(why));
+  });
+}
+
 export function step(w: World, commands: readonly Command[]): void {
   if (w.over) return;
   w.tick++;
   w.beamCount = 0;
   w.px.set(w.x.subarray(0, w.n));
   w.py.set(w.y.subarray(0, w.n));
-  // The opening (#235): the world waits for GO; orders sent early do nothing.
-  if (w.tick <= w.opening) return;
+  // The opening (#235): the world waits for GO; orders sent early do nothing,
+  // except a start pick (#514), made while players look at the map.
+  if (w.tick <= w.opening) {
+    if (w.startUntil) openingPicks(w, commands);
+    return;
+  }
 
   w.grid.build(w);
   // a command that does nothing says why, for its sender's pending marker (#161): fx are render output, never hashed

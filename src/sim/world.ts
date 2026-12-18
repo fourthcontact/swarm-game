@@ -50,8 +50,6 @@ export interface Nest {
    * tick after. Unset until a siege, so nests snapshot as they did before.
    */
   siegedAt?: number;
-  /** a mixed start's spawns so far (#514 prototype, START.mix 'cycle'); unset otherwise */
-  startSpawns?: number;
 }
 
 export interface FactionStats {
@@ -98,6 +96,8 @@ export type FxType =
   | 'leveldown'
   /** Attune (#461): faction `f` retyped nest `nest` (its id); `prev` is the type it had */
   | 'attune'
+  /** a start retyped (#514): `r` is its new radius */
+  | 'retype'
   | 'nova'
   | 'surge'
   | 'upgradeFail'
@@ -552,6 +552,8 @@ export class World {
   endless = false;
   /** the opening (#235): through this tick the world waits, then the match starts */
   opening = 0;
+  /** Choose your start (#514): the last tick a start pick is taken; 0 when the match has no picks. Set from the setup, so snapshots skip it. */
+  startUntil = 0;
   /** how the match ended */
   winReason: '' | 'elimination' | 'domination' | 'heart' | 'citadel' | 'held' | 'fallen' | 'resign' = '';
   /** consecutive ticks each team has held the domination share; with key nests, the team past KEYS.threat (its score) */

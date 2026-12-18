@@ -17,14 +17,12 @@ import {
   NUM_FACTIONS,
   NestType,
   SPEAR_SIEGE,
-  START,
   SUPPLY,
   UNIT_STATS,
 } from './constants';
 import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { queryRadius } from './spatial';
-import { peekStartKind, startSpawned } from './starts';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
 
 const scratch: number[] = [];
@@ -332,11 +330,8 @@ export function dropsOnTake(w: World, n: Nest, team: number): boolean {
 function spawn(w: World, n: Nest): void {
   if (n.owner < 0 || n.owner === NEUTRAL || n.control < 1 || n.contested || n.lockedUntil > w.tick) return;
   // A nest type the owner hasn't unlocked (campaign) spawns plain Swarmers.
-  let kind = w.factions[n.owner].nestTypes & (1 << n.type) ? NEST_KIND[n.type] : Kind.Dot;
+  const kind = w.factions[n.owner].nestTypes & (1 << n.type) ? NEST_KIND[n.type] : Kind.Dot;
   if (kind < 0) return;
-  // A mixed start (#514 prototype) picks its kind per spawn.
-  const mixed = START.mode === 'mix' && n.capital ? peekStartKind(w, n) : -1;
-  if (mixed >= 0) kind = mixed;
   // Supply blocked: no production until the army shrinks or the cap grows.
   const cap = capOf[n.owner];
   if (w.unitCount[n.owner] >= Math.min(FACTION_UNIT_CAP, cap)) return;
@@ -370,7 +365,6 @@ function spawn(w: World, n: Nest): void {
   w.vx[s] = dcos(a) * 30;
   w.vy[s] = dsin(a) * 30;
   n.lastSpawn = w.tick;
-  startSpawned(n);
   f.stats.spawned++;
   if (w.unitCount[n.owner] > f.stats.peak) f.stats.peak = w.unitCount[n.owner];
 }

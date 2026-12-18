@@ -126,26 +126,21 @@ export const OUTRIDERS = {
 };
 
 /**
- * Start nests (#514), prototype for probes only: off is today's game (every
- * start a Hive). START='{"mode":"pick"}' etc. in scripts/env.ts.
- *   pick:    each start becomes `types[seat]`, or the bot rule's pick
- *   natural: the start stays a Hive; the nearest neutral nest to it becomes that type
- *   mix:     the start stays a Hive but spawns a mix (`mix`: cycle, or follow the type you hold most)
+ * Choose your start (#514): with MatchSetup.startPick on, each player may
+ * retype their start nest during the opening and the first `secs` seconds
+ * after GO, by the `start` command. Bots pick one of `types` at random at GO.
+ * Spire is left out: a Spire start won 46% of four-way bot matches, because of
+ * Spear siege (#468); see docs/reviews/2026-12-unit-hierarchy.md section 11.
  */
-export const START = {
-  mode: 'pick' as 'off' | 'pick' | 'natural' | 'mix', // playtest (#456)
-  /** a nest type per seat (setup.players order); -1 or missing: the bot rule */
-  types: [] as number[],
-  /** human seats' (the probes' proxy) start type; -1: as `types` and the rule */
-  human: -1,
-  /** hive: today; random: seeded by seed and seat; personality: rusher Den, turtler Forge, expander Hive, opportunist Spire */
-  rule: 'random' as 'hive' | 'random' | 'personality',
-  /** the nest types the random rule picks from */
-  pool: [0, 1, 3] as number[], // playtest (#456): Hive, Forge, Den; Spire starts win too often (#514)
-  /** cycle: Swarmer, Shield, Spear, Raider in turn; follow: the kind of the Forge/Spire/Den you hold most, else Swarmers */
-  mix: 'cycle' as 'cycle' | 'follow',
-  /** the cycle's kinds, in order */
-  cycle: [0, 1, 2, 3] as number[],
+export const START_PICK = {
+  /** the types a start may become, in the picker's order */
+  types: [0, 1, 3] as readonly number[],
+  /** seconds after GO a pick is still taken */
+  secs: 10,
+  /** probes only: picks on in every match on a generated map, as if each setup had startPick (env START_PICK='{"all":true}') */
+  all: false,
+  /** probes only: the human proxy's pick (src/proxy/proxy.ts); -1 keeps its Hive */
+  proxy: -1,
 };
 
 /**

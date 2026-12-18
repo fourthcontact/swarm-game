@@ -1,8 +1,9 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
 import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
+import { onOutNest } from './outriders';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 import { colossusSlain } from './events';
 import { gleanDeath } from './echoes';
@@ -17,6 +18,8 @@ const MAX_SCAN = 160;
 
 const TAUNT2 = TRAITS.taunt * TRAITS.taunt;
 const pierceScratch: number[] = [];
+/** Elbow room (#511): short-range attackers on each unit this tick; copied to `w.crowd` at the end. */
+const crowdNow = new Uint8Array(MAX_UNITS);
 
 /**
  * Nearest hostile unit within radius that isn't behind a wall, or -1.
@@ -54,6 +57,10 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
   const tauntR2 = tr > 0 ? tr * tr : Infinity;
   const lean = POSITIONING.counter;
   const vs = DAMAGE_VS[kind[i]];
+  // Elbow room (#511): a short-range shooter passes over a target already
+  // full of attackers last tick, unless it is one of them (its current target).
+  const crowd = ELBOW.on && kind[i] !== Kind.Lancer ? w.crowd : null;
+  const caps = ELBOW.cap, mine = w.tgt[i];
   let best = -1;
   // A countered target can score past r2 while still in range, so the
   // ceiling goes once the lean is on.
@@ -79,6 +86,7 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
         const dx = xs[j] - x, dy = ys[j] - y;
         const raw = dx * dx + dy * dy;
         if (raw > r2) continue;
+        if (crowd && caps[kind[j]] > 0 && crowd[j] >= caps[kind[j]] && j !== mine) continue;
         // Echo's ghosts draw fire like Shields.
         let d = kind[j] === Kind.Tank && raw <= tauntR2 ? raw * TAUNT2 * w.factions[owner[j]].mods.kind[Kind.Tank].taunt : ghost[j] ? raw * TAUNT2 : raw;
         if (lean > 0) {
@@ -103,10 +111,14 @@ export function updateCombat(w: World): void {
   // The ward gate (#252): a heart that can't be hurt isn't worth a shot, so
   // units pass it by on their way to the wards instead of stalling there.
   const skip = shieldedHeart(w);
+  const elbow = ELBOW.on;
+  if (elbow) crowdNow.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;
     // Retreating Raiders (Skirmish) don't stop to fight; Echo's ghosts never do.
     if (!w.alive[i] || w.state[i] === UNIT_RETREAT || w.ghost[i]) continue;
+    // Outriders (#513) run for their nest without stopping to fight, then fight on it.
+    if (w.outNest[i] && !onOutNest(w, i)) continue;
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
     const range = st.range * km.range;
@@ -149,6 +161,15 @@ export function updateCombat(w: World): void {
 
     if (d2 <= range * range) {
       const k = w.kind[i];
+      // Elbow room (#511): slots go in slot order, so who fires is deterministic.
+      // A shooter left out doesn't fire, and isn't engaged: it presses on.
+      if (elbow && k !== Kind.Lancer) {
+        const cap = ELBOW.cap[w.kind[t]];
+        if (cap > 0) {
+          if (crowdNow[t] >= cap) continue;
+          crowdNow[t]++;
+        }
+      }
       let mult = (w.surge[i] > w.tick ? POWER.surgeDmg : 1) * DAMAGE_VS[k][w.kind[t]];
       if (k === Kind.Dot) mult *= 1 + Math.min(TRAITS.pack.max * km.pack, w.pack[i] * TRAITS.pack.perAlly * km.pack);
       if (w.called[i] > w.tick) mult *= 1 + km.call;
@@ -182,6 +203,7 @@ export function updateCombat(w: World): void {
       w.beams[b + 1] = t;
     }
   }
+  if (elbow) w.crowd.set(crowdNow.subarray(0, n));
 }
 
 /**

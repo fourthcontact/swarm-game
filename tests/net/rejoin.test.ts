@@ -28,7 +28,8 @@ function hashes(matches: Map<string, NetMatch>) {
 
 describe('away, drop and rejoin (#164)', () => {
   it('a hidden page goes away at once, an Easy bot takes over after the room’s timeout, and the seat comes back by itself', () => {
-    const { matches, run } = play({ botSecs: 30 });
+    // No rival bot: with elbow room on (#511) it knocked seat B out while B's tab was hidden, which isn't what this tests.
+    const { matches, run } = play({ botSecs: 30, bot: false });
     const { agree } = hashes(matches);
     const seatB = matches.get('B')!.session.localSeat;
     const seen: [number, string, number][] = [];

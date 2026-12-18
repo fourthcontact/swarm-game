@@ -135,6 +135,9 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `PRESET=recorded` puts the proxy on a named knob set (`PROXY_PRESETS` in `src/proxy/proxy.ts`), with `PROXY` on top. `recorded` plays like the 2026-12-11 recordings: capture squads (`squad`, `squadShare`), a rally with each order (`rallyMove`), Surge with each order into a fight (`surgeMove`), at most 90 dots per attack order (`cap`) and no level-ups before 45 s (`upgradeFrom`). `plan-probe`, `proxy-probe`, `proxy-seat` and `proxy-fit` take it.
   - `POSITIONING='{"counter":0,"spearCloseDmg":1}'` turns the positioning rules (#467) off, and `FORMATION='{"on":false}'` turns formation moves (#505) off, for any probe.
   - `POWER='{"barragePerHit":3,"novaRadiusMax":120}'` changes power numbers (#459). `PIERCE='{"extra":4}'` changes Spear splash, and `LINE='{"extra":5}'` the Piercing strain. `SPEAR_SIEGE='{"drain":0.02}'` changes Spear siege (#468). `ATTUNE='{"on":true}'` and `DOCTRINE='{"need":2}'` turn attune and doctrine on or change them, and `ATTUNE_BOT='{"gain":0.6}'` when bots attune (#461); `personality-probe` then also prints attunes per game and how long a doctrine was held.
+  - `UNITS='{"1":{"dps":5.5}}'` changes unit stats by kind (0 Swarmer, 1 Shield, 2 Spear, 3 Raider), `DVS='{"1":{"0":1.8}}'` a counter multiplier (`DAMAGE_VS[attacker][target]`), and `PACK='{"max":0.35}'` the Swarmer pack bonus (#511).
+  - `ELBOW='{"on":false}'` turns off elbow room (#511): a unit takes at most 4 short-range attackers at once (6 on a Shield; Spears are exempt). `cap` sets the limits by target kind, e.g. `ELBOW='{"cap":[5,8,5,5,0]}'`.
+  - `OUTRIDERS='{"on":false}'` turns off outriders (#513), and `reach` sets how far a Raider looks for a nest (400 px).
   - `PROXY='{"react":2}'` changes the human proxy.
 
 **Balance and bots:**
@@ -214,7 +217,7 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `hierarchy-probe.ts` (one unit pairing at one army size, with fight details: margin, shooters per target, pack bonus; `ARENA`, `SHAPE`, `TAUNT`, `MODS`, #511), `origin-probe.ts` (where each army comes from: own start, nests by it, the centre, rivals' starts, the field; `HOME_R`, #511), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
 `src/proxy/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely. Its `recorded` preset (#457) expands about three times as fast, with capture squads that Surge as they go and rallies that follow each order; `scripts/replay/proxy-fit.ts` checks it against a recording.
 
@@ -260,10 +263,11 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
 
 - **Nests** spawn units in a rock-paper-scissors loop: **Spears pierce Shields, Shields stop Swarmers, Swarmers overrun Spears.**
   - **Targeting (#467):** units lean toward shooting what they counter, so a Spear row picks Shields out of a mixed crowd.
+  - **Elbow room (#511):** at most 4 short-range attackers can hit a unit at once, 6 on a Shield. The rest look for another target or press on, so a big Swarmer crowd can't swamp a Shield line. Spears fire over it, since range is their trait.
   - **Hive → Swarmers:** pack bonus, more damage with friendly Swarmers nearby.
   - **Forge → Shields:** draw enemy fire.
   - **Spire → Spears:** long range, shots splash onto nearby enemies. Up close (within 30 px) they deal only 70% damage (#467). They siege (#468): with nothing to shoot, they drain an enemy nest in range, even while it's contested, and their hits on units standing on an enemy nest drain it too. Siege never captures: the nest falls to unowned. Capitals take half.
-  - **Den → Raiders:** fast, fragile, capture nests 3× faster.
+  - **Den → Raiders:** fast, fragile, capture nests 3× faster. **Outriders (#513):** when a mixed group fights, its Raiders leave the line for the nearest undefended enemy or neutral nest within reach and drain it, then rejoin their order once it's taken or a defender comes. Send Raiders on their own to keep them in a fight.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower, and a fortified Shield takes half the damage to its side's dots near it. It costs 10 plus 0.4 per dot, 0.1 per Shield. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point, for 12 plus 0.4 per dot, 0.1 per Raider; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
 - **Moving a group:** the dots pack out from the point you sent them to, so a big army sent onto a nest fills its ring. A dot across a wall from the point walks round to it. A dot that meets a fight on the way, inside its group's spread, holds there and the rest pack in behind it (#481).

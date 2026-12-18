@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { ATTUNE, DOCTRINE, FORMATION, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
+import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { ATTUNE_BOT, FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -16,6 +16,10 @@ if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
 if (process.env.POSITIONING) Object.assign(POSITIONING, JSON.parse(process.env.POSITIONING));
 // Formation moves (#505), e.g. FORMATION='{"on":true}' (knobs as in constants.ts)
 if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMATION));
+// Elbow room (#511), e.g. ELBOW='{"on":false}' or ELBOW='{"cap":[5,8,5,5,0]}'
+if (process.env.ELBOW) Object.assign(ELBOW, JSON.parse(process.env.ELBOW));
+// Outriders (#513), e.g. OUTRIDERS='{"on":false}' or OUTRIDERS='{"reach":300}'
+if (process.env.OUTRIDERS) Object.assign(OUTRIDERS, JSON.parse(process.env.OUTRIDERS));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));
 
@@ -51,3 +55,8 @@ if (process.env.DOCTRINE) Object.assign(DOCTRINE, JSON.parse(process.env.DOCTRIN
 if (process.env.ATTUNE_BOT) Object.assign(ATTUNE_BOT, JSON.parse(process.env.ATTUNE_BOT));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));
+// Unit stats and counters (#511): UNITS='{"1":{"dps":5.5}}' patches UNIT_STATS by kind,
+// DVS='{"1":{"0":1.8}}' patches DAMAGE_VS[attacker][target], PACK='{"max":0.35}' the Swarmer pack bonus.
+if (process.env.UNITS) for (const [k, p] of Object.entries(JSON.parse(process.env.UNITS))) Object.assign(UNIT_STATS[Number(k)], p);
+if (process.env.DVS) for (const [k, row] of Object.entries(JSON.parse(process.env.DVS) as Record<string, Record<string, number>>)) for (const [t, v] of Object.entries(row)) (DAMAGE_VS[Number(k)] as number[])[Number(t)] = v;
+if (process.env.PACK) Object.assign(TRAITS.pack, JSON.parse(process.env.PACK));

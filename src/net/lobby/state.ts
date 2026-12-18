@@ -1,4 +1,4 @@
-import { applyMode, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, seedOf, WAVE_NAMES, type MatchMode } from '../../game/matchSetup';
+import { applyMode, withStartPick, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, seedOf, WAVE_NAMES, type MatchMode } from '../../game/matchSetup';
 import { PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../../sim/mapgen';
 import { OPENING_TICKS } from '../../sim/constants';
@@ -202,7 +202,7 @@ export function buildNetSetup(s: LobbyState): MatchSetup {
     if (r.k === 'human') players.push({ faction: i, team, human: true });
     else if (r.k === 'bot') players.push({ faction: i, team, human: false, bot: { difficulty: r.difficulty, personality: pick(r.personality) } });
   });
-  const setup = applyMode({ seed, opening: OPENING_TICKS, ...s.map, players }, s.mode, { holder: holderIndex(s), waves: s.waves });
+  const setup = withStartPick(applyMode({ seed, opening: OPENING_TICKS, ...s.map, players }, s.mode, { holder: holderIndex(s), waves: s.waves }), s.mode);
   if (echoesOn(s) && setup.events !== undefined && setup.events !== 'off') setup.echoes = true;
   return setup;
 }

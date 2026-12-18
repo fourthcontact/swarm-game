@@ -1,4 +1,4 @@
-import { DOMINATION, KEYS, Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEST_RADIUS, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ } from './constants';
+import { DOMINATION, KEYS, START_PICK, Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEST_RADIUS, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ } from './constants';
 import { defaultMods, type FactionMods } from './mods';
 import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
 import { generateMap, type MapParams, type MapSpec, type CaveLevel, type CaveParams, type EventLevel, type EventParams, type MapFill, type MapForm, type MapLayout, type MapSize, type TerrainLevel, type TerrainParams } from './mapgen';
@@ -10,7 +10,6 @@ import { initHeart } from './modes/heart';
 import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
 import { spawnUnit, World, type HeartRule } from './world';
-import { startSpecs } from './starts';
 
 export interface PlayerSetup {
   /** faction id == color index 0..11 (6..11 on Giant maps only, #389) */
@@ -51,6 +50,8 @@ export interface MatchSetup {
   map?: MapSpec;
   /** ticks at the start where the world waits, for the opening (#235); default none */
   opening?: number;
+  /** Choose your start (#514): players may retype their start nest early on (START_PICK); generated maps only */
+  startPick?: boolean;
   /** nobody wins by elimination or domination: the mission script ends the match */
   endless?: boolean;
   /** share of nests needed for domination, instead of the map size's default */
@@ -151,6 +152,8 @@ export function createWorld(setup: MatchSetup): World {
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;
   w.endless = !!setup.endless;
   w.opening = Math.max(0, Math.floor(setup.opening ?? 0));
+  // Choose your start (#514): not on hand-made maps (the tutorial's)
+  if ((setup.startPick || START_PICK.all) && !setup.map) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;
   // Warp (#407): Large and Giant generated maps, in skirmish and room matches. Tutorial maps are
   // hand-made, and the campaign's only Large battle is the finale (the heart), so neither has it (#445).
   // POWER_LOCK.warp is there to lock it for one faction.
@@ -178,8 +181,7 @@ export function createWorld(setup: MatchSetup): World {
 
   if (setup.domShare === undefined) teamDomShares(w, setup);
 
-  // Start nests (#514 prototype): START.mode 'off' returns the map's own.
-  startSpecs(setup, map.nests).forEach((s, id) => {
+  map.nests.forEach((s, id) => {
     const owner = s.player >= 0 ? setup.players[s.player].faction : NEUTRAL;
     const r = NEST_RADIUS[s.type];
     w.nests.push({

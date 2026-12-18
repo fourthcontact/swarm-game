@@ -6,6 +6,7 @@ import { steerEcho } from './echoes';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
+import { pickStart } from './starts';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
 import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
@@ -46,7 +47,9 @@ export type Command =
   /** Warp (#407): p opens a gate from near (x, y) to near (tx, ty), each end by a nest p's team holds */
   | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] }
   /** Echoes (#443): p, knocked out, sends their wisp drifting toward (x, y); on a drop spot it votes there */
-  | { t: 'echo'; p: number; x: number; y: number };
+  | { t: 'echo'; p: number; x: number; y: number }
+  /** Choose your start (#514): p's start nest becomes `type` (START_PICK.types), early in a match that has picks */
+  | { t: 'start'; p: number; type: number };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -495,6 +498,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     case 'resign':
       resign(w, c.p);
       return null;
+    case 'start':
+      return pickStart(w, c.p, c.type);
     case 'ping':
       return addPing(w, c.p, c.k, c.x, c.y, c.nest, c.unit) ? null : 'needless';
     case 'ack':

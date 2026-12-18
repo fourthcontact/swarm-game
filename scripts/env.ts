@@ -1,5 +1,5 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { DAMAGE_VS, ELBOW, START, FORMATION, OUTRIDERS, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
+import { DAMAGE_VS, ELBOW, START_PICK, FORMATION, OUTRIDERS, LEVEL, POSITIONING, POWER, SPEAR_SIEGE, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -20,8 +20,9 @@ if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMA
 if (process.env.ELBOW) Object.assign(ELBOW, JSON.parse(process.env.ELBOW));
 // Outriders (#513), e.g. OUTRIDERS='{"on":false}' or OUTRIDERS='{"reach":300}'
 if (process.env.OUTRIDERS) Object.assign(OUTRIDERS, JSON.parse(process.env.OUTRIDERS));
-// Start nests (#514), e.g. START='{"mode":"pick","types":[1]}' or START='{"mode":"mix"}'
-if (process.env.START) Object.assign(START, JSON.parse(process.env.START));
+// Choose your start (#514): START_PICK='{"all":true}' gives every probe match picks (bots pick at random),
+// '{"all":true,"proxy":1}' has the human proxy pick a Forge, '{"secs":5}' and '{"types":[0,1,2,3]}' set the rest
+if (process.env.START_PICK) Object.assign(START_PICK, JSON.parse(process.env.START_PICK));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));
 

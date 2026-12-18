@@ -1,60 +1,40 @@
-import { Kind, NEST_KIND, NestType, START } from './constants';
+/**
+ * Choose your start (#514). Every start used to be a Hive, so about half of
+ * every army's Swarmers came from a nest nobody chose (origin-probe, #511).
+ * With MatchSetup.startPick on, a player retypes their start by the `start`
+ * command during the opening and the first START_PICK.secs seconds after
+ * GO, as often as they like in that time. Bots pick at GO.
+ */
+import { NEST_RADIUS, START_PICK } from './constants';
 import { hashString } from './rng';
-import type { NestSpec } from './mapgen/params';
-import type { MatchSetup } from './setup';
-import type { Nest, World } from './world';
+import { pushFx, type Nest, type World } from './world';
 
-/** The bot rule's start type (#514): seeded by seat, never the world's rng, so the map's draws don't shift. */
-export function startPick(setup: MatchSetup, seat: number): number {
-  if (setup.players[seat].human && START.human >= 0) return START.human;
-  const t = START.types[seat];
-  if (t !== undefined && t >= 0) return t;
-  if (START.rule === 'hive') return NestType.Hive;
-  if (START.rule === 'personality') {
-    const p = setup.players[seat].bot?.personality;
-    return p === 'rusher' ? NestType.Swift : p === 'turtler' ? NestType.Forge : p === 'opportunist' ? NestType.Spire : NestType.Hive;
-  }
-  return START.pool[hashString(`${setup.seed}:${seat}`) % START.pool.length];
+/** p's start nest, while it is still p's. */
+export function startNest(w: World, p: number): Nest | undefined {
+  return w.nests.find((n) => n.capital && n.owner === p);
 }
 
-/** The map's nests with START applied (#514). Hand-made maps (tutorial) keep theirs. */
-export function startSpecs(setup: MatchSetup, nests: NestSpec[]): NestSpec[] {
-  if (START.mode === 'off' || START.mode === 'mix' || setup.map) return nests;
-  const out = nests.map((s) => ({ ...s }));
-  const open = (seat: number, t: number) => (setup.players[seat].nestTypes ?? ~0) & (1 << t);
-  for (let seat = 0; seat < setup.players.length; seat++) {
-    const t = startPick(setup, seat);
-    if (!open(seat, t)) continue;
-    const cap = out.find((s) => s.player === seat && s.capital !== false);
-    if (!cap) continue;
-    if (START.mode === 'pick') cap.type = t;
-    else {
-      // natural: the nearest neutral nest to the start, ties by index
-      let best = -1, bd = Infinity;
-      out.forEach((s, i) => {
-        if (s.player >= 0 || s.key || s.type === NestType.Bastion) return;
-        const d = (s.x - cap.x) ** 2 + (s.y - cap.y) ** 2;
-        if (d < bd) (bd = d), (best = i);
-      });
-      if (best >= 0) out[best].type = t;
-    }
-  }
-  return out;
+/** Whether p may pick a start type now. */
+export function canPickStart(w: World, p: number): boolean {
+  if (!w.startUntil || w.tick > w.startUntil || w.over) return false;
+  const n = startNest(w, p);
+  // a stronghold's citadel stays what it is
+  return !!n && n.id !== w.citadel;
 }
 
-/** The kind a mixed start spawns next (#514), or -1 for its own. `spawned` advances the cycle. */
-export function peekStartKind(w: World, n: Nest): number {
-  if (START.mode !== 'mix' || !n.capital) return -1;
-  if (START.mix === 'cycle') return START.cycle[(n.startSpawns ?? 0) % START.cycle.length];
-  // follow: the Forge, Spire or Den type its owner holds most (fully held), ties to the lower type
-  const count = [0, 0, 0, 0];
-  for (const m of w.nests) if (m.owner === n.owner && m.control >= 1 && m.type >= NestType.Forge && m.type <= NestType.Swift) count[m.type]++;
-  let best = 0;
-  for (let t = NestType.Forge; t <= NestType.Swift; t++) if (count[t] > count[best]) best = t;
-  return best ? NEST_KIND[best] : Kind.Dot;
+/** Why a pick does nothing, as commands.ts's rejects, or null once done. */
+export function pickStart(w: World, p: number, type: number): 'locked' | 'target' | 'needless' | null {
+  if (!canPickStart(w, p)) return 'locked';
+  if (!START_PICK.types.includes(type) || !(w.factions[p].nestTypes & (1 << type))) return 'target';
+  const n = startNest(w, p)!;
+  if (n.type === type) return 'needless';
+  n.type = type;
+  n.r = NEST_RADIUS[type];
+  pushFx(w, 'retype', n.x, n.y, p, n.r, n.id);
+  return null;
 }
 
-/** A mixed start spawned one (#514): next in its cycle. */
-export function startSpawned(n: Nest): void {
-  if (START.mode === 'mix' && START.mix === 'cycle' && n.capital) n.startSpawns = (n.startSpawns ?? 0) + 1;
+/** A bot's pick: one of START_PICK.types, seeded by the match and faction, so it draws nothing from any rng. */
+export function botStartPick(w: World, f: number): number {
+  return START_PICK.types[hashString(`start:${w.seed}:${f}`) % START_PICK.types.length];
 }

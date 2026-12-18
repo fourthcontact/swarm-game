@@ -249,7 +249,8 @@ export function modeProblem(s: MatchSetup, mode: MatchMode, holder: number): str
  * can't be played that way (`modeProblem`) stays Conquest.
  */
 /** The `?starts` URL flag (#514). */
-const startPickFlag = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).has('starts');
+// Playtest (#456): the start picker is on in every skirmish and room, with no ?starts needed.
+const startPickFlag = (): boolean => true;
 
 /**
  * Choose your start (#514), off by default: the `?starts` URL flag turns it on

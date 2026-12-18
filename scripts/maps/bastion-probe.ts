@@ -1,11 +1,14 @@
 // Repro: a medium map where every neutral nest is a Bastion. Do bots expand?
+// Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+import { mapJobs } from '../probes/threads';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { createWorld } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { NEST_RADIUS, NEUTRAL, NestType, TICK_HZ } from '../../src/sim/constants';
 
-for (let g = 0; g < 4; g++) {
+/** One game: its per-minute lines and how it ended. */
+function playOne(g: number) {
   const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
     seed: 2000 + g,
     size: 'medium',
@@ -28,5 +31,8 @@ for (let g = 0; g < 4; g++) {
       line.push(`${w.tick / TICK_HZ / 60}m: owned ${owned}/${w.nests.length} units ${[...w.unitCount].slice(0, 4).join(',')}`);
     }
   }
-  console.log(`seed ${2000 + g} ->`, line.join(' | '), w.over ? `(over at ${(w.tick / TICK_HZ / 60).toFixed(1)}m)` : '');
+  return { line, over: w.over, minutes: w.tick / TICK_HZ / 60 };
 }
+
+const done = await mapJobs(import.meta.url, [0, 1, 2, 3], playOne);
+done.forEach((r, g) => console.log(`seed ${2000 + g} ->`, r.line.join(' | '), r.over ? `(over at ${r.minutes.toFixed(1)}m)` : ''));

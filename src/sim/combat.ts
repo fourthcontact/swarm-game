@@ -1,4 +1,5 @@
 import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
@@ -167,7 +168,7 @@ export function updateCombat(w: World): void {
       w.attackerUid[t] = w.uid[i];
       if (w.tick - w.alertTick[t] >= ALERT_EVERY) alert(w, t, i);
       if (k === Kind.Lancer) {
-        if (km.pierceLine) pierceLine(w, i, t, st.dps * km.dps * DT);
+        if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * DT);
         else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
         // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
         if (SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) {
@@ -267,7 +268,7 @@ function taken(w: World, i: number): number {
   const surged = w.surge[i] > w.tick ? POWER.surgeArmor : 1;
   const fortified = w.fortify[i] > w.tick ? POWER.fortifyArmor * fm.fortifyArmor : 1;
   // Phalanx: Shields shoulder to shoulder take less.
-  const ph = fm.kind[w.kind[i]].phalanx;
+  const ph = phalanxOf(w, w.owner[i], w.kind[i], fm.kind[w.kind[i]].phalanx);
   const phalanx = ph > 0 ? 1 - ph * Math.min(w.guard[i], STRAINS.phalanx.max) : 1;
   return w.armor[i] * surged * fortified * phalanx;
 }

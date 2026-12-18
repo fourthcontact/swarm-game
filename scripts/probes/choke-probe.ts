@@ -3,6 +3,8 @@
 // games) and seats alternated, so only choke play differs. Reports the win
 // rate of the choke-on side. Ablate one behavior with CHOKE='{"stage":false}'.
 // Usage: CAVES=full npx vite-node scripts/probes/choke-probe.ts [games] [difficulty] [players] [size] [seed offset]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
@@ -16,8 +18,8 @@ const size = (process.argv[5] ?? (players > 2 ? 'medium' : 'small')) as MatchSet
 const offset = Number(process.argv[6] ?? 0);
 const CAP = 15 * 60 * TICK_HZ;
 
-let wins = 0, decided = 0, ticks = 0;
-for (let g = offset; g < offset + games; g++) {
+/** One game: its length, and whether it had a winner and the choke-on side was it. */
+function playOne(g: number) {
   const personality = PERSONALITIES[g % 4];
   // Alternate which seats play chokes.
   const on = (f: number) => (f + g) % 2 === 0;
@@ -30,7 +32,6 @@ for (let g = offset; g < offset + games; g++) {
     w.fx = [];
     w.deaths = [];
   }
-  ticks += w.tick;
   // Winner, or the most nests at the cap.
   let top = -1, topN = -1;
   for (let f = 0; f < players; f++) {
@@ -38,9 +39,15 @@ for (let g = offset; g < offset + games; g++) {
     if (k > topN) (top = f), (topN = k);
   }
   const winner = w.over ? w.factions.findIndex((fa, f) => f < players && fa.team === w.winnerTeam) : top;
-  if (winner < 0) continue;
+  return { ticks: w.tick, decided: winner >= 0, onWon: winner >= 0 && on(winner) };
+}
+const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, i) => offset + i), playOne);
+let wins = 0, decided = 0, ticks = 0;
+for (const r of played) {
+  ticks += r.ticks;
+  if (!r.decided) continue;
   decided++;
-  if (on(winner)) wins++;
+  if (r.onWon) wins++;
 }
 const p = wins / Math.max(1, decided);
 const ci = 1.96 * Math.sqrt((p * (1 - p)) / Math.max(1, decided));

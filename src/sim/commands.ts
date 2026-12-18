@@ -1,6 +1,7 @@
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
+import { ATTUNE, Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
 import { formationMove, paceMove } from './formation';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { attuneBlock, attuneNest } from './doctrine';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
 import { clamp } from './mathx';
@@ -28,6 +29,8 @@ export type Command =
   | { t: 'barrage'; p: number; x: number; y: number }
   | { t: 'blink'; p: number; units: number[]; x: number; y: number }
   | { t: 'lockdown'; p: number; nest: number }
+  /** Attune (#461): p retypes its nest `nest` to NestType `type`, for ATTUNE.cost energy */
+  | { t: 'attune'; p: number; nest: number; type: number }
   /** tutorial missions only (endless worlds): bring the next wild swarm forward to `secs` from now */
   | { t: 'summon'; p: number; secs: number }
   /** Hold the line (#67): take boon `k` of the current offer */
@@ -490,6 +493,14 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       n.lockedUntil = w.tick + Math.round(POWER.lockdownTicks * powerBoost(w, c.p, 'lockdown') * f.mods.lockdownTicks);
       n.lockedBy = c.p;
       pushFx(w, 'lockdown', n.x, n.y, c.p, n.r, n.id, n.owner);
+      return null;
+    }
+    case 'attune': {
+      const n = w.nests[c.nest];
+      const why = attuneBlock(w, c.p, n, c.type);
+      if (why) return why;
+      if (!pay(w, c.p, ATTUNE.cost, null, 1, n.x, n.y)) return 'cost';
+      attuneNest(w, n, c.type, c.p);
       return null;
     }
     case 'resign':

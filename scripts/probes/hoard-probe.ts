@@ -1,4 +1,6 @@
 // Army size of an idle (never-acting) player vs the bots over time.
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld } from '../../src/sim/setup';
@@ -13,11 +15,12 @@ const variants: [string, () => void][] = [
   ['tight 15+14/n', () => Object.assign(SUPPLY, { base: 15, perNest: 14 })],
   ['loose 30+20/n', () => Object.assign(SUPPLY, { base: 30, perNest: 20 })],
 ];
-for (const [name, apply] of variants) {
-  Object.assign(SUPPLY, base);
-  apply();
-  const at = [2, 3, 4].map(() => ({ idle: 0, top: 0, mean: 0, n: 0 }));
-  for (let g = 0; g < games; g++) {
+/** One game under supply variant `v`: the idle player's army and the bots' top and mean at 2, 3 and 4 minutes. */
+function playOne({ v, g }: { v: number; g: number }) {
+  Object.assign(SUPPLY, base); // a worker plays many variants: set this one's constants, restore after
+  variants[v][1]();
+  const at: ({ idle: number; top: number; mean: number } | null)[] = [null, null, null];
+  {
     const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
       seed: 7000 + g, size: 'medium',
       players: [{ faction: 0, team: 0, human: true }, ...[1, 2, 3].map((f, i) => ({ faction: f, team: f, human: false, bot: { difficulty: 1, personality: PERSONALITIES[(i + g) % 4] } }))],
@@ -27,9 +30,19 @@ for (const [name, apply] of variants) {
       const k = [2, 3, 4].indexOf(w.tick / TICK_HZ / 60);
       if (k >= 0) {
         const botsU = [1, 2, 3].map((f) => w.unitCount[f]);
-        at[k].idle += w.unitCount[0]; at[k].top += Math.max(...botsU); at[k].mean += botsU.reduce((a, b) => a + b, 0) / 3; at[k].n++;
+        at[k] = { idle: w.unitCount[0], top: Math.max(...botsU), mean: botsU.reduce((a, b) => a + b, 0) / 3 };
       }
     }
   }
-  console.log(name.padEnd(28), at.map((a, i) => `${i + 2}m idle ${(a.idle / a.n).toFixed(0)} vs bot avg ${(a.mean / a.n).toFixed(0)} / top ${(a.top / a.n).toFixed(0)}`).join(' | '));
+  Object.assign(SUPPLY, base);
+  return at;
 }
+const played = await mapJobs(import.meta.url, variants.flatMap((_, v) => Array.from({ length: games }, (_, g) => ({ v, g }))), playOne);
+variants.forEach(([name], v) => {
+  const at = [2, 3, 4].map(() => ({ idle: 0, top: 0, mean: 0, n: 0 }));
+  for (const r of played.slice(v * games, (v + 1) * games)) r.forEach((s, k) => {
+    if (!s) return;
+    at[k].idle += s.idle; at[k].top += s.top; at[k].mean += s.mean; at[k].n++;
+  });
+  console.log(name.padEnd(28), at.map((a, i) => `${i + 2}m idle ${(a.idle / a.n).toFixed(0)} vs bot avg ${(a.mean / a.n).toFixed(0)} / top ${(a.top / a.n).toFixed(0)}`).join(' | '));
+});

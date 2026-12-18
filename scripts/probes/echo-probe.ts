@@ -8,6 +8,8 @@
 // - going out never beats staying in: every "out" arm wins less than "idle"
 //   (the seat alive, its dots and nests kept, but nobody playing it).
 // Usage: EVENTS=normal npx vite-node scripts/probes/echo-probe.ts [perTeam] [size] [games] [difficulty]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
@@ -127,10 +129,11 @@ function play(g: number, arm: Arm): { win: boolean; drawn: boolean; minutes: num
 
 console.log(`${perTeam}v${perTeam} ${size}, events ${events}, terrain ${TERRAIN}, difficulty ${difficulty}, ${games} games per arm; faction 0 (team 0) out at minute ${OUT_AT / TICK_HZ / 60}; drops swayed from minute ${ECHO.from / TICK_HZ / 60}`);
 const base: Record<string, number> = {};
-for (const arm of ARMS) {
+const jobs = ARMS.flatMap((arm) => Array.from({ length: games }, (_, g) => ({ g, arm })));
+const played = await mapJobs(import.meta.url, jobs, (j: { g: number; arm: Arm }) => play(j.g, j.arm));
+ARMS.forEach((arm, ai) => {
   let wins = 0, drawn = 0, minutes = 0, drops = 0, allDrops = 0, steered = 0, haste = 0;
-  for (let g = 0; g < games; g++) {
-    const r = play(g, arm);
+  for (const r of played.slice(ai * games, (ai + 1) * games)) {
     wins += +r.win;
     drawn += +r.drawn;
     minutes += r.minutes;
@@ -144,4 +147,4 @@ for (const arm of ARMS) {
   const vs = arm.startsWith('out,') && arm !== 'out, off' ? `  (${rate - base['out, off'] >= 0 ? '+' : ''}${(rate - base['out, off']).toFixed(1)} vs out, off)` : '';
   const per = (n: number) => (n / games).toFixed(2);
   console.log(`${arm.padEnd(22)} team 0 wins ${rate.toFixed(1).padStart(5)}%${vs}  undecided ${drawn}  avg ${(minutes / games).toFixed(1)} min  drops ${per(allDrops)}/game, team 0 took ${per(drops)}, Echo-steered ${per(steered)}  haste ${(haste / games).toFixed(1)} s/game`);
-}
+});

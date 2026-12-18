@@ -34,3 +34,8 @@ export function setTitle(el: { title: string }, v: string): void {
 export function setStyle(el: { style: { setProperty(p: string, v: string): void } }, prop: string, v: string): void {
   if (changed(el, prop, v)) el.style.setProperty(prop, v);
 }
+
+/** Set a button's disabled state only when it changes. */
+export function setDisabled(b: { disabled: boolean }, v: boolean): void {
+  if (b.disabled !== v) b.disabled = v;
+}

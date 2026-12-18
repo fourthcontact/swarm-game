@@ -1,6 +1,8 @@
 // Living-map events: how often each fires, who profits, and whether the
 // profits decide matches. Every game seats all personalities, rotated.
 // Usage: EVENTS=normal TERRAIN=standard npx vite-node scripts/probes/event-probe.ts [players] [size] [games] [difficulty]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
@@ -13,13 +15,12 @@ const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 const difficulty = Number(process.argv[5] ?? 1);
 
-const tally = { swarms: 0, drops: 0, dropsTaken: 0, colossi: 0, colossusKills: 0, reverts: 0 };
-const byPers: Record<string, { drops: number; colossus: number; wins: number }> = {};
-for (const p of PERSONALITIES) byPers[p] = { drops: 0, colossus: 0, wins: 0 };
-let leaderDrops = 0;
-let winnerHadMostDrops = 0, decided = 0, minutes = 0;
-
-for (let g = 0; g < games; g++) {
+/** One game's event counts, by personality where they have one, and whether the winner had the most drops (-1: no drops taken or no winner). */
+function playOne(g: number) {
+  const tally = { swarms: 0, drops: 0, dropsTaken: 0, colossi: 0, colossusKills: 0, reverts: 0 };
+  const byPers: Record<string, { drops: number; colossus: number; wins: number }> = {};
+  for (const p of PERSONALITIES) byPers[p] = { drops: 0, colossus: 0, wins: 0 };
+  let leaderDrops = 0, mostDrops = -1;
   const pers = Array.from({ length: players }, (_, i) => PERSONALITIES[(i + g) % 4]);
   const w = createWorld({
     terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, seed: 6000 + g, size,
@@ -48,13 +49,27 @@ for (let g = 0; g < games; g++) {
     }
     w.fx = [];
   }
-  minutes += w.tick / TICK_HZ / 60;
+  const minutes = w.tick / TICK_HZ / 60;
   if (w.winnerTeam >= 0 && w.winnerTeam < players) {
     byPers[pers[w.winnerTeam]].wins++;
-    if (drops.some((d) => d > 0)) {
-      decided++;
-      if (drops[w.winnerTeam] === Math.max(...drops)) winnerHadMostDrops++;
-    }
+    if (drops.some((d) => d > 0)) mostDrops = +(drops[w.winnerTeam] === Math.max(...drops));
+  }
+  return { tally, byPers, leaderDrops, mostDrops, minutes };
+}
+const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne);
+const tally = { swarms: 0, drops: 0, dropsTaken: 0, colossi: 0, colossusKills: 0, reverts: 0 };
+const byPers: Record<string, { drops: number; colossus: number; wins: number }> = {};
+for (const p of PERSONALITIES) byPers[p] = { drops: 0, colossus: 0, wins: 0 };
+let leaderDrops = 0;
+let winnerHadMostDrops = 0, decided = 0, minutes = 0;
+for (const r of played) {
+  for (const k of Object.keys(tally) as (keyof typeof tally)[]) tally[k] += r.tally[k];
+  for (const p of PERSONALITIES) for (const k of ['drops', 'colossus', 'wins'] as const) byPers[p][k] += r.byPers[p][k];
+  leaderDrops += r.leaderDrops;
+  minutes += r.minutes;
+  if (r.mostDrops >= 0) {
+    decided++;
+    winnerHadMostDrops += r.mostDrops;
   }
 }
 const per = (n: number) => (n / games).toFixed(1);

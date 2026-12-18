@@ -1,5 +1,7 @@
 // Trace how the first-eliminated player loses: where its dots die, its army
 // and nest curve, and personalities of early losers vs winners.
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
@@ -13,14 +15,9 @@ const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 
 type Loss = { neutral: number; enemy: number; turret: number; other: number };
-const firstOutPers: Record<string, number> = {};
-const winnerPers: Record<string, number> = {};
-const lossFirst: Loss = { neutral: 0, enemy: 0, turret: 0, other: 0 };
-const lossOthers: Loss = { neutral: 0, enemy: 0, turret: 0, other: 0 };
-const curves: string[] = [];
-let spawnFirst = 0, spawnOthers = 0, nOthers = 0;
 
-for (let g = 0; g < games; g++) {
+/** One game: null if nobody was eliminated, else the first-out seat, winners, per-seat losses and spawns, and the curve. */
+function playOne(g: number) {
   const pers = Array.from({ length: players }, (_, i) => PERSONALITIES[(i + g) % 4]);
   const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
     seed: 3000 + g, size,
@@ -62,18 +59,31 @@ for (let g = 0; g < games; g++) {
     w.fx = [];
     w.deaths = [];
   }
-  if (firstOut < 0) continue;
-  firstOutPers[pers[firstOut]] = (firstOutPers[pers[firstOut]] ?? 0) + 1;
-  for (let f = 0; f < players; f++) if (w.teamOf[f] === w.winnerTeam) winnerPers[pers[f]] = (winnerPers[pers[f]] ?? 0) + 1;
+  if (firstOut < 0) return null;
+  const winners = pers.filter((_, f) => w.teamOf[f] === w.winnerTeam);
+  const spawned = Array.from({ length: players }, (_, f) => w.factions[f].stats.spawned);
+  const curve = g < 6 ? `seed ${3000 + g} (units/nests every 30s)\n` + pers.map((p, f) => `  ${f === firstOut ? '*' : ' '}${p.padEnd(11)} ${hist[f].join(' ')}`).join('\n') : null;
+  return { first: pers[firstOut], firstOut, winners, loss, spawned, curve };
+}
+
+const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne);
+const firstOutPers: Record<string, number> = {};
+const winnerPers: Record<string, number> = {};
+const lossFirst: Loss = { neutral: 0, enemy: 0, turret: 0, other: 0 };
+const lossOthers: Loss = { neutral: 0, enemy: 0, turret: 0, other: 0 };
+const curves: string[] = [];
+let spawnFirst = 0, spawnOthers = 0, nOthers = 0;
+for (const r of played) {
+  if (!r) continue;
+  firstOutPers[r.first] = (firstOutPers[r.first] ?? 0) + 1;
+  for (const p of r.winners) winnerPers[p] = (winnerPers[p] ?? 0) + 1;
   for (let f = 0; f < players; f++) {
-    const tgt = f === firstOut ? lossFirst : lossOthers;
-    for (const k of ['neutral', 'enemy', 'turret', 'other'] as const) tgt[k] += loss[f][k];
-    if (f === firstOut) spawnFirst += w.factions[f].stats.spawned;
-    else { spawnOthers += w.factions[f].stats.spawned; nOthers++; }
+    const tgt = f === r.firstOut ? lossFirst : lossOthers;
+    for (const k of ['neutral', 'enemy', 'turret', 'other'] as const) tgt[k] += r.loss[f][k];
+    if (f === r.firstOut) spawnFirst += r.spawned[f];
+    else { spawnOthers += r.spawned[f]; nOthers++; }
   }
-  if (g < 6) {
-    curves.push(`seed ${3000 + g} (units/nests every 30s)\n` + pers.map((p, f) => `  ${f === firstOut ? '*' : ' '}${p.padEnd(11)} ${hist[f].join(' ')}`).join('\n'));
-  }
+  if (r.curve) curves.push(r.curve);
 }
 const fmt = (l: Loss) => {
   const t = l.neutral + l.enemy + l.turret + l.other || 1;

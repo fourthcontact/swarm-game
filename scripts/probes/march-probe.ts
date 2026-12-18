@@ -1,6 +1,8 @@
 // Formation moves in bot matches (#505): how often do bots' orders march in formation?
 // Counts units that start a march (World.march going from 0 to a pace) in 4-bot medium matches, 5 minutes each.
 // Usage: npx vite-node scripts/probes/march-probe.ts [seeds, default 4,5,6,7]   (OFF=1: formations off; TERRAIN, CAVES as in scripts/env.ts)
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, TERRAIN } from '../env';
 import { FORMATION } from '../../src/sim/constants';
 import { createWorld } from '../../src/sim/setup';
@@ -9,9 +11,8 @@ import { botMatch } from '../../tests/helpers';
 
 FORMATION.on = process.env.OFF !== '1';
 const seeds = (process.argv[2] ?? '4,5,6,7').split(',').map(Number);
-let total = 0;
-const rows: string[] = [];
-for (const seed of seeds) {
+/** One match: how many units started a march. */
+function playOne(seed: number): number {
   const w = createWorld({ ...botMatch(seed, 4, 'medium'), terrain: TERRAIN, caves: CAVES });
   const prev = new Float64Array(w.march.length);
   let started = 0;
@@ -24,7 +25,9 @@ for (const seed of seeds) {
       prev[i] = w.march[i];
     }
   }
-  total += started;
-  rows.push(`seed ${seed}: ${started}`);
+  return started;
 }
+const played = await mapJobs(import.meta.url, seeds, playOne);
+const total = played.reduce((a, b) => a + b, 0);
+const rows = seeds.map((seed, i) => `seed ${seed}: ${played[i]}`);
 console.log(`unit-marches per 5-minute 4-bot match (formations ${FORMATION.on ? 'on' : 'off'}, terrain ${TERRAIN}, caves ${CAVES}): ${rows.join(' | ')} | mean ${(total / seeds.length).toFixed(0)}`);

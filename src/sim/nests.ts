@@ -20,6 +20,7 @@ import {
   SUPPLY,
   UNIT_STATS,
 } from './constants';
+import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
@@ -64,6 +65,7 @@ function capFor(nests: number, levels: number, L: number): number {
 }
 
 export function updateNests(w: World): void {
+  updateDoctrine(w);
   w.armor.fill(1, 0, w.n);
   nestCount.fill(0);
   levelCount.fill(0);
@@ -197,7 +199,7 @@ function updateControl(w: World, n: Nest): void {
 
   if (n.owner >= 0) {
     // Enemy-held: drain control until it flips to unowned. Arsonist Raiders burn it down faster.
-    drainNest(w, n, raiders[leadA] ? rate * w.factions[leadA].mods.kind[Kind.Swift].arson : rate, leadA);
+    drainNest(w, n, raiders[leadA] ? rate * arsonOf(w, leadA, w.factions[leadA].mods.kind[Kind.Swift].arson) : rate, leadA);
     return;
   }
 

@@ -222,6 +222,7 @@ describe('bots attune (#461)', () => {
 
   it("doesn't attune at the default chance, 0", () => {
     ATTUNE.on = true;
+    ATTUNE_BOT.chance = 0; // the playtest default is 0.08 (#456)
     const { w, n } = scene();
     for (let t = 0; t < 3000; t++) step(w, []);
     expect(n.type).toBe(NestType.Hive);

@@ -64,15 +64,15 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([3675, 1922073630, 3195178389]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([4440, 2691335386, 323877737] /* playtest pin (#456) */);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 3779545080, 3209414297]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 2954785506, 4204390319] /* playtest pin (#456) */);
   });
   it('against itself on a medium map', () => {
     const { w, cmds } = play(mirror(34, 'medium'), [[0, {}], [1, {}]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 2476373131, 2146249712]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([9000, 3580743577, 139382755] /* playtest pin (#456) */);
   });
 });
 

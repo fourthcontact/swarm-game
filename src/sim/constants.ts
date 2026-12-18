@@ -133,7 +133,7 @@ export const OUTRIDERS = {
  *   mix:     the start stays a Hive but spawns a mix (`mix`: cycle, or follow the type you hold most)
  */
 export const START = {
-  mode: 'off' as 'off' | 'pick' | 'natural' | 'mix',
+  mode: 'pick' as 'off' | 'pick' | 'natural' | 'mix', // playtest (#456)
   /** a nest type per seat (setup.players order); -1 or missing: the bot rule */
   types: [] as number[],
   /** human seats' (the probes' proxy) start type; -1: as `types` and the rule */
@@ -141,7 +141,7 @@ export const START = {
   /** hive: today; random: seeded by seed and seat; personality: rusher Den, turtler Forge, expander Hive, opportunist Spire */
   rule: 'random' as 'hive' | 'random' | 'personality',
   /** the nest types the random rule picks from */
-  pool: [0, 1, 2, 3] as number[],
+  pool: [0, 1, 3] as number[], // playtest (#456): Hive, Forge, Den; Spire starts win too often (#514)
   /** cycle: Swarmer, Shield, Spear, Raider in turn; follow: the kind of the Forge/Spire/Den you hold most, else Swarmers */
   mix: 'cycle' as 'cycle' | 'follow',
   /** the cycle's kinds, in order */
@@ -285,7 +285,7 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
  * and tests can set it.
  */
 export const ATTUNE = {
-  on: false,
+  on: true, // playtest (#456)
   /** energy */
   cost: 25,
   /** control the nest drops to: 1 keeps it spawning; 0.25 would pause it about 9 s unattended */
@@ -304,7 +304,7 @@ export const ATTUNE_TYPES: readonly number[] = [NestType.Hive, NestType.Forge, N
  * name merge with it (the larger value), never add. `need` 0 is off.
  */
 export const DOCTRINE = {
-  need: 0,
+  need: 2, // playtest (#456)
   /** Phalanx for a Forge doctrine: damage taken off per Shield beside (as the campaign strain) */
   phalanx: 0.08,
   /** Arsonist for a Den doctrine: drain on enemy nests with your Raiders on them (as the campaign strain) */

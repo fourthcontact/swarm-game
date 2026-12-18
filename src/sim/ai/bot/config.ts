@@ -176,7 +176,7 @@ export const ATTUNE_BOT = {
    * every attune policy probed left bots weaker, since the counter wheel
    * doesn't hold in fights yet; probes set it (ATTUNE_BOT) to measure again.
    */
-  chance: 0,
+  chance: 0.08, // playtest (#456)
   /** energy kept over the cost, for powers */
   spare: 15,
   /** least gain in counter value worth an attune (counterBonus units) */

@@ -50,6 +50,8 @@ export interface Nest {
    * tick after. Unset until a siege, so nests snapshot as they did before.
    */
   siegedAt?: number;
+  /** a mixed start's spawns so far (#514 prototype, START.mix 'cycle'); unset otherwise */
+  startSpawns?: number;
 }
 
 export interface FactionStats {

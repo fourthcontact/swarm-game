@@ -14,6 +14,7 @@ import { CAVES, EVENTS, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot/config';
 import { Kind, NEST_KIND, NEUTRAL, NestType, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
+import { peekStartKind } from '../../src/sim/starts';
 import { step } from '../../src/sim/step';
 import { applyMode } from '../../src/game/matchSetup';
 import { Proxy, preset } from '../../src/proxy/proxy';
@@ -67,13 +68,15 @@ for (let g = 0; g < games; g++) {
     (near ? homeTypes : takenTypes)[n.type]++;
   }
   while (!w.over && w.tick < minutes * 60 * TICK_HZ) {
+    // the kind each nest spawns this tick (a mixed start, #514, picks its own)
+    const next = w.nests.map((n) => (n.owner < 0 || n.owner === NEUTRAL ? -1 : peekStartKind(w, n) >= 0 ? peekStartKind(w, n) : w.factions[n.owner].nestTypes & (1 << n.type) ? NEST_KIND[n.type] : Kind.Dot));
     step(w, proxy.think(w));
     w.fx = [];
     w.deaths = [];
     const b = BINS.findIndex((x, i) => i > 0 && w.tick <= x * 60 * TICK_HZ) - 1;
     for (const n of w.nests) {
       if (n.lastSpawn !== w.tick || n.owner < 0 || n.owner === NEUTRAL) continue;
-      const kind = w.factions[n.owner].nestTypes & (1 << n.type) ? NEST_KIND[n.type] : Kind.Dot;
+      const kind = next[n.id] >= 0 ? next[n.id] : NEST_KIND[n.type];
       const who = n.owner === turn ? 0 : 1, o = origin(n.id, n.owner);
       units[who][b][o][kind]++;
       secs[who][b][o][kind] += UNIT_STATS[kind].interval / (n.type === NestType.Bastion ? 0.5 : 1);

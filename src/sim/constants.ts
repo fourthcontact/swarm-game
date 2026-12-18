@@ -126,6 +126,29 @@ export const OUTRIDERS = {
 };
 
 /**
+ * Start nests (#514), prototype for probes only: off is today's game (every
+ * start a Hive). START='{"mode":"pick"}' etc. in scripts/env.ts.
+ *   pick:    each start becomes `types[seat]`, or the bot rule's pick
+ *   natural: the start stays a Hive; the nearest neutral nest to it becomes that type
+ *   mix:     the start stays a Hive but spawns a mix (`mix`: cycle, or follow the type you hold most)
+ */
+export const START = {
+  mode: 'off' as 'off' | 'pick' | 'natural' | 'mix',
+  /** a nest type per seat (setup.players order); -1 or missing: the bot rule */
+  types: [] as number[],
+  /** human seats' (the probes' proxy) start type; -1: as `types` and the rule */
+  human: -1,
+  /** hive: today; random: seeded by seed and seat; personality: rusher Den, turtler Forge, expander Hive, opportunist Spire */
+  rule: 'random' as 'hive' | 'random' | 'personality',
+  /** the nest types the random rule picks from */
+  pool: [0, 1, 2, 3] as number[],
+  /** cycle: Swarmer, Shield, Spear, Raider in turn; follow: the kind of the Forge/Spire/Den you hold most, else Swarmers */
+  mix: 'cycle' as 'cycle' | 'follow',
+  /** the cycle's kinds, in order */
+  cycle: [0, 1, 2, 3] as number[],
+};
+
+/**
  * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
  * enemy-held nest whose ring is in its range and drains its control, even
  * while the nest is contested, and its hits on a unit standing on one drain

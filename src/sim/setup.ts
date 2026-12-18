@@ -10,6 +10,7 @@ import { initHeart } from './modes/heart';
 import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
 import { spawnUnit, World, type HeartRule } from './world';
+import { startSpecs } from './starts';
 
 export interface PlayerSetup {
   /** faction id == color index 0..11 (6..11 on Giant maps only, #389) */
@@ -177,7 +178,8 @@ export function createWorld(setup: MatchSetup): World {
 
   if (setup.domShare === undefined) teamDomShares(w, setup);
 
-  map.nests.forEach((s, id) => {
+  // Start nests (#514 prototype): START.mode 'off' returns the map's own.
+  startSpecs(setup, map.nests).forEach((s, id) => {
     const owner = s.player >= 0 ? setup.players[s.player].faction : NEUTRAL;
     const r = NEST_RADIUS[s.type];
     w.nests.push({

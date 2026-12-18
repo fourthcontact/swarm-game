@@ -282,3 +282,27 @@ Campaign (`scripts/balance/validate.ts`), full-run win rates at skill 1, with ea
 - With outriders on, the surrogate fails Standard (Δ 15%) and Hard (Δ 16%) at 36 runs, and passes both at 72 (Δ 5% and 7%).
 - The campaign gets harder on Standard and Hard, by about 10 points, and was already under its targets. Campaign foes' Raiders now take nests instead of feeding fights. Retuning the campaign (`run-probe`, the surrogate) is a follow-up.
 
+
+## 11. Campaign retune (#516)
+
+Full runs at skill 1, 72 per row, on validate.ts's seeds, each rule turned off in turn:
+
+| | both off | elbow room off | outriders off | both on |
+|---|---|---|---|---|
+| Standard | 54% | 40% | 50% | 40% |
+| Hard | 38% | 24% | 29% | 22% |
+
+- Outriders caused the drop. Elbow room alone changed little.
+- The losses are in battles with 2–3 rivals mid-run, and in Domination. Fewer runs reach the finale (Standard 79% → 57%). Each finale attempt is won about as often.
+- The run's own dials (Bloom pace, retries, losses kept, salvage, heart carry-over) moved the surrogate by 5 points at most.
+
+The retune lowers rival production (`rivalProd` in `src/campaign/run/types.ts`): Standard 0.9 → 0.75, Hard 1 → 0.85. Gentle and Brutal are unchanged. Full runs, 144 per row:
+
+| | target | before | 0.8 / 0.9 | 0.75 / 0.85 (chosen) |
+|---|---|---|---|---|
+| Standard | 70% | 39% | 60% | 66% |
+| Hard | 45% | 21% | 38% | 47% |
+
+0.8 / 0.9 only undoes the two rules' cost (both off: 58% and 35% at 144 runs). The chosen step also closes most of the gap to the targets, which were set against the proxy. Playtests should check that on human play.
+
+The surrogate now has one offset per run difficulty instead of the bot shift, which Standard and Hard share. validate.ts at 144 runs passes both: Standard 66% full, 55% surrogate; Hard 47% and 44%.

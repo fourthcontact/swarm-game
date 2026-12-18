@@ -6,7 +6,7 @@
 // The model, per node kind: logistic win odds with an intercept per band,
 // slopes for the node's bot level and rivals (the route picks easy nodes, so
 // a band's average node would be too hard), the Bloom's pressure on the node
-// and its strength (its swarms in battle), the run's bot shift, log army
+// and its strength (its swarms in battle), the run's difficulty, log army
 // (relative to the band's typical) and skill, plus each node's own hardness:
 // battles are seeded, so a node that beat you tends to beat you again.
 // Hardness is a random effect (its spread fitted on the panel, where each node
@@ -21,7 +21,7 @@
 // (a 1v1 against a Brutal bot) and assumed to carry over to the rest.
 import { armyFor } from '../../src/campaign/battle';
 import { fighters, type BattleReport } from '../../src/campaign/broods';
-import { RUN_DIFFICULTY, difficultyOf, bloomStrength, maxFielded, pressure, warlordFighting, type RunState } from '../../src/campaign/run';
+import { RUN_DIFFICULTY, difficultyOf, bloomStrength, maxFielded, pressure, warlordFighting, type RunDifficulty, type RunState } from '../../src/campaign/run';
 import { TICK_HZ } from '../../src/sim/constants';
 import { Rng, hashString } from '../../src/sim/rng';
 import { CAP, type Fight, type Result } from './battle';
@@ -56,6 +56,8 @@ export interface PanelBattle {
   held: string[];
   band: number;
   shift: number;
+  /** the run's difficulty */
+  run: RunDifficulty;
   /** the node's bot level and rivals */
   difficulty: number;
   rivals: number;
@@ -95,21 +97,25 @@ export interface Panel {
   outcomes: Partial<Record<CellKind, (Outcome | null)[][]>>;
 }
 
-/** The model's features: an intercept per band, then bot level, rivals, Bloom pressure and strength, shift, log army and skill. */
+/**
+ * The model's features: an intercept per band, then bot level, rivals, Bloom pressure and strength, the run difficulty, log army and skill.
+ * The run difficulty is one offset each for Gentle, Hard and Brutal (#516). It was the bot shift, which Standard and Hard share,
+ * so the model blended their battles and missed Hard's stronger rivals (rivalProd): it read Standard low and Hard high.
+ */
 export interface Where {
   band: number;
   difficulty: number;
   rivals: number;
   pressure: number;
   strength: number;
-  shift: number;
+  run: RunDifficulty;
   ratio: number;
   skill: number;
 }
 export function features(b: Where): number[] {
   const x = new Array(BANDS).fill(0);
   x[b.band] = 1;
-  return [...x, b.difficulty, b.rivals, b.pressure, b.strength / 5, b.shift, Math.log(Math.max(0.25, Math.min(2, b.ratio))), 1 - b.skill];
+  return [...x, b.difficulty, b.rivals, b.pressure, b.strength / 5, +(b.run === 'gentle'), +(b.run === 'hard'), +(b.run === 'brutal'), Math.log(Math.max(0.25, Math.min(2, b.ratio))), 1 - b.skill];
 }
 
 // ---- the surrogate -----------------------------------------------------------------
@@ -152,7 +158,7 @@ export function surrogateFight(panel: Panel, impact: Record<string, number> = {}
     const h = new Rng(hashString(`hardness:${run.seed}:${id}`));
     const hard = Math.sqrt(-2 * Math.log(1 - h.next())) * Math.cos(2 * Math.PI * h.next());
     const n = run.nodes[id];
-    const p = winOdds(panel, kind, { band, difficulty: n.difficulty, rivals: n.rivals, pressure: pressure(run, id), strength: bloomStrength(run), shift: shiftOf(run), ratio: army / panel.typical[band], skill: job.proxy.skill ?? 1 }, hard, rewards);
+    const p = winOdds(panel, kind, { band, difficulty: n.difficulty, rivals: n.rivals, pressure: pressure(run, id), strength: bloomStrength(run), run: difficultyOf(run), ratio: army / panel.typical[band], skill: job.proxy.skill ?? 1 }, hard, rewards);
     const rng = new Rng(hashString(`surrogate:${run.seed}:${run.turn}:${id}`));
     const won = rng.next() < p;
     const o = outcomeOf(panel, kind, band, won);

@@ -17,11 +17,15 @@ export type MoveCommand = Extract<Command, { t: 'move' }>;
 export const DEFEND = {
   /** dots this far (world px) from a group's center join it */
   cluster: 200,
-  /** send at least this many dots, and this many per attacker */
+  /** send at least this many dots, and this many per attacker, counting dots already on the nest */
   min: 10,
   per: 1.5,
   /** idle dots farther than this walk (world px) don't come */
   far: 1600,
+  /** another of your nests keeps this many of its dots: only the rest can come (playtest, #523) */
+  keep: 8,
+  /** dots this far (world px) beyond a nest's radius stand on it */
+  on: 40,
 } as const;
 
 /** Is unit i idle: alive, not fighting, feeding or queued at a gate, and at its order point? As the bots see it (ai/bot/assess.ts). */
@@ -32,38 +36,61 @@ export function isIdle(w: World, i: number): boolean {
 }
 
 /**
- * The order that sends p's nearest idle groups to nest `nest`, enough for
- * `attackers` (at least DEFEND.min dots, if there are that many), or null
- * when none can come. Dots standing on another of p's nests that is under
- * attack (in `busy`) stay put. Ties go to the lower uid, so the pick is the
- * same on every machine.
+ * The order that sends p's nearest idle dots to nest `nest`: DEFEND.per per
+ * attacker, at least DEFEND.min, less the dots already on it. Null when it
+ * needs none or none can come. It doesn't strip p's other nests (playtest,
+ * #523): each keeps DEFEND.keep dots, and one under attack (in `busy`) keeps
+ * all. Dots go one by one, the nearest group first and its dots nearest the
+ * nest first, so it sends what's asked and not a whole far group. Ties go to
+ * the lower uid, so the pick is the same on every machine.
  */
 export function defendOrder(w: World, p: number, nest: number, attackers: number, busy: readonly number[] = []): MoveCommand | null {
   const n = w.nests[nest];
   if (!n || n.owner !== p) return null;
-  const guard = busy.filter((b) => b !== nest).map((b) => w.nests[b]);
+  const mine = w.nests.filter((m) => m.owner === p && m.id !== nest);
+  const home = (x: number, y: number): number => {
+    for (const m of mine) if ((x - m.x) ** 2 + (y - m.y) ** 2 <= (m.r + DEFEND.on) ** 2) return m.id;
+    return -1;
+  };
+  let there = 0;
+  const spare = new Map<number, number>();
   const groups: { slots: number[]; sx: number; sy: number }[] = [];
   for (let i = 0; i < w.n; i++) {
-    if (w.owner[i] !== p || !isIdle(w, i)) continue;
+    if (!w.alive[i] || w.owner[i] !== p) continue;
     const x = w.x[i], y = w.y[i];
-    // already there
-    if ((x - n.x) ** 2 + (y - n.y) ** 2 <= (n.r + 30) ** 2) continue;
-    if (guard.some((g) => (x - g.x) ** 2 + (y - g.y) ** 2 <= (g.r + 40) ** 2)) continue;
+    if ((x - n.x) ** 2 + (y - n.y) ** 2 <= (n.r + 30) ** 2) {
+      there++;
+      continue;
+    }
+    const h = home(x, y);
+    if (h >= 0) spare.set(h, (spare.get(h) ?? -DEFEND.keep) + 1);
+    if (!isIdle(w, i) || (h >= 0 && busy.includes(h))) continue;
     let g = groups.find((c) => (c.sx / c.slots.length - x) ** 2 + (c.sy / c.slots.length - y) ** 2 < DEFEND.cluster ** 2);
     if (!g) groups.push((g = { slots: [], sx: 0, sy: 0 }));
     g.slots.push(i);
     g.sx += x;
     g.sy += y;
   }
+  const need = Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per)) - there;
+  if (need <= 0) return null;
   const near = groups
     .map((g, k) => ({ g, k, d: w.terrain.pathDist(g.sx / g.slots.length, g.sy / g.slots.length, n.x, n.y, w.tick) }))
     .filter((c) => c.d <= DEFEND.far)
     .sort((a, b) => a.d - b.d || a.k - b.k);
-  const need = Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per));
+  const dist = (i: number) => (w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2;
   const units: number[] = [];
   for (const { g } of near) {
-    if (units.length >= need) break;
-    for (const s of g.slots) units.push(w.uid[s]);
+    g.slots.sort((a, b) => dist(a) - dist(b) || w.uid[a] - w.uid[b]);
+    for (const s of g.slots) {
+      if (units.length >= need) break;
+      const h = home(w.x[s], w.y[s]);
+      if (h >= 0) {
+        const left = spare.get(h) ?? 0;
+        if (left <= 0) continue;
+        spare.set(h, left - 1);
+      }
+      units.push(w.uid[s]);
+    }
   }
   if (!units.length) return null;
   units.sort((a, b) => a - b);

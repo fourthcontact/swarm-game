@@ -177,10 +177,10 @@ describe('alerts (#523)', () => {
 });
 
 describe('quick defend (#523)', () => {
-  it('sends the nearest idle group, as an ordinary move with sorted uids', () => {
+  it('sends the nearest idle dots, as an ordinary move with sorted uids', () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
-    const near = dots(w, 0, 800, 500, 12);
+    const near = dots(w, 0, 800, 500, DEFEND.min);
     dots(w, 0, 1600, 500, 12);
     const cmd = defendOrder(w, 0, n.id, 4)!;
     expect(cmd).toEqual({ t: 'move', p: 0, units: near.map((s) => w.uid[s]).sort((x, y) => x - y), x: n.x, y: n.y, nest: n.id });
@@ -189,30 +189,47 @@ describe('quick defend (#523)', () => {
     for (const s of near) expect(Math.hypot(w.ox[s] - n.x, w.oy[s] - n.y)).toBeLessThan(n.r * 2);
   });
 
-  it(`sends ${DEFEND.per}× the attackers, at least ${DEFEND.min}, adding groups until there are enough`, () => {
+  it(`sends ${DEFEND.per}× the attackers, at least ${DEFEND.min}: dot by dot, not a whole big group`, () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
     const a = dots(w, 0, 800, 500, 8);
-    const b = dots(w, 0, 1100, 500, 8);
-    dots(w, 0, 1500, 500, 8);
-    // 4 attackers: 6 at 1.5×, but at least 10, so two groups go
-    expect(defendOrder(w, 0, n.id, 4)!.units.length).toBe(a.length + b.length);
-    // 20 attackers want 30: all three
-    expect(defendOrder(w, 0, n.id, 20)!.units.length).toBe(24);
+    const b = dots(w, 0, 1100, 500, 40);
+    // 4 attackers: 6 at 1.5×, but at least 10: group a, then b's 2 nearest
+    const cmd = defendOrder(w, 0, n.id, 4)!;
+    expect(cmd.units.length).toBe(DEFEND.min);
+    for (const s of a) expect(cmd.units).toContain(w.uid[s]);
+    // 20 attackers want 30, not all 48
+    expect(defendOrder(w, 0, n.id, 20)!.units.length).toBe(30);
   });
 
-  it("leaves dots that are busy, already there, too far, or not yours; null when none can come", () => {
+  it('counts the dots already on the nest; none when they are enough', () => {
+    const w = field();
+    const n = nest(w, 0, 500, 500);
+    dots(w, 0, n.x, n.y, 6);
+    dots(w, 0, 800, 500, 20);
+    expect(defendOrder(w, 0, n.id, 4)!.units.length).toBe(DEFEND.min - 6);
+    dots(w, 0, n.x, n.y + 12, 6);
+    expect(defendOrder(w, 0, n.id, 4)).toBeNull();
+  });
+
+  it(`leaves your other nests ${DEFEND.keep} dots, and all of one under attack`, () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
     const other = nest(w, 0, 900, 500);
-    dots(w, 0, n.x, n.y, 6); // already on it
-    dots(w, 0, other.x, other.y, 6); // guarding another nest under attack
+    dots(w, 0, other.x, other.y, DEFEND.keep + 3);
+    expect(defendOrder(w, 0, n.id, 5)!.units.length).toBe(3);
+    expect(defendOrder(w, 0, n.id, 5, [other.id])).toBeNull();
+  });
+
+  it("leaves dots that are fighting, too far, or not yours; null when none can come", () => {
+    const w = field();
+    const n = nest(w, 0, 500, 500);
     dots(w, 0, 500 + DEFEND.far + 200, 500, 6); // a long walk
     dots(w, 1, 700, 500, 6); // the enemy's
     const fighting = dots(w, 0, 600, 900, 6);
     for (const s of fighting) w.engaged[s] = 1;
-    expect(defendOrder(w, 0, n.id, 5, [other.id])).toBeNull();
-    // without the other nest under attack, its guards come
+    expect(defendOrder(w, 0, n.id, 5)).toBeNull();
+    dots(w, 0, 800, 500, 6);
     expect(defendOrder(w, 0, n.id, 5)!.units.length).toBe(6);
     // not your nest
     expect(defendOrder(w, 1, n.id, 5)).toBeNull();
@@ -303,7 +320,7 @@ describe('alerts on screen (#523)', () => {
     expect(s.edge).toBe(true);
     expect(s.x).toBeGreaterThan(700);
     expect(s.rot).toBeCloseTo(Math.PI / 2, 1);
-    expect(s.send).toBe(12);
+    expect(s.send).toBe(DEFEND.min);
   });
 
   it("a nest under the HUD's top bar counts as off screen: its marker sits below the bar", () => {

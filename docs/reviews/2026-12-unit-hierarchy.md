@@ -282,3 +282,40 @@ Campaign (`scripts/balance/validate.ts`), full-run win rates at skill 1, with ea
 - With outriders on, the surrogate fails Standard (Δ 15%) and Hard (Δ 16%) at 36 runs, and passes both at 72 (Δ 5% and 7%).
 - The campaign gets harder on Standard and Hard, by about 10 points, and was already under its targets. Campaign foes' Raiders now take nests instead of feeding fights. Retuning the campaign (`run-probe`, the surrogate) is a follow-up.
 
+
+## 11. Choosing the start (#514)
+
+Section 7 found that starts make about half of every army's Swarmers. Three ways to change that were built as throwaway probe prototypes (commit 6bbae88 on `feat/514-start-choice`) and measured with elbow room and outriders on:
+- **A. Choose your start:** each player's start becomes a Hive, Forge, Spire or Den. Bots pick at random (or by personality).
+- **B. A mixed start:** the start stays a Hive but spawns Swarmer, Shield, Spear, Raider in turn (or the kind of the nest type you hold most).
+- **C. Choose your natural:** the start stays a Hive; the nearest neutral nest becomes the chosen type.
+
+Army Swarmer share (`origin-probe`, 48 Conquest FFAs, blob proxy vs three Hard bots), 0–4 / 8–12 min:
+
+| | proxy | bots | blob wins (`plan-probe ffa 200`) |
+|---|---|---|---|
+| today | 58 / 59% | 51 / 47% | 47% |
+| A, random picks | 35 / 40% | 31 / 28% | 41% |
+| A, bots by personality, proxy Hive | 56 / 50% | 30 / 28% | 46% |
+| B, cycle | 36 / 32% | 30 / 25% | 43% |
+| B, follow | 33 / 37% | 31 / 28% | 45% |
+| C, random | 58 / 62% | 55 / 49% | 51% |
+
+- C barely moves the mix. A and B cut Swarmers about equally; only A is a choice.
+- With bots picking at random, the blob's own pick matters: Hive 43%, Forge 41%, Spire 51%, Den 43%. Median match length stays 8.7–9.3 min in every row.
+- 1v1 plans against the blob (`plan-probe plans 200`) and `personality-probe 4 medium 120 2` stay within noise for A (random) and B. The personality rule for A breaks the rusher (Den start): 4%.
+
+Free choice must not settle on one answer. `start-probe` (new) seats four Hard bots with four different start types, rotated:
+
+| | Hive | Forge | Spire | Den |
+|---|---|---|---|---|
+| as is (128 games) | 20% | 16% | **46%** (38–55) | 17% |
+| Barrage locked | 17% | 20% | 44% | 19% |
+| Spear siege off | 23% | 25% | 28% | 23% |
+| siege on capitals ×0, ×0.25 | 17, 14% | 19, 23% | 39, 48% | 25, 14% |
+| siege drain 0.02 | 16% | 11% | 44% | 30% |
+| no Spire (Hive, Forge, Den, Hive) | 16, 30% | 25% | | 30% |
+
+A Spire start's edge comes from Spear siege (#468), and halving the drain or sparing capitals doesn't remove it. Among mixed armies (`mix-probe ONLY=roundrobin`, 12 mixes) there is no single best: Swarmer-heavy mixes lead at 60 s, Swarmer 70 / Shield 30 at 120 s, Spear-heavy and Shield+Spear at 250 s. Swarmer 70 / Shield 30 no longer beats every mix.
+
+**Decided:** A, with Hive, Forge and Den on offer (Spire left out), picked on the map during the opening and the first 10 s after GO. Built behind the `?starts` flag, off by default (`START_PICK` in `src/sim/constants.ts`, `src/sim/starts.ts`). Not in the tutorial, the campaign or Hold the line.

@@ -126,6 +126,24 @@ export const OUTRIDERS = {
 };
 
 /**
+ * Choose your start (#514): with MatchSetup.startPick on, each player may
+ * retype their start nest during the opening and the first `secs` seconds
+ * after GO, by the `start` command. Bots pick one of `types` at random at GO.
+ * Spire is left out: a Spire start won 46% of four-way bot matches, because of
+ * Spear siege (#468); see docs/reviews/2026-12-unit-hierarchy.md section 11.
+ */
+export const START_PICK = {
+  /** the types a start may become, in the picker's order */
+  types: [0, 1, 3] as readonly number[],
+  /** seconds after GO a pick is still taken */
+  secs: 10,
+  /** probes only: picks on in every match on a generated map, as if each setup had startPick (env START_PICK='{"all":true}') */
+  all: false,
+  /** probes only: the human proxy's pick (src/proxy/proxy.ts); -1 keeps its Hive */
+  proxy: -1,
+};
+
+/**
  * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
  * enemy-held nest whose ring is in its range and drains its control, even
  * while the nest is contested, and its hits on a unit standing on one drain

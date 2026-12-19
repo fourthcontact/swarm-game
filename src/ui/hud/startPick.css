@@ -1,0 +1,25 @@
+/* Choose your start (#514): three nest shapes by your start nest, the current one lit. */
+.start-pick {
+  position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 5px;
+  will-change: transform; pointer-events: none;
+}
+.start-pick.on { display: flex; }
+.start-pick.above { flex-direction: column-reverse; }
+.start-pick-row { display: flex; gap: 8px; }
+.start-pick-btn {
+  width: 40px; height: 40px; padding: 0; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
+  color: var(--c); background: rgba(10, 13, 28, 0.82); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 50%;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.start-pick-btn .nest-ico { width: 22px; height: 22px; vertical-align: 0; stroke-width: 1.6; }
+@media (hover: hover) { .start-pick-btn:hover { transform: scale(1.08); border-color: var(--c); } }
+.start-pick-btn.lit { background: var(--c); color: #0a0d1c; border-color: var(--c); box-shadow: 0 0 14px var(--c); }
+.start-pick-btn.lit .nest-ico { fill: currentColor; }
+.start-pick-btn.pending { animation: start-pick-pulse 0.5s ease-in-out infinite alternate; border-color: var(--c); }
+@keyframes start-pick-pulse { from { box-shadow: 0 0 0 var(--c); } to { box-shadow: 0 0 12px var(--c); } }
+.start-pick-bar { width: 100%; height: 3px; border-radius: 2px; background: var(--c); opacity: 0.7; transform-origin: left center; }
+/* touch: bigger targets */
+body.mobile .start-pick-row { gap: 12px; }
+body.mobile .start-pick-btn { width: 48px; height: 48px; }
+body.mobile .start-pick-btn .nest-ico { width: 26px; height: 26px; }
+@media (prefers-reduced-motion: reduce) { .start-pick-btn.pending { animation: none; box-shadow: 0 0 10px var(--c); } }

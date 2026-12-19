@@ -15,6 +15,7 @@ import { KIND_ICON, SelectionCards } from './cards';
 import { Coach } from './coach';
 import { SiegePanel } from './siege';
 import { PingLayer } from './pings';
+import type { AlertLayer, Box } from './alerts';
 import { MateTags, OwnerTag } from './mates';
 import { syncWarp, warpHint } from './warp';
 import { WARP } from '../../sim/constants';
@@ -74,6 +75,11 @@ export class Hud {
   private youTag: HTMLDivElement;
   /** your team's flags over the map (#402) */
   private readonly pings: PingLayer;
+  /** attack alerts' markers (#523): a lazy chunk, loaded with the first alert */
+  private alertMarks: AlertLayer | null = null;
+  private alertsLoading = false;
+  /** the HUD cards edge markers keep off, kept for a layer that loads later */
+  private avoid: Box[] = [];
   /** the opening's end (#235): everyone can move */
   private goBanner: HTMLDivElement;
   private teamPop: HTMLDivElement;
@@ -401,8 +407,17 @@ export class Hud {
     if (view !== this.view) this.heartToastStale = true;
     const heart = this.heartToastStale && this.el.classList.contains('has-heart') ? this.heartBar.getBoundingClientRect().bottom : -1;
     this.coach.measured();
+    // Cards over the map that alert markers keep off (#523), in the HUD's own px.
+    const hudBox = this.el.getBoundingClientRect();
+    const avoid: Box[] = [];
+    for (const e of [this.cards.counters, this.warlordChip]) {
+      const r = e.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) avoid.push({ l: r.left - hudBox.left, t: r.top - hudBox.top, r: r.right - hudBox.left, b: r.bottom - hudBox.top });
+    }
 
     // Writes, each only when its value changed.
+    this.avoid = avoid;
+    this.alertMarks?.setAvoid(avoid);
     this.insetLeft = insetLeft;
     this.insetRight = insetRight;
     this.view = view;
@@ -458,6 +473,22 @@ export class Hud {
    */
   placeYou(g: GameView): void {
     this.pings.place(g.pings.spots);
+    const spots = g.alerts?.spots;
+    if (spots?.length && !this.alertMarks && !this.alertsLoading) {
+      this.alertsLoading = true;
+      import('./alerts').then(
+        ({ AlertLayer }) => {
+          const layer = new AlertLayer(this.el, {
+            jump: (id) => void this.game?.alerts?.jump(id),
+            defend: (id) => void (this.game?.alerts?.send(id) || layer.refuse(id)),
+          });
+          layer.setAvoid(this.avoid);
+          this.alertMarks = layer;
+        },
+        () => (this.alertsLoading = false),
+      );
+    }
+    this.alertMarks?.place(spots ?? []);
     // GO, as the opening ends (#235): not for a match joined after it
     const w = g.world;
     const go = w.opening > 0 && w.tick >= w.opening && w.tick < w.opening + GO_TICKS;

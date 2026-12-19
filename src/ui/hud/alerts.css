@@ -1,0 +1,37 @@
+/* Alert markers (#523): a nest of yours under attack. Attack's red, as on the flag wheel (pingicons.ts). */
+.alerts { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.alert { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; --red: #ff4d5e; --blue: #4da3ff; }
+.alert button { position: absolute; pointer-events: auto; cursor: pointer; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(10, 13, 28, 0.86); font: inherit; color: #fff; }
+/* On the map the marker isn't needed (the ring on the nest says it): only the shield shows, above the nest. */
+.alert-mark { display: none !important; left: -19px; top: -19px; width: 38px; height: 38px; border: 2px solid var(--red); box-shadow: 0 0 12px var(--red); }
+.alert.edge .alert-mark { display: grid !important; }
+.alert-mark .ping-ico { width: 20px; height: 20px; }
+.alert-arrow { position: absolute; inset: -10px; transform: rotate(var(--rot)); pointer-events: none; }
+.alert-arrow::before { content: ''; position: absolute; left: 50%; top: -3px; transform: translateX(-50%); border: 8px solid transparent; border-top: 0; border-bottom-color: var(--red); }
+/* A fresh alert pops and its halo pulses; it calms after a second. */
+.alert.fresh .alert-mark { animation: alert-in 0.4s ease-out, alert-halo 0.5s ease-in-out 0.4s 2; }
+.alert.edge:not(.lost) .alert-mark::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--red); animation: alert-ring 1.4s ease-out infinite; pointer-events: none; }
+.alert.lost .alert-mark { border-color: rgba(255, 77, 94, 0.45); box-shadow: none; filter: grayscale(0.6); }
+.alert.lost .alert-arrow::before { border-bottom-color: rgba(255, 77, 94, 0.45); }
+
+/* Quick defend: the Defend flag's shield and how many dots would go. */
+.alert-send { display: none !important; height: 30px; min-width: 30px; padding: 0 7px 0 4px !important; border-radius: 15px !important; border: 2px solid var(--blue); gap: 2px; grid-auto-flow: column; box-shadow: 0 0 8px rgba(77, 163, 255, 0.5); }
+.alert.can .alert-send { display: grid !important; }
+.alert-send .ping-ico { width: 18px; height: 18px; }
+.alert-send b { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.alert-send:hover { background: rgba(77, 163, 255, 0.3); }
+/* On the map: above the nest. At the edge: beside the marker, toward the middle of the screen. */
+.alert:not(.edge) .alert-send { left: 0; top: -58px; transform: translateX(-50%); }
+.alert.edge .alert-send { left: var(--ox); top: var(--oy); transform: translate(-50%, -50%); }
+.alert-send.no { animation: alert-no 0.35s; }
+
+@keyframes alert-in { 0% { scale: 1.9; } 60% { scale: 0.9; } 100% { scale: 1; } }
+@keyframes alert-halo { 50% { box-shadow: 0 0 22px 4px var(--red); } }
+@keyframes alert-ring { 0% { scale: 0.85; opacity: 0.9; } 100% { scale: 1.6; opacity: 0; } }
+@keyframes alert-no { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
+@media (prefers-reduced-motion: reduce) { .alert * { animation: none !important; } .alert-mark::after { display: none; } }
+
+/* Touch: bigger targets. */
+body.mobile .alert-mark { left: -23px; top: -23px; width: 46px; height: 46px; }
+body.mobile .alert-send { height: 40px; min-width: 44px; border-radius: 20px !important; }
+body.mobile .alert:not(.edge) .alert-send { top: -66px; }

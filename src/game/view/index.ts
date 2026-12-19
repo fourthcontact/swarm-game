@@ -32,6 +32,7 @@ import { BloomFx } from './bloom';
 import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
+import type { AlertMarks } from './alertMarks';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { startPickSpot, type StartPickSpot } from './startPick';
@@ -168,6 +169,8 @@ export class GameView {
   readonly pings: PingMarks;
   /** Warp's aim and feedback (#407) */
   readonly warp: WarpAim;
+  /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
+  alerts: AlertMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
   watch: Watch | null = null;
   private mask = new Uint8Array(MAX_UNITS);
@@ -201,13 +204,24 @@ export class GameView {
     this.session = opts.session ?? new LocalSession(setup, localSeat(setup, opts.seat));
     applySpeed(this.session);
     this.human = this.session.localSeat;
-    this.coach = new Coach(s, this.session);
+    this.coach = new Coach(s, this.session, () => this.alerts?.looks ?? 0);
     this.markers = new EdgeMarkers(s.camera, s.renderer);
     this.feedback = new Feedback(s);
     this.bloom = new BloomFx(s.particles);
     this.aimMarks = new AimMarks(s.renderer);
     this.pings = new PingMarks(s.camera, s.renderer, s.rings);
     const view = this;
+    void import('./alertMarks').then(({ AlertMarks }) => {
+      this.alerts = new AlertMarks(s.camera, s.renderer, s.rings, s.sfx, {
+        get world() { return view.world; },
+        get viewer() { return view.spectating ? (view.watch?.faction ?? -1) : view.result ? -1 : view.human; },
+        get spectating() { return view.spectating; },
+        get canOrder() { return view.canOrder; },
+        unfollow: () => this.watch?.follow(-1),
+        order: (cmd) => this.order(cmd),
+        get ringDur() { return view.ringDur(); },
+      });
+    });
     this.warp = new WarpAim(s, {
       get world() { return view.world; },
       human: this.human,
@@ -269,6 +283,7 @@ export class GameView {
     if (heard.length) this.s.sfx.ping([...heard].reverse().find((k) => !isEmote(k)) ?? heard[heard.length - 1]);
     else if (this.pings.answers.length) this.s.sfx.pingAck(this.pings.answers[this.pings.answers.length - 1] > 0);
     this.selection.prune(this.world, this.human);
+    this.alerts?.update(time);
     const w = this.world;
     this.rec?.frame(w, this.s.camera, this.session.speed);
     if (!this.result) {
@@ -520,6 +535,7 @@ export class GameView {
     this.allyFlash.draw(this.s.renderer, this.world, time);
     this.markers.draw(this.world, this.human, this.warlord?.faction, this.youAt, time, this.matesAt);
     this.pings.draw(this.world, time);
+    this.alerts?.draw(this.world, time);
     if (this.brush) {
       const b = this.brush;
       this.s.renderer.shape(true, b.x, b.y, b.r, 0, 1, 0, 1.5 / b.r, WHITE, 120);
@@ -784,6 +800,11 @@ export class GameView {
     const blood = this.world.factions[this.human]?.mods.bloodPrice;
     this.pending.add({ id, cmd, at: this.now, cost: blood ? 0 : cost });
     return true;
+  }
+
+  /** Orders can go out now: not watching, rejoining, waiting for GO or done. */
+  get canOrder(): boolean {
+    return !this.spectating && !this.session.syncing && !this.session.seatBot && !this.result && !this.waiting;
   }
 
   /** An order ring lasts until the order is expected to run. */

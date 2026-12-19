@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ALERT, Alerts } from '../../src/game/alerts';
-import { DEFEND, defendOrder, route, WEAK, weakSpot } from '../../src/game/defend';
+import { DEFEND, defendOrder, route, strikeOrder, WEAK, weakSpot } from '../../src/game/defend';
 import { fixedGate } from '../../src/sim/gates';
-import { AlertMarks, type AlertHost } from '../../src/game/view/alertMarks';
+import { AlertMarks, WEAK_ID, type AlertHost } from '../../src/game/view/alertMarks';
 import { setWeakSpots } from '../../src/game/weakSpots';
 import type { AudioEngine } from '../../src/audio/engine';
 import { Camera } from '../../src/render/camera';
@@ -269,28 +269,48 @@ describe('quick defend (#523)', () => {
 });
 
 describe('weak spots (#523)', () => {
-  it('marks a lightly held enemy nest near your biggest group', () => {
+  it('marks a lightly held enemy nest your idle dots can take now, with the strike', () => {
     const w = field();
-    dots(w, 0, 1000, 1000, WEAK.army + 5);
+    dots(w, 0, 1000, 1000, 20);
     const held = nest(w, 1, 1300, 1000);
     dots(w, 1, held.x, held.y, 12);
-    const light = nest(w, 1, 1000, 1350);
+    const light = nest(w, 1, 1000, 1300);
     dots(w, 1, light.x, light.y, 2);
-    nest(w, 1, 2800, 1000); // empty but far
-    nest(w, NEUTRAL, 900, 1000); // wild, not an enemy's
-    expect(weakSpot(w, 0)).toBe(light.id);
+    nest(w, 1, 2800, 1000); // empty but too far to get to in time
+    nest(w, NEUTRAL, 900, 1100); // wild, not an enemy's
+    const s = weakSpot(w, 0)!;
+    expect(s.nest).toBe(light.id);
+    // 2 defenders want 6, but a strike is at least WEAK.min
+    expect(s.order).toMatchObject({ t: 'move', p: 0, nest: light.id });
+    expect(s.order.units.length).toBe(WEAK.min);
+    expect(strikeOrder(w, 0, light.id)).toEqual(s.order);
+    expect(strikeOrder(w, 0, held.id)).toBeNull();
   });
 
-  it('none without an army, or with only well-held nests near it', () => {
+  it(`none with fewer than ${WEAK.min} idle dots in reach, or only well-held nests`, () => {
     const w = field();
-    dots(w, 0, 1000, 1000, WEAK.army - 1);
-    nest(w, 1, 1200, 1000);
-    expect(weakSpot(w, 0)).toBe(-1);
-    dots(w, 0, 1000, 1060, 10);
+    dots(w, 0, 1000, 1000, WEAK.min - 1);
+    nest(w, 1, 1000, 1300);
+    expect(weakSpot(w, 0)).toBeNull();
+    dots(w, 0, 1000 + 40 * DEFEND.secs + 600, 1000, 10); // too far
+    expect(weakSpot(w, 0)).toBeNull();
+    const w2 = field();
+    dots(w2, 0, 1000, 1000, 30);
+    const n = nest(w2, 1, 1000, 1300);
+    dots(w2, 1, n.x, n.y, 12);
+    expect(weakSpot(w2, 0)).toBeNull();
+  });
+
+  it(`a strike leaves your nests ${DEFEND.keep} dots, and one under attack all of them`, () => {
+    const w = field();
+    const mine = nest(w, 0, 1000, 1000);
+    const on = dots(w, 0, mine.x, mine.y, DEFEND.keep + WEAK.min - 1);
     const n = nest(w, 1, 1000, 1300);
-    dots(w, 1, n.x, n.y, 12);
-    w.nests[0].owner = 0;
-    expect(weakSpot(w, 0)).toBe(-1);
+    expect(weakSpot(w, 0)).toBeNull();
+    dots(w, 0, mine.x, mine.y + 30, 1);
+    expect(weakSpot(w, 0)!.nest).toBe(n.id);
+    expect(weakSpot(w, 0, [mine.id])).toBeNull();
+    expect(on.length).toBeGreaterThan(0);
   });
 });
 
@@ -397,17 +417,27 @@ describe('alerts on screen (#523)', () => {
     expect(r.unfollowed()).toBe(1);
   });
 
-  it('the weak spot shows only with its setting on', () => {
-    const { w, marks } = rig();
-    dots(w, 0, 1000, 1000, WEAK.army + 5);
+  it('the weak spot shows only with its setting on, even during an alert, and its button strikes it', () => {
+    const { w, marks, sent } = rig();
+    dots(w, 0, 1000, 1000, 20);
     const light = nest(w, 1, 1000, 1300);
+    const mine = nest(w, 0, 2500, 300);
     w.tick = 1;
     setWeakSpots(false);
     marks.update(100);
     expect(marks.weak).toBe(-1);
+    hit(w, mine.id);
+    w.tick = 2;
     setWeakSpots(true);
     marks.update(102);
+    expect(marks.alerts.list.length).toBe(1);
     expect(marks.weak).toBe(light.id);
+    const s = marks.spots.find((x) => x.weak)!;
+    expect(s).toMatchObject({ id: WEAK_ID, nest: light.id, send: WEAK.min });
+    expect(marks.lookWeak()).toBe(true);
+    expect(marks.strikeWeak()).toBe(true);
+    expect(sent).toEqual([expect.objectContaining({ t: 'move', p: 0, nest: light.id })]);
+    expect(marks.weak).toBe(-1);
     setWeakSpots(false);
   });
 });

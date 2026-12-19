@@ -4,6 +4,10 @@
  * nest while it's on screen, a shield with the number of dots quick defend
  * would send: tap it to send them. A lost nest gets a dim marker and no
  * shield. No words: the icons are the flags' (Attack, Defend).
+ *
+ * The weak spot assist (a setting) has one green marker of the same kind: the
+ * Going flag points to the enemy nest, and its button, the Attack flag with a
+ * count, strikes it.
  */
 import './alerts.css';
 import type { AlertSpot } from '../../game/view/alertMarks';
@@ -17,13 +21,17 @@ const CLEAR = 30;
 
 /** A HUD card's box, in the layer's CSS px. */
 export interface Box { l: number; t: number; r: number; b: number }
-const ATTACK = PING_KINDS.indexOf('attack'), DEFEND = PING_KINDS.indexOf('defend');
+const ATTACK = PING_KINDS.indexOf('attack'), DEFEND = PING_KINDS.indexOf('defend'), GOING = PING_KINDS.indexOf('going');
 
 export interface AlertActions {
   /** look at alert `id` */
   jump(id: number): void;
   /** send quick defend to alert `id` */
   defend(id: number): void;
+  /** look at the weak spot */
+  lookWeak(): void;
+  /** strike the weak spot */
+  strike(): void;
 }
 
 /**
@@ -59,8 +67,9 @@ export class AlertLayer {
       const m = t.closest<HTMLElement>('.alert');
       if (!m) return;
       e.stopPropagation();
-      const id = Number(m.dataset.id);
-      if (t.closest('.alert-send')) this.act.defend(id);
+      const id = Number(m.dataset.id), send = !!t.closest('.alert-send');
+      if (m.classList.contains('weak')) send ? this.act.strike() : this.act.lookWeak();
+      else if (send) this.act.defend(id);
       else this.act.jump(id);
     });
   }
@@ -78,9 +87,10 @@ export class AlertLayer {
       let m = this.marks.get(s.id);
       if (!m) {
         const el = document.createElement('div');
-        el.className = 'alert';
+        el.className = s.weak ? 'alert weak' : 'alert';
         el.dataset.id = String(s.id);
-        el.innerHTML = `<button class="alert-mark" type="button" aria-label="Look"><i class="alert-arrow"></i>${pingIcon(ATTACK)}</button><button class="alert-send" type="button" aria-label="Defend">${pingIcon(DEFEND)}<b></b></button>`;
+        const [mark, send, label] = s.weak ? [GOING, ATTACK, 'Strike'] : [ATTACK, DEFEND, 'Defend'];
+        el.innerHTML = `<button class="alert-mark" type="button" aria-label="Look"><i class="alert-arrow"></i>${pingIcon(mark)}</button><button class="alert-send" type="button" aria-label="${label}">${pingIcon(send)}<b></b></button>`;
         this.el.appendChild(el);
         m = { el, send: el.querySelector('.alert-send')!, n: el.querySelector('.alert-send b')! };
         this.marks.set(s.id, m);
@@ -109,7 +119,7 @@ export class AlertLayer {
     }
   }
 
-  /** A defend that found no dots: the shield shakes. */
+  /** A defend or strike that found no dots: its button shakes. */
   refuse(id: number): void {
     const m = this.marks.get(id);
     if (!m) return;

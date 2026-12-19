@@ -25,6 +25,12 @@
 .alert.edge .alert-send { left: var(--ox); top: var(--oy); transform: translate(-50%, -50%); }
 .alert-send.no { animation: alert-no 0.35s; }
 
+/* The weak spot assist: the same marker in the Going flag's green, calmer, with a strike button. */
+.alert.weak { --red: #5ee07a; --blue: #5ee07a; }
+.alert.weak .alert-mark { box-shadow: 0 0 8px var(--red); }
+.alert.weak .alert-send:hover { background: rgba(94, 224, 122, 0.3); }
+.alert.weak.edge .alert-mark::after { animation-duration: 2.4s; }
+
 @keyframes alert-in { 0% { scale: 1.9; } 60% { scale: 0.9; } 100% { scale: 1; } }
 @keyframes alert-halo { 50% { box-shadow: 0 0 22px 4px var(--red); } }
 @keyframes alert-ring { 0% { scale: 0.85; opacity: 0.9; } 100% { scale: 1.6; opacity: 0; } }

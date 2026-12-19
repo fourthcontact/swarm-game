@@ -3,8 +3,8 @@
  * under attack. It builds an ordinary `move` order, the same one a player
  * gives by hand, so it changes the world only through the command log.
  *
- * And the enemy's weak spots, sparingly: a lightly held enemy nest close to
- * your army. Read on the client; it only draws a faint mark.
+ * And the weak spot assist (a setting, off by default): an enemy nest your
+ * idle dots could take now, and the same kind of order to strike it.
  */
 import type { Command } from '../sim/commands';
 import { NEUTRAL, UNIT_STATS } from '../sim/constants';
@@ -12,7 +12,7 @@ import { canEnter } from '../sim/gates';
 import { UNIT_FEEDING, type World } from '../sim/world';
 import { queryRadius } from '../sim/spatial';
 
-/** A move order: what quick defend sends. */
+/** A move order: what quick defend and a strike send. */
 export type MoveCommand = Extract<Command, { t: 'move' }>;
 
 export const DEFEND = {
@@ -36,67 +36,111 @@ export function isIdle(w: World, i: number): boolean {
   return dx * dx + dy * dy <= (w.arrive[i] * 1.8 + 6) ** 2;
 }
 
+/** p's idle dots that could be sent somewhere, in groups, and what each of p's nests can spare. */
+export interface Pool {
+  groups: { slots: number[]; x: number; y: number }[];
+  /** per nest id of p's: dots it can give before it's down to DEFEND.keep */
+  spare: Map<number, number>;
+  /** per idle dot: the nest of p's it stands on, or -1 */
+  home: Map<number, number>;
+  /** p's dots on nest `skip` */
+  there: number;
+}
+
 /**
- * The order that sends p's nearest idle dots to nest `nest`: DEFEND.per per
- * attacker, at least DEFEND.min, less the dots already on it. Null when it
- * needs none or none can come. Only dots that get there within DEFEND.secs
- * come, walking or through a warp gate. It doesn't strip p's other nests (playtest,
- * #523): each keeps DEFEND.keep dots, and one under attack (in `busy`) keeps
- * all. Dots go one by one, the nearest group first and its dots nearest the
- * nest first, so it sends what's asked and not a whole far group. Ties go to
- * the lower uid, so the pick is the same on every machine.
+ * p's idle dots, grouped. Dots on nest `skip` (the target) count in `there`
+ * and aren't in the pool. Dots on another of p's nests can go down to
+ * DEFEND.keep of it (playtest, #523), and on one under attack (in `busy`)
+ * none can go.
  */
-export function defendOrder(w: World, p: number, nest: number, attackers: number, busy: readonly number[] = []): MoveCommand | null {
-  const n = w.nests[nest];
-  if (!n || n.owner !== p) return null;
-  const mine = w.nests.filter((m) => m.owner === p && m.id !== nest);
-  const home = (x: number, y: number): number => {
-    for (const m of mine) if ((x - m.x) ** 2 + (y - m.y) ** 2 <= (m.r + DEFEND.on) ** 2) return m.id;
-    return -1;
-  };
-  let there = 0;
-  const spare = new Map<number, number>();
-  const groups: { slots: number[]; sx: number; sy: number }[] = [];
+export function pool(w: World, p: number, skip = -1, busy: readonly number[] = []): Pool {
+  const t = skip >= 0 ? w.nests[skip] : null;
+  const mine = w.nests.filter((m) => m.owner === p && m.id !== skip);
+  const out: Pool = { groups: [], spare: new Map(), home: new Map(), there: 0 };
+  const sums: { sx: number; sy: number }[] = [];
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.owner[i] !== p) continue;
     const x = w.x[i], y = w.y[i];
-    if ((x - n.x) ** 2 + (y - n.y) ** 2 <= (n.r + 30) ** 2) {
-      there++;
+    if (t && (x - t.x) ** 2 + (y - t.y) ** 2 <= (t.r + 30) ** 2) {
+      out.there++;
       continue;
     }
-    const h = home(x, y);
-    if (h >= 0) spare.set(h, (spare.get(h) ?? -DEFEND.keep) + 1);
+    let h = -1;
+    for (const m of mine) if ((x - m.x) ** 2 + (y - m.y) ** 2 <= (m.r + DEFEND.on) ** 2) { h = m.id; break; }
+    if (h >= 0) out.spare.set(h, (out.spare.get(h) ?? -DEFEND.keep) + 1);
     if (!isIdle(w, i) || (h >= 0 && busy.includes(h))) continue;
-    let g = groups.find((c) => (c.sx / c.slots.length - x) ** 2 + (c.sy / c.slots.length - y) ** 2 < DEFEND.cluster ** 2);
-    if (!g) groups.push((g = { slots: [], sx: 0, sy: 0 }));
-    g.slots.push(i);
-    g.sx += x;
-    g.sy += y;
+    out.home.set(i, h);
+    let k = out.groups.findIndex((g, j) => (sums[j].sx / g.slots.length - x) ** 2 + (sums[j].sy / g.slots.length - y) ** 2 < DEFEND.cluster ** 2);
+    if (k < 0) {
+      k = out.groups.push({ slots: [], x: 0, y: 0 }) - 1;
+      sums.push({ sx: 0, sy: 0 });
+    }
+    out.groups[k].slots.push(i);
+    sums[k].sx += x;
+    sums[k].sy += y;
   }
-  const need = Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per)) - there;
-  if (need <= 0) return null;
-  const near = groups
-    .map((g, k) => ({ g, k, d: route(w, p, g.sx / g.slots.length, g.sy / g.slots.length, n.x, n.y) }))
+  out.groups.forEach((g, j) => ((g.x = sums[j].sx / g.slots.length), (g.y = sums[j].sy / g.slots.length)));
+  return out;
+}
+
+/** Faster than any dot (world px/s): groups farther than DEFEND.secs of it in a straight line aren't routed, which saves path lookups. */
+const FASTEST = Math.max(...UNIT_STATS.map((s) => s.speed)) * 1.5;
+
+/**
+ * Up to `need` of the pool's dots that get to (tx, ty) within DEFEND.secs,
+ * walking or through a warp gate: the nearest group first and its dots
+ * nearest the target first, so it takes what's asked and not a whole far
+ * group. Unit slots, by group then distance; ties go to the lower uid, so the
+ * pick is the same on every machine. Doesn't change the pool.
+ */
+export function pick(w: World, p: number, pl: Pool, tx: number, ty: number, need: number): number[] {
+  const out: number[] = [];
+  if (need <= 0) return out;
+  // a warp gate can bring a far group in time: then every group is routed
+  const team = w.teamOf[p];
+  const gate = w.gates.some((g) => canEnter(w, g, team, 1) || canEnter(w, g, team, -1));
+  const reach = gate ? Infinity : (FASTEST * DEFEND.secs) ** 2;
+  const near = pl.groups
+    .map((g, k) => ({ g, k, d: (g.x - tx) ** 2 + (g.y - ty) ** 2 > reach ? Infinity : route(w, p, g.x, g.y, tx, ty) }))
+    .filter((c) => c.d < Infinity)
     .sort((a, b) => a.d - b.d || a.k - b.k);
-  const dist = (i: number) => (w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2;
-  const units: number[] = [];
+  const spare = new Map(pl.spare);
+  const dist = (i: number) => (w.x[i] - tx) ** 2 + (w.y[i] - ty) ** 2;
   for (const { g, d } of near) {
-    g.slots.sort((a, b) => dist(a) - dist(b) || w.uid[a] - w.uid[b]);
-    for (const s of g.slots) {
-      if (units.length >= need) break;
+    const slots = g.slots.slice().sort((a, b) => dist(a) - dist(b) || w.uid[a] - w.uid[b]);
+    for (const s of slots) {
+      if (out.length >= need) return out;
       if (d / pace(w, s) > DEFEND.secs) continue;
-      const h = home(w.x[s], w.y[s]);
+      const h = pl.home.get(s) ?? -1;
       if (h >= 0) {
         const left = spare.get(h) ?? 0;
         if (left <= 0) continue;
         spare.set(h, left - 1);
       }
-      units.push(w.uid[s]);
+      out.push(s);
     }
   }
-  if (!units.length) return null;
-  units.sort((a, b) => a - b);
-  return { t: 'move', p, units, x: n.x, y: n.y, nest: n.id };
+  return out;
+}
+
+/** The move order sending unit slots `slots` of p's to nest n. */
+function moveTo(w: World, p: number, slots: number[], nest: number): MoveCommand {
+  const n = w.nests[nest];
+  return { t: 'move', p, units: slots.map((s) => w.uid[s]).sort((a, b) => a - b), x: n.x, y: n.y, nest };
+}
+
+/**
+ * The order that sends p's nearest idle dots to nest `nest`: DEFEND.per per
+ * attacker, at least DEFEND.min, less the dots already on it. Null when it
+ * needs none or none can come. Only dots that get there within DEFEND.secs
+ * come (see `pool` and `pick`).
+ */
+export function defendOrder(w: World, p: number, nest: number, attackers: number, busy: readonly number[] = []): MoveCommand | null {
+  const n = w.nests[nest];
+  if (!n || n.owner !== p) return null;
+  const pl = pool(w, p, nest, busy);
+  const units = pick(w, p, pl, n.x, n.y, Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per)) - pl.there);
+  return units.length ? moveTo(w, p, units, nest) : null;
 }
 
 /** How far a dot walks from (x, y) to (tx, ty): on foot, or through a warp gate p's team can take, as the sim routes a move (sim/gates.ts routeMove). */
@@ -114,50 +158,55 @@ export function route(w: World, p: number, x: number, y: number, tx: number, ty:
 const pace = (w: World, i: number) => UNIT_STATS[w.kind[i]].speed * w.factions[w.owner[i]].mods.kind[w.kind[i]].speed;
 
 export const WEAK = {
-  /** an enemy nest this close (world px) to the center of your biggest group */
-  reach: 520,
-  /** your group must be at least this big, and this many times the nest's defenders */
-  army: 20,
+  /** a strike is this many times the nest's defenders, and at least `min` dots */
   ratio: 3,
+  min: 12,
   /** defenders count within the nest's radius plus this */
   guard: 90,
 } as const;
 
+/** A weak spot: the enemy nest, and the strike that could take it now. */
+export interface Weak {
+  nest: number;
+  order: MoveCommand;
+}
+
 /**
- * A nest of one of `p`'s foes (not a wild one) that p's biggest group could take: within
- * WEAK.reach of it, with WEAK.ratio times fewer defenders. The fewest
- * defenders win, then the nearest, then the lower id. -1: none.
+ * The weak spot assist (#523, playtest): an enemy player's nest (not a wild
+ * one) that p's idle dots could strike now, with WEAK.ratio times its
+ * defenders (at least WEAK.min), all of them there within DEFEND.secs. The
+ * same rules as quick defend pick the dots, so a strike doesn't strip a nest
+ * of yours, nor one under attack (`busy`). The fewest defenders win, then the
+ * lower id. Null: none.
  */
-export function weakSpot(w: World, p: number, scratch: number[] = []): number {
-  const groups: { k: number; sx: number; sy: number }[] = [];
-  for (let i = 0; i < w.n; i++) {
-    if (!w.alive[i] || w.owner[i] !== p) continue;
-    const x = w.x[i], y = w.y[i];
-    let g = groups.find((c) => (c.sx / c.k - x) ** 2 + (c.sy / c.k - y) ** 2 < DEFEND.cluster ** 2);
-    if (!g) groups.push((g = { k: 0, sx: 0, sy: 0 }));
-    g.k++;
-    g.sx += x;
-    g.sy += y;
-  }
-  let big = null as (typeof groups)[number] | null;
-  for (const g of groups) if (!big || g.k > big.k) big = g;
-  if (!big || big.k < WEAK.army) return -1;
-  const cx = big.sx / big.k, cy = big.sy / big.k;
-  let best = -1, bestDef = Infinity, bestD = Infinity;
+export function weakSpot(w: World, p: number, busy: readonly number[] = [], scratch: number[] = []): Weak | null {
+  const pl = pool(w, p, -1, busy);
+  let best: Weak | null = null, bestDef = Infinity;
   for (const n of w.nests) {
-    // a player's nest: wild ones are always there for the taking
-    if (n.owner < 0 || n.owner === NEUTRAL || !w.hostile(n.owner, p)) continue;
-    const d = (n.x - cx) ** 2 + (n.y - cy) ** 2;
-    if (d > WEAK.reach ** 2) continue;
-    queryRadius(w, n.x, n.y, n.r + WEAK.guard, scratch);
-    let def = 0;
-    for (const j of scratch) if (!w.hostile(w.owner[j], n.owner)) def++;
-    if (def * WEAK.ratio > big.k) continue;
-    if (def < bestDef || (def === bestDef && (d < bestD || (d === bestD && n.id < best)))) {
-      best = n.id;
-      bestDef = def;
-      bestD = d;
-    }
+    const s = strikeFrom(w, p, pl, n.id, bestDef, scratch);
+    if (s) (best = { nest: n.id, order: s.order }), (bestDef = s.def);
   }
   return best;
+}
+
+/** The strike on enemy nest `nest` (see weakSpot), or null when it isn't one or p's idle dots can't make it now. */
+export function strikeOrder(w: World, p: number, nest: number, busy: readonly number[] = [], scratch: number[] = []): MoveCommand | null {
+  return strikeFrom(w, p, pool(w, p, -1, busy), nest, Infinity, scratch)?.order ?? null;
+}
+
+/** The strike on `nest` from pool pl, if it has fewer than `under` defenders. */
+function strikeFrom(w: World, p: number, pl: Pool, nest: number, under: number, scratch: number[]): { def: number; order: MoveCommand } | null {
+  const n = w.nests[nest];
+  // a player's nest: wild ones are always there for the taking
+  if (!n || n.owner < 0 || n.owner === NEUTRAL || !w.hostile(n.owner, p)) return null;
+  let idle = 0;
+  for (const g of pl.groups) idle += g.slots.length;
+  if (idle < WEAK.min) return null;
+  queryRadius(w, n.x, n.y, n.r + WEAK.guard, scratch);
+  let def = 0;
+  for (const j of scratch) if (!w.hostile(w.owner[j], n.owner)) def++;
+  const need = Math.max(WEAK.min, Math.ceil(def * WEAK.ratio));
+  if (def >= under || need > idle) return null;
+  const units = pick(w, p, pl, n.x, n.y, need);
+  return units.length < need ? null : { def, order: moveTo(w, p, units, nest) };
 }

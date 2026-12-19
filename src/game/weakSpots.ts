@@ -1,6 +1,6 @@
 /**
- * The weak spots setting (#523): a faint ring on a lightly held enemy nest
- * near your biggest group. Per device, off by default.
+ * The weak spots setting (#523): an assist that marks an enemy nest your idle
+ * dots could take now, with a button to strike it. Per device, off by default.
  */
 import { readKey, writeKey } from '../common/storage';
 

@@ -481,6 +481,8 @@ export class Hud {
           const layer = new AlertLayer(this.el, {
             jump: (id) => void this.game?.alerts?.jump(id),
             defend: (id) => void (this.game?.alerts?.send(id) || layer.refuse(id)),
+            lookWeak: () => void this.game?.alerts?.lookWeak(),
+            strike: () => void (this.game?.alerts?.strikeWeak() || layer.refuse(-1)),
           });
           layer.setAvoid(this.avoid);
           this.alertMarks = layer;

@@ -1,10 +1,11 @@
 /**
  * Alerts on screen (#523): a pulsing ring on your nests under attack, big
  * enough to read zoomed out, and where the HUD puts each alert's marker (by
- * the nest, or at the screen edge pointing to it). Also the faint mark on an
- * enemy's weak spot near your army (a setting, off by default). Client only:
- * it reads the world, and quick defend goes out through the view's `order`
- * as an ordinary `move`.
+ * the nest, or at the screen edge pointing to it). Also the weak spot assist
+ * (a setting, off by default): a green ring and marker on an enemy nest your
+ * idle dots could take now, with a button to strike it. Client only: it reads
+ * the world, and quick defend and a strike go out through the view's `order`
+ * as ordinary `move`s.
  */
 import type { Camera } from '../../render/camera';
 import type { Renderer } from '../../render/renderer';
@@ -16,7 +17,7 @@ import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
 import { PING_KINDS } from '../../sim/pings';
 import { Alerts, type Alert } from '../alerts';
-import { defendOrder, weakSpot, type MoveCommand } from '../defend';
+import { defendOrder, strikeOrder, weakSpot, type MoveCommand } from '../defend';
 import { weakSpots } from '../weakSpots';
 import { edgeAt, type Edge } from './markers';
 
@@ -53,7 +54,12 @@ export interface AlertSpot {
   send: number;
   /** seconds since it was last announced: a fresh one pops */
   age: number;
+  /** the weak spot assist's marker, not an alert: `send` is the strike's dots */
+  weak: boolean;
 }
+
+/** The weak spot's marker id: alerts' ids are 0 and up. */
+export const WEAK_ID = -1;
 
 const ATTACK = PING_RGB[PING_KINDS.indexOf('attack')];
 const WEAK_RGB = PING_RGB[PING_KINDS.indexOf('going')];
@@ -79,6 +85,8 @@ export class AlertMarks {
   private weakAt = -1e9;
   private weakEnd = -1e9;
   private weakLook = -1e9;
+  /** dots the strike on the weak spot would send now */
+  private weakSend = 0;
   private readonly sends = new Map<number, number>();
   private countAt = -1e9;
   /** times the player looked at an alert: the tutorial's step on the jump key reads it */
@@ -109,9 +117,10 @@ export class AlertMarks {
       this.countAt = time;
       this.sends.clear();
       if (h.canOrder) for (const a of this.alerts.shown) if (!a.lost) this.sends.set(a.id, this.order(w, viewer, a)?.units.length ?? 0);
+      this.weakSend = this.weak >= 0 && h.canOrder ? (this.strike(w, viewer)?.units.length ?? 0) : 0;
     }
     this.updateWeak(w, weakSpots() && !h.spectating ? viewer : -1, time);
-    this.place(w);
+    this.place(w, time);
     return said;
   }
 
@@ -135,6 +144,35 @@ export class AlertMarks {
     this.rings.add({ x: n.x, y: n.y, r0: n.r * 1.8, r1: n.r * 1.1, dur: h.ringDur, c: PING_RGB[PING_KINDS.indexOf('defend')], thick: 2.5 });
     this.sfx.order();
     return true;
+  }
+
+  /** Look at the weak spot. */
+  lookWeak(): boolean {
+    const n = this.weak >= 0 ? this.host.world.nests[this.weak] : null;
+    if (!n) return false;
+    this.camera.focus(n.x, n.y);
+    return true;
+  }
+
+  /** The weak spot's button: strike it with the dots it showed. The mark goes once the order is out. */
+  strikeWeak(): boolean {
+    const h = this.host;
+    const cmd = this.weak >= 0 && h.canOrder ? this.strike(h.world, h.viewer) : null;
+    if (!cmd || !h.order(cmd)) return false;
+    const n = h.world.nests[cmd.nest];
+    this.rings.add({ x: n.x, y: n.y, r0: n.r * 1.8, r1: n.r * 1.1, dur: h.ringDur, c: WEAK_RGB, thick: 2.5 });
+    this.sfx.order();
+    this.dropWeak(this.weakLook);
+    return true;
+  }
+
+  private strike(w: World, viewer: number): MoveCommand | null {
+    return strikeOrder(w, viewer, this.weak, this.busy(null), this.scratch);
+  }
+
+  /** Nests of the viewer's under attack, but alert a's. */
+  private busy(a: Alert | null): number[] {
+    return this.alerts.list.filter((x) => x !== a && !x.lost).flatMap((x) => x.nests);
   }
 
   private find(id: number): Alert | null {
@@ -191,16 +229,16 @@ export class AlertMarks {
     if (this.weak >= 0) {
       const n = w.nests[this.weak];
       if (!n) return;
-      // faint and slow: a suggestion, not an alarm
-      const k = clamp((time - this.weakAt) / 0.6, 0, 1) * (0.7 + 0.3 * Math.sin(time * 2));
-      const rad = Math.max(n.r * 1.7, min);
-      r.shape(true, n.x, n.y, rad, 0, 1, time * 0.4, (1.5 * r.dpr) / this.camera.zoom / rad, WEAK_RGB, Math.round(70 * k));
+      // as plain as an alert's ring, but green and slow: an offer, not an alarm
+      const k = clamp((time - this.weakAt) / 0.6, 0, 1);
+      const beat = 0.5 + 0.5 * Math.sin(time * 2.5);
+      const rad = Math.max(n.r * 1.6, min) * (1 + 0.08 * beat);
+      r.shape(true, n.x, n.y, rad, 0, 1, 0, (2.5 * r.dpr) / this.camera.zoom / rad, WEAK_RGB, Math.round(k * (130 + 80 * beat)));
     }
   }
 
   private order(w: World, viewer: number, a: Alert): MoveCommand | null {
-    const busy = this.alerts.list.filter((x) => x !== a && !x.lost).flatMap((x) => x.nests);
-    return defendOrder(w, viewer, a.nest, a.attackers, busy);
+    return defendOrder(w, viewer, a.nest, a.attackers, this.busy(a));
   }
 
   private updateWeak(w: World, viewer: number, time: number): void {
@@ -210,15 +248,17 @@ export class AlertMarks {
     if (time - this.weakLook < WEAK_EVERY) return;
     this.weakLook = time;
     if (viewer < 0) return;
-    const spot = this.alerts.list.some((a) => !a.lost) ? -1 : weakSpot(w, viewer, this.scratch);
+    // It shows while you defend too (playtest): the strike only takes dots quick defend's rules would spare.
+    const spot = weakSpot(w, viewer, this.busy(null), this.scratch)?.nest ?? -1;
     if (this.weak >= 0) {
-      // your own fight comes first, and a spot that's no longer weak goes after its hold
+      // a spot that's no longer weak goes after its hold
       if (spot !== this.weak && time - this.weakAt >= WEAK_HOLD) this.dropWeak(time);
       return;
     }
     if (spot >= 0 && time - this.weakEnd >= WEAK_REST) {
       this.weak = spot;
       this.weakAt = time;
+      this.weakSend = this.host.canOrder ? (this.strike(w, viewer)?.units.length ?? 0) : 0;
     }
   }
 
@@ -227,27 +267,35 @@ export class AlertMarks {
     this.weakEnd = time;
   }
 
-  /** Where each alert's marker goes this frame. */
-  private place(w: World): void {
-    const out = this.spots, c = this.camera, d = this.renderer.dpr, tick = w.tick;
+  /** Where each alert's marker, and the weak spot's, goes this frame. */
+  private place(w: World, time: number): void {
+    const out = this.spots, tick = w.tick;
     out.length = 0;
+    for (const a of this.alerts.shown) {
+      const life = this.alerts.life(a, tick);
+      if (life <= 0) continue;
+      this.spot(a.x, a.y, { id: a.id, nest: a.nest, life, lost: a.lost, send: this.sends.get(a.id) ?? 0, age: a.said >= 0 ? (tick - a.said) / TICK_HZ : 0, weak: false });
+    }
+    const n = this.weak >= 0 ? w.nests[this.weak] : null;
+    if (n) this.spot(n.x, n.y, { id: WEAK_ID, nest: n.id, life: 1, lost: false, send: this.weakSend, age: time - this.weakAt, weak: true });
+  }
+
+  /** Adds the spot for a marker at world (wx, wy): on it, or at the screen's edge pointing to it. */
+  private spot(wx: number, wy: number, s: Omit<AlertSpot, 'x' | 'y' | 'edge' | 'rot'>): void {
+    const c = this.camera, d = this.renderer.dpr;
     const vw = c.viewW / d, vh = c.viewH / d;
     // The camera knows how much of the view the HUD's bars cover: a nest under
     // a bar counts as off screen, so its marker comes out from under it.
     const il = c.inset.left / d, it = c.inset.top / d, ir = c.inset.right / d, ib = c.inset.bottom / d;
     const top = it + EDGE_PAD, bottom = vh - ib - EDGE_PAD;
-    for (const a of this.alerts.shown) {
-      const life = this.alerts.life(a, tick);
-      if (life <= 0) continue;
-      const p = c.toScreenInto(a.x, a.y, this.pt);
-      const sx = p[0] / d, sy = p[1] / d;
-      const e = this.edge;
-      const edge = edgeAt(vw - il - ir, vh - it - ib, sx - il, sy - it, e, 0);
-      e.x += il;
-      e.y += it;
-      const x = edge ? clamp(e.x, il + EDGE_X, Math.max(il + EDGE_X, vw - ir - EDGE_X)) : sx;
-      const y = edge ? clamp(e.y, top, Math.max(top, bottom)) : sy;
-      out.push({ id: a.id, nest: a.nest, x, y, edge, rot: edge ? e.rot : 0, life, lost: a.lost, send: this.sends.get(a.id) ?? 0, age: a.said >= 0 ? (tick - a.said) / TICK_HZ : 0 });
-    }
+    const p = c.toScreenInto(wx, wy, this.pt);
+    const sx = p[0] / d, sy = p[1] / d;
+    const e = this.edge;
+    const edge = edgeAt(vw - il - ir, vh - it - ib, sx - il, sy - it, e, 0);
+    e.x += il;
+    e.y += it;
+    const x = edge ? clamp(e.x, il + EDGE_X, Math.max(il + EDGE_X, vw - ir - EDGE_X)) : sx;
+    const y = edge ? clamp(e.y, top, Math.max(top, bottom)) : sy;
+    this.spots.push({ ...s, x, y, edge, rot: edge ? e.rot : 0 });
   }
 }

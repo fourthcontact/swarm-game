@@ -1,0 +1,10 @@
+/* Attune (#461): four nest-type buttons beside the actions. */
+.actions .attune { display: inline-flex; gap: 3px; align-items: center; padding-left: 6px; border-left: 1px solid var(--line); }
+.actions .attune button.atype { padding: 4px 6px; line-height: 0; }
+.actions .attune button.atype svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
+.actions .attune button.atype svg .hollow { fill: none; }
+.actions .attune button.atype.on { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 10px rgba(45, 226, 230, 0.35); opacity: 1; }
+.actions .attune small { color: var(--accent); font-size: 12px; margin-left: 2px; }
+body.mobile .actions .attune { grid-column: 1 / -1; justify-content: center; border-left: 0; padding-left: 0; gap: 6px; }
+body.mobile .actions .attune button.atype { min-height: 44px; min-width: 52px; }
+body.mobile .actions .attune button.atype svg { width: 22px; height: 22px; }

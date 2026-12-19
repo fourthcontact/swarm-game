@@ -22,6 +22,8 @@
 // mixed army or on the power's own kinds, value per energy. ONLY=type runs
 // just that section.
 // Usage: npx vite-node scripts/probes/power-value-probe.ts [sizes] [trials] [assault sizes] [assault trials] [assault energies]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 //   defaults 40,100,160 10 100,160 40 100. Takes POWER, PIERCE and LINE overrides (README > Tools).
 import '../env';
 import { applyCommand, groupArrive, surgeCost, surgePick } from '../../src/sim/commands';
@@ -138,64 +140,6 @@ function fight(cast: Cast, seed: number, kind: number, foe: number, size: number
   return { kept, margin: kept - w.unitCount[1] / foes, won: w.unitCount[1] === 0, killedByPower };
 }
 
-const pct = (x: number) => `${String(Math.round(x * 100)).padStart(4)}%`;
-if (process.env.ONLY === 'type') {
-  typeCasts();
-  process.exit(0);
-}
-const POWERS: Cast[] = ['none', 'nova', 'barrage', 'barrage x1.5', 'surge'];
-const cases: [string, number, number, Cast[]][] = [
-  ['Swarmers', Kind.Dot, Kind.Dot, POWERS],
-  ['Shields', Kind.Tank, Kind.Tank, POWERS],
-  ['Spears vs equal-cost Shields', Kind.Lancer, Kind.Tank, ['no splash', 'none']],
-];
-const perEnergy = new Map<string, number>();
-console.log(`${trials} trials per row. win: side 0 wiped side 1 within 180 s. kept: side 0's surviving share.`);
-console.log('margin: kept minus side 1\'s share kept. value: margin minus the first row\'s at the same size and density. power hit: enemy hit points the power took, in units\' worth.');
-for (const [kname, kind, foe, casts] of cases) {
-  for (const size of sizes) {
-    for (const [dname, density] of DENSITY) {
-      console.log(`${kname}, ${size} vs ${dname} attackers`);
-      let ref = 0;
-      for (const cast of casts) {
-        let kept = 0, margin = 0, won = 0, kp = 0;
-        for (let t = 0; t < trials; t++) {
-          const r = fight(cast, 200 + t, kind, foe, size, density);
-          kept += r.kept;
-          margin += r.margin;
-          won += r.won ? 1 : 0;
-          kp += r.killedByPower;
-        }
-        kept /= trials;
-        margin /= trials;
-        if (cast === casts[0]) ref = margin;
-        const v = (margin - ref) * 100;
-        perEnergy.set(`${kname}|${size}|${dname}|${cast}`, v);
-        const value = cast === casts[0] ? ''.padEnd(11) : `  value ${(v >= 0 ? '+' : '') + v.toFixed(0)}`.padEnd(11);
-        const kills = cast === casts[0] || cast === 'surge' || kind !== foe ? '' : `  power hit ${(kp / trials).toFixed(1)}`;
-        console.log(`  ${cast.padEnd(13)} win ${pct(won / trials)}  kept ${pct(kept)}  margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${value}${kills}`);
-      }
-    }
-  }
-}
-
-// What each power buys per 10 energy: its value (margin points) over its cost.
-// Surge's cost at each size is its price on that many dots (#469).
-const priced = new World(1, 10, 10);
-const COST = (cast: Cast, n: number) => (cast === 'nova' ? POWER.novaCost : cast === 'barrage' ? POWER.barrageCost : surgeCost(priced, 0, n));
-console.log(`\nValue per 10 energy (margin points), packed attackers. Surge price ${POWER.surgeCost} + ${POWER.surgePerDot} per dot.`);
-console.log('dots: the same for Surge in dots of the caster\'s army (margin points times its size).');
-for (const kname of ['Swarmers', 'Shields']) {
-  console.log(`  ${kname.padEnd(10)}${sizes.map((n) => String(n).padStart(8)).join('')}  dots`);
-  for (const cast of ['nova', 'barrage', 'surge'] as Cast[]) {
-    const row = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|${cast}`) ?? 0) / COST(cast, n)) * 10);
-    console.log(`  ${cast.padEnd(10)}${row.map((v) => ((v >= 0 ? '+' : '') + v.toFixed(1)).padStart(8)).join('')}`);
-  }
-  const dots = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|surge`) ?? 0) / COST('surge', n)) * 10 * (n / 100));
-  console.log(`  ${'  dots'.padEnd(10)}${dots.map((v) => ((v >= 0 ? '+' : '') + v.toFixed(1)).padStart(8)).join('')}`);
-  console.log(`  ${'  price'.padEnd(10)}${sizes.map((n) => String(COST('surge', n)).padStart(8)).join('')}`);
-}
-
 // Assault: the blob hits a defence at its own nest.
 type Answer = 'none' | 'nova' | 'barrage' | 'fortify' | 'fortify own';
 /** Unit counts by kind for n dots of the typical Swarmer-heavy mix (40/20/20/20 by production time). */
@@ -301,96 +245,169 @@ function assault(seed: number, n: number, density: number, surge: boolean, answe
   return { won: w.unitCount[1] === 0, margin: worth(w, 0) / v0 - worth(w, 1) / v1, surged, spent1 };
 }
 
-console.log(`\nAssault: a typical blob attacks an equal-value typical army at its level-2 nest, ${assaultTrials} layouts per cell. win: attackers wiped the defence in 120 s.`);
-console.log('margin: attackers\' value kept minus the defenders\'. +1 is a clean attacking win, -1 a clean defence.');
-console.log('Surge rows: the attackers\' energy, and the share of the blob (alive at the cast) it surged (Surge price follows POWER.surgePerDot).');
-for (const n of assaultSizes) {
-  for (const [dname, density] of DENSITY) {
-    console.log(`${n} dots each, ${dname} defenders`);
-    for (const e of [-1, ...energies]) {
-      const surge = e >= 0;
-      let share = 0;
-      const cells = (['none', 'nova', 'barrage', 'fortify'] as Answer[]).map((answer) => {
-        let won = 0, margin = 0;
-        for (let t = 0; t < assaultTrials; t++) {
-          const r = assault(400 + t, n, density, surge, answer, surge ? e : 100);
-          won += r.won ? 1 : 0;
-          margin += r.margin;
-          share += r.surged / (4 * assaultTrials);
+type TypeCast = 'none' | 'surge all' | 'surge own';
+const casts: TypeCast[] = ['none', 'surge all', 'surge own'];
+function duel(cast: TypeCast, seed: number, n: number) {
+  const w = new World(seed, 1200, 700);
+  for (const f of [0, 1]) {
+    w.factions[f].active = true;
+    w.setTeam(f, f);
+  }
+  w.nests.push({ id: 0, x: 120, y: 40, r: 28, type: NestType.Forge, owner: 0, level: 1, control: 1, controller: 0, spawnAcc: -1e9, rallyX: 120, rallyY: 40, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0 });
+  const order = mix(n).flatMap((c, k) => Array.from({ length: c }, () => k));
+  const kinds = order.map((_, i) => order[(i * 37) % order.length]);
+  const side = Math.ceil(Math.sqrt(kinds.length));
+  const half = (side * 7.5) / 2;
+  // Mirror images marching to meet in the middle, so neither side has the holder's edge.
+  const mid = 600 + (seed % 5) - 2;
+  const mine: number[] = [];
+  kinds.forEach((k, i) => {
+    const dx = ((i % side) - (side - 1) / 2) * 7.5, dy = (Math.floor(i / side) - (side - 1) / 2) * 7.5;
+    mine.push(spawnUnit(w, 0, k, 300 + dx, 350 + dy, mid - half - 3 + dx, 350 + dy, 0));
+    spawnUnit(w, 1, k, 900 - dx, 350 + dy, mid + half + 3 - dx, 350 + dy, 0);
+  });
+  const v0 = worth(w, 0), v1 = worth(w, 1);
+  w.factions[0].energy = 100;
+  let spent = 0, done = false, met = -1, still = 0, charging = false;
+  for (let t = 0; t < 180 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0; t++) {
+    if (!done && w.beamCount > 10 && cast !== 'none') {
+      done = true;
+      w.grid.build(w);
+      const own = (k: number) => k === Kind.Dot || k === Kind.Swift;
+      const g = mine.filter((s) => w.alive[s] && w.owner[s] === 0 && (cast === 'surge all' || own(w.kind[s])));
+      if (g.length) applyCommand(w, { t: 'surge', p: 0, units: g.map((s) => w.uid[s]) });
+      spent = 100 - w.factions[0].energy;
+    }
+    step(w, []);
+    w.fx = [];
+    w.deaths = [];
+    if (met < 0 && w.beamCount > 0) met = w.tick;
+    if (!charging && met >= 0) {
+      still = w.beamCount === 0 ? still + 1 : 0;
+      charging = still >= TICK_HZ || w.tick - met >= 5 * TICK_HZ;
+    }
+    if (charging) charge(w);
+  }
+  return { margin: worth(w, 0) / v0 - worth(w, 1) / v1, spent };
+}
+
+/** One simulated fight: plain data in, plain data out, so it can run on a worker. */
+type Job = { k: 'fight'; a: Parameters<typeof fight> } | { k: 'assault'; a: Parameters<typeof assault> } | { k: 'duel'; a: Parameters<typeof duel> };
+const runJob = (j: Job) => (j.k === 'fight' ? fight(...j.a) : j.k === 'assault' ? assault(...j.a) : duel(...j.a));
+// The report asks for results in print order. A first pass (planning) only records what it asks for, so every
+// fight goes into one mapJobs call (a worker answers one call only); the second pass prints from the results.
+const jobs: Job[] = [], slot = new Map<string, number>();
+let results: unknown[] = [], planning = true;
+function ask(j: Job): any {
+  const key = JSON.stringify(j);
+  if (planning) {
+    if (!slot.has(key)) slot.set(key, jobs.push(j) - 1);
+    return {};
+  }
+  return results[slot.get(key)!];
+}
+const doFight = (...a: Parameters<typeof fight>): ReturnType<typeof fight> => ask({ k: 'fight', a });
+const doAssault = (...a: Parameters<typeof assault>): ReturnType<typeof assault> => ask({ k: 'assault', a });
+const doDuel = (...a: Parameters<typeof duel>): ReturnType<typeof duel> => ask({ k: 'duel', a });
+const say = (s: string) => { if (!planning) console.log(s); };
+
+const pct = (x: number) => `${String(Math.round(x * 100)).padStart(4)}%`;
+
+function report(): void {
+  if (process.env.ONLY === 'type') {
+    typeCasts();
+    return;
+  }
+  const POWERS: Cast[] = ['none', 'nova', 'barrage', 'barrage x1.5', 'surge'];
+  const cases: [string, number, number, Cast[]][] = [
+    ['Swarmers', Kind.Dot, Kind.Dot, POWERS],
+    ['Shields', Kind.Tank, Kind.Tank, POWERS],
+    ['Spears vs equal-cost Shields', Kind.Lancer, Kind.Tank, ['no splash', 'none']],
+  ];
+  const perEnergy = new Map<string, number>();
+  say(`${trials} trials per row. win: side 0 wiped side 1 within 180 s. kept: side 0's surviving share.`);
+  say('margin: kept minus side 1\'s share kept. value: margin minus the first row\'s at the same size and density. power hit: enemy hit points the power took, in units\' worth.');
+  for (const [kname, kind, foe, casts] of cases) {
+    for (const size of sizes) {
+      for (const [dname, density] of DENSITY) {
+        say(`${kname}, ${size} vs ${dname} attackers`);
+        let ref = 0;
+        for (const cast of casts) {
+          let kept = 0, margin = 0, won = 0, kp = 0;
+          for (let t = 0; t < trials; t++) {
+            const r = doFight(cast, 200 + t, kind, foe, size, density);
+            kept += r.kept;
+            margin += r.margin;
+            won += r.won ? 1 : 0;
+            kp += r.killedByPower;
+          }
+          kept /= trials;
+          margin /= trials;
+          if (cast === casts[0]) ref = margin;
+          const v = (margin - ref) * 100;
+          perEnergy.set(`${kname}|${size}|${dname}|${cast}`, v);
+          const value = cast === casts[0] ? ''.padEnd(11) : `  value ${(v >= 0 ? '+' : '') + v.toFixed(0)}`.padEnd(11);
+          const kills = cast === casts[0] || cast === 'surge' || kind !== foe ? '' : `  power hit ${(kp / trials).toFixed(1)}`;
+          say(`  ${cast.padEnd(13)} win ${pct(won / trials)}  kept ${pct(kept)}  margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${value}${kills}`);
         }
-        return `${answer} ${pct(won / assaultTrials)} ${((margin >= 0 ? '+' : '') + (margin / assaultTrials).toFixed(2)).padStart(5)}`;
-      });
-      const label = surge ? `Surge ${e}, ${Math.round(share * 100)}%` : 'no power';
-      console.log(`  ${label.padEnd(16)} defence: ${cells.join('   ')}`);
+      }
+    }
+  }
+
+  // What each power buys per 10 energy: its value (margin points) over its cost.
+  // Surge's cost at each size is its price on that many dots (#469).
+  const priced = new World(1, 10, 10);
+  const COST = (cast: Cast, n: number) => (cast === 'nova' ? POWER.novaCost : cast === 'barrage' ? POWER.barrageCost : surgeCost(priced, 0, n));
+  say(`\nValue per 10 energy (margin points), packed attackers. Surge price ${POWER.surgeCost} + ${POWER.surgePerDot} per dot.`);
+  say('dots: the same for Surge in dots of the caster\'s army (margin points times its size).');
+  for (const kname of ['Swarmers', 'Shields']) {
+    say(`  ${kname.padEnd(10)}${sizes.map((n) => String(n).padStart(8)).join('')}  dots`);
+    for (const cast of ['nova', 'barrage', 'surge'] as Cast[]) {
+      const row = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|${cast}`) ?? 0) / COST(cast, n)) * 10);
+      say(`  ${cast.padEnd(10)}${row.map((v) => ((v >= 0 ? '+' : '') + v.toFixed(1)).padStart(8)).join('')}`);
+    }
+    const dots = sizes.map((n) => ((perEnergy.get(`${kname}|${n}|packed|surge`) ?? 0) / COST('surge', n)) * 10 * (n / 100));
+    say(`  ${'  dots'.padEnd(10)}${dots.map((v) => ((v >= 0 ? '+' : '') + v.toFixed(1)).padStart(8)).join('')}`);
+    say(`  ${'  price'.padEnd(10)}${sizes.map((n) => String(COST('surge', n)).padStart(8)).join('')}`);
+  }
+  say(`\nAssault: a typical blob attacks an equal-value typical army at its level-2 nest, ${assaultTrials} layouts per cell. win: attackers wiped the defence in 120 s.`);
+  say('margin: attackers\' value kept minus the defenders\'. +1 is a clean attacking win, -1 a clean defence.');
+  say('Surge rows: the attackers\' energy, and the share of the blob (alive at the cast) it surged (Surge price follows POWER.surgePerDot).');
+  for (const n of assaultSizes) {
+    for (const [dname, density] of DENSITY) {
+      say(`${n} dots each, ${dname} defenders`);
+      for (const e of [-1, ...energies]) {
+        const surge = e >= 0;
+        let share = 0;
+        const cells = (['none', 'nova', 'barrage', 'fortify'] as Answer[]).map((answer) => {
+          let won = 0, margin = 0;
+          for (let t = 0; t < assaultTrials; t++) {
+            const r = doAssault(400 + t, n, density, surge, answer, surge ? e : 100);
+            won += r.won ? 1 : 0;
+            margin += r.margin;
+            share += r.surged / (4 * assaultTrials);
+          }
+          return `${answer} ${pct(won / assaultTrials)} ${((margin >= 0 ? '+' : '') + (margin / assaultTrials).toFixed(2)).padStart(5)}`;
+        });
+        const label = surge ? `Surge ${e}, ${Math.round(share * 100)}%` : 'no power';
+        say(`  ${label.padEnd(16)} defence: ${cells.join('   ')}`);
+      }
     }
   }
 }
 
-/**
- * Right type vs whole army (#469): two typical mixed armies, mirror images, meet in the open;
- * side 0 holds a Forge and casts Fortify or Surge at first contact, on its
- * whole army or on the power's own kinds only (Fortify: Shields, as the
- * defence of the assault; Surge: Swarmers and Raiders, in the open). Value: margin points over no cast; per 10 energy:
- * that over what the cast spent. Prices follow POWER (fortifyPerDot/PerOwn,
- * surgePerDot/PerOwn); with them off, a cast on fewer dots buys less.
- */
 function typeCasts(): void {
-  type TypeCast = 'none' | 'surge all' | 'surge own';
-  const casts: TypeCast[] = ['none', 'surge all', 'surge own'];
-  function duel(cast: TypeCast, seed: number, n: number) {
-    const w = new World(seed, 1200, 700);
-    for (const f of [0, 1]) {
-      w.factions[f].active = true;
-      w.setTeam(f, f);
-    }
-    w.nests.push({ id: 0, x: 120, y: 40, r: 28, type: NestType.Forge, owner: 0, level: 1, control: 1, controller: 0, spawnAcc: -1e9, rallyX: 120, rallyY: 40, feedProgress: 0, feedIncoming: 0, lastSpawn: 0, contested: false, capital: false, lockedUntil: 0, garrison: 0, visited: 0 });
-    const order = mix(n).flatMap((c, k) => Array.from({ length: c }, () => k));
-    const kinds = order.map((_, i) => order[(i * 37) % order.length]);
-    const side = Math.ceil(Math.sqrt(kinds.length));
-    const half = (side * 7.5) / 2;
-    // Mirror images marching to meet in the middle, so neither side has the holder's edge.
-    const mid = 600 + (seed % 5) - 2;
-    const mine: number[] = [];
-    kinds.forEach((k, i) => {
-      const dx = ((i % side) - (side - 1) / 2) * 7.5, dy = (Math.floor(i / side) - (side - 1) / 2) * 7.5;
-      mine.push(spawnUnit(w, 0, k, 300 + dx, 350 + dy, mid - half - 3 + dx, 350 + dy, 0));
-      spawnUnit(w, 1, k, 900 - dx, 350 + dy, mid + half + 3 - dx, 350 + dy, 0);
-    });
-    const v0 = worth(w, 0), v1 = worth(w, 1);
-    w.factions[0].energy = 100;
-    let spent = 0, done = false, met = -1, still = 0, charging = false;
-    for (let t = 0; t < 180 * TICK_HZ && w.unitCount[0] > 0 && w.unitCount[1] > 0; t++) {
-      if (!done && w.beamCount > 10 && cast !== 'none') {
-        done = true;
-        w.grid.build(w);
-        const own = (k: number) => k === Kind.Dot || k === Kind.Swift;
-        const g = mine.filter((s) => w.alive[s] && w.owner[s] === 0 && (cast === 'surge all' || own(w.kind[s])));
-        if (g.length) applyCommand(w, { t: 'surge', p: 0, units: g.map((s) => w.uid[s]) });
-        spent = 100 - w.factions[0].energy;
-      }
-      step(w, []);
-      w.fx = [];
-      w.deaths = [];
-      if (met < 0 && w.beamCount > 0) met = w.tick;
-      if (!charging && met >= 0) {
-        still = w.beamCount === 0 ? still + 1 : 0;
-        charging = still >= TICK_HZ || w.tick - met >= 5 * TICK_HZ;
-      }
-      if (charging) charge(w);
-    }
-    return { margin: worth(w, 0) / v0 - worth(w, 1) / v1, spent };
-  }
-  console.log(`\nRight type vs whole army (#469): typical mixed armies meeting in the open, ${trials} trials. Side 0 casts at contact on all its dots or on the power's own kinds.`);
-  console.log(`Fortify ${POWER.fortifyCost} + ${POWER.fortifyPerDot}/dot, ${POWER.fortifyPerOwn}/Shield. Surge ${POWER.surgeCost} + ${POWER.surgePerDot}/dot, ${POWER.surgePerOwn}/Swarmer or Raider.`);
-  console.log('value: margin points over no cast. /10e: value per 10 energy spent. own/all: how much more each energy buys on the right type.');
+  say(`\nRight type vs whole army (#469): typical mixed armies meeting in the open, ${trials} trials. Side 0 casts at contact on all its dots or on the power's own kinds.`);
+  say(`Fortify ${POWER.fortifyCost} + ${POWER.fortifyPerDot}/dot, ${POWER.fortifyPerOwn}/Shield. Surge ${POWER.surgeCost} + ${POWER.surgePerDot}/dot, ${POWER.surgePerOwn}/Swarmer or Raider.`);
+  say('value: margin points over no cast. /10e: value per 10 energy spent. own/all: how much more each energy buys on the right type.');
   for (const n of sizes) {
-    console.log(`${n} dots each`);
+    say(`${n} dots each`);
     const per = new Map<TypeCast, number>();
     let ref = 0;
     for (const cast of casts) {
       let margin = 0, spent = 0;
       for (let t = 0; t < trials; t++) {
-        const r = duel(cast, 600 + t, n);
+        const r = doDuel(cast, 600 + t, n);
         margin += r.margin / trials;
         spent += r.spent / trials;
       }
@@ -398,22 +415,22 @@ function typeCasts(): void {
       const v = (margin - ref) * 100;
       per.set(cast, spent > 0 ? (v / spent) * 10 : 0);
       const extra = cast === 'none' ? '' : `  value ${((v >= 0 ? '+' : '') + v.toFixed(0)).padStart(4)}  spent ${spent.toFixed(1).padStart(5)}  /10e ${((v >= 0 ? '+' : '') + per.get(cast)!.toFixed(1)).padStart(6)}`;
-      console.log(`  ${cast.padEnd(12)} margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${extra}`);
+      say(`  ${cast.padEnd(12)} margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${extra}`);
     }
     const all = per.get('surge all')!, own = per.get('surge own')!;
-    console.log(`  surge own/all per energy: ${all !== 0 ? (own / all).toFixed(2) : 'n/a'}`);
+    say(`  surge own/all per energy: ${all !== 0 ? (own / all).toFixed(2) : 'n/a'}`);
   }
   // Fortify holds ground (a cast while marching only slows the march), so it's
   // measured where it's used: the defence of the assault below, packed.
-  console.log(`Fortify: the defence at its level-2 nest against the typical blob (the assault below), packed, ${assaultTrials} layouts. value: the defenders' margin points over no cast.`);
+  say(`Fortify: the defence at its level-2 nest against the typical blob (the assault below), packed, ${assaultTrials} layouts. value: the defenders' margin points over no cast.`);
   for (const n of assaultSizes) {
-    console.log(`${n} dots each`);
+    say(`${n} dots each`);
     const per = new Map<Answer, number>();
     let ref = 0;
     for (const answer of ['none', 'fortify', 'fortify own'] as Answer[]) {
       let margin = 0, spent = 0;
       for (let t = 0; t < assaultTrials; t++) {
-        const r = assault(400 + t, n, 1, false, answer, 100);
+        const r = doAssault(400 + t, n, 1, false, answer, 100);
         margin -= r.margin / assaultTrials;
         spent += r.spent1 / assaultTrials;
       }
@@ -421,9 +438,14 @@ function typeCasts(): void {
       const v = (margin - ref) * 100;
       per.set(answer, spent > 0 ? (v / spent) * 10 : 0);
       const extra = answer === 'none' ? '' : `  value ${((v >= 0 ? '+' : '') + v.toFixed(0)).padStart(4)}  spent ${spent.toFixed(1).padStart(5)}  /10e ${((v >= 0 ? '+' : '') + per.get(answer)!.toFixed(1)).padStart(6)}`;
-      console.log(`  ${(answer === 'fortify' ? 'fortify all' : answer).padEnd(12)} margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${extra}`);
+      say(`  ${(answer === 'fortify' ? 'fortify all' : answer).padEnd(12)} margin ${(margin >= 0 ? '+' : '') + margin.toFixed(2)}${extra}`);
     }
     const all = per.get('fortify')!, own = per.get('fortify own')!;
-    console.log(`  fortify own/all per energy: ${all !== 0 ? (own / all).toFixed(2) : 'n/a'}`);
+    say(`  fortify own/all per energy: ${all !== 0 ? (own / all).toFixed(2) : 'n/a'}`);
   }
 }
+
+report();
+planning = false;
+results = await mapJobs(import.meta.url, jobs, runJob);
+report();

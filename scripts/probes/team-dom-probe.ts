@@ -6,6 +6,8 @@
 // plays the match with the shipped rule instead and reports how it really ended.
 // Usage: npx vite-node scripts/probes/team-dom-probe.ts [splits] [size] [games]
 //   e.g. npx vite-node scripts/probes/team-dom-probe.ts 2v2,3v2,4v2,5v1,2v1,2v2v2,2v2v1 medium 12
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
@@ -91,17 +93,20 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const mins = (s: number) => `${(s / 60).toFixed(1)}m`;
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 
-for (const split of splits) {
+/** One game, and the nest count of its map. */
+function playOne({ split, g }: { split: string; g: number }) {
+  const seed = 1000 + g * 7;
+  return { game: play(split, seed), nests: createWorld(setupOf(split, seed)).nests.length };
+}
+
+const jobs = splits.flatMap((split) => Array.from({ length: games }, (_, g) => ({ split, g })));
+const played = await mapJobs(import.meta.url, jobs, playOne);
+splits.forEach((split, si) => {
   const sizes = split.split('v').map(Number);
   const total = sizes.reduce((a, b) => a + b, 0);
-  const results: Game[] = [];
-  const nestCounts: number[] = [];
-  for (let g = 0; g < games; g++) {
-    const seed = 1000 + g * 7;
-    const r = play(split, seed);
-    results.push(r);
-    nestCounts.push(createWorld(setupOf(split, seed)).nests.length);
-  }
+  const mine = played.slice(si * games, (si + 1) * games);
+  const results: Game[] = mine.map((m) => m.game);
+  const nestCounts: number[] = mine.map((m) => m.nests);
   console.log(`\n=== ${split} on ${size}: ${games} games, ${avg(nestCounts).toFixed(0)} nests on average${live ? ' (LIVE, shipped rule)' : ''}`);
   const wins = sizes.map((_, k) => results.filter((r) => r.winner === k).length);
   console.log(`  played out: wins by team ${wins.join(' / ')}, timeouts ${results.filter((r) => r.winner < 0).length}; ` +
@@ -109,7 +114,7 @@ for (const split of splits) {
     (live ? `, domination ${results.filter((r) => r.reason === 'domination').length} at ${mins(avg(results.filter((r) => r.reason === 'domination').map((r) => r.end)))}` : ''));
   if (live) {
     for (const r of results) console.log(`    team ${r.winner} by ${r.reason} at ${mins(r.end)}; teams alive at end ${r.alive.at(-1)!.join('/')}`);
-    continue;
+    return;
   }
   for (const rule of RULES) {
     const team = sizes.some((k) => k > 1);
@@ -137,4 +142,4 @@ for (const split of splits) {
     console.log(`  ${rule.name.padEnd(9)} need ${needs.map(pct).join(' / ').padEnd(18)} fires ${n}/${games}, ${mins(avg(sooner))} before the end, ` +
       `rival players alive ${avg(survivors).toFixed(1)}, rivals' land lost ${pct(avg(beaten))}${upset ? `, ${upset} UPSET` : ''}`);
   }
-}
+});

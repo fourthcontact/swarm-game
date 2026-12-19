@@ -1,6 +1,8 @@
 // Runaway leaders: how far ahead does the top army get, and how often does an
 // early leader get caught? Compares supply cap variants on the same seeds.
 //   npx esbuild scripts/probes/takeoff-probe.ts --bundle --platform=node --format=esm --outfile=$TMPDIR/to.mjs && TERRAIN=standard EVENTS=normal node $TMPDIR/to.mjs 24
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { botMatch } from '../../tests/helpers';
 import { createWorld } from '../../src/sim/setup';
@@ -18,13 +20,14 @@ const variants: [string, Cfg][] = [
   ['upkeep .6 + tail .5@6 (fades)', { supply: { upkeep: 0.6, fullNests: 6, tail: 0.5 } }],
 ];
 const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
-for (const [name, cfg] of variants) {
+const at = [3, 5, 7];
+/** One game of one variant (its settings are applied here, as a worker plays games of any variant): length, top/2nd army ratios at `at` minutes, whether the early leader lost, and when a runaway began. */
+function playOne({ v, g }: { v: number; g: number }) {
+  const cfg = variants[v][1];
   Object.assign(SUPPLY, base, cfg.supply ?? {});
   Object.assign(BALANCE, baseBal, cfg.balance ?? {});
   const ratio: number[][] = [[], [], []];
-  const at = [3, 5, 7];
-  let mins = 0, comebacks = 0, runaway = 0, runawayToEnd = 0;
-  for (let g = 0; g < games; g++) {
+  {
     const w = createWorld({ ...botMatch(1200 + g), terrain: TERRAIN, caves: CAVES, events: EVENTS });
     let early = -1, runTick = -1;
     while (!w.over && w.tick < 15 * 60 * TICK_HZ) {
@@ -44,11 +47,21 @@ for (const [name, cfg] of variants) {
       // Runaway: the top army is 3x the next while 3+ players are still in.
       if (runTick < 0 && alive.length >= 3 && r >= 3) runTick = w.tick;
     }
-    mins += w.tick / TICK_HZ / 60;
-    if (early >= 0 && w.winnerTeam !== early) comebacks++;
-    if (runTick >= 0) {
+    return { mins: w.tick / TICK_HZ / 60, ratio, comeback: early >= 0 && w.winnerTeam !== early, toEnd: runTick >= 0 ? (w.tick - runTick) / TICK_HZ / 60 : -1 };
+  }
+}
+
+const played = await mapJobs(import.meta.url, variants.flatMap((_, v) => Array.from({ length: games }, (_, g) => ({ v, g }))), playOne);
+for (const [v, [name]] of variants.entries()) {
+  const ratio: number[][] = [[], [], []];
+  let mins = 0, comebacks = 0, runaway = 0, runawayToEnd = 0;
+  for (const r of played.slice(v * games, (v + 1) * games)) {
+    mins += r.mins;
+    r.ratio.forEach((x, k) => ratio[k].push(...x));
+    if (r.comeback) comebacks++;
+    if (r.toEnd >= 0) {
       runaway++;
-      runawayToEnd += (w.tick - runTick) / TICK_HZ / 60;
+      runawayToEnd += r.toEnd;
     }
   }
   console.log(

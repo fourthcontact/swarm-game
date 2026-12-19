@@ -11,7 +11,7 @@ import type { Renderer } from '../../render/renderer';
 import { KEY_RGB, drawWorld, type SceneOpts } from '../../render/scene';
 import { isAlly } from '../../ui/hud/teams';
 import type { AudioEngine } from '../../audio/engine';
-import { dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
+import { ATTUNE, dominationStatus, MAX_LEVEL, MAX_UNITS, TICK_HZ, NEST_NAMES, NEUTRAL, POWER, POWER_NEST, supplyCap, type MatchSetup, type NestPower } from '../../sim/index';
 import { barrageLaunch, feedNeed, hasPower, powerBoost, siphonWait, surgeOrderSpend } from '../../sim/commands';
 import { orderCost, orderSpend } from '../../sim/powerPrice';
 import { inArmy, type Nest, type World } from '../../sim/world';
@@ -61,7 +61,7 @@ export function localSeat(setup: MatchSetup, seat?: number): number {
   return seat;
 }
 
-const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade' };
+const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade', attune: 'Attune' };
 
 /** What to tell the player when an order did nothing (null: nothing worth a toast). */
 export function rejectText(cmd: Command, why: OrderFail, blood: boolean): string | null {
@@ -1024,6 +1024,11 @@ export class GameView {
     });
     if (!ids.length) return this.s.toast('Select one of your nests to upgrade', '#9aa4c7');
     for (const id of ids) this.order({ t: 'upgrade', p: this.human, nest: id });
+  }
+
+  /** Attune (#461): retype your nest `nest` to `type`. */
+  attune(nest: number, type: number): void {
+    this.order({ t: 'attune', p: this.human, nest, type }, ATTUNE.cost);
   }
 
   /** Remaining dots for the first selected nest that can be fed (repair first, then level). */

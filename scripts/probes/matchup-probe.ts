@@ -2,6 +2,8 @@
 // open. Cost = production time at nest level 1, so armies are comparable.
 // Prints win rate and the winner's surviving share of its starting value.
 // Usage: npx vite-node scripts/probes/matchup-probe.ts [budgetSeconds] [trials]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import '../env';
 import { World, spawnUnit } from '../../src/sim/world';
 import { step } from '../../src/sim/step';
@@ -80,6 +82,10 @@ function fight(a: number, b: number, seed: number): { winner: number; left: numb
   return { winner, left };
 }
 
+/** All the fights, row by row, trial by trial: each depends only on its own armies and seed. */
+const pairs = kinds.flatMap((a) => kinds.filter((b) => b !== a).flatMap((b) => Array.from({ length: trials }, (_, t) => ({ a, b, t }))));
+const fights = await mapJobs(import.meta.url, pairs, ({ a, b, t }) => (t % 2 === 0 ? fight(a, b, 100 + t) : fight(b, a, 100 + t)));
+let at = 0;
 console.log(`equal ${budget}s armies, ${trials} trials each. Cell = row's win rate (avg survivors of winner)`);
 console.log('            ' + names.map((n) => n.padEnd(14)).join(''));
 for (const a of kinds) {
@@ -92,7 +98,7 @@ for (const a of kinds) {
     let wins = 0, left = 0;
     for (let t = 0; t < trials; t++) {
       // alternate sides to cancel positional bias
-      const r = t % 2 === 0 ? fight(a, b, 100 + t) : fight(b, a, 100 + t);
+      const r = fights[at++];
       const aWon = t % 2 === 0 ? r.winner === 0 : r.winner === 1;
       if (aWon) {
         wins++;

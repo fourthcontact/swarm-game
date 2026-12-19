@@ -1,6 +1,8 @@
 // How well does a player who never issues a command do against bots?
 // Runs the same games with individual anti-snowball rules switched off.
 // Usage: npx vite-node scripts/probes/idle-probe.ts [games] [size] [bots]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
@@ -24,14 +26,13 @@ const variants: [string, () => void][] = [
   ['no underdog energy', () => (BALANCE.underdogEnergy = 0)],
 ];
 
-for (const [name, apply] of variants) {
+/** One game of one variant (its rules are applied here, as a worker plays games of any variant): the idle player's place and the length. */
+function playOne({ v, g }: { v: number; g: number }) {
   Object.assign(BALANCE, base);
   Object.assign(CAPITAL, baseCap);
   Object.assign(SUPPLY, baseSupply);
-  apply();
-  const places: number[] = [];
-  let wins = 0, minutes = 0;
-  for (let g = 0; g < games; g++) {
+  variants[v][1]();
+  {
     const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
       seed: 7000 + g, size,
       players: [
@@ -43,7 +44,6 @@ for (const [name, apply] of variants) {
       step(w, []);
       w.fx = []; w.deaths = [];
     }
-    minutes += w.tick / TICK_HZ / 60;
     // place: 1 + players still alive (or winner) when the idle player went out
     let place = 1;
     if (w.factions[0].eliminated) place = 1 + w.factions.slice(0, bots + 1).filter((f, i) => i > 0 && (!f.eliminated || f.eliminatedTick > w.factions[0].eliminatedTick)).length;
@@ -52,9 +52,17 @@ for (const [name, apply] of variants) {
       const nests = (f: number) => w.nests.filter((n) => n.owner === f).length;
       place = 1 + [1, 2, 3].slice(0, bots).filter((f) => !w.factions[f].eliminated && nests(f) > nests(0)).length;
     }
-    if (place === 1) wins++;
-    places.push(place);
+    return { place, minutes: w.tick / TICK_HZ / 60 };
   }
+}
+
+const played = await mapJobs(import.meta.url, variants.flatMap((_, v) => Array.from({ length: games }, (_, g) => ({ v, g }))), playOne);
+for (const [v, [name]] of variants.entries()) {
+  const mine = played.slice(v * games, (v + 1) * games);
+  const places = mine.map((r) => r.place);
+  const wins = places.filter((p) => p === 1).length;
+  let minutes = 0;
+  for (const r of mine) minutes += r.minutes;
   const avg = places.reduce((a, b) => a + b, 0) / games;
   const dist = [1, 2, 3, 4].slice(0, bots + 1).map((p) => `${p}:${places.filter((x) => x === p).length}`).join(' ');
   console.log(`${name.padEnd(24)} idle player avg place ${avg.toFixed(2)} (wins ${wins}/${games}; ${dist}) avg ${(minutes / games).toFixed(1)} min`);

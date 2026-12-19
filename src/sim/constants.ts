@@ -272,6 +272,41 @@ export const LEVEL_SPAWN_MULT: readonly number[] = [0, 1, 1.5, 2];
 export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
 
 /**
+ * Attune (#461): a player spends energy to retype one of their nests. It
+ * loses a level (as a capture does, #460) and keeps spawning: no pause, as
+ * decided, since a pause made attuning too costly. Below 1, `control` would
+ * stop its spawns until it recovers. Not a capital, and never to or from a
+ * Bastion. Off until the unit hierarchy is settled (#511). Mutable so probes
+ * and tests can set it.
+ */
+export const ATTUNE = {
+  on: false,
+  /** energy */
+  cost: 25,
+  /** control the nest drops to: 1 keeps it spawning; 0.25 would pause it about 9 s unattended */
+  control: 1,
+  /** levels the nest loses (never below 1) */
+  levels: 1,
+};
+/** The types a nest can be attuned to, in the card's order (#461). */
+export const ATTUNE_TYPES: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];
+
+/**
+ * Doctrine (#461): the nest type a player holds most of, among Forge, Spire
+ * and Den, once they hold `need` of it at full control, gives that type's
+ * kind a strain: Phalanx Shields, Piercing Spears or Arsonist Raiders. One
+ * doctrine at a time; a tie keeps the one held. Campaign strains of the same
+ * name merge with it (the larger value), never add. `need` 0 is off.
+ */
+export const DOCTRINE = {
+  need: 0,
+  /** Phalanx for a Forge doctrine: damage taken off per Shield beside (as the campaign strain) */
+  phalanx: 0.08,
+  /** Arsonist for a Den doctrine: drain on enemy nests with your Raiders on them (as the campaign strain) */
+  arson: 1.6,
+};
+
+/**
  * What nest levels add beyond spawn rate, so upgrading is a real choice
  * against expanding. `handover` says whether a level survives a capture.
  */

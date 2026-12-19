@@ -2,6 +2,8 @@
 // Replays need the build that recorded them (see scripts/replay/replay.ts); run this
 // in a worktree of that build. Recordings that don't reproduce are skipped.
 // Usage: npx vite-node scripts/replay/death-split.ts recordings/*.json
+// Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+import { mapJobs } from '../probes/threads';
 import type { Command } from '../../src/sim/commands';
 import { TICK_HZ } from '../../src/sim/constants';
 import { worldHash } from '../../src/sim/hash';
@@ -11,10 +13,9 @@ import { SITES, countDeaths, share, tally, type DeathTally } from './deaths';
 import { label, loadRecordings } from './recordings';
 
 const recs = loadRecordings(process.argv.slice(2));
-const human = tally(), bots = tally();
-let hk = 0, hl = 0, bk = 0, bl = 0, used = 0;
-const rows: string[] = [];
-for (const r of recs) {
+/** One recording's deaths by site (human, bots) and kills/losses, or null if it doesn't reproduce. */
+function playOne(i: number) {
+  const r = recs[i];
   const w = createWorld(r.setup);
   const byTick = new Map<number, Command[]>();
   for (const { tick, cmd } of r.log) byTick.set(tick, [...(byTick.get(tick) ?? []), cmd]);
@@ -25,21 +26,32 @@ for (const r of recs) {
     w.fx = [];
     w.deaths = [];
   }
-  if (worldHash(w) !== r.end.hash) continue;
-  used++;
+  if (worldHash(w) !== r.end.hash) return null;
   const me = w.factions[r.human].stats;
   let k = 0, l = 0;
   for (const [f, fa] of w.factions.entries()) if (f !== r.human && fa.active) (k += fa.stats.kills), (l += fa.stats.lost);
-  hk += me.kills;
-  hl += me.lost;
-  bk += k;
-  bl += l;
+  return { h, b, hk: me.kills, hl: me.lost, bk: k, bl: l };
+}
+
+const done = await mapJobs(import.meta.url, recs.map((_, i) => i), playOne);
+const human = tally(), bots = tally();
+let hk = 0, hl = 0, bk = 0, bl = 0, used = 0;
+const rows: string[] = [];
+done.forEach((d, i) => {
+  if (!d) return;
+  const r = recs[i];
+  const { h, b } = d;
+  used++;
+  hk += d.hk;
+  hl += d.hl;
+  bk += d.bk;
+  bl += d.bl;
   for (const s of SITES) (human[s] += h[s]), (bots[s] += b[s]);
   const opp = r.setup.players.filter((p) => !p.human).map((p) => `${p.bot?.personality ?? '?'}:${p.bot?.difficulty ?? '?'}`).join(',');
   rows.push(
-    `${r.date.slice(0, 16)} ${label(r).padEnd(18)} ${opp.padEnd(28)} ${(r.end.tick / TICK_HZ / 60).toFixed(1).padStart(4)}m  K/L ${(me.kills / Math.max(1, me.lost)).toFixed(2)}  human ${fmt(h)} | bots ${fmt(b)}`,
+    `${r.date.slice(0, 16)} ${label(r).padEnd(18)} ${opp.padEnd(28)} ${(r.end.tick / TICK_HZ / 60).toFixed(1).padStart(4)}m  K/L ${(d.hk / Math.max(1, d.hl)).toFixed(2)}  human ${fmt(h)} | bots ${fmt(b)}`,
   );
-}
+});
 function fmt(t: DeathTally): string {
   return SITES.map((s) => String(t[s]).padStart(4)).join('');
 }

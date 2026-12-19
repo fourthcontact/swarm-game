@@ -2,6 +2,8 @@
 // Usage: npx vite-node scripts/replay/human-profile.ts swarm-recordings-*.json [...]
 // Human numbers come from the recorded trace; bot tempo needs a replay, so it is
 // only shown for recordings that still replay to their recorded hash.
+// Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+import { mapJobs } from '../probes/threads';
 import type { Command } from '../../src/sim/commands';
 import { Bot } from '../../src/sim/ai/bot';
 import { TICK_HZ } from '../../src/sim/constants';
@@ -105,25 +107,36 @@ const push = (m: Map<string, Row[]>, k: string, r: Row) => {
   for (const key of [k, 'ALL']) m.set(key, [...(m.get(key) ?? []), r]);
 };
 
-for (const r of recs) {
-  const key = label(r);
+/** One recording's rows: the human's, each bot's (none if it no longer replays) and the human-only ones. */
+function profile(i: number) {
+  const r = recs[i];
   const h = r.trace.orders.map((o) => ({ tick: o[0], t: o[1], units: o[3] }));
-  push(humans, key, common(r, r.human, h));
-  let w: World | null = null;
+  const human = common(r, r.human, h);
+  const bot: Row[] = [];
+  let warn = '';
   botLog = [];
   const out = replay(r);
-  w = out.world;
-  if (!out.ok) console.warn(`${r.id}: replay diverged${r.build === here ? ' on its own build' : ` (recorded on ${r.build})`}: no bot tempo`);
+  const w: World = out.world;
+  if (!out.ok) warn = `${r.id}: replay diverged${r.build === here ? ' on its own build' : ` (recorded on ${r.build})`}: no bot tempo`;
   else {
     for (const p of r.setup.players) {
       if (p.human || !p.bot) continue;
       const mine = botLog.filter((b) => b.f === p.faction).map((b) => ({ tick: b.tick, t: b.cmd.t, units: 'units' in b.cmd ? b.cmd.units.length : 0 }));
-      push(bots, key, common(r, p.faction, mine));
+      bot.push(common(r, p.faction, mine));
     }
   }
   botLog = null;
-  push(extra, key, humanOnly(r, w));
+  return { human, bot, warn, extra: humanOnly(r, w) };
 }
+
+const done = await mapJobs(import.meta.url, recs.map((_, i) => i), profile);
+done.forEach((d, i) => {
+  const key = label(recs[i]);
+  push(humans, key, d.human);
+  if (d.warn) console.warn(d.warn);
+  for (const b of d.bot) push(bots, key, b);
+  push(extra, key, d.extra);
+});
 
 const mean = (rows: Row[], k: string) => {
   const xs = rows.map((r) => r[k]).filter((v) => Number.isFinite(v));

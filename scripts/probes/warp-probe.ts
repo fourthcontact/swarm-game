@@ -8,6 +8,8 @@
 // Usage: npx vite-node scripts/probes/warp-probe.ts [games] [difficulty] [cases]
 //   e.g. npx vite-node scripts/probes/warp-probe.ts 12 2 large:3v3,giant:6v6,giant:4v4v4
 // MINUTES caps a game (default 30); WARPBOT='{"far":700}' patches WARP_BOT (scripts/env.ts).
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot';
 import { WARP_WHY } from '../../src/sim/ai/bot/config';
@@ -81,15 +83,16 @@ function play(size: MapSize, split: string, seed: number, on: boolean): Game {
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-for (const c of cases) {
+const jobs = cases.flatMap((c) => Array.from({ length: games }, (_, g) => [false, true].map((on) => ({ c, seed: 4070 + g * 13, on }))).flat());
+const played = await mapJobs(import.meta.url, jobs, (j: { c: string; seed: number; on: boolean }) => {
+  const [size, split] = j.c.split(':') as [MapSize, string];
+  return play(size, split, j.seed, j.on);
+});
+cases.forEach((c, ci) => {
   const [size, split] = c.split(':') as [MapSize, string];
   const teams = split.split('v').length;
   const arms: Record<'off' | 'on', Game[]> = { off: [], on: [] };
-  for (let g = 0; g < games; g++) {
-    const seed = 4070 + g * 13;
-    arms.off.push(play(size, split, seed, false));
-    arms.on.push(play(size, split, seed, true));
-  }
+  played.slice(ci * 2 * games, (ci + 1) * 2 * games).forEach((r, i) => arms[i & 1 ? 'on' : 'off'].push(r));
   console.log(`\n=== warp on ${size} ${split}, difficulty ${difficulty}: ${games} seeds`);
   for (const [name, list] of Object.entries(arms)) {
     const wins = Array.from({ length: teams }, (_, k) => list.filter((r) => r.winner === k).length);
@@ -102,4 +105,4 @@ for (const c of cases) {
   let changed = 0;
   for (let g = 0; g < games; g++) if (arms.off[g].winner !== arms.on[g].winner) changed++;
   console.log(`  match length ${onEnd >= offEnd ? '+' : ''}${pct(onEnd / offEnd - 1)} with warp; ${changed} of ${games} seeds changed winner`);
-}
+});

@@ -80,6 +80,12 @@ export interface Faction {
   nestTypes: number;
   /** campaign rewards and the like; identity by default (see mods.ts) */
   mods: FactionMods;
+  /**
+   * Doctrine (#461): the nest type whose strain this faction's kind gets, or
+   * -1. Derived each tick in doctrine.ts; unset while doctrine is off, so
+   * factions snapshot as they did before.
+   */
+  doctrine?: number;
   stats: FactionStats;
 }
 
@@ -88,6 +94,8 @@ export type FxType =
   | 'neutralize'
   | 'levelup'
   | 'leveldown'
+  /** Attune (#461): faction `f` retyped nest `nest` (its id); `prev` is the type it had */
+  | 'attune'
   /** a start retyped (#514): `r` is its new radius */
   | 'retype'
   | 'nova'

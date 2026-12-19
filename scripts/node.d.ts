@@ -69,13 +69,15 @@ declare module 'node:url' {
 
 declare module 'node:worker_threads' {
   export class Worker {
-    constructor(file: string);
+    /** argv: appended to the worker's process.argv (threads.ts passes the probe's own) */
+    constructor(file: string, options?: { argv?: string[] });
     on(event: 'message', listener: (message: any) => void): this;
     on(event: 'error', listener: (error: Error) => void): this;
     on(event: 'exit', listener: (code: number) => void): this;
     postMessage(message: unknown): void;
     terminate(): Promise<number>;
   }
+  export const isMainThread: boolean;
   export const parentPort: {
     on(event: 'message', listener: (message: any) => void): void;
     postMessage(message: unknown): void;

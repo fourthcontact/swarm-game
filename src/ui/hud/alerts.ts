@@ -12,6 +12,11 @@ import { PING_KINDS } from '../../sim/pings';
 
 /** How far the shield sits from an edge marker's middle (CSS px). */
 const SEND_OFF = 46;
+/** Room an edge marker keeps from a HUD card (CSS px): half the phone marker, and a gap. */
+const CLEAR = 30;
+
+/** A HUD card's box, in the layer's CSS px. */
+export interface Box { l: number; t: number; r: number; b: number }
 const ATTACK = PING_KINDS.indexOf('attack'), DEFEND = PING_KINDS.indexOf('defend');
 
 export interface AlertActions {
@@ -21,9 +26,28 @@ export interface AlertActions {
   defend(id: number): void;
 }
 
+/**
+ * Where an edge marker at (x, y), pointing `rot`, goes so it keeps off the
+ * HUD's cards (#523): along its edge, past the card's end toward the middle
+ * of a vw × vh screen (cards sit at the edges, such as the counter wheel in
+ * a phone's top-right corner).
+ */
+export function slideOff(x: number, y: number, rot: number, boxes: readonly Box[], vw: number, vh: number): [number, number] {
+  // rot 0 points up: a marker on the left or right edge slides up or down, else sideways
+  const side = Math.abs(Math.sin(rot)) >= Math.abs(Math.cos(rot));
+  for (const b of boxes) {
+    if (x + CLEAR <= b.l || x - CLEAR >= b.r || y + CLEAR <= b.t || y - CLEAR >= b.b) continue;
+    if (side) y = b.t + b.b < vh ? b.b + CLEAR : b.t - CLEAR;
+    else x = b.l + b.r < vw ? b.r + CLEAR : b.l - CLEAR;
+  }
+  return [x, y];
+}
+
 export class AlertLayer {
   private readonly el: HTMLDivElement;
   private readonly marks = new Map<number, { el: HTMLDivElement; send: HTMLElement; n: HTMLElement }>();
+  /** HUD cards that float over the map (the counter wheel, a warlord's card): edge markers slide past them */
+  private avoid: Box[] = [];
 
   constructor(root: HTMLElement, private readonly act: AlertActions) {
     this.el = document.createElement('div');
@@ -41,9 +65,15 @@ export class AlertLayer {
     });
   }
 
+  /** The HUD's cards over the map, measured with the rest of its layout. */
+  setAvoid(boxes: Box[]): void {
+    this.avoid = boxes;
+  }
+
   place(spots: readonly AlertSpot[]): void {
     const live = new Set<number>();
     for (const s of spots) {
+      const [x, y] = s.edge ? slideOff(s.x, s.y, s.rot, this.avoid, this.el.clientWidth || innerWidth, this.el.clientHeight || innerHeight) : [s.x, s.y];
       live.add(s.id);
       let m = this.marks.get(s.id);
       if (!m) {
@@ -63,7 +93,7 @@ export class AlertLayer {
       el.classList.toggle('can', can);
       const txt = can ? String(s.send) : '';
       if (m.n.textContent !== txt) m.n.textContent = txt;
-      el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)`;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       el.style.setProperty('--rot', `${s.rot.toFixed(3)}rad`);
       // at the edge the shield sits on the marker's inner side, toward the middle of the screen
       if (s.edge) {

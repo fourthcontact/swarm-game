@@ -2,18 +2,39 @@
  * Alerts on screen (#523): a pulsing ring on your nests under attack, big
  * enough to read zoomed out, and where the HUD puts each alert's marker (by
  * the nest, or at the screen edge pointing to it). Also the faint mark on an
- * enemy's weak spot near your army. Client only: it reads the world and
- * issues nothing itself; quick defend goes out through the view's `order`.
+ * enemy's weak spot near your army (a setting, off by default). Client only:
+ * it reads the world, and quick defend goes out through the view's `order`
+ * as an ordinary `move`.
  */
 import type { Camera } from '../../render/camera';
 import type { Renderer } from '../../render/renderer';
+import type { Rings } from '../../render/particles';
+import type { AudioEngine } from '../../audio/engine';
+import type { Command } from '../../sim/commands';
 import { TICK_HZ } from '../../sim/constants';
 import type { World } from '../../sim/world';
 import { PING_RGB } from '../../ui/common/pingicons';
 import { PING_KINDS } from '../../sim/pings';
 import { Alerts, type Alert } from '../alerts';
 import { defendOrder, weakSpot, type MoveCommand } from '../defend';
+import { weakSpots } from '../weakSpots';
 import { edgeAt, type Edge } from './markers';
+
+/** What the alerts need from the game view. */
+export interface AlertHost {
+  readonly world: World;
+  /** whose nests to watch: you, the player followed while watching, or -1 */
+  readonly viewer: number;
+  /** watching, not playing: no sound, no quick defend */
+  readonly spectating: boolean;
+  /** orders can go out now */
+  readonly canOrder: boolean;
+  /** watching: stop following, so the camera stays where the jump put it */
+  unfollow(): void;
+  order(cmd: Command): boolean;
+  /** seconds an order ring lasts: until the order is expected to run */
+  readonly ringDur: number;
+}
 
 /** Where the HUD shows one alert. Positions in CSS px. */
 export interface AlertSpot {
@@ -60,33 +81,69 @@ export class AlertMarks {
   private weakLook = -1e9;
   private readonly sends = new Map<number, number>();
   private countAt = -1e9;
+  /** times the player looked at an alert: the tutorial's step on the jump key reads it */
+  looks = 0;
   /** the alert the jump key showed last, for the next press */
   private jumped = -1;
   private readonly edge: Edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };
   private readonly pt = new Float64Array(2);
   private readonly scratch: number[] = [];
 
-  constructor(private readonly camera: Camera, private readonly renderer: Renderer) {}
+  constructor(
+    private readonly camera: Camera,
+    private readonly renderer: Renderer,
+    private readonly rings: Rings,
+    private readonly sfx: AudioEngine,
+    private readonly host: AlertHost,
+  ) {}
 
   /**
-   * Each frame, after the world steps: read `viewer`'s alerts (-1: none, e.g.
-   * watching nobody). Returns those announced now, for a sound.
+   * Each frame, after the world steps: read the viewer's alerts, and sound a
+   * new one. Returns those announced now.
    */
-  update(w: World, viewer: number, time: number, defend: boolean): Alert[] {
+  update(time: number): Alert[] {
+    const h = this.host, w = h.world, viewer = h.viewer;
     const said = this.alerts.update(w, viewer);
+    if (said.length && !h.spectating && said.some((a) => !a.lost)) this.sfx.ping(PING_KINDS.indexOf('danger'));
     if (time - this.countAt >= COUNT_EVERY) {
       this.countAt = time;
       this.sends.clear();
-      if (defend) for (const a of this.alerts.shown) if (!a.lost) this.sends.set(a.id, this.order(w, viewer, a)?.units.length ?? 0);
+      if (h.canOrder) for (const a of this.alerts.shown) if (!a.lost) this.sends.set(a.id, this.order(w, viewer, a)?.units.length ?? 0);
     }
-    this.updateWeak(w, viewer, time);
+    this.updateWeak(w, weakSpots() && !h.spectating ? viewer : -1, time);
     this.place(w);
     return said;
   }
 
+  /** The jump key, or a tap on a marker: look at alert `id`, or the next one. */
+  jump(id = -1): boolean {
+    const a = id >= 0 ? this.find(id) : this.next();
+    if (!a) return false;
+    if (this.host.spectating) this.host.unfollow();
+    this.camera.focus(a.x, a.y);
+    this.looks++;
+    return true;
+  }
+
+  /** Quick defend: send the nearest idle dots to alert `id` (-1: the one in view). False when none could go. */
+  send(id = -1): boolean {
+    const h = this.host;
+    const a = id >= 0 ? this.find(id) : this.inView();
+    const cmd = a && h.canOrder ? this.defend(h.world, h.viewer, a.id) : null;
+    if (!cmd || !h.order(cmd)) return false;
+    const n = h.world.nests[cmd.nest];
+    this.rings.add({ x: n.x, y: n.y, r0: n.r * 1.8, r1: n.r * 1.1, dur: h.ringDur, c: PING_RGB[PING_KINDS.indexOf('defend')], thick: 2.5 });
+    this.sfx.order();
+    return true;
+  }
+
+  private find(id: number): Alert | null {
+    return this.alerts.list.find((x) => x.id === id) ?? null;
+  }
+
   /** The quick-defend order for alert `id`, or null when it's gone or no dots can come. */
   defend(w: World, viewer: number, id: number): MoveCommand | null {
-    const a = this.alerts.list.find((x) => x.id === id);
+    const a = this.find(id);
     return a && !a.lost ? this.order(w, viewer, a) : null;
   }
 
@@ -175,16 +232,20 @@ export class AlertMarks {
     const out = this.spots, c = this.camera, d = this.renderer.dpr, tick = w.tick;
     out.length = 0;
     const vw = c.viewW / d, vh = c.viewH / d;
-    // the camera knows how much of the view the HUD's bars cover
-    const top = c.inset.top / d + EDGE_PAD, bottom = vh - c.inset.bottom / d - EDGE_PAD;
+    // The camera knows how much of the view the HUD's bars cover: a nest under
+    // a bar counts as off screen, so its marker comes out from under it.
+    const il = c.inset.left / d, it = c.inset.top / d, ir = c.inset.right / d, ib = c.inset.bottom / d;
+    const top = it + EDGE_PAD, bottom = vh - ib - EDGE_PAD;
     for (const a of this.alerts.shown) {
       const life = this.alerts.life(a, tick);
       if (life <= 0) continue;
       const p = c.toScreenInto(a.x, a.y, this.pt);
       const sx = p[0] / d, sy = p[1] / d;
       const e = this.edge;
-      const edge = edgeAt(vw, vh, sx, sy, e, 0);
-      const x = edge ? clamp(e.x, EDGE_X, vw - EDGE_X) : sx;
+      const edge = edgeAt(vw - il - ir, vh - it - ib, sx - il, sy - it, e, 0);
+      e.x += il;
+      e.y += it;
+      const x = edge ? clamp(e.x, il + EDGE_X, Math.max(il + EDGE_X, vw - ir - EDGE_X)) : sx;
       const y = edge ? clamp(e.y, top, Math.max(top, bottom)) : sy;
       out.push({ id: a.id, nest: a.nest, x, y, edge, rot: edge ? e.rot : 0, life, lost: a.lost, send: this.sends.get(a.id) ?? 0, age: a.said >= 0 ? (tick - a.said) / TICK_HZ : 0 });
     }

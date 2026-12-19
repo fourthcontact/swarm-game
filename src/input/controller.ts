@@ -615,8 +615,8 @@ export class InputController {
         break;
       // Alerts (#523): B looks at the latest (again: the next); Shift+B sends quick defend to the one in view.
       case 'b':
-        if (e.shiftKey) g.defendAlert();
-        else g.jumpAlert();
+        if (e.shiftKey) g.alerts?.send();
+        else g.alerts?.jump();
         break;
     }
   }

@@ -4,8 +4,8 @@
  * them (edge markers, a ring on the map) and quick defend acts on them.
  *
  * Noise control: nests near each other share one alert, an alert stays a
- * moment after the fight ends and fades, and only a new alert (or an old one
- * that went quiet for a while) is announced, at most one every few seconds.
+ * moment after the fight ends and fades, and only a new alert is announced,
+ * at most one every few seconds, and not for a nest announced just before.
  */
 import { TICK_HZ } from '../sim/constants';
 import { queryRadius } from '../sim/spatial';
@@ -17,7 +17,7 @@ export const ALERT = {
   /** seconds an alert stays after its last sign of attack, fading over the last `fade` */
   linger: 5,
   fade: 1.5,
-  /** an alert that went quiet this long (s) is announced again when attacked */
+  /** a new alert on a nest announced less than this long ago (s) stays silent: a fight that pauses and resumes sounds once */
   quiet: 12,
   /** at least this long (s) between two announcements */
   gap: 3,
@@ -51,7 +51,7 @@ export interface Alert {
   /** tick it was raised, and the tick of its last sign of attack */
   t0: number;
   last: number;
-  /** tick it was last announced (raised, or attacked again after going quiet) */
+  /** tick it was announced (-1: not yet; a silent one carries its nest's last) */
   said: number;
 }
 
@@ -63,8 +63,9 @@ export class Alerts {
   /** each nest's control and owner when last seen */
   private control = new Float64Array(0);
   private owner = new Int16Array(0);
-  /** the tick each nest was last seen under attack */
+  /** the tick each nest was last seen under attack, and last announced */
   private hit = new Int32Array(0);
+  private saidAt = new Int32Array(0);
   private seenTick = -1;
   private viewer = -2;
   private readonly scratch: number[] = [];
@@ -87,6 +88,7 @@ export class Alerts {
       this.control = new Float64Array(w.nests.length);
       this.owner = new Int16Array(w.nests.length);
       this.hit = new Int32Array(w.nests.length);
+      this.saidAt = new Int32Array(w.nests.length).fill(-QUIET - 1);
     }
     if (w.tick === this.seenTick) return said;
     const first = this.seenTick < 0;
@@ -105,7 +107,7 @@ export class Alerts {
       // A stray dot passing by isn't an attack; a nest losing control is, whatever does it (Spear siege drains it from range).
       if (!lost && !falling && !(n.contested && weight >= ALERT.crowd)) continue;
       const hurt = lost ? 1 : 1 - n.control;
-      const a = this.near(w, n.id) ?? this.raise(n.id, n.x, n.y, now);
+      const a = this.near(w, n.id) ?? this.raise(n.id, n.x, n.y, now, this.saidAt[n.id]);
       if (!a.nests.includes(n.id)) a.nests.push(n.id);
       // the worst off nest leads: lost over falling, then the lowest control
       if (hurt > a.hurt || a.nest === n.id) {
@@ -116,8 +118,6 @@ export class Alerts {
       }
       a.lost ||= lost;
       a.attackers = a.nest === n.id ? weight : Math.max(a.attackers, weight);
-      // Quiet for a while, then attacked again: say so again.
-      if (now - a.last > QUIET) a.said = -1;
       a.last = now;
       this.hit[n.id] = now;
     }
@@ -133,6 +133,7 @@ export class Alerts {
       if (a.said >= 0 || now - this.lastSaid < GAP) continue;
       a.said = now;
       this.lastSaid = now;
+      for (const id of a.nests) this.saidAt[id] = now;
       said.push(a);
     }
     return said;
@@ -169,8 +170,10 @@ export class Alerts {
     return null;
   }
 
-  private raise(nest: number, x: number, y: number, now: number): Alert {
-    const a: Alert = { id: this.nextId++, nest, x, y, nests: [], attackers: 0, hurt: 0, lost: false, t0: now, last: now, said: -1 };
+  private raise(nest: number, x: number, y: number, now: number, saidAt: number): Alert {
+    // its nest was announced a moment ago: the same fight, so no second sound
+    const said = now - saidAt < QUIET ? saidAt : -1;
+    const a: Alert = { id: this.nextId++, nest, x, y, nests: [], attackers: 0, hurt: 0, lost: false, t0: now, last: now, said };
     this.list.push(a);
     return a;
   }

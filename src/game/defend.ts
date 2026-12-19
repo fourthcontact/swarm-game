@@ -7,11 +7,12 @@
  * your army. Read on the client; it only draws a faint mark.
  */
 import type { Command } from '../sim/commands';
+import { NEUTRAL } from '../sim/constants';
+import { UNIT_FEEDING, type World } from '../sim/world';
+import { queryRadius } from '../sim/spatial';
 
 /** A move order: what quick defend sends. */
 export type MoveCommand = Extract<Command, { t: 'move' }>;
-import { UNIT_FEEDING, type World } from '../sim/world';
-import { queryRadius } from '../sim/spatial';
 
 export const DEFEND = {
   /** dots this far (world px) from a group's center join it */
@@ -80,7 +81,7 @@ export const WEAK = {
 } as const;
 
 /**
- * An enemy nest of `p`'s foes that p's biggest group could take: within
+ * A nest of one of `p`'s foes (not a wild one) that p's biggest group could take: within
  * WEAK.reach of it, with WEAK.ratio times fewer defenders. The fewest
  * defenders win, then the nearest, then the lower id. -1: none.
  */
@@ -101,7 +102,8 @@ export function weakSpot(w: World, p: number, scratch: number[] = []): number {
   const cx = big.sx / big.k, cy = big.sy / big.k;
   let best = -1, bestDef = Infinity, bestD = Infinity;
   for (const n of w.nests) {
-    if (n.owner < 0 || !w.hostile(n.owner, p)) continue;
+    // a player's nest: wild ones are always there for the taking
+    if (n.owner < 0 || n.owner === NEUTRAL || !w.hostile(n.owner, p)) continue;
     const d = (n.x - cx) ** 2 + (n.y - cy) ** 2;
     if (d > WEAK.reach ** 2) continue;
     queryRadius(w, n.x, n.y, n.r + WEAK.guard, scratch);

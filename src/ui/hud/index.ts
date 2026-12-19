@@ -1,11 +1,11 @@
-import { StartPicker } from './startPick';
+import type { StartPicker } from './startPick';
 import { hex, type GameView } from '../../game/view';
 import { inArmy, type World } from '../../sim/world';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
-import { type GroupPower, type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, oneDotCost, orderCost, siphonWait, slotsCost, surgeCost, surgeOrderCost } from '../../sim/index';
+import { ATTUNE, type GroupPower, type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, oneDotCost, orderCost, siphonWait, slotsCost, surgeCost, surgeOrderCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';
 import { setDisabled, setHtml, setStyle, setText, setTitle } from '../common/patch';
-import { AttuneStrip } from './attune';
+import type { AttuneStrip } from './attune';
 import { formatTime } from '../common/format';
 import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
@@ -89,7 +89,9 @@ export class Hud {
   /** teammates' name tags at the start (#410) */
   private readonly mateTags: MateTags;
   /** Choose your start (#514) */
-  private readonly startPicker: StartPicker;
+  /** Choose your start (#514): loaded the first time a match offers a pick, so it stays out of the main chunk */
+  private startPicker: StartPicker | null = null;
+  private startPickerLoading = false;
   private readonly ownerTag: OwnerTag;
   private clock: HTMLSpanElement;
   private speedMark: HTMLSpanElement;
@@ -117,8 +119,8 @@ export class Hud {
   private readonly keys: KeyStrip;
   private readonly domination: DominationPanel;
   private readonly cards: SelectionCards;
-  /** Attune (#461): the nest-type buttons for a selected nest */
-  private readonly attune: AttuneStrip;
+  /** Attune (#461): the nest-type buttons for a selected nest; loaded only while attune is on, so the parked feature stays out of the main chunk */
+  private attune: AttuneStrip | null = null;
   private tip: HTMLDivElement;
   private aimHint: HTMLDivElement;
   private bottom: HTMLDivElement;
@@ -223,14 +225,13 @@ export class Hud {
     root.appendChild(this.el);
     const q = <T extends HTMLElement>(s: string) => this.el.querySelector(s) as T;
     this.cards = new SelectionCards(this.el, () => this.game);
-    this.attune = new AttuneStrip(q('.actions'), () => this.game);
+    if (ATTUNE.on) void import('./attune').then(({ AttuneStrip }) => (this.attune = new AttuneStrip(q('.actions'), () => this.game)));
     this.bar = q('.strength');
     this.chips = q('.chips');
     this.teamBanner = q('.team-banner');
     this.youTag = q('.you-tag');
     this.mateTags = new MateTags(this.youTag.parentElement!);
     this.ownerTag = new OwnerTag(this.youTag.parentElement!);
-    this.startPicker = new StartPicker(this.youTag.parentElement!, (t) => this.game?.pickStart(t));
     this.goBanner = q('.go-banner');
     this.pings = new PingLayer(this.el);
     this.teamPop = q('.team-pop');
@@ -465,7 +466,16 @@ export class Hud {
       this.goBanner.classList.toggle('on', go);
     }
     this.mateTags.place(g.matesAt, this.names);
-    this.startPicker.place(g.startPickAt, g.human);
+    const pickAt = g.startPickAt;
+    if (pickAt && !this.startPicker && !this.startPickerLoading) {
+      this.startPickerLoading = true;
+      const parent = this.youTag.parentElement!;
+      import('./startPick').then(
+        ({ StartPicker }) => (this.startPicker = new StartPicker(parent, (t) => this.game?.pickStart(t))),
+        () => (this.startPickerLoading = false),
+      );
+    }
+    this.startPicker?.place(pickAt, g.human);
     this.ownerTag.place(g.ownerAt, this.names);
     const you = g.youAt;
     const t = this.youTag;
@@ -709,7 +719,7 @@ export class Hud {
     setDisabled(this.btn.clear, g.selection.empty);
 
     this.cards.update(g, mobile, layout.team, this.names);
-    this.attune.update(g);
+    this.attune?.update(g);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
   }

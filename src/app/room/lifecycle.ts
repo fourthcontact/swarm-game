@@ -325,6 +325,7 @@ export class RoomLifecycle {
               saveEchoes(on);
               hostLobby()?.setEchoes(on);
             },
+            rules: (r) => hostLobby()?.setRules(r),
           }
         : undefined,
     });

@@ -389,6 +389,11 @@ body.mobile .seat .who .pname { font-size: 16px; }
 .seg button.on { background: rgba(45, 226, 230, 0.22); color: #fff; }
 .seg.wrap { display: flex; flex-wrap: wrap; }
 .seg.wrap button { flex: 1 0 auto; }
+/* The ruleset choice (#520): each button a picture of its game, then its name. */
+.rules-seg { display: flex; }
+.rules-seg button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.rules-glyph { flex: none; opacity: 0.6; }
+.rules-seg button.on .rules-glyph { opacity: 1; color: var(--accent); }
 
 .controls { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
 .controls dt { color: var(--accent); }

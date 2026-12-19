@@ -4,7 +4,8 @@
  */
 
 import { MATCH_MODE_LABEL, WAVE_NAMES } from '../../game/matchSetup';
-import { echoesOn, echoesPossible, teamsOf, type LobbyState } from '../../net/lobby';
+import { echoesOn, echoesPossible, roomRules, teamsOf, type LobbyState } from '../../net/lobby';
+import { RULESET_LABEL } from '../common/rulesSeg';
 
 import { esc } from '../common/dom';
 import { CAVE_LABEL, LAYOUT_LABEL, SIZE_LABEL } from '../common/labels';
@@ -26,6 +27,7 @@ export function summaryLine(s: LobbyState): string {
 export function settingsHtml(s: LobbyState): string {
   const rows: [string, string][] = [
     ['Match', MATCH_MODE_LABEL[s.mode]],
+    ['Rules', RULESET_LABEL[roomRules(s)]],
     ...(s.mode === 'hold' ? [['Waves', WAVE_NAMES[s.waves ?? 1]] as [string, string]] : []),
     ['Teams', teamsLabel(s)],
     ...(s.randomMap

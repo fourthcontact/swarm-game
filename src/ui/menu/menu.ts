@@ -1,7 +1,8 @@
 import { FACTION_HEX } from '../../content/factions';
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, validDifficulty } from '../../sim/ai/bot/config';
 import type { MatchSetup } from '../../sim/setup';
-import { buildSetup, loadPrefs, PLAYER_COLORS, randomMap, randomSeed } from '../../game/matchSetup';
+import { buildSetup, loadPrefs, PLAYER_COLORS, randomMap, randomSeed, savePrefs } from '../../game/matchSetup';
+import { rulesSeg } from '../common/rulesSeg';
 import { MISSION_LIST as MISSIONS } from '../../game/tutorial/catalog';
 import type { NextStep, TutorialProgress } from '../../game/tutorial/progress';
 import { el } from '../common/dom';
@@ -100,6 +101,8 @@ export function skirmishMenu(h: { quick: (difficulty: number) => void; custom: (
             <label>Bot difficulty</label>
             <div class="seg" data-a="diff">${DIFFICULTY_ORDER.map((k) => `<button data-v="${k}" title="${DIFFICULTY_BLURBS[k]}">${DIFFICULTY_NAMES[k]}</button>`).join('')}</div>
             <p class="hint" data-a="diff-hint"></p>
+            <label>Rules</label>
+            <div class="rules-seg"></div>
             <button class="primary" data-a="quick">Play quick match</button>
           </div>
           <button data-a="custom"><b>Custom skirmish</b><span>choose map, opponents and teams</span></button>
@@ -121,6 +124,8 @@ export function skirmishMenu(h: { quick: (difficulty: number) => void; custom: (
     }),
   );
   mark();
+  // The ruleset (#520) is the skirmish one: custom and quick matches share it.
+  m.querySelector('.rules-seg')!.replaceWith(rulesSeg(loadPrefs().rules, (rules) => savePrefs({ ...loadPrefs(), rules })).el);
   m.querySelector('[data-a=quick]')!.addEventListener('click', () => h.quick(difficulty));
   m.querySelector('[data-a=custom]')!.addEventListener('click', h.custom);
   m.querySelector('[data-a=back]')!.addEventListener('click', h.back);

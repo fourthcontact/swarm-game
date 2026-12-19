@@ -4,6 +4,7 @@ import { settingsFields } from './settings';
 import { speedSeg } from './speed';
 import { applySpeed } from '../../game/speed';
 import type { Session } from '../../game/session';
+import { formationOn } from '../../sim/formation';
 
 type Controls = typeof import('./controls');
 /** the controls list's module, once a pause menu has loaded it */
@@ -55,7 +56,7 @@ export function pauseMenu(h: {
   const ctl = m.querySelector('.ctl')!;
   // The controls list is help text the menu doesn't need (#493): it loads with How to play's chunk, which the menu
   // prefetches. Once loaded it fills in at once; if it can't load (offline before the prefetch), the section hides.
-  const fill = (c: Controls) => (ctl.innerHTML = c.controlsHtml());
+  const fill = (c: Controls) => (ctl.innerHTML = c.controlsHtml(h.session ? formationOn(h.session.world) : undefined));
   const showControls = () => {
     if (controls) return void fill(controls);
     import('./controls').then(

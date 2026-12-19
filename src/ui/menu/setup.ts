@@ -1,4 +1,5 @@
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
+import { rulesSeg } from '../common/rulesSeg';
 import { dealSkirmishColors } from '../../game/teamColors';
 import { DIFFICULTY_BLURBS, DIFFICULTY_NAMES, DIFFICULTY_ORDER, PERSONALITIES, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapSize, type TerrainLevel } from '../../sim/mapgen';
@@ -131,6 +132,10 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
             ${MATCH_MODES.map((t) => `<button data-v="${t}">${MATCH_MODE_LABEL[t]}</button>`).join('')}
           </div>
         </div>
+        <div class="field">
+          <label>Rules</label>
+          <div class="rules-seg"></div>
+        </div>
         <div class="field waves">
           <label>Waves <small>how big and how often; harder holds longer</small></label>
           <div class="seg" data-a="waves">
@@ -168,6 +173,7 @@ export function skirmishSetup(onStart: (setup: MatchSetup, scenario?: string) =>
   });
   m.querySelector('.mapfields')!.replaceWith(fields.el);
   m.querySelector('.speed')!.replaceWith(speedSeg());
+  m.querySelector('.rules-seg')!.replaceWith(rulesSeg(prefs.rules, (r) => (prefs.rules = r)).el);
   const swatches = m.querySelector('.swatches') as HTMLDivElement;
   const bots = m.querySelector('.bots') as HTMLDivElement;
   const seedInput = m.querySelector('.seed') as HTMLInputElement;

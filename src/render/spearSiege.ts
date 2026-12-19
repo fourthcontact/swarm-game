@@ -16,7 +16,7 @@ const SPARK = [255, 240, 220];
 /** `a`: the frame's blend from last tick's positions to this tick's */
 export function drawSpearSiege(r: Renderer, w: World, a: number, frame: number): void {
   // Nothing fires before GO (#235).
-  if (SPEAR_SIEGE.drain <= 0 || w.tick <= w.opening) return;
+  if (!w.rules.siege || SPEAR_SIEGE.drain <= 0 || w.tick <= w.opening) return;
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.kind[i] !== Kind.Lancer || w.tgt[i] >= 0 || w.ghost[i] || w.wild[i]) continue;
     const f = w.owner[i];

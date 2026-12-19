@@ -3,10 +3,12 @@
  * `app/room/lifecycle.ts` wires the two.
  */
 
+import { rulesSeg } from '../common/rulesSeg';
+import type { RulesetName } from '../../sim/rules';
 import { type Character } from '../../game/character';
 import { MATCH_MODE_BLURB, MATCH_MODE_LABEL, randomSeed, WAVE_NAMES } from '../../game/matchSetup';
 import qrcode from 'qrcode-generator';
-import { BOT_SECS, COUNTDOWN_MS, echoesPossible, playerName, ROOM_MODES, roomProblem, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
+import { BOT_SECS, COUNTDOWN_MS, echoesPossible, playerName, ROOM_MODES, roomProblem, roomRules, seatCount, seated, smallestTeam, teamFormats, type BotSecs, type LobbyState, type RoomMode, type SeatRow } from '../../net/lobby';
 import type { LinkInfo } from '../../net/transport/transport';
 import type { Personality } from '../../sim/ai/bot/config';
 import { relayOnly } from '../../net/transport/ice';
@@ -64,6 +66,8 @@ export interface LobbyHandlers {
     names: (on: boolean) => void;
     /** Echoes on or off (#443) */
     echoes: (on: boolean) => void;
+    /** the ruleset (#520) */
+    rules: (r: RulesetName) => void;
   };
 }
 
@@ -134,6 +138,10 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
             <div class="field">
               <label>Match type</label>
               <div class="seg wrap" data-a="matchmode">${ROOM_MODES.map((t) => `<button data-v="${t}" title="${esc(MATCH_MODE_BLURB[t])}">${MATCH_MODE_LABEL[t]}</button>`).join('')}</div>
+            </div>
+            <div class="field">
+              <label>Rules</label>
+              <div class="rules-seg"></div>
             </div>
             <div class="field teamfmt">
               <label>Teams</label>
@@ -473,6 +481,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   runnerBox?.addEventListener('change', () => h.host?.runner(runnerBox.value || null));
   namesBox?.addEventListener('change', () => h.host?.names(namesBox.checked));
   echoesBox?.addEventListener('change', () => h.host?.echoes(echoesBox.checked));
+  const rules = rulesSeg('rush', (r) => h.host?.rules(r));
+  $('.rules-seg').replaceWith(rules.el);
   seedInput.addEventListener('change', () => h.host?.seed(seedInput.value));
   m.querySelector('[data-a=dice]')?.addEventListener('click', () => {
     seedInput.value = randomSeed();
@@ -653,6 +663,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
       b.classList.toggle('on', on);
       b.disabled = !open && !on;
     });
+    rules.set(roomRules(s));
+    rules.el.querySelectorAll('button').forEach((b) => (b.disabled = !open && b.dataset.v !== roomRules(s)));
     if (botBox && document.activeElement !== botBox) botBox.value = String(s.botSecs);
     if (namesBox) namesBox.checked = !!s.names;
     // Echoes (#443) need map events, and aren't for co-op

@@ -4,6 +4,7 @@ import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, 
 import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
+import { updateOutriders } from './outriders';
 import { updateNests } from './nests';
 import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
@@ -44,6 +45,7 @@ export function step(w: World, commands: readonly Command[]): void {
   updateBurns(w);
   updateCombat(w);
   resolveDamage(w);
+  updateOutriders(w);
   updateMovement(w);
   updateGates(w);
   updateCrystals(w);

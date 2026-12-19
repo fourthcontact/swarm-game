@@ -105,6 +105,12 @@ export interface ProxyKnobs {
    */
   raid: number;
   /**
+   * Outriders (#511 design note): the raiding detachment is exactly the
+   * army's Raiders, re-picked every decision, whatever `raid` says. Tests
+   * whether Raiders leaving the line on their own beats the plain blob.
+   */
+  raidKind: boolean;
+  /**
    * Extra dots the blob waits for before it takes a neutral nest, to slow its
    * expansion for a probe (#457). 0: it goes as soon as it can win the nest.
    */
@@ -156,6 +162,7 @@ export const EXPERT: ProxyKnobs = {
   buffer: 0,
   split: 0,
   raid: 0,
+  raidKind: false,
   hesitate: 0,
   squad: 0,
   squadShare: 0,
@@ -596,7 +603,7 @@ export class Proxy {
       // group leave the blob, each with its own goal.
       let main = blob, mx = bx, my = by;
       const before = this.raiders;
-      let raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
+      let raiders = this.k.raid > 0 || this.k.raidKind ? this.raiding(w, army, blob) : [];
       let wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
       if (raiders.length || wing.length) {
         const gone = new Set([...raiders, ...wing]);
@@ -733,8 +740,10 @@ export class Proxy {
    */
   private raiding(w: World, army: number[], blob: number[]): number[] {
     const members = new Set<number>();
-    for (const s of army) if (this.raiders.has(w.uid[s])) members.add(w.uid[s]);
-    const want = Math.round(army.length * this.k.raid);
+    for (const s of army) {
+      if (this.k.raidKind ? w.kind[s] === Kind.Swift : this.raiders.has(w.uid[s])) members.add(w.uid[s]);
+    }
+    const want = this.k.raidKind ? 0 : Math.round(army.length * this.k.raid);
     const free = blob.filter((s) => !members.has(w.uid[s]));
     free.sort((a, b) => Number(w.kind[b] === Kind.Swift) - Number(w.kind[a] === Kind.Swift) || a - b);
     for (const s of free) {

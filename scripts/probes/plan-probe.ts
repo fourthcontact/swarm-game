@@ -58,6 +58,7 @@ const PLAN: Record<string, Partial<ProxyKnobs>> = {
   split3: { split: 0.33 },
   raid: { raid: 0.2 },
   raid3: { raid: 0.33 },
+  outriders: { raidKind: true },
   // Spears stand off and siege enemy nests while the rest go on (#468).
   siege: { siege: true },
 };

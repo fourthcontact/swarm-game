@@ -12,7 +12,7 @@ import { BOT_SECS, COUNTDOWN_MS, echoesPossible, playerName, ROOM_MODES, roomPro
 import type { LinkInfo } from '../../net/transport/transport';
 import type { Personality } from '../../sim/ai/bot/config';
 import { relayOnly } from '../../net/transport/ice';
-import { mapFields, type MapChoice } from '../menu';
+import { mapFields, type MapChoice } from '../menu/setup';
 import { editable, firstOpen, netHtml, paintPortraits, panelHtml, rosterHtml, slotsHtml, type PanelPart, type SeatCtx } from './roster';
 import { settingsHtml, summaryLine } from './summary';
 

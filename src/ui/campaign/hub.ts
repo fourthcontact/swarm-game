@@ -2,7 +2,8 @@
 
 import type { AudioEngine } from '../../audio/engine';
 import { BRIEFS_TITLE, HUB_INTRO, SEED_HINT } from '../../campaign/text';
-import { RUN_DIFFICULTY, difficultyOf, type RunState } from '../../campaign/run';
+import { RUN_DIFFICULTY, difficultyOf, runRules, type RunState } from '../../campaign/run';
+import { RULESET_LABEL } from '../common/rulesSeg';
 import type { PastRun } from '../../campaign/store';
 import { el, esc } from '../common/dom';
 import { broods } from './text';
@@ -64,7 +65,7 @@ export function runHub(
         <div class="thumb-slot"></div>
         <div class="run-info">
           <b>${esc(run.seedText)}</b>
-          <span>${RUN_DIFFICULTY[difficultyOf(run)].name} · turn ${run.turn} · ${run.biomass} biomass</span>
+          <span>${RUN_DIFFICULTY[difficultyOf(run)].name} · ${RULESET_LABEL[runRules(run)]} · turn ${run.turn} · ${run.biomass} biomass</span>
           <span>${broods(run)}</span>
           <span class="hint">${ago(run.updated)}</span>
         </div>

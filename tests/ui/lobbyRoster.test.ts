@@ -88,7 +88,7 @@ describe('lobby roster (#340, #392)', () => {
 
   it('sums up the match for the header and for a guest', () => {
     const s = lobby();
-    expect(summaryLine(s)).toBe(`Conquest · ${s.map.size[0].toUpperCase()}${s.map.size.slice(1)} · Free for all`);
+    expect(summaryLine(s)).toBe(`Conquest · Rush · ${s.map.size[0].toUpperCase()}${s.map.size.slice(1)} · Free for all`);
     s.teams = true;
     s.teamCount = 3;
     expect(summaryLine(s)).toContain('3 teams');

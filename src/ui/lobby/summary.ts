@@ -18,9 +18,9 @@ export function teamsLabel(s: LobbyState): string {
   return s.teams ? `${teamsOf(s)} teams` : 'Free for all';
 }
 
-/** The header's chip: "Conquest · Giant · 2 teams". */
+/** The header's chip: "Conquest · Rush · Giant · 2 teams". */
 export function summaryLine(s: LobbyState): string {
-  return [MATCH_MODE_LABEL[s.mode], s.randomMap ? 'Quick match' : SIZE_LABEL[s.map.size], teamsLabel(s)].join(' · ');
+  return [MATCH_MODE_LABEL[s.mode], RULESET_LABEL[roomRules(s)], s.randomMap ? 'Quick match' : SIZE_LABEL[s.map.size], teamsLabel(s)].join(' · ');
 }
 
 /** The host's settings, read-only, for a guest: a list, not greyed-out controls. */

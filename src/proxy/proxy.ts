@@ -33,10 +33,11 @@
 
 import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
 import { orderCost } from '../sim/powerPrice';
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
+import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { queryRadius } from '../sim/spatial';
+import { canPickStart } from '../sim/starts';
 import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
 
 /** `goal` while assaulting the Bloom's heart (not a nest id) */
@@ -105,6 +106,12 @@ export interface ProxyKnobs {
    */
   raid: number;
   /**
+   * Outriders (#511 design note): the raiding detachment is exactly the
+   * army's Raiders, re-picked every decision, whatever `raid` says. Tests
+   * whether Raiders leaving the line on their own beats the plain blob.
+   */
+  raidKind: boolean;
+  /**
    * Extra dots the blob waits for before it takes a neutral nest, to slow its
    * expansion for a probe (#457). 0: it goes as soon as it can win the nest.
    */
@@ -156,6 +163,7 @@ export const EXPERT: ProxyKnobs = {
   buffer: 0,
   split: 0,
   raid: 0,
+  raidKind: false,
   hesitate: 0,
   squad: 0,
   squadShare: 0,
@@ -317,6 +325,8 @@ export class Proxy {
    * tick, that is exactly `tick % period === 0`.
    */
   private seen: number | null = null;
+  /** its start pick (#514) went out */
+  private startSent = false;
 
   /** Hostile units within r of (x, y); neutral garrisons (which never move) don't count. */
   private near(w: World, x: number, y: number, r: number): number {
@@ -431,6 +441,11 @@ export class Proxy {
     this.seen = t;
     const due = (period: number) => Math.floor(t / period) > Math.floor(prev / period);
     const me = this.f;
+    // Choose your start (#514), in probes: START_PICK.proxy, once, as soon as picks are open.
+    if (START_PICK.proxy >= 0 && !this.startSent && canPickStart(w, me)) {
+      this.startSent = true;
+      out.push({ t: 'start', p: me, type: START_PICK.proxy });
+    }
     if (w.factions[me].eliminated) return out;
 
     // Our blob, and every faction's army weight.
@@ -596,7 +611,7 @@ export class Proxy {
       // group leave the blob, each with its own goal.
       let main = blob, mx = bx, my = by;
       const before = this.raiders;
-      let raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
+      let raiders = this.k.raid > 0 || this.k.raidKind ? this.raiding(w, army, blob) : [];
       let wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
       if (raiders.length || wing.length) {
         const gone = new Set([...raiders, ...wing]);
@@ -733,8 +748,10 @@ export class Proxy {
    */
   private raiding(w: World, army: number[], blob: number[]): number[] {
     const members = new Set<number>();
-    for (const s of army) if (this.raiders.has(w.uid[s])) members.add(w.uid[s]);
-    const want = Math.round(army.length * this.k.raid);
+    for (const s of army) {
+      if (this.k.raidKind ? w.kind[s] === Kind.Swift : this.raiders.has(w.uid[s])) members.add(w.uid[s]);
+    }
+    const want = this.k.raidKind ? 0 : Math.round(army.length * this.k.raid);
     const free = blob.filter((s) => !members.has(w.uid[s]));
     free.sort((a, b) => Number(w.kind[b] === Kind.Swift) - Number(w.kind[a] === Kind.Swift) || a - b);
     for (const s of free) {

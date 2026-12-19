@@ -34,6 +34,7 @@ const CMDS: Command[] = [
   { t: 'warp', p: 2, x: 1, y: 2, tx: 3, ty: 4, units: [7, 4000000] },
   { t: 'echo', p: 2, x: 812.5, y: 0.0625 },
   { t: 'attune', p: 2, nest: 300, type: 3 },
+  { t: 'start', p: 2, type: 3 },
 ];
 
 const roundTrip = (m: Msg) => decodeMsg(encodeMsg(m));

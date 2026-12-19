@@ -1,3 +1,4 @@
+import { StartPicker } from './startPick';
 import { hex, type GameView } from '../../game/view';
 import { inArmy, type World } from '../../sim/world';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
@@ -87,6 +88,8 @@ export class Hud {
   private popTick = 0;
   /** teammates' name tags at the start (#410) */
   private readonly mateTags: MateTags;
+  /** Choose your start (#514) */
+  private readonly startPicker: StartPicker;
   private readonly ownerTag: OwnerTag;
   private clock: HTMLSpanElement;
   private speedMark: HTMLSpanElement;
@@ -227,6 +230,7 @@ export class Hud {
     this.youTag = q('.you-tag');
     this.mateTags = new MateTags(this.youTag.parentElement!);
     this.ownerTag = new OwnerTag(this.youTag.parentElement!);
+    this.startPicker = new StartPicker(this.youTag.parentElement!, (t) => this.game?.pickStart(t));
     this.goBanner = q('.go-banner');
     this.pings = new PingLayer(this.el);
     this.teamPop = q('.team-pop');
@@ -461,6 +465,7 @@ export class Hud {
       this.goBanner.classList.toggle('on', go);
     }
     this.mateTags.place(g.matesAt, this.names);
+    this.startPicker.place(g.startPickAt, g.human);
     this.ownerTag.place(g.ownerAt, this.names);
     const you = g.youAt;
     const t = this.youTag;

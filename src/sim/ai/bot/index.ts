@@ -3,6 +3,7 @@
 // powers, gentle); the tables and knobs are in config.ts.
 import { applyCommand, surgeCost, type Command } from '../../commands';
 import { Rng } from '../../rng';
+import { botStartPick, canPickStart } from '../../starts';
 import type { World } from '../../world';
 import { assess, defend } from './assess';
 import { contestKeys, holdKeys } from './domination';
@@ -107,6 +108,8 @@ export class Bot {
   update(w: World): void {
     const fa = w.factions[this.faction];
     if (fa.eliminated) return;
+    // Choose your start (#514): bots pick at GO, at random among the types on offer.
+    if (w.startUntil && w.tick === w.opening + 1 && canPickStart(w, this.faction)) this.issue(w, { t: 'start', p: this.faction, type: botStartPick(w, this.faction) });
     // Incoming Barrages get a look every tick: the warning is shorter than a think.
     if (w.barrages.length) dodge(this, w);
     else this.seen.clear();

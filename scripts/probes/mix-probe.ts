@@ -3,6 +3,7 @@
 // Usage: npx vite-node scripts/probes/mix-probe.ts [budgetSeconds] [trials]
 // Positioning rules (#467), on by default (counter lean and Spear close damage; local taunt measured worse): POS=0 turns them all off, POS=1 sets the approved set; POS_TAUNT, POS_COUNTER and POS_SPEAR (close damage) override one each.
 // Formation moves (#505): the last sections send one side's charge as real move orders (re-sent every 2 s, as bots do), with the formation (FORMATION in constants.ts) or loose.
+// MIXES and BASE (#511) set the rows and the blob they fight: see below.
 // FORM_AHEAD, FORM_BEHIND, FORM_WIDTH, FORM_WING, FORM_LANE set its knobs. ONLY=formation skips the earlier sections.
 import '../env';
 import { World, spawnUnit } from '../../src/sim/world';
@@ -102,7 +103,8 @@ function duel(a: Mix, b: Mix, ratio = 1): { win: number; margin: number } {
   }
   return { win: win / trials, margin: margin / trials };
 }
-const mixes: [string, Mix][] = [
+// MIXES='[["swap",[0.2,0.4,0.2,0.2]]]' replaces the rows below, and BASE='[0.4,0.2,0.2,0.2]' the blob they fight (#511).
+const mixes: [string, Mix][] = process.env.MIXES ? JSON.parse(process.env.MIXES) : [
   ['even', [0.25, 0.25, 0.25, 0.25]],
   ['typical (Swarmer-heavy)', [0.4, 0.2, 0.2, 0.2]],
   ['pure Swarmer', [1, 0, 0, 0]],
@@ -114,7 +116,22 @@ const mixes: [string, Mix][] = [
   ['Swarmer+Shield 50/50', [0.5, 0.5, 0, 0]],
   ['Shield 40 Swarmer 30 Spear 30', [0.3, 0.4, 0.3, 0]],
 ];
-const base: Mix = [0.4, 0.2, 0.2, 0.2];
+const base: Mix = process.env.BASE ? JSON.parse(process.env.BASE) : [0.4, 0.2, 0.2, 0.2];
+// ONLY=roundrobin (#514): every row against every other row, then each row's average; nothing else runs.
+if (only === 'roundrobin') {
+  console.log(`budget ${budget}s (~${Math.round(budget / 1.6)} dots), ${trials} trials. Round robin: row's win rate against each column`);
+  const res = mixes.map(([, a]) => mixes.map(([, b]) => (a === b ? null : duel(a, b))));
+  const w = Math.max(...mixes.map(([n]) => n.length));
+  console.log(''.padEnd(w) + mixes.map((_, j) => String(j + 1).padStart(5)).join('') + '   avg  beats');
+  mixes.forEach(([n], i) => {
+    const row = res[i];
+    const vals = row.filter((r): r is { win: number; margin: number } => r !== null);
+    const avg = vals.reduce((x, r) => x + r.win, 0) / vals.length;
+    const beats = vals.filter((r) => r.win > 0.5).length;
+    console.log(`${String(i + 1).padStart(2)} ${n.padEnd(w - 3)}` + row.map((r) => (r ? `${Math.round(r.win * 100)}`.padStart(5) : '    -')).join('') + `  ${Math.round(avg * 100)}%`.padStart(6) + `  ${beats}/${vals.length}`);
+  });
+  process.exit(0);
+}
 if (only !== 'formation') {
 console.log(`budget ${budget}s (~${Math.round(budget / 1.6)} dots), ${trials} trials. Row vs typical Swarmer-heavy blob: win rate, mean value margin`);
 for (const [name, m] of mixes) { const r = duel(m, base); console.log(`${name.padEnd(32)} win ${String(Math.round(r.win * 100)).padStart(3)}%  margin ${r.margin.toFixed(2)}`); }

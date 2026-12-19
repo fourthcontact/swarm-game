@@ -96,6 +96,8 @@ export type FxType =
   | 'leveldown'
   /** Attune (#461): faction `f` retyped nest `nest` (its id); `prev` is the type it had */
   | 'attune'
+  /** a start retyped (#514): `r` is its new radius */
+  | 'retype'
   | 'nova'
   | 'surge'
   | 'upgradeFail'
@@ -419,6 +421,17 @@ export class World {
   readonly attackerUid = new Uint32Array(MAX_UNITS);
   /** last tick this unit alerted its neighbors (rate limit) */
   readonly alertTick = new Int32Array(MAX_UNITS);
+  /**
+   * Outriders (#513): the nest a Raider has peeled off to, its id + 1, or 0.
+   * While set, (ox, oy) is that nest and (outX, outY) with outAr is the order
+   * it goes back to.
+   */
+  readonly outNest = new Int16Array(MAX_UNITS);
+  readonly outX = new Float64Array(MAX_UNITS);
+  readonly outY = new Float64Array(MAX_UNITS);
+  readonly outAr = new Float64Array(MAX_UNITS);
+  /** Elbow room (#511): short-range attackers that hit this unit last tick */
+  readonly crowd = new Uint8Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
   readonly pack = new Uint8Array(MAX_UNITS);
   /** Swarm-call (#60): tick until which the unit is roused */
@@ -539,6 +552,8 @@ export class World {
   endless = false;
   /** the opening (#235): through this tick the world waits, then the match starts */
   opening = 0;
+  /** Choose your start (#514): the last tick a start pick is taken; 0 when the match has no picks. Set from the setup, so snapshots skip it. */
+  startUntil = 0;
   /** how the match ended */
   winReason: '' | 'elimination' | 'domination' | 'heart' | 'citadel' | 'held' | 'fallen' | 'resign' = '';
   /** consecutive ticks each team has held the domination share; with key nests, the team past KEYS.threat (its score) */
@@ -652,6 +667,8 @@ export function spawnUnit(
   w.surge[i] = 0;
   w.fortify[i] = 0;
   w.pack[i] = 0;
+  w.crowd[i] = 0;
+  w.outNest[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;
   w.guard[i] = 0;

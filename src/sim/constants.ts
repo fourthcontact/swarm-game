@@ -94,6 +94,56 @@ export const POSITIONING = {
 };
 
 /**
+ * Elbow room (#511): a unit can be hit by at most `cap[kind]` short-range
+ * attackers at once (every kind but the Spear, whose trait is range). Extra
+ * attackers pick another target or press on. It stops a big Swarmer blob
+ * crowding every Shield, which is why counters fade as armies grow (#511).
+ * On, as approved in the #511 PR. ELBOW='{"on":false}' turns it off in probes.
+ */
+export const ELBOW = {
+  on: true,
+  /** by target kind: Swarmer, Shield, Spear, Raider, Colossus (0 = no cap) */
+  cap: [4, 6, 4, 4, 0],
+};
+
+/**
+ * Outriders (#513, #511): when a mixed group fights, its Raiders leave the
+ * line for the nearest undefended enemy or neutral nest within `reach` and
+ * drain it, instead of rushing in and dying first. They go back to their
+ * order once the nest is their side's or a defender comes. A Raider-only
+ * order fights as usual. On, as approved in the #515 PR. OUTRIDERS='{"on":false}' turns it off in probes.
+ */
+export const OUTRIDERS = {
+  on: true,
+  /** how far from the Raider a nest may be (px) */
+  reach: 400,
+  /** groupmates within this of the Raider count: one of another kind makes the group mixed, one fighting makes it engaged */
+  group: 160,
+  /** a nest is defended while an enemy unit stands within its ring plus this (px) */
+  guard: 40,
+  /** ticks between a Raider's checks */
+  every: 10,
+};
+
+/**
+ * Choose your start (#514): with MatchSetup.startPick on, each player may
+ * retype their start nest during the opening and the first `secs` seconds
+ * after GO, by the `start` command. Bots pick one of `types` at random at GO.
+ * Spire is left out: a Spire start won 46% of four-way bot matches, because of
+ * Spear siege (#468); see docs/reviews/2026-12-unit-hierarchy.md section 11.
+ */
+export const START_PICK = {
+  /** the types a start may become, in the picker's order */
+  types: [0, 1, 3] as readonly number[],
+  /** seconds after GO a pick is still taken */
+  secs: 10,
+  /** probes only: picks on in every match on a generated map, as if each setup had startPick (env START_PICK='{"all":true}') */
+  all: false,
+  /** probes only: the human proxy's pick (src/proxy/proxy.ts); -1 keeps its Hive */
+  proxy: -1,
+};
+
+/**
  * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
  * enemy-held nest whose ring is in its range and drains its control, even
  * while the nest is contested, and its hits on a unit standing on one drain

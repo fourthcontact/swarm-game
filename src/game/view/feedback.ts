@@ -106,6 +106,12 @@ export class Feedback {
             toast(`${NEST_NAMES[nest.type]} upgraded to level ${nest.level}`, hex(e.f));
           }
           break;
+        case 'retype':
+          // Choose your start (#514): the start takes its new shape in a burst of its owner's colour.
+          rings.add({ x: e.x, y: e.y, r0: e.r * 0.6, r1: e.r * 2.4, dur: 0.55, c, thick: 3 });
+          particles.burst(e.x, e.y, c, 18, 90, 2.2, 0.6);
+          if (e.f === human) sfx.levelUp(e.x, e.y, true);
+          break;
         case 'leveldown':
           // A captured nest loses a level (#460): a ring shrinks in, the reverse of a level-up.
           rings.add({ x: e.x, y: e.y, r0: e.r * 2.2, r1: e.r, dur: 0.6, c: WHITE, thick: 2 });

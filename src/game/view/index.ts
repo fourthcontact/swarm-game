@@ -34,6 +34,7 @@ import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
+import { startPickSpot, type StartPickSpot } from './startPick';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
 import { gateAt } from '../../sim/gates';
@@ -383,6 +384,18 @@ export class GameView {
     const n = this.world.nests[this.beaconNest];
     if (level <= 0 || !n) return null;
     return { ...tagSpot(this.s.camera, this.markers, this.s.renderer.dpr, n, this.pt), level };
+  }
+
+  /** Choose your start (#514): the picker by your start nest while picks are open. */
+  get startPickAt(): StartPickSpot | null {
+    if (this.spectating || this.result) return null;
+    return startPickSpot(this.world, this.human, this.s.camera, this.s.renderer.dpr, this.youAt?.place === 'below', this.pt);
+  }
+
+  /** Retype your start (#514). Sent in the opening too: it's the one order that doesn't wait for GO. */
+  pickStart(type: number): void {
+    if (this.spectating || this.session.syncing || this.session.seatBot) return;
+    this.session.issue({ t: 'start', p: this.human, type });
   }
 
   /** Your teammates' name tags while the start beacon shows (#410), placed like your YOU tag. */

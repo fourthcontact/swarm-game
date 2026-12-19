@@ -26,7 +26,7 @@ import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen, skirmishSetup } from './ui/menu';
+import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen } from './ui/menu';
 import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
@@ -91,6 +91,8 @@ class App implements DevContext {
   private readonly helpPart = new Lazy(() => import('./ui/menu/controls'));
   /** a skirmish's first briefing for its match type (app/skirmishBrief.ts, #493) */
   private readonly briefPart = new Lazy(() => import('./app/skirmishBrief'));
+  /** the custom skirmish screen (#520: loads on first use, to keep the main chunk in budget) */
+  private readonly setupPart = new Lazy(() => import('./ui/menu/setup'));
   /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
   get campaign(): CampaignFlow | null { return this.campaignPart.value; }
   private get tutorial(): TutorialFlow | null { return this.tutorialPart.value; }
@@ -193,7 +195,7 @@ class App implements DevContext {
       // a room link: straight into that room
       this.joinFromHash();
       // The campaign, the tutorial, How to play and a skirmish's briefing are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart]);
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart, this.setupPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -361,7 +363,7 @@ class App implements DevContext {
   }
 
   private showSetup(): void {
-    this.setModal(skirmishSetup((setup, scenario) => (lagLink() ? this.withPart(this.netPart, (n) => void n.startLagged(setup, scenario)) : this.startGame(setup, { scenario })), () => this.showSkirmish()));
+    this.withPart(this.setupPart, (m) => this.setModal(m.skirmishSetup((setup, scenario) => (lagLink() ? this.withPart(this.netPart, (n) => void n.startLagged(setup, scenario)) : this.startGame(setup, { scenario })), () => this.showSkirmish())));
   }
 
   private startDemo(): void {

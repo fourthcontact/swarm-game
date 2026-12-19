@@ -6,13 +6,14 @@ import { applyCommand } from '../../src/sim/commands';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { Kind, NEST_RADIUS, NestType, OPENING_TICKS, START_PICK, TICK_HZ } from '../../src/sim/constants';
 import { startNest } from '../../src/sim/starts';
+import { ruleset } from '../../src/sim/rules';
 import { botMatch } from '../helpers';
 
 /** One human (faction 0) and three bots, with an opening. */
 const match = (seed: number, startPick?: boolean): MatchSetup => {
   const s = botMatch(seed);
   s.players[0] = { faction: 0, team: 0, human: true };
-  return { ...s, opening: OPENING_TICKS, ...(startPick ? { startPick } : {}) };
+  return { ...s, opening: OPENING_TICKS, ...(startPick ? { rules: ruleset('tactical') } : {}) };
 };
 
 const run = (w: ReturnType<typeof createWorld>, ticks: number, cmds: (t: number) => Parameters<typeof step>[1] = () => []) => {

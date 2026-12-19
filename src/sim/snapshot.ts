@@ -26,6 +26,7 @@ import type { World } from './world';
 const SKIP = new Set([
   'seed', 'width', 'height', // checked against the setup on restore
   'startUntil', // from the setup (#514)
+  'rules', // from the setup (#520)
   'grid', // rebuilt every step (and on restore)
   'terrain', // static after construction; caches never change the sim
   'uidToSlot', // rebuilt from uid + alive

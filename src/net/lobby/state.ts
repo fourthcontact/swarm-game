@@ -1,4 +1,5 @@
-import { applyMode, withStartPick, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, seedOf, WAVE_NAMES, type MatchMode } from '../../game/matchSetup';
+import { RULESET_NAMES, ruleset, type RulesetName } from '../../sim/rules';
+import { applyMode, LARGE_MAX_PLAYERS, MATCH_MODES, modeProblem, sizeProblem, personalityPicker, seedOf, WAVE_NAMES, type MatchMode } from '../../game/matchSetup';
 import { PERSONALITIES, validDifficulty, type Personality } from '../../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type CaveLevel, type EventLevel, type MapLayout, type MapSize, type TerrainLevel } from '../../sim/mapgen';
 import { OPENING_TICKS } from '../../sim/constants';
@@ -75,6 +76,8 @@ export interface LobbyState {
   names?: boolean;
   /** Echoes (#443): players knocked out steer supply drops; off or absent, they only watch */
   echoes?: boolean;
+  /** the ruleset (#520); absent: Rush */
+  rules?: RulesetName;
 }
 
 /** The match types a room offers (#222): all of them, Hold the line in co-op (#228). */
@@ -202,10 +205,13 @@ export function buildNetSetup(s: LobbyState): MatchSetup {
     if (r.k === 'human') players.push({ faction: i, team, human: true });
     else if (r.k === 'bot') players.push({ faction: i, team, human: false, bot: { difficulty: r.difficulty, personality: pick(r.personality) } });
   });
-  const setup = withStartPick(applyMode({ seed, opening: OPENING_TICKS, ...s.map, players }, s.mode, { holder: holderIndex(s), waves: s.waves }), s.mode);
+  const setup = applyMode({ seed, opening: OPENING_TICKS, ...s.map, rules: ruleset(roomRules(s)), players }, s.mode, { holder: holderIndex(s), waves: s.waves });
   if (echoesOn(s) && setup.events !== undefined && setup.events !== 'off') setup.echoes = true;
   return setup;
 }
+
+/** A room's ruleset (#520): Rush unless the host picked Tactical. */
+export const roomRules = (s: LobbyState): RulesetName => s.rules ?? 'rush';
 
 /** Echoes (#443) apply: turned on, with map events, and not in co-op Hold the line (nobody there is knocked out alone). */
 export const echoesOn = (s: LobbyState): boolean => !!s.echoes && s.mode !== 'hold';
@@ -246,9 +252,10 @@ export function parseLobby(json: string): LobbyState | null {
       (o.waves === undefined || (Number.isInteger(o.waves) && o.waves >= 0 && o.waves < WAVE_NAMES.length)) &&
       (o.names === undefined || typeof o.names === 'boolean') &&
       (o.echoes === undefined || typeof o.echoes === 'boolean') &&
+      (o.rules === undefined || RULESET_NAMES.includes(o.rules)) &&
       uniqueSeals(o.rows);
     if (!ok) return null;
-    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}), ...(o.names ? { names: true } : {}), ...(o.echoes ? { echoes: true } : {}) };
+    return { host: o.host, phase: o.phase, locked: o.locked, map: { size: m.size, terrain: m.terrain, caves: m.caves, layout: m.layout, events: m.events }, randomMap: o.randomMap, teams: o.teams, ...(o.teamCount !== undefined ? { teamCount: o.teamCount } : {}), seed: o.seed, rows: o.rows, botSecs: o.botSecs, ...(o.runner ? { runner: o.runner } : {}), mode: o.mode ?? 'conquest', ...(o.holder !== undefined ? { holder: o.holder } : {}), ...(o.waves !== undefined ? { waves: o.waves } : {}), ...(o.names ? { names: true } : {}), ...(o.echoes ? { echoes: true } : {}), ...(o.rules && o.rules !== 'rush' ? { rules: o.rules } : {}) };
   } catch {
     return null;
   }

@@ -28,4 +28,10 @@ describe('controls help (#505)', () => {
     expect(touch).toMatch(/Double tap<\/dt>/);
     expect(touch).not.toMatch(/right-click<\/dt><dd>Send dots in a plain/);
   });
+
+  it('follows the match (#520): a Rush match has no formations to skip', () => {
+    FORMATION.on = true;
+    expect(controlsHtml(false)).not.toMatch(/formation/);
+    expect(controlsHtml(true)).toMatch(/plain move/);
+  });
 });

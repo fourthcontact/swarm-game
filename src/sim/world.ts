@@ -8,6 +8,7 @@ import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
 import type { Gate } from './gates';
 import type { EchoState } from './echoes';
+import { rulesOf, type Rules } from './rules';
 
 export interface Nest {
   id: number;
@@ -554,6 +555,8 @@ export class World {
   opening = 0;
   /** Choose your start (#514): the last tick a start pick is taken; 0 when the match has no picks. Set from the setup, so snapshots skip it. */
   startUntil = 0;
+  /** Rulesets (#520): which #456 rules this match plays with. Set from the setup, so snapshots skip it. */
+  rules: Rules = rulesOf(undefined);
   /** how the match ended */
   winReason: '' | 'elimination' | 'domination' | 'heart' | 'citadel' | 'held' | 'fallen' | 'resign' = '';
   /** consecutive ticks each team has held the domination share; with key nests, the team past KEYS.threat (its score) */

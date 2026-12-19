@@ -1,4 +1,5 @@
 import { playerCharacter } from '../../game/character';
+import { RULESET_NAMES, type RulesetName } from '../../sim/rules';
 import { FACTION_NAMES } from '../../content/factions';
 import { cleanName, nameKey, rowName, uniqueName } from './names';
 import { LARGE_MAX_PLAYERS, randomMap, randomSeed, WAVE_NAMES, type SetupPrefs } from '../../game/matchSetup';
@@ -9,7 +10,7 @@ import { MAX_LOBBY, MAX_SEATS, PROTOCOL_VERSION, type Msg } from '../wire/protoc
 import { seal } from '../wire/seal';
 import { recolorRows } from './colors';
 import type { Transport } from '../transport/transport';
-import { BOT_SECS, buildNetSetup, COUNTDOWN_MS, firstOffered, rosterOrder, seatCount, seatsFor, seated, smallestTeam, teamsOf, TEAM_FORMATS, MAX_SEED_TEXT, parseLobby, players, RESEND_MS, ROOM_MODES, roomProblem, seatOf, validRow, type SeatRow, type LobbyMap, type LobbyState, type RoomMode, type BotSecs } from './state';
+import { BOT_SECS, buildNetSetup, COUNTDOWN_MS, firstOffered, rosterOrder, seatCount, seatsFor, seated, smallestTeam, teamsOf, TEAM_FORMATS, MAX_SEED_TEXT, parseLobby, players, RESEND_MS, ROOM_MODES, roomProblem, roomRules, seatOf, validRow, type SeatRow, type LobbyMap, type LobbyState, type RoomMode, type BotSecs } from './state';
 
 // ---- host -------------------------------------------------------------------
 
@@ -148,6 +149,8 @@ export class HostLobby {
       names: true,
       // Echoes (#443) are on in a new room unless this host turned them off last time
       ...(o.echoes !== false ? { echoes: true } : {}),
+      // the ruleset (#520): the host's skirmish one; Rush is left out (the default)
+      ...(p.rules === 'tactical' ? { rules: 'tactical' as const } : {}),
     };
     if (o.takeOver) {
       // the room as it was, run from here now; its rows carry everyone's seals, so a reload still gets back in (#192)
@@ -347,6 +350,15 @@ export class HostLobby {
     this.edit(() => {
       if (on) this.state.echoes = true;
       else delete this.state.echoes;
+    });
+  }
+
+  /** The ruleset (#520), while the room is open. */
+  setRules(r: RulesetName): void {
+    if (this.state.phase !== 'lobby' || roomRules(this.state) === r || !RULESET_NAMES.includes(r)) return;
+    this.edit(() => {
+      if (r === 'rush') delete this.state.rules;
+      else this.state.rules = r;
     });
   }
 

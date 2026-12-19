@@ -2,6 +2,7 @@
 import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { ATTUNE_BOT, FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
 export const TERRAIN = (process.env.TERRAIN ?? 'none') as TerrainLevel;
@@ -9,6 +10,18 @@ export const EVENTS = (process.env.EVENTS ?? 'off') as EventLevel;
 export const CAVES = (process.env.CAVES ?? 'off') as CaveLevel;
 /** map layout (#38), e.g. LAYOUT=clusters; default: picked by the seed */
 export const LAYOUT = (process.env.LAYOUT ?? 'random') as MapLayout | 'random';
+
+// Rulesets (#520): the rules of every probe match whose setup names none (the default is Tactical).
+// RULES=rush or RULES=tactical, or a preset with changes: RULES='{"base":"rush","elbow":true}'.
+// The knob overrides below (POSITIONING, FORMATION, …) still set each rule's numbers; an "on":false there turns it off in either ruleset.
+if (process.env.RULES) {
+  const raw = process.env.RULES;
+  const { base = 'tactical', ...set } = (raw.startsWith('{') ? JSON.parse(raw) : { base: raw }) as { base?: RulesetName } & Partial<Rules>;
+  if (!RULESET_NAMES.includes(base)) throw new Error(`RULES: no ruleset '${base}' (${RULESET_NAMES.join(', ')})`);
+  Object.assign(RULES_DEFAULT, RULESETS[base], set);
+}
+/** The probe ruleset, for headers: its preset name, or the rules as JSON. */
+export const RULES_NAME = rulesetName(RULES_DEFAULT) ?? JSON.stringify(RULES_DEFAULT);
 
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));

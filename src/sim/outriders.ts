@@ -14,7 +14,7 @@ import { orderX, orderY, UNIT_FEEDING, UNIT_RETREAT, type Nest, type World } fro
  * picked nearest first, ties by id, so it stays deterministic.
  */
 export function updateOutriders(w: World): void {
-  if (!OUTRIDERS.on) return;
+  if (!w.rules.outriders || !OUTRIDERS.on) return;
   const n = w.n, every = OUTRIDERS.every;
   for (let i = 0; i < n; i++) {
     if (!w.alive[i] || w.kind[i] !== Kind.Swift) continue;

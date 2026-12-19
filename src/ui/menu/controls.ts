@@ -38,22 +38,22 @@ const TOUCH_CONTROLS_HTML = `
     <dt>Side colours</dt><dd>Team matches: you, your allies and your enemies in three colours. Tap the team strip, or see Settings</dd>
   </dl>`;
 
-/** Formation moves (#505), while they're on (?formation): how to send a plain move instead. */
+/** Formation moves (#505), in a match that has them (Tactical, #520): how to send a plain move instead. */
 const FORMATION_KEY = '<dt>Ctrl / Alt + right-click</dt><dd>Send dots in a plain move, without the formation (Shields ahead, Spears behind) a mixed group takes. Cmd works too on a Mac</dd>';
 const FORMATION_TAP = '<dt>Double tap</dt><dd>Send the selected dots in a plain move, without the formation a mixed group takes</dd>';
 
-/** A controls list, with the plain-move input while formation moves are on. */
-function withFormation(touch: boolean): string {
+/** A controls list, with the plain-move input when formation moves are on. */
+function withFormation(touch: boolean, on: boolean): string {
   const html = touch ? TOUCH_CONTROLS_HTML : CONTROLS_HTML;
-  if (!FORMATION.on) return html;
+  if (!on) return html;
   return touch
     ? html.replace('<dt>Tap a nest</dt>', `${FORMATION_TAP}\n    <dt>Tap a nest</dt>`)
     : html.replace('<dt>Q / E</dt>', `${FORMATION_KEY}\n    <dt>Q / E</dt>`);
 }
 
-/** Controls list for the current interface mode. */
-export function controlsHtml(): string {
-  return withFormation(isMobile());
+/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does. */
+export function controlsHtml(formation = FORMATION.on): string {
+  return withFormation(isMobile(), formation);
 }
 
 const secs = (ticks: number) => Math.round(ticks / TICK_HZ);
@@ -172,7 +172,7 @@ export function howToPlay(onBack: () => void): HTMLDivElement {
         ${POWERS_HTML}
         <p class="hint">The procedural campaign has its own How to play, with a tour of its map: open it from the campaign's run list, or with <b>?</b> on a run's map.</p>
         <h3>Controls</h3>
-        ${withFormation(false)}
+        ${withFormation(false, FORMATION.on)}
         <div class="row end"><button class="primary" data-a="back">Got it</button></div>
       </div>
     </div>`);

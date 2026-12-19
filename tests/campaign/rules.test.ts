@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nodeSetup } from '../../src/campaign/battle';
-import { newRun, runRules } from '../../src/campaign/run';
+import { newRun, runRules, type RunState } from '../../src/campaign/run';
 import { RULESETS } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';
 
@@ -24,7 +24,8 @@ describe('campaign rulesets (#520)', () => {
   });
 
   it('a run saved before rulesets is Tactical', () => {
-    const { rules: _, ...old } = newRun('old', 0);
+    const old: RunState = newRun('old', 0, 'swarm', 0, 'standard', 'rush');
+    delete old.rules;
     expect(runRules(old)).toBe('tactical');
   });
 });

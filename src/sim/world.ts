@@ -8,6 +8,7 @@ import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
 import type { Gate } from './gates';
 import type { EchoState } from './echoes';
+import { rulesOf, type Rules } from './rules';
 
 export interface Nest {
   id: number;
@@ -45,6 +46,11 @@ export interface Nest {
    * LEVEL.handover 'capture'; with it off, nests snapshot as they did before.
    */
   heldBy?: number;
+  /**
+   * The last tick a Spear sieged it (#468): it doesn't recover control the
+   * tick after. Unset until a siege, so nests snapshot as they did before.
+   */
+  siegedAt?: number;
 }
 
 export interface FactionStats {
@@ -75,6 +81,12 @@ export interface Faction {
   nestTypes: number;
   /** campaign rewards and the like; identity by default (see mods.ts) */
   mods: FactionMods;
+  /**
+   * Doctrine (#461): the nest type whose strain this faction's kind gets, or
+   * -1. Derived each tick in doctrine.ts; unset while doctrine is off, so
+   * factions snapshot as they did before.
+   */
+  doctrine?: number;
   stats: FactionStats;
 }
 
@@ -83,6 +95,10 @@ export type FxType =
   | 'neutralize'
   | 'levelup'
   | 'leveldown'
+  /** Attune (#461): faction `f` retyped nest `nest` (its id); `prev` is the type it had */
+  | 'attune'
+  /** a start retyped (#514): `r` is its new radius */
+  | 'retype'
   | 'nova'
   | 'surge'
   | 'upgradeFail'
@@ -406,6 +422,17 @@ export class World {
   readonly attackerUid = new Uint32Array(MAX_UNITS);
   /** last tick this unit alerted its neighbors (rate limit) */
   readonly alertTick = new Int32Array(MAX_UNITS);
+  /**
+   * Outriders (#513): the nest a Raider has peeled off to, its id + 1, or 0.
+   * While set, (ox, oy) is that nest and (outX, outY) with outAr is the order
+   * it goes back to.
+   */
+  readonly outNest = new Int16Array(MAX_UNITS);
+  readonly outX = new Float64Array(MAX_UNITS);
+  readonly outY = new Float64Array(MAX_UNITS);
+  readonly outAr = new Float64Array(MAX_UNITS);
+  /** Elbow room (#511): short-range attackers that hit this unit last tick */
+  readonly crowd = new Uint8Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
   readonly pack = new Uint8Array(MAX_UNITS);
   /** Swarm-call (#60): tick until which the unit is roused */
@@ -434,6 +461,25 @@ export class World {
   readonly viaX = new Float64Array(MAX_UNITS);
   readonly viaY = new Float64Array(MAX_UNITS);
   readonly viaArrive = new Float64Array(MAX_UNITS);
+  /**
+   * Formation moves (#505, src/sim/formation.ts). `march` is the group's travel
+   * pace (0: none) and `marchEnd` the tick its schedule reaches the lanes. It holds while the
+   * order is still the lane (laneX, laneY) it was given: any other order
+   * cancels it. (formX, formY) is the order point (a nest's centre for an
+   * order onto it) and (faceX, faceY) the facing, so a repeated order keeps
+   * its facing; a paced plain order has no facing (0, 0). All stay 0 with formations
+   * off, and snapshots leave them out while they are (snapshot.ts SPARSE).
+   */
+  readonly march = new Float64Array(MAX_UNITS);
+  readonly marchEnd = new Int32Array(MAX_UNITS);
+  readonly laneX = new Float64Array(MAX_UNITS);
+  readonly laneY = new Float64Array(MAX_UNITS);
+  readonly formX = new Float64Array(MAX_UNITS);
+  readonly formY = new Float64Array(MAX_UNITS);
+  readonly faceX = new Float64Array(MAX_UNITS);
+  readonly faceY = new Float64Array(MAX_UNITS);
+  /** bound for a nest (#505): the arrival radius of the order onto it, taken once the march ends; 0 otherwise */
+  readonly thenAr = new Float64Array(MAX_UNITS);
 
   readonly free: number[] = [];
   readonly uidToSlot = new Map<number, number>();
@@ -507,6 +553,10 @@ export class World {
   endless = false;
   /** the opening (#235): through this tick the world waits, then the match starts */
   opening = 0;
+  /** Choose your start (#514): the last tick a start pick is taken; 0 when the match has no picks. Set from the setup, so snapshots skip it. */
+  startUntil = 0;
+  /** Rulesets (#520): which #456 rules this match plays with. Set from the setup, so snapshots skip it. */
+  rules: Rules = rulesOf(undefined);
   /** how the match ended */
   winReason: '' | 'elimination' | 'domination' | 'heart' | 'citadel' | 'held' | 'fallen' | 'resign' = '';
   /** consecutive ticks each team has held the domination share; with key nests, the team past KEYS.threat (its score) */
@@ -567,6 +617,19 @@ export class World {
   }
 }
 
+/**
+ * Where unit i's order sends it (#505). A formation order gives each unit a
+ * lane beside or short of the point it was sent to; this is that point. Bots
+ * and the proxy read it to ask "is this dot headed onto nest n?". With
+ * formations off, (ox, oy).
+ */
+export function orderX(w: World, i: number): number {
+  return w.laneX[i] !== 0 && w.laneX[i] === w.ox[i] && w.laneY[i] === w.oy[i] ? w.formX[i] : w.ox[i];
+}
+export function orderY(w: World, i: number): number {
+  return w.laneX[i] !== 0 && w.laneX[i] === w.ox[i] && w.laneY[i] === w.oy[i] ? w.formY[i] : w.oy[i];
+}
+
 export function spawnUnit(
   w: World,
   owner: number,
@@ -592,6 +655,8 @@ export function spawnUnit(
   w.oy[i] = oy;
   w.arrive[i] = arrive;
   w.settled[i] = 0;
+  w.march[i] = 0;
+  w.laneX[i] = 0;
   w.owner[i] = owner;
   w.grid.touch(i, owner);
   w.kind[i] = kind;
@@ -605,6 +670,8 @@ export function spawnUnit(
   w.surge[i] = 0;
   w.fortify[i] = 0;
   w.pack[i] = 0;
+  w.crowd[i] = 0;
+  w.outNest[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;
   w.guard[i] = 0;

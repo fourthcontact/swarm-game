@@ -3,6 +3,7 @@ export { World, UNIT_FEEDING, UNIT_RETREAT, type Nest, type Faction, type FxEven
 export { step, dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus } from './step';
 export { bastionRange, supplyCap } from './nests';
 export { bloodCost, siphonWait, surgeCost, surgeFits, surgeOrderCost, surgeOrderSpend } from './commands';
+export { groupCost, groupPick, oneDotCost, orderCost, orderSpend, slotsCost, type GroupPower } from './powerPrice';
 export { defaultMods, type FactionMods, type KindMods } from './mods';
 export { createWorld, validateSetup, MAX_HUMANS, type MatchSetup, type PlayerSetup } from './setup';
 export { seatToBot, seatToHuman, seatHasBot } from './seats';

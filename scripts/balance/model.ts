@@ -1,6 +1,6 @@
 // The battle panel for the run surrogate (#68, surrogate.ts): node kind
 // (conquest, domination, stronghold, hold, finale) × depth band (4) × army (3
-// sizes) × bot shift (Gentle -1, Standard/Hard 0, Brutal +1), SEEDS battles
+// sizes) × run difficulty (Gentle, Standard, Hard, Brutal), SEEDS battles
 // per cell at skill 1, and skill 0.5 on every third cell. Its battles come
 // from real run states: run-probe runs on the pool (their own seeds, apart
 // from validation's), snapshot before each battle, wins, losses and all. A
@@ -20,7 +20,13 @@ export * from './surrogate';
 
 /** army sizes, as a share of the band's typical army */
 export const ARMY = [0.5, 0.8, 1.1];
-export const SHIFTS = [-1, 0, 1];
+/**
+ * The panel's difficulties (#468). Cells were by bot shift once, where
+ * Standard and Hard share 0, and a cell took the first SEEDS runs by seed:
+ * all Standard's. So Hard was barely measured (4 battles of 1060), and
+ * validate.ts failed Hard once Spear siege made its rivals hit harder.
+ */
+export const DIFFS: readonly RunDifficulty[] = ['gentle', 'standard', 'hard', 'brutal'];
 /** battles per cell */
 export const SEEDS = 6;
 /** runs per difficulty the snapshots come from */
@@ -40,6 +46,7 @@ export interface Snapshot {
   kind: CellKind;
   band: number;
   shift: number;
+  difficulty: RunDifficulty;
   run: number;
 }
 
@@ -66,7 +73,7 @@ export async function snapshots(pool: Pool): Promise<{ snaps: Snapshot[]; armies
           const band = bandOf(run, id);
           armies[band].push(army);
           const state = JSON.stringify(run);
-          const snap = (n: number) => ({ state, id: n, kind: cellKind(run, n), band, shift: shiftOf(run), run: seed });
+          const snap = (n: number) => ({ state, id: n, kind: cellKind(run, n), band, shift: shiftOf(run), difficulty, run: seed });
           const own = snap(id);
           const key = `${own.kind}:${band}`;
           if (!kept.get(key)?.fought) kept.set(key, { ...own, fought: true });
@@ -103,9 +110,9 @@ export async function buildPanel(pool: Pool, log = (_: string) => {}): Promise<P
   let cell = 0;
   for (const kind of KINDS)
     for (let band = 0; band < BANDS; band++)
-      for (const shift of SHIFTS) {
+      for (const difficulty of DIFFS) {
         const pick: Snapshot[] = [];
-        for (const s of snaps) if (s.kind === kind && s.band === band && s.shift === shift && !pick.some((p) => p.run === s.run) && pick.length < SEEDS) pick.push(s);
+        for (const s of snaps) if (s.kind === kind && s.band === band && s.difficulty === difficulty && !pick.some((p) => p.run === s.run) && pick.length < SEEDS) pick.push(s);
         if (!pick.length) continue;
         for (const factor of ARMY) {
           const skills = cell++ % 3 === 0 ? [1, 0.5] : [1];
@@ -149,7 +156,7 @@ async function measure(pool: Pool, s: Snapshot, target: number, typical: number,
   const me = setup.players[0];
   const r = await pool.battle({ setup, human: me.faction, proxy: { skill, novaLocked: !run.unlocks.nova }, cap: CAP });
   return {
-    kind: s.kind, node: `${s.run}:${s.id}`, held: heldIn(run, fielded), band: s.band, shift: s.shift, difficulty: run.nodes[s.id].difficulty, rivals: run.nodes[s.id].rivals, pressure: pressure(run, s.id), strength: bloomStrength(run), ratio: army / typical, skill, army,
+    kind: s.kind, node: `${s.run}:${s.id}`, held: heldIn(run, fielded), band: s.band, shift: s.shift, run: s.difficulty, difficulty: run.nodes[s.id].difficulty, rivals: run.nodes[s.id].rivals, pressure: pressure(run, s.id), strength: bloomStrength(run), ratio: army / typical, skill, army,
     won: r.won, capped: r.capped, survivors: r.report.survivors.reduce((a, b) => a + b, 0), nests: r.report.nests, seconds: r.report.seconds,
   };
 }

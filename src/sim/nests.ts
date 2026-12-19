@@ -16,9 +16,11 @@ import {
   NEUTRAL,
   NUM_FACTIONS,
   NestType,
+  SPEAR_SIEGE,
   SUPPLY,
   UNIT_STATS,
 } from './constants';
+import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
@@ -63,6 +65,7 @@ function capFor(nests: number, levels: number, L: number): number {
 }
 
 export function updateNests(w: World): void {
+  updateDoctrine(w);
   w.armor.fill(1, 0, w.n);
   nestCount.fill(0);
   levelCount.fill(0);
@@ -180,7 +183,7 @@ function updateControl(w: World, n: Nest): void {
   if (teamA === -1) {
     // Nobody here: owned nests recover, unowned ones decay.
     if (n.owner < 0) n.control = Math.max(0, n.control - DT * 0.08);
-    else if (n.lockedUntil <= w.tick) n.control = Math.min(1, n.control + DT * 0.08 * (n.level >= 2 ? LEVEL.recovery : 1));
+    else if (n.lockedUntil <= w.tick && !sieged(w, n)) n.control = Math.min(1, n.control + DT * 0.08 * (n.level >= 2 ? LEVEL.recovery : 1));
     return;
   }
 
@@ -190,22 +193,13 @@ function updateControl(w: World, n: Nest): void {
 
   const rate = captureRate(totalA, n.level) * w.factions[leadA].mods.captureRate;
   if (n.owner >= 0 && teamA === ownerTeam) {
-    if (n.lockedUntil <= w.tick) n.control = Math.min(1, n.control + rate * (n.level >= 2 ? LEVEL.recovery : 1));
+    if (n.lockedUntil <= w.tick && !sieged(w, n)) n.control = Math.min(1, n.control + rate * (n.level >= 2 ? LEVEL.recovery : 1));
     return;
   }
 
   if (n.owner >= 0) {
     // Enemy-held: drain control until it flips to unowned. Arsonist Raiders burn it down faster.
-    n.control -= raiders[leadA] ? rate * w.factions[leadA].mods.kind[Kind.Swift].arson : rate;
-    if (n.control <= 0) {
-      const prev = n.owner;
-      n.owner = -1;
-      n.control = 0;
-      n.controller = leadA;
-      n.feedProgress = 0;
-      loseHold(w, n, prev);
-      pushFx(w, 'neutralize', n.x, n.y, leadA, n.r, n.id, prev);
-    }
+    drainNest(w, n, raiders[leadA] ? rate * arsonOf(w, leadA, w.factions[leadA].mods.kind[Kind.Swift].arson) : rate, leadA);
     return;
   }
 
@@ -233,6 +227,74 @@ function updateControl(w: World, n: Nest): void {
     f.energy = Math.min(ENERGY.max, f.energy + ENERGY.capture);
     pushFx(w, 'capture', n.x, n.y, leadA, n.r, n.id);
   }
+}
+
+/**
+ * Take `amount` of control from a player's nest on behalf of faction `by`;
+ * at 0 the nest is knocked to unowned, with `by` as its controller. Standing
+ * drain and Spear siege (#468) both come here.
+ */
+export function drainNest(w: World, n: Nest, amount: number, by: number): void {
+  n.control -= amount;
+  if (n.control > 0) return;
+  const prev = n.owner;
+  n.owner = -1;
+  n.control = 0;
+  n.controller = by;
+  n.feedProgress = 0;
+  loseHold(w, n, prev);
+  pushFx(w, 'neutralize', n.x, n.y, by, n.r, n.id, prev);
+}
+
+/**
+ * The enemy-held nest Spear `i` would siege (#468): the nearest whose ring is
+ * within its range and in sight, ties by id; -1 if none. Nests of no player
+ * and sealed key nests can't be sieged. The renderer draws its shots with it.
+ */
+export function siegeNest(w: World, i: number): number {
+  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range;
+  const team = w.teamOf[w.owner[i]];
+  const x = w.x[i], y = w.y[i];
+  const sealed = w.keySealUntil > w.tick;
+  let best = -1, bd = Infinity;
+  for (const n of w.nests) {
+    if (n.owner < 0 || n.owner === NEUTRAL || w.teamOf[n.owner] === team) continue;
+    const reach = range + n.r;
+    const d2 = (n.x - x) ** 2 + (n.y - y) ** 2;
+    if (d2 > reach * reach || d2 >= bd) continue;
+    if (sealed && w.keys.includes(n.id)) continue;
+    if (w.terrain.hasWalls && !w.terrain.los(x, y, n.x, n.y)) continue;
+    bd = d2;
+    best = n.id;
+  }
+  return best;
+}
+
+/**
+ * The enemy-held nest unit `t` stands on, to a shooter of `team` (#468): the
+ * first by id whose ring holds it; -1 if none. A Spear's hit on it drains the
+ * nest too, so Spears break nests in the assault itself.
+ */
+export function nestUnder(w: World, t: number, team: number): number {
+  const x = w.x[t], y = w.y[t];
+  const sealed = w.keySealUntil > w.tick;
+  for (const n of w.nests) {
+    if (n.owner < 0 || n.owner === NEUTRAL || w.teamOf[n.owner] === team) continue;
+    if ((n.x - x) ** 2 + (n.y - y) ** 2 > n.r * n.r) continue;
+    if (sealed && w.keys.includes(n.id)) continue;
+    return n.id;
+  }
+  return -1;
+}
+
+/** Sieged last tick (#468): combat runs after nests in a step, so last tick's siege holds this tick's recovery. */
+function sieged(w: World, n: Nest): boolean {
+  return n.siegedAt !== undefined && n.siegedAt >= w.tick - 1;
+}
+
+/** Control one siege tick takes from `n` (#468): SPEAR_SIEGE.drain, slower on higher levels, halved on a capital. */
+export function siegeDrain(n: Nest): number {
+  return (SPEAR_SIEGE.drain * DT) / (0.8 + 0.2 * n.level) * (n.capital ? SPEAR_SIEGE.capital : 1);
 }
 
 /**

@@ -141,6 +141,8 @@ describe('untrusted commands (#154)', () => {
     expect(sanitizeCommand(w, { t: 'surge', p: 0, units: Array.from({ length: 5000 }, (_, k) => k) })).toMatchObject({ units: { length: FACTION_UNIT_CAP } });
     expect(sanitizeCommand(w, { t: 'move', p: 0, units: [1], x: 10, y: 10, nest: 999 })).toMatchObject({ nest: -1 });
     expect(sanitizeCommand(w, { t: 'move', p: 0, units: [1], x: NaN, y: 10, nest: 0 })).toBeNull();
+    // loose (#505) only as `true`: anything else is a plain order, with no field
+    expect(sanitizeCommand(w, { t: 'move', p: 0, units: [1], x: 10, y: 10, nest: -1, loose: 1 })).not.toHaveProperty('loose');
     expect(sanitizeCommand(w, { t: 'upgrade', p: 0, nest: 999 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'rally', p: 0, nests: [0, 999], x: 1, y: 1 })).toBeNull();
     expect(sanitizeCommand(w, { t: 'surge', p: NEUTRAL, units: [1] })).toBeNull();
@@ -155,6 +157,7 @@ describe('untrusted commands (#154)', () => {
     const cmds: Command[] = [
       { t: 'move', p: 1, units: [4, 5, 6], x: 100.25, y: 200, nest: -1 },
       { t: 'move', p: 1, units: [4], x: 0, y: 0, nest: 2 },
+      { t: 'move', p: 1, units: [4], x: 0, y: 0, nest: -1, loose: true },
       { t: 'rally', p: 2, nests: [0, 1], x: 5, y: 6 },
       { t: 'upgrade', p: 0, nest: 0 },
       { t: 'nova', p: 3, units: [9, 8, 7, 6] },

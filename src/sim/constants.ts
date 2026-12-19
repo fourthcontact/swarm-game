@@ -78,6 +78,126 @@ export const TRAITS = {
 };
 
 /**
+ * Positioning (#467): rules that make placing a type group pay. The counter
+ * lean and Spear close damage are on, as approved in the #467 PR; local taunt
+ * stays off (it measured worse). `?positioning=off` and POS=0 in `mix-probe`
+ * turn them all off to compare. Mutable so probes and tests can switch them.
+ */
+export const POSITIONING = {
+  /** Shields taunt only shooters within this distance of them (0 = anywhere in notice range) */
+  tauntRange: 0,
+  /** Counter preference: 0..1, how far the distance score leans on DAMAGE_VS[attacker][target] (0 = nearest only) */
+  counter: 0.5,
+  /** Spears deal `closeDmg` of their damage to targets inside `close` px (1 = off) */
+  spearClose: 30,
+  spearCloseDmg: 0.7,
+};
+
+/**
+ * Elbow room (#511): a unit can be hit by at most `cap[kind]` short-range
+ * attackers at once (every kind but the Spear, whose trait is range). Extra
+ * attackers pick another target or press on. It stops a big Swarmer blob
+ * crowding every Shield, which is why counters fade as armies grow (#511).
+ * On, as approved in the #511 PR. ELBOW='{"on":false}' turns it off in probes.
+ */
+export const ELBOW = {
+  on: true,
+  /** by target kind: Swarmer, Shield, Spear, Raider, Colossus (0 = no cap) */
+  cap: [4, 6, 4, 4, 0],
+};
+
+/**
+ * Outriders (#513, #511): when a mixed group fights, its Raiders leave the
+ * line for the nearest undefended enemy or neutral nest within `reach` and
+ * drain it, instead of rushing in and dying first. They go back to their
+ * order once the nest is their side's or a defender comes. A Raider-only
+ * order fights as usual. On, as approved in the #515 PR. OUTRIDERS='{"on":false}' turns it off in probes.
+ */
+export const OUTRIDERS = {
+  on: true,
+  /** how far from the Raider a nest may be (px) */
+  reach: 400,
+  /** groupmates within this of the Raider count: one of another kind makes the group mixed, one fighting makes it engaged */
+  group: 160,
+  /** a nest is defended while an enemy unit stands within its ring plus this (px) */
+  guard: 40,
+  /** ticks between a Raider's checks */
+  every: 10,
+};
+
+/**
+ * Choose your start (#514): with MatchSetup.startPick on, each player may
+ * retype their start nest during the opening and the first `secs` seconds
+ * after GO, by the `start` command. Bots pick one of `types` at random at GO.
+ * Spire is left out: a Spire start won 46% of four-way bot matches, because of
+ * Spear siege (#468); see docs/reviews/2026-12-unit-hierarchy.md section 11.
+ */
+export const START_PICK = {
+  /** the types a start may become, in the picker's order */
+  types: [0, 1, 3] as readonly number[],
+  /** seconds after GO a pick is still taken */
+  secs: 10,
+  /** probes only: picks on in every match on a generated map, as if each setup had startPick (env START_PICK='{"all":true}') */
+  all: false,
+  /** probes only: the human proxy's pick (src/proxy/proxy.ts); -1 keeps its Hive */
+  proxy: -1,
+};
+
+/**
+ * Spear siege (#468): a Spear with no enemy unit to shoot fires on an
+ * enemy-held nest whose ring is in its range and drains its control, even
+ * while the nest is contested, and its hits on a unit standing on one drain
+ * that nest too. Drain only: Spears never capture. 0.04: 10 Spears standing
+ * off break a level-1 nest in about 11 s. Mutable so probes and tests can set it.
+ */
+export const SPEAR_SIEGE = {
+  /** control one Spear drains a second from a level-1 nest; higher levels hold out longer, as in captureRate */
+  drain: 0.04,
+  /** a capital takes this share of it */
+  capital: 0.5,
+};
+
+/**
+ * Formation moves (#505): a move order to a group of more than one type puts
+ * each type in its own row along the facing (group centre to order point),
+ * and the group travels at its slowest member's pace. An order onto a nest
+ * marches to a staging point, then settles on it. A group sent where another
+ * marches in formation paces itself to arrive with it. On (`?formation=off` in
+ * the dev server, `FORMATION='{"on":false}'` for probes, turn it off).
+ */
+export const FORMATION = {
+  on: true,
+  /** the Shield row's centre this far ahead of the middle row's, plus half of both rows' spread */
+  shieldAhead: 10,
+  /** the Spear row's centre this far behind the middle row's, plus half of both rows' spread */
+  spearBehind: 10,
+  /** the formation's half-width, in multiples of the whole group's arrival radius */
+  width: 0.5,
+  /** Raider wings this far outside the half-width */
+  wing: 12,
+  /** a row splits into lanes across the width, one per this many units, up to 3 */
+  perLane: 10,
+  /** a group whose centre is closer than this to the order point keeps the plain packing */
+  minTravel: 30,
+  /** a lane centre needs this much of its spread clear of walls, else the plain packing */
+  clear: 0.6,
+  /** an order onto a nest stages this far outside its ring before the final settle */
+  stage: 20,
+  /** timed flanks: an order within this of where other dots of the same player march arrives with them (0 = off) */
+  sync: 200,
+  /** the march schedule starts from this share of the group, by way to go (1 = the farthest; lower, a turn gets going sooner but the rows form later) */
+  from: 0.9,
+  /** a unit ahead of the march schedule slows to no less than this share of the pace, so the group keeps moving while its rows sort out */
+  floor: 0.5,
+  /** a unit ahead of the march schedule falls back onto it over this many seconds (0: over the whole way): longer, the rows sort out later but the front doesn't crawl */
+  form: 3,
+  /** timed flanks: a group paced to a formation arrives this many seconds after it (before it, if negative) */
+  lag: 0,
+  /** units within this many px of one another (in chains) march as one block on one schedule; blocks farther apart don't wait for each other. 0: the whole order is one block */
+  near: 100,
+};
+
+/**
  * Behaviour strains (#60): campaign rewards that add a rule, not just a
  * number. Each is off unless the faction's KindMods turn it on. PROVISIONAL
  * numbers (#68).
@@ -150,6 +270,41 @@ export const MAX_LEVEL = 3;
 export const LEVEL_SPAWN_MULT: readonly number[] = [0, 1, 1.5, 2];
 /** dots consumed to go from level L to L+1 (index = L) */
 export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
+
+/**
+ * Attune (#461): a player spends energy to retype one of their nests. It
+ * loses a level (as a capture does, #460) and keeps spawning: no pause, as
+ * decided, since a pause made attuning too costly. Below 1, `control` would
+ * stop its spawns until it recovers. Not a capital, and never to or from a
+ * Bastion. Off until the unit hierarchy is settled (#511). Mutable so probes
+ * and tests can set it.
+ */
+export const ATTUNE = {
+  on: false,
+  /** energy */
+  cost: 25,
+  /** control the nest drops to: 1 keeps it spawning; 0.25 would pause it about 9 s unattended */
+  control: 1,
+  /** levels the nest loses (never below 1) */
+  levels: 1,
+};
+/** The types a nest can be attuned to, in the card's order (#461). */
+export const ATTUNE_TYPES: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];
+
+/**
+ * Doctrine (#461): the nest type a player holds most of, among Forge, Spire
+ * and Den, once they hold `need` of it at full control, gives that type's
+ * kind a strain: Phalanx Shields, Piercing Spears or Arsonist Raiders. One
+ * doctrine at a time; a tie keeps the one held. Campaign strains of the same
+ * name merge with it (the larger value), never add. `need` 0 is off.
+ */
+export const DOCTRINE = {
+  need: 0,
+  /** Phalanx for a Forge doctrine: damage taken off per Shield beside (as the campaign strain) */
+  phalanx: 0.08,
+  /** Arsonist for a Den doctrine: drain on enemy nests with your Raiders on them (as the campaign strain) */
+  arson: 1.6,
+};
 
 /**
  * What nest levels add beyond spawn rate, so upgrading is a real choice
@@ -258,7 +413,13 @@ export const POWER = {
    * Surge priced by its selection (#469), so surging a whole blob costs more
    * than a detachment. Short of energy, a Surge takes the dots it can pay for.
    */
-  surgePerDot: 0.5,
+  surgePerDot: 0.75,
+  /**
+   * Own-kind pricing (#469): a dot of a power's own kind (POWER_OWN) adds this
+   * instead of the per-dot price, so selecting that type is the cheap way to
+   * cast. Equal to the per-dot price: no difference (off).
+   */
+  surgePerOwn: 0.4,
   surgeTicks: 6 * TICK_HZ,
   surgeSpeed: 1.7,
   surgeDmg: 1.6,
@@ -278,10 +439,20 @@ export const POWER = {
 
   // Nest-granted powers: available while you hold a nest of that type.
   /** Forge: selected dots take less damage but move slower */
-  fortifyCost: 25,
+  fortifyCost: 10,
+  /** Fortify priced by its selection (#469): each dot adds this, each Shield `fortifyPerOwn`. 0 and 0: a flat price. */
+  fortifyPerDot: 0.4,
+  fortifyPerOwn: 0.1,
   fortifyTicks: 5 * TICK_HZ,
   fortifyArmor: 0.5,
   fortifySlow: 0.55,
+  /**
+   * Cover (#469): a fortified Shield takes this share of the damage dealt to
+   * its owner's other dots within `fortifyCoverRadius`, so Fortify on the
+   * Shields guards the army around them. 0: off.
+   */
+  fortifyCover: 0.5,
+  fortifyCoverRadius: 32,
   /** Spire: telegraphed artillery strike at a point, launched from one of your nests */
   barrageCost: 40,
   /** the shell flies at a fixed speed (px/s) after a short launch, so longer shots give more warning */
@@ -300,12 +471,27 @@ export const POWER = {
    */
   barragePerHit: 3,
   /** Swift: teleport the selected group toward a point */
-  blinkCost: 30,
+  blinkCost: 12,
+  /** Blink priced by its selection (#469): each dot adds this, each Raider `blinkPerOwn`. 0 and 0: a flat price. */
+  blinkPerDot: 0.4,
+  blinkPerOwn: 0.1,
   blinkRange: 180,
   /** Bastion: stop an enemy nest from spawning or recovering control */
   lockdownCost: 35,
   lockdownTicks: 8 * TICK_HZ,
 };
+
+/**
+ * Each selection power's own kinds (#469), a bit per Kind: the dots it prices
+ * at its `PerOwn` rate. Surge suits the fast attackers, Fortify the Shields,
+ * Blink the Raiders.
+ */
+export const POWER_OWN = {
+  surge: (1 << Kind.Dot) | (1 << Kind.Swift),
+  fortify: 1 << Kind.Tank,
+  blink: 1 << Kind.Swift,
+} as const;
+export type GroupPower = keyof typeof POWER_OWN;
 
 /**
  * Warp (#407): a gate a player opens between two nests their team holds, on

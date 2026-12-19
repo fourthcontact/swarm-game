@@ -1,12 +1,16 @@
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
+import { ATTUNE, Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
+import { formationMove, paceMove } from './formation';
 import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { attuneBlock, attuneNest } from './doctrine';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
+import { pickStart } from './starts';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
+import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type World } from './world';
 
@@ -16,7 +20,8 @@ import { inArmy, pushFx, removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type Wo
  * across machines and ticks. Selection itself is client-only state.
  */
 export type Command =
-  | { t: 'move'; p: number; units: number[]; x: number; y: number; nest: number }
+  /** `loose` (#505): skip the formation a mixed group would otherwise take (FORMATION in constants.ts) */
+  | { t: 'move'; p: number; units: number[]; x: number; y: number; nest: number; loose?: boolean }
   | { t: 'rally'; p: number; nests: number[]; x: number; y: number }
   | { t: 'upgrade'; p: number; nest: number }
   | { t: 'surge'; p: number; units: number[] }
@@ -25,6 +30,8 @@ export type Command =
   | { t: 'barrage'; p: number; x: number; y: number }
   | { t: 'blink'; p: number; units: number[]; x: number; y: number }
   | { t: 'lockdown'; p: number; nest: number }
+  /** Attune (#461): p retypes its nest `nest` to NestType `type`, for ATTUNE.cost energy */
+  | { t: 'attune'; p: number; nest: number; type: number }
   /** tutorial missions only (endless worlds): bring the next wild swarm forward to `secs` from now */
   | { t: 'summon'; p: number; secs: number }
   /** Hold the line (#67): take boon `k` of the current offer */
@@ -43,7 +50,9 @@ export type Command =
   /** Warp (#407): p opens a gate from near (x, y) to near (tx, ty), each end by a nest p's team holds */
   | { t: 'warp'; p: number; x: number; y: number; tx: number; ty: number; units: number[] }
   /** Echoes (#443): p, knocked out, sends their wisp drifting toward (x, y); on a drop spot it votes there */
-  | { t: 'echo'; p: number; x: number; y: number };
+  | { t: 'echo'; p: number; x: number; y: number }
+  /** Choose your start (#514): p's start nest becomes `type` (START_PICK.types), early in a match that has picks */
+  | { t: 'start'; p: number; type: number };
 
 /** True if p holds (fully controls) a nest that grants this power. */
 export function hasPower(w: World, p: number, power: NestPower): boolean {
@@ -158,48 +167,22 @@ export function surgeFits(w: World, p: number, n: number, energy: number): numbe
   return k;
 }
 
-/** p's dots among these uids that a Surge order reaches (owned, in the army). */
-function surgeReach(w: World, p: number, uids: Iterable<number>): number {
-  let n = 0;
-  for (const u of uids) {
-    const s = w.uidToSlot.get(u);
-    if (s !== undefined && w.owner[s] === p && inArmy(w, s)) n++;
-  }
-  return n;
-}
-
 /** The full price of a Surge order on these uids: the price of the dots it reaches (#469). For the client's button. */
-export function surgeOrderCost(w: World, p: number, uids: Iterable<number>): number {
-  return surgeCost(w, p, surgeReach(w, p, uids));
-}
+export const surgeOrderCost = (w: World, p: number, uids: Iterable<number>): number => orderCost(w, p, 'surge', uids);
 
 /**
  * What a Surge order on these uids would spend now (#469): its full price, or,
  * when p's energy is short, the price of the dots that energy covers. 0: none.
  */
-export function surgeOrderSpend(w: World, p: number, uids: Iterable<number>): number {
-  const n = surgeReach(w, p, uids);
-  if (w.factions[p].mods.bloodPrice) return surgeCost(w, p, n);
-  const k = surgeFits(w, p, n, w.factions[p].energy);
-  return k ? surgeCost(w, p, k) : 0;
-}
-
-/** The `k` of `slots` nearest (x, y), ties by slot. */
-function nearest(w: World, slots: number[], k: number, x: number, y: number): number[] {
-  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
-  return [...slots].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, k);
-}
+export const surgeOrderSpend = (w: World, p: number, uids: Iterable<number>): number => orderSpend(w, p, 'surge', uids);
 
 /**
  * The dots of `slots` that p can Surge (#469): all of them if `afford` passes
  * their price, else as many as it passes, nearest (x, y) first (ties by slot),
  * else none. Bots and the proxy pick their Surge group with this.
  */
-export function surgePick(w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] {
-  let k = slots.length;
-  while (k > 0 && !afford(surgeCost(w, p, k))) k--;
-  return k === slots.length ? slots : k ? nearest(w, slots, k, x, y) : [];
-}
+export const surgePick = (w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] =>
+  groupPick(w, p, 'surge', afford, slots, x, y);
 
 export function groupArrive(n: number): number {
   return 6 + Math.sqrt(n) * 4.2;
@@ -251,6 +234,17 @@ function sacrifice(w: World, p: number, slots: number[], n: number, x: number, y
     removeUnit(w, s);
   }
   return order.slice(n);
+}
+
+/**
+ * Short of energy, a Surge or Fortify takes the dots it covers, nearest the
+ * group's middle (#469); none, and the group is empty. Under Blood price the
+ * whole group (it pays in units).
+ */
+function afford(w: World, p: number, power: 'surge' | 'fortify', group: number[]): number[] {
+  const f = w.factions[p];
+  if (f.mods.bloodPrice || !group.length) return group;
+  return groupPick(w, p, power, (cost) => f.energy >= cost, group, ...centroid(w, group));
 }
 
 /**
@@ -319,14 +313,30 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       y = clamp(y, 4, w.height - 4);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
       const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
-      for (const s of slots) {
-        // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
-        if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
-        w.ox[s] = x;
-        w.oy[s] = y;
-        w.arrive[s] = ar;
+      const plain = () => {
+        for (const s of slots) {
+          // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
+          if (w.ox[s] !== x || w.oy[s] !== y) w.settled[s] = 0;
+          w.ox[s] = x;
+          w.oy[s] = y;
+          w.arrive[s] = ar;
+          w.march[s] = w.thenAr[s] = 0;
+        }
+      };
+      // A mixed group takes a formation (#505) unless the order is loose; onto a nest, it marches in
+      // formation to a staging point, then settles on the nest.
+      const formed = !c.loose && formationMove(w, slots, x, y, nest ?? null, ar);
+      if (!formed) {
+        plain();
+        // part of a timed flank: arrive with the dots already marching there
+        if (!c.loose) paceMove(w, c.p, slots, x, y, ar);
       }
       routeMove(w, c.p, slots, x, y, ar, !!nest);
+      // A formation can't go through a gate: if any dot takes one, it's a plain order after all (#505).
+      if (formed && slots.some((s) => w.via[s] !== 0)) {
+        plain();
+        routeMove(w, c.p, slots, x, y, ar, !!nest);
+      }
       return null;
     }
 
@@ -367,13 +377,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     }
 
     case 'surge': {
-      let group = resolve(w, c.p, c.units);
-      // Short of energy, Surge the dots it covers, nearest the group's middle (#469).
-      if (!f.mods.bloodPrice && group.length) {
-        const k = surgeFits(w, c.p, group.length, f.energy);
-        if (k < group.length) group = k ? nearest(w, group, k, ...centroid(w, group)) : [];
-      }
-      const slots = pay(w, c.p, surgeCost(w, c.p, group.length), group, 1);
+      const group = afford(w, c.p, 'surge', resolve(w, c.p, c.units));
+      const slots = pay(w, c.p, slotsCost(w, c.p, 'surge', group), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);
       for (const s of slots) w.surge[s] = until;
@@ -421,7 +426,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
 
     case 'fortify': {
       if (!hasPower(w, c.p, 'fortify')) return 'power';
-      const slots = pay(w, c.p, POWER.fortifyCost, resolve(w, c.p, c.units), 1);
+      const group = afford(w, c.p, 'fortify', resolve(w, c.p, c.units));
+      const slots = pay(w, c.p, slotsCost(w, c.p, 'fortify', group), group, 1);
       if (!slots) return 'cost';
       const until = w.tick + Math.round(POWER.fortifyTicks * powerBoost(w, c.p, 'fortify'));
       for (const s of slots) w.fortify[s] = until;
@@ -451,7 +457,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
 
     case 'blink': {
       if (!hasPower(w, c.p, 'blink')) return 'power';
-      const slots = pay(w, c.p, POWER.blinkCost, resolve(w, c.p, c.units), 1);
+      const group = resolve(w, c.p, c.units);
+      const slots = pay(w, c.p, slotsCost(w, c.p, 'blink', group), group, 1);
       if (!slots) return 'cost';
       const [cx, cy] = centroid(w, slots);
       let dx = c.x - cx, dy = c.y - cy;
@@ -491,9 +498,19 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       pushFx(w, 'lockdown', n.x, n.y, c.p, n.r, n.id, n.owner);
       return null;
     }
+    case 'attune': {
+      const n = w.nests[c.nest];
+      const why = attuneBlock(w, c.p, n, c.type);
+      if (why) return why;
+      if (!pay(w, c.p, ATTUNE.cost, null, 1, n.x, n.y)) return 'cost';
+      attuneNest(w, n, c.type, c.p);
+      return null;
+    }
     case 'resign':
       resign(w, c.p);
       return null;
+    case 'start':
+      return pickStart(w, c.p, c.type);
     case 'ping':
       return addPing(w, c.p, c.k, c.x, c.y, c.nest, c.unit) ? null : 'needless';
     case 'ack':

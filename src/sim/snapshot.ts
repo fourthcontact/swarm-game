@@ -25,12 +25,28 @@ import type { World } from './world';
 /** Fields that are constant after setup, derived, or output-only (drained by the client). */
 const SKIP = new Set([
   'seed', 'width', 'height', // checked against the setup on restore
+  'startUntil', // from the setup (#514)
+  'rules', // from the setup (#520)
   'grid', // rebuilt every step (and on restore)
   'terrain', // static after construction; caches never change the sim
   'uidToSlot', // rebuilt from uid + alive
   'bots', // saved as {faction, cfg, state} below
   'beams', 'beamCount', 'deaths', 'fx', // render output
 ]);
+
+/**
+ * Unit arrays saved only once something in them is non-zero. Formation moves
+ * (#505), elbow room (#511) and outriders (#513) can be off: a match without them snapshots, and so hashes,
+ * exactly as before they existed. Restore leaves an absent one all zero.
+ */
+const SPARSE = new Set(['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY', 'thenAr', 'crowd', 'outNest', 'outX', 'outY', 'outAr']);
+
+/** Every byte zero (so -0 counts as data: restore must give back the same bits). */
+function allZero(a: SnapArray): boolean {
+  const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  for (let i = 0; i < b.length; i++) if (b[i]) return false;
+  return true;
+}
 
 export type SnapArray = Float64Array | Float32Array | Int32Array | Uint32Array | Int16Array | Uint16Array | Int8Array | Uint8Array;
 
@@ -90,7 +106,9 @@ export function snapshotWorld(w: World): WorldSnap {
     const v = src[key];
     if (ArrayBuffer.isView(v)) {
       const a = v as SnapArray;
-      arrays.push([key, (a.length === MAX_UNITS ? a.slice(0, w.n) : a.slice()) as SnapArray]);
+      const saved = (a.length === MAX_UNITS ? a.slice(0, w.n) : a.slice()) as SnapArray;
+      if (SPARSE.has(key) && allZero(saved)) continue;
+      arrays.push([key, saved]);
     } else if (key === 'events' && w.events) {
       // the schedule is part of the map: restore takes it from the setup
       state[key] = { ...w.events, spec: undefined };

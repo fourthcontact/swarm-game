@@ -2,6 +2,8 @@
 // Reports the bot's win rate, match length, and opening/power numbers next to the proxy's,
 // which are tuned to look like the recorded human (2nd/3rd nest at ~19/36 s).
 // Usage: npx vite-node scripts/probes/duel-probe.ts [games per personality] [difficulty] [sizes, e.g. small,medium]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { Bot, PERSONALITIES, type Personality } from '../../src/sim/ai/bot';
 import type { Command } from '../../src/sim/commands';
@@ -39,54 +41,65 @@ const f1 = (v: number) => (Number.isFinite(v) ? v.toFixed(0) : '-').padStart(5);
 
 console.log(`1v1 vs human proxy, difficulty ${difficulty}, ${games} games per personality per size (${sizes.join(', ')}), terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}`);
 console.log(`${'personality'.padEnd(12)}  bot win  avg min  |  2nd nest s  3rd nest s  peak army  powers/min  kill/loss  (bot vs proxy)`);
+type Job = { pers: Personality; size: MatchSetup['size']; g: number };
+/** One game: the bot's win, the length, and each side's 2nd/3rd nest time (-1 if never), peak army, kill/loss and powers. */
+function playOne({ pers, size, g }: Job) {
+  const proxySeat = g % 2;
+  const w = createWorld({
+    seed: 9100 + g * 7 + sizes.indexOf(size) * 1000,
+    size,
+    terrain: TERRAIN,
+    caves: CAVES,
+    events: EVENTS,
+    players: [0, 1].map((i) => (i === proxySeat ? { faction: i, team: i, human: true } : { faction: i, team: i, human: false, bot: { difficulty, personality: pers } })),
+  });
+  const proxy = new Proxy(proxySeat, { knobs: process.env.PROXY ? JSON.parse(process.env.PROXY) : {} });
+  const botF = 1 - proxySeat;
+  const firsts = [[-1, -1], [-1, -1]];
+  const peaks = [0, 0];
+  let proxyPowers = 0;
+  botPowers = 0;
+  while (!w.over && w.tick < CAP) {
+    const cmds = proxy.think(w);
+    for (const c of cmds) if (POWERS.has(c.t)) proxyPowers++;
+    step(w, cmds);
+    w.fx = [];
+    w.deaths = [];
+    if (w.tick % TICK_HZ === 0) {
+      for (const f of [0, 1]) {
+        let k = 0;
+        for (const n of w.nests) if (n.owner === f) k++;
+        if (k >= 2 && firsts[f][0] < 0) firsts[f][0] = w.tick / TICK_HZ;
+        if (k >= 3 && firsts[f][1] < 0) firsts[f][1] = w.tick / TICK_HZ;
+        peaks[f] = Math.max(peaks[f], w.unitCount[f]);
+      }
+    }
+  }
+  const botWon = w.over ? w.winnerTeam === w.teamOf[botF] : w.nests.filter((n) => n.owner === botF).length > w.nests.filter((n) => n.owner === proxySeat).length;
+  const of = (f: number, powers: number) => ({ first: firsts[f], peak: peaks[f], kd: w.factions[f].stats.kills / Math.max(1, w.factions[f].stats.lost), powers });
+  return { tick: w.tick, botWon, bot: of(botF, botPowers), px: of(proxySeat, proxyPowers) };
+}
+
+// One job per game over every personality, size and seed, so the threads stay busy; tallied per personality below in the loop's order.
+const jobs: Job[] = [];
+for (const pers of PERSONALITIES as readonly Personality[]) for (const size of sizes) for (let g = 0; g < games; g++) jobs.push({ pers, size, g });
+const results = await mapJobs(import.meta.url, jobs, playOne);
+let at = 0;
 for (const pers of PERSONALITIES as readonly Personality[]) {
   let wins = 0, played = 0, ticks = 0;
   const bot = side(), px = side();
-  for (const size of sizes) {
-    for (let g = 0; g < games; g++) {
-      const proxySeat = g % 2;
-      const w = createWorld({
-        seed: 9100 + g * 7 + sizes.indexOf(size) * 1000,
-        size,
-        terrain: TERRAIN,
-        caves: CAVES,
-        events: EVENTS,
-        players: [0, 1].map((i) => (i === proxySeat ? { faction: i, team: i, human: true } : { faction: i, team: i, human: false, bot: { difficulty, personality: pers } })),
-      });
-      const proxy = new Proxy(proxySeat, { knobs: process.env.PROXY ? JSON.parse(process.env.PROXY) : {} });
-      const botF = 1 - proxySeat;
-      const firsts = [[-1, -1], [-1, -1]];
-      const peaks = [0, 0];
-      let proxyPowers = 0;
-      botPowers = 0;
-      while (!w.over && w.tick < CAP) {
-        const cmds = proxy.think(w);
-        for (const c of cmds) if (POWERS.has(c.t)) proxyPowers++;
-        step(w, cmds);
-        w.fx = [];
-        w.deaths = [];
-        if (w.tick % TICK_HZ === 0) {
-          for (const f of [0, 1]) {
-            let k = 0;
-            for (const n of w.nests) if (n.owner === f) k++;
-            if (k >= 2 && firsts[f][0] < 0) firsts[f][0] = w.tick / TICK_HZ;
-            if (k >= 3 && firsts[f][1] < 0) firsts[f][1] = w.tick / TICK_HZ;
-            peaks[f] = Math.max(peaks[f], w.unitCount[f]);
-          }
-        }
-      }
-      played++;
-      ticks += w.tick;
-      const botWon = w.over ? w.winnerTeam === w.teamOf[botF] : w.nests.filter((n) => n.owner === botF).length > w.nests.filter((n) => n.owner === proxySeat).length;
-      if (botWon) wins++;
-      const mins = w.tick / TICK_HZ / 60;
-      for (const [s, f, p] of [[bot, botF, botPowers], [px, proxySeat, proxyPowers]] as const) {
-        if (firsts[f][0] >= 0) s.n2.push(firsts[f][0]);
-        if (firsts[f][1] >= 0) s.n3.push(firsts[f][1]);
-        s.peak.push(peaks[f]);
-        s.kd.push(w.factions[f].stats.kills / Math.max(1, w.factions[f].stats.lost));
-        s.powersPerMin.push(p / mins);
-      }
+  for (let n = sizes.length * games; n > 0; n--) {
+    const r = results[at++];
+    played++;
+    ticks += r.tick;
+    if (r.botWon) wins++;
+    const mins = r.tick / TICK_HZ / 60;
+    for (const [s, v] of [[bot, r.bot], [px, r.px]] as const) {
+      if (v.first[0] >= 0) s.n2.push(v.first[0]);
+      if (v.first[1] >= 0) s.n3.push(v.first[1]);
+      s.peak.push(v.peak);
+      s.kd.push(v.kd);
+      s.powersPerMin.push(v.powers / mins);
     }
   }
   const pct = ((100 * wins) / played).toFixed(0).padStart(4);

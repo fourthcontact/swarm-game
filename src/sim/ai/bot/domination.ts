@@ -8,7 +8,7 @@
 import { NEUTRAL, UNIT_STATS } from '../../constants';
 import { keyTarget, keyTeam } from '../../modes/keys';
 import { queryRadius } from '../../spatial';
-import type { Nest, World } from '../../world';
+import { orderX, orderY, type Nest, type World } from '../../world';
 import { KEY_PLAN, KEY_PLAN_PERSONALITY, KEY_PLANS, type KeyPlanKnobs } from './config';
 import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
@@ -40,7 +40,7 @@ function hostileNear(w: World, x: number, y: number, r: number, team: number): n
 function orderedOnto(w: World, me: number, n: Nest): number {
   let k = 0;
   for (let i = 0; i < w.n; i++) {
-    if (w.alive[i] && w.owner[i] === me && (w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 <= n.r * n.r) k++;
+    if (w.alive[i] && w.owner[i] === me && (orderX(w, i) - n.x) ** 2 + (orderY(w, i) - n.y) ** 2 <= n.r * n.r) k++;
   }
   return k;
 }
@@ -68,7 +68,7 @@ export function holdKeys(b: Bot, w: World, t: ThinkCtx): void {
     for (const s of idle) {
       if (kept >= want) break;
       // On it, or ordered onto it (fresh spawns wait around it): the same dots orderedOnto counts.
-      const on = (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2 <= (n.r + 20) ** 2 || (w.ox[s] - n.x) ** 2 + (w.oy[s] - n.y) ** 2 <= n.r * n.r;
+      const on = (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2 <= (n.r + 20) ** 2 || (orderX(w, s) - n.x) ** 2 + (orderY(w, s) - n.y) ** 2 <= n.r * n.r;
       if (on && !used.has(s)) {
         used.add(s);
         kept++;

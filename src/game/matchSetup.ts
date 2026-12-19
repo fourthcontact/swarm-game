@@ -9,6 +9,7 @@ import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '..
 import { hashString } from '../sim/rng';
 import { NEUTRAL, OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
+import { RULESET_NAMES, ruleset, type RulesetName } from '../sim/rules';
 import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { readJson, writeJson } from '../common/storage';
 
@@ -34,6 +35,8 @@ export interface SetupPrefs {
   holder: number;
   /** Hold the line: how hard the waves are, 0..2 */
   waves: number;
+  /** the ruleset (#520) */
+  rules: RulesetName;
 }
 
 const DEFAULT_PREFS: SetupPrefs = {
@@ -52,10 +55,15 @@ const DEFAULT_PREFS: SetupPrefs = {
   mode: 'conquest',
   holder: 0,
   waves: 1,
+  rules: 'rush',
 };
 
 export function loadPrefs(): SetupPrefs {
-  return readJson('swarm.setup', (saved): SetupPrefs => ({ ...DEFAULT_PREFS, ...saved }), structuredClone(DEFAULT_PREFS));
+  return readJson('swarm.setup', (saved): SetupPrefs => {
+    const p = { ...DEFAULT_PREFS, ...saved };
+    if (!RULESET_NAMES.includes(p.rules)) p.rules = DEFAULT_PREFS.rules;
+    return p;
+  }, structuredClone(DEFAULT_PREFS));
 }
 
 export function savePrefs(p: SetupPrefs): void {
@@ -116,6 +124,7 @@ export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
     caves: p.caves,
     layout: p.layout,
     events: p.events,
+    rules: ruleset(p.rules),
     players: [
       { faction: p.color, team: 0, human: true },
       ...bots.map((b, i) => ({

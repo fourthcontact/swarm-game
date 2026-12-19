@@ -1,8 +1,9 @@
 import { TICK_HZ, UPGRADE_PICK_RADIUS } from '../../sim/constants';
 import type { DemoAction } from '../../ui/menu/demo';
 import { feedNeed } from '../../sim/commands';
+import { slotsCost, type GroupPower } from '../../sim/powerPrice';
 import { inNova } from '../nova';
-import { inArmy, UNIT_FEEDING, WILD_SWARM } from '../../sim/world';
+import { inArmy, orderX, orderY, UNIT_FEEDING, WILD_SWARM } from '../../sim/world';
 import { queryRadius } from '../../sim/spatial';
 import type { TimedCommand } from '../session';
 import type { Lock, Hint, StepCtx, Step } from './types';
@@ -38,7 +39,7 @@ export function headingTo(c: StepCtx, spots: Spot[]): boolean[] {
     // A plain loop: no closure per unit (#313).
     for (let k = 0; k < spots.length; k++) {
       const p = spots[k];
-      if (!hit[k] && (w.ox[i] - p.x) ** 2 + (w.oy[i] - p.y) ** 2 <= p.r * p.r) {
+      if (!hit[k] && (orderX(w, i) - p.x) ** 2 + (orderY(w, i) - p.y) ** 2 <= p.r * p.r) {
         hit[k] = true;
         left--;
       }
@@ -53,6 +54,12 @@ export const notMine = (c: StepCtx, ids: number[]) => ids.filter((id) => c.w.nes
 export const energyFor = (name: string, cost: number) => (c: StepCtx) => {
   const e = c.w.factions[c.human].energy;
   return `Energy: <b>${Math.floor(e)}</b>${e < cost ? ` (${name} needs ${cost})` : ''}`;
+};
+/** The energy status for a group power cast on your whole army (#469: it's priced by the dots). */
+export const armyEnergyFor = (name: string, power: GroupPower) => (c: StepCtx) => {
+  const army: number[] = [];
+  for (let i = 0; i < c.w.n; i++) if (c.w.owner[i] === c.human && inArmy(c.w, i)) army.push(i);
+  return energyFor(name, Math.ceil(slotsCost(c.w, c.human, power, army)))(c);
 };
 /** Some of your dots are fortified right now. */
 export function fortified(c: StepCtx): boolean {

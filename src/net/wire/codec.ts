@@ -25,7 +25,7 @@ import { Bad, Reader, Writer } from './bytes';
 
 // ---- commands ---------------------------------------------------------------
 
-const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo'] as const;
+const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start'] as const;
 const CMD_INDEX = new Map<string, number>(CMD_TYPES.map((t, i) => [t, i]));
 
 function coord(w: Writer, v: number): void {
@@ -75,6 +75,7 @@ function writeCmd(w: Writer, c: Command): void {
       coord(w, c.x);
       coord(w, c.y);
       w.sv(c.nest);
+      w.u8(c.loose ? 1 : 0);
       return;
     case 'rally':
       ids(w, c.nests, MAX_NESTS);
@@ -127,6 +128,13 @@ function writeCmd(w: Writer, c: Command): void {
       coord(w, c.x);
       coord(w, c.y);
       return;
+    case 'attune':
+      w.uv(c.nest);
+      w.u8(c.type);
+      return;
+    case 'start':
+      w.uv(c.type);
+      return;
     case 'resign':
   }
 }
@@ -140,7 +148,9 @@ function readCmd(r: Reader, p: number): Command {
     case 'move': {
       const units = readIds(r, FACTION_UNIT_CAP);
       const x = readCoord(r), y = readCoord(r);
-      return { t, p, units, x, y, nest: r.sv() };
+      const nest = r.sv();
+      // loose (#505) only when set, so a decoded order equals the one sent
+      return r.bool() ? { t, p, units, x, y, nest, loose: true } : { t, p, units, x, y, nest };
     }
     case 'rally': {
       const nests = readIds(r, MAX_NESTS);
@@ -189,6 +199,12 @@ function readCmd(r: Reader, p: number): Command {
       const x = readCoord(r), y = readCoord(r);
       return { t, p, x, y };
     }
+    case 'attune': {
+      const nest = r.uv();
+      return { t, p, nest, type: r.u8() };
+    }
+    case 'start':
+      return { t, p, type: r.uv() };
     default:
       throw new Bad();
   }

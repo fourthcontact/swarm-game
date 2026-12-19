@@ -13,6 +13,8 @@ import { botMatch } from '../helpers';
 const CMDS: Command[] = [
   { t: 'move', p: 2, units: [3, 4, 90, 7001], x: 120.5, y: 33.0625, nest: 4 },
   { t: 'move', p: 2, units: [], x: 0, y: 0, nest: -1 },
+  // a loose order (#505): skips the formation
+  { t: 'move', p: 2, units: [5, 9], x: 40, y: 60, nest: -1, loose: true },
   { t: 'rally', p: 2, nests: [0, 3, 11], x: 999.9375, y: 1 },
   { t: 'upgrade', p: 2, nest: 7 },
   { t: 'surge', p: 2, units: [1] },
@@ -31,6 +33,8 @@ const CMDS: Command[] = [
   { t: 'warp', p: 2, x: 120.5, y: 33.0625, tx: 2999.9375, ty: 0, units: [] },
   { t: 'warp', p: 2, x: 1, y: 2, tx: 3, ty: 4, units: [7, 4000000] },
   { t: 'echo', p: 2, x: 812.5, y: 0.0625 },
+  { t: 'attune', p: 2, nest: 300, type: 3 },
+  { t: 'start', p: 2, type: 3 },
 ];
 
 const roundTrip = (m: Msg) => decodeMsg(encodeMsg(m));

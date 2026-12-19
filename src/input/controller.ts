@@ -1,3 +1,4 @@
+import { DoubleTap, looseKey } from './loose';
 import { keyWheelOpens, PingWheel, rightHoldOpens } from './pingwheel';
 import { snapNest } from './snap';
 import type { GameView } from '../game/view';
@@ -80,7 +81,9 @@ export class InputController {
   /** a pointer whose ping was cancelled: the rest of its press does nothing */
   private swallow = -1;
   /** a right button down (#402): an order on release, or the flag wheel if held */
-  private rightHold: { id: number; t: number; wx: number; wy: number } | null = null;
+  private rightHold: { id: number; t: number; wx: number; wy: number; loose: boolean } | null = null;
+  /** a second order tap on the same spot: loose (#505) */
+  private orderTap = new DoubleTap();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -198,8 +201,8 @@ export class InputController {
       else {
         const [wx, wy] = this.world(x, y);
         // The order waits for the release, so a hold can open the flag wheel instead (#402).
-        if (this.game.canPing) this.rightHold = { id: e.pointerId, t: performance.now(), wx, wy };
-        else this.game.commandAt(wx, wy);
+        if (this.game.canPing) this.rightHold = { id: e.pointerId, t: performance.now(), wx, wy, loose: looseKey(e) };
+        else this.game.commandAt(wx, wy, looseKey(e));
       }
     } else if (e.button === 1) {
       this.panning = true;
@@ -343,7 +346,7 @@ export class InputController {
       // a right-click let go before the hold: the order, where it was pressed
       const rh = this.rightHold;
       this.rightHold = null;
-      if (rh && rh.id === p.id) this.game.commandAt(rh.wx, rh.wy);
+      if (rh && rh.id === p.id) this.game.commandAt(rh.wx, rh.wy, rh.loose);
       return;
     }
     if (p.button !== 0) return;
@@ -381,8 +384,9 @@ export class InputController {
       if (g.aim === 'lockdown' && near) g.castAt(g.aim, near.x, near.y);
       else g.castAt(g.aim, wx, wy);
     } else if (!g.selection.empty) {
-      if (near) g.commandAt(near.x, near.y);
-      else g.commandAt(wx, wy);
+      const loose = this.orderTap.hit(performance.now(), sx, sy);
+      if (near) g.commandAt(near.x, near.y, loose);
+      else g.commandAt(wx, wy, loose);
     } else {
       const r = this.pickRadius() * 1.6;
       // Your dots under the finger still win: only an empty tap snaps to a nest.

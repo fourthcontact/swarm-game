@@ -10,6 +10,8 @@
 // idle dots (standing at their order point, not fighting or feeding), the
 // supply cap and the army: so you can check the never-upgrader really spends
 // its spare dots rather than idling them.
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { type Personality } from '../../src/sim/ai/bot';
@@ -44,8 +46,9 @@ function idleDots(w: World, f: number): number {
   return k;
 }
 
-let upWins = 0, decided = 0, levels = 0, minutes = 0, capped = 0;
-for (let g = 0; g < games; g++) {
+/** One game: the upgrader's seat, its level-ups, the length, the winner and the per-minute rows by side. */
+function playOne(g: number) {
+  const rows = [MINUTES.map(row), MINUTES.map(row)];
   const w = createWorld({
     terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, seed: 4000 + g, size,
     players: [0, 1].map((i) => ({ faction: i, team: i, human: false, bot: { difficulty, personality: pers } })),
@@ -78,13 +81,31 @@ for (let g = 0; g < games; g++) {
       r.army += w.unitCount[f];
     }
   }
-  levels += lv;
-  minutes += w.tick / TICK_HZ / 60;
-  if (!w.over) capped++;
-  if (w.winnerTeam >= 0) {
+  return { up, lv, minutes: w.tick / TICK_HZ / 60, over: w.over, winner: w.winnerTeam, rows };
+}
+
+const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne);
+let upWins = 0, decided = 0, levels = 0, minutes = 0, capped = 0;
+for (const r of played) {
+  levels += r.lv;
+  minutes += r.minutes;
+  if (!r.over) capped++;
+  if (r.winner >= 0) {
     decided++;
-    if (w.winnerTeam === up) upWins++;
+    if (r.winner === r.up) upWins++;
   }
+  r.rows.forEach((side, k) =>
+    side.forEach((m, j) => {
+      const t = rows[k][j];
+      if (!m.n) return;
+      t.n += m.n;
+      t.nests += m.nests;
+      t.spent += m.spent;
+      t.idle += m.idle;
+      t.cap += m.cap;
+      t.army += m.army;
+    }),
+  );
 }
 console.log(`${pers} mirror, ${size}, ${games} games (${decided} decided, ${capped} hit the 12 min cap), avg ${(minutes / games).toFixed(1)} min${Object.keys(wide).length ? `, never-upgrader ${JSON.stringify(wide)}` : ''}`);
 console.log(`upgrader wins ${upWins}/${decided} (${Math.round((100 * upWins) / Math.max(1, decided))}%), ${(levels / games).toFixed(1)} level-ups per game`);

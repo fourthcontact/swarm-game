@@ -3,11 +3,13 @@
 // powers, gentle); the tables and knobs are in config.ts.
 import { applyCommand, surgeCost, type Command } from '../../commands';
 import { Rng } from '../../rng';
+import { botStartPick, canPickStart } from '../../starts';
 import type { World } from '../../world';
 import { assess, defend } from './assess';
 import { contestKeys, holdKeys } from './domination';
 import { DIFFICULTY, PERSONALITY, tame, type BotConfig, type DifficultyKnobs, type PersonalityKnobs } from './config';
 import { facesPlayer, playerMask } from './gentle';
+import { attune } from './attune';
 import { feed } from './feeding';
 import { answerFlags, copyFlagMemo, heedDanger, newFlagMemo, sendFlags, type FlagMemo } from './flags';
 import { guardCitadel, keepHolders, takeObjective } from './objectives';
@@ -106,6 +108,8 @@ export class Bot {
   update(w: World): void {
     const fa = w.factions[this.faction];
     if (fa.eliminated) return;
+    // Choose your start (#514): bots pick at GO, at random among the types on offer.
+    if (w.startUntil && w.tick === w.opening + 1 && canPickStart(w, this.faction)) this.issue(w, { t: 'start', p: this.faction, type: botStartPick(w, this.faction) });
     // Incoming Barrages get a look every tick: the warning is shorter than a think.
     if (w.barrages.length) dodge(this, w);
     else this.seen.clear();
@@ -146,6 +150,8 @@ export class Bot {
     // No front rally: new spawns gather at home and join the next attack as a
     // group. Streaming them to the front fed fights one dot at a time (#28).
     feed(this, w, t);
+    // Attune (#461): only while it's on.
+    attune(this, w, t);
     // 4) Powers at the biggest fight.
     if (this.d.powers && w.factions[this.faction].energy >= surgeCost(w, this.faction, 0)) usePowers(this, w);
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { REWARD, REWARDS } from '../../src/campaign/rewards';
 import { resolveDamage } from '../../src/sim/combat';
 import { applyCommand, novaRadius, siphonWait } from '../../src/sim/commands';
-import { Kind, NestType, POWER, TRAITS, UNIT_STATS } from '../../src/sim/constants';
+import { DAMAGE_VS, Kind, NestType, POSITIONING, POWER, TRAITS, UNIT_STATS } from '../../src/sim/constants';
 import { worldHash } from '../../src/sim/hash';
 import { bastionRange, supplyCap } from '../../src/sim/nests';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
@@ -116,7 +116,9 @@ const PROBES: Record<string, [string, (w: World) => number, 'more' | 'less'][]> 
         const a = put(w, 1, Kind.Dot, 800, 800, true);
         // Default: the closer Swarmer is the better target; Bulwark tips it to the Shield.
         put(w, 0, Kind.Dot, 815, 800, true);
-        const shield = put(w, 0, Kind.Tank, 800 - Math.sqrt(225 / 0.8 / (TRAITS.taunt * TRAITS.taunt)), 800, true);
+        // The counter lean (#467) makes the resisted Shield look farther by this much
+        const lean = 1 + POSITIONING.counter * (DAMAGE_VS[Kind.Dot][Kind.Tank] - 1);
+        const shield = put(w, 0, Kind.Tank, 800 - lean * Math.sqrt(225 / 0.8 / (TRAITS.taunt * TRAITS.taunt)), 800, true);
         run(w, 8);
         return w.tgt[a] === shield ? 1 : 0;
       },

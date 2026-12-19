@@ -32,11 +32,13 @@
  */
 
 import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
+import { orderCost } from '../sim/powerPrice';
+import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { queryRadius } from '../sim/spatial';
-import { inArmy, type Nest, type World } from '../sim/world';
+import { canPickStart } from '../sim/starts';
+import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
 
 /** `goal` while assaulting the Bloom's heart (not a nest id) */
 const HEART_GOAL = -2;
@@ -104,6 +106,12 @@ export interface ProxyKnobs {
    */
   raid: number;
   /**
+   * Outriders (#511 design note): the raiding detachment is exactly the
+   * army's Raiders, re-picked every decision, whatever `raid` says. Tests
+   * whether Raiders leaving the line on their own beats the plain blob.
+   */
+  raidKind: boolean;
+  /**
    * Extra dots the blob waits for before it takes a neutral nest, to slow its
    * expansion for a probe (#457). 0: it goes as soon as it can win the nest.
    */
@@ -122,6 +130,12 @@ export interface ProxyKnobs {
   rallyMove: boolean;
   /** each order into a fight (a defended neutral or an enemy nest) gets a Surge, energy allowing */
   surgeMove: boolean;
+  /**
+   * The siege plan (#468): on an enemy-held nest, the blob's Spears stand off
+   * at its ring, where they siege it, while the rest go onto it. false: they
+   * all go onto it.
+   */
+  siege: boolean;
   /** most dots one attack order (a squad, the blob) moves, the nearest its target; answers to a wave are not capped (0: no cap) */
   cap: number;
   /** no level-ups before this many seconds: the recordings expand first (0: any time) */
@@ -149,11 +163,13 @@ export const EXPERT: ProxyKnobs = {
   buffer: 0,
   split: 0,
   raid: 0,
+  raidKind: false,
   hesitate: 0,
   squad: 0,
   squadShare: 0,
   rallyMove: false,
   surgeMove: false,
+  siege: false,
   cap: 0,
   upgradeFrom: 0,
 };
@@ -217,6 +233,15 @@ const NO_SKIP: number[] = [];
 const inWing = (uid: number, share: number) => (Math.imul(uid, 0x9e3779b1) >>> 0) / 2 ** 32 < share;
 
 /** The mean position of some units. */
+/** Where Spears stand to siege nest `n` (#468): on the line from (x, y) to it, a little past its ring, well within Spear range of it. */
+function standoff(n: Nest, x: number, y: number): [number, number] {
+  const d = Math.hypot(n.x - x, n.y - y);
+  // A group already on the nest stands off on its own side.
+  if (d < n.r + 36) return [n.x - n.r - 36, n.y];
+  const k = (n.r + 36) / d;
+  return [n.x + (x - n.x) * k, n.y + (y - n.y) * k];
+}
+
 function centre(w: World, units: number[]): [number, number] {
   let x = 0, y = 0;
   for (const s of units) (x += w.x[s]), (y += w.y[s]);
@@ -300,6 +325,8 @@ export class Proxy {
    * tick, that is exactly `tick % period === 0`.
    */
   private seen: number | null = null;
+  /** its start pick (#514) went out */
+  private startSent = false;
 
   /** Hostile units within r of (x, y); neutral garrisons (which never move) don't count. */
   private near(w: World, x: number, y: number, r: number): number {
@@ -414,6 +441,11 @@ export class Proxy {
     this.seen = t;
     const due = (period: number) => Math.floor(t / period) > Math.floor(prev / period);
     const me = this.f;
+    // Choose your start (#514), in probes: START_PICK.proxy, once, as soon as picks are open.
+    if (START_PICK.proxy >= 0 && !this.startSent && canPickStart(w, me)) {
+      this.startSent = true;
+      out.push({ t: 'start', p: me, type: START_PICK.proxy });
+    }
     if (w.factions[me].eliminated) return out;
 
     // Our blob, and every faction's army weight.
@@ -579,7 +611,7 @@ export class Proxy {
       // group leave the blob, each with its own goal.
       let main = blob, mx = bx, my = by;
       const before = this.raiders;
-      let raiders = this.k.raid > 0 ? this.raiding(w, army, blob) : [];
+      let raiders = this.k.raid > 0 || this.k.raidKind ? this.raiding(w, army, blob) : [];
       let wing = this.k.split > 0 ? blob.filter((s) => !this.raiders.has(w.uid[s]) && inWing(w.uid[s], this.k.split)) : [];
       if (raiders.length || wing.length) {
         const gone = new Set([...raiders, ...wing]);
@@ -617,9 +649,16 @@ export class Proxy {
       if (goal && (goal.id !== this.goal || w.tick - this.lastOrder >= this.k.refresh * TICK_HZ)) {
         // Like a player, select only the dots not already headed there (rallies send new ones).
         const g = goal;
-        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (w.ox[s] - g.x) ** 2 + (w.oy[s] - g.y) ** 2 > 40 ** 2);
+        // The siege plan (#468): on an enemy-held nest, Spears stand off at its ring and break it while the rest go on.
+        const siege = this.k.siege && this.hostile(w, g.owner);
+        const [sx, sy] = siege ? standoff(g, mx, my) : [g.x, g.y];
+        const off = (s: number) => siege && w.kind[s] === Kind.Lancer;
+        const headed = (s: number, x: number, y: number) => (orderX(w, s) - x) ** 2 + (orderY(w, s) - y) ** 2 <= 40 ** 2;
+        let units = this.straggle(w, main, mx, my).filter((s) => g.id !== this.goal || (off(s) ? !headed(s, sx, sy) : !headed(s, g.x, g.y)));
         if (this.k.cap > 0) units = this.nearest(w, units, g.x, g.y, this.k.cap);
-        if (units.length) out.push({ t: 'move', p: me, units: units.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
+        const onto = siege ? units.filter((s) => !off(s)) : units, back = siege ? units.filter(off) : [];
+        if (onto.length) out.push({ t: 'move', p: me, units: onto.map((s) => w.uid[s]), x: g.x, y: g.y, nest: g.id });
+        if (back.length) out.push({ t: 'move', p: me, units: back.map((s) => w.uid[s]), x: sx, y: sy, nest: -1 });
         moved = units;
         if (this.k.rallyMove) {
           if (units.length) this.rallyFrom(w, mine, units, g, out);
@@ -709,8 +748,10 @@ export class Proxy {
    */
   private raiding(w: World, army: number[], blob: number[]): number[] {
     const members = new Set<number>();
-    for (const s of army) if (this.raiders.has(w.uid[s])) members.add(w.uid[s]);
-    const want = Math.round(army.length * this.k.raid);
+    for (const s of army) {
+      if (this.k.raidKind ? w.kind[s] === Kind.Swift : this.raiders.has(w.uid[s])) members.add(w.uid[s]);
+    }
+    const want = this.k.raidKind ? 0 : Math.round(army.length * this.k.raid);
     const free = blob.filter((s) => !members.has(w.uid[s]));
     free.sort((a, b) => Number(w.kind[b] === Kind.Swift) - Number(w.kind[a] === Kind.Swift) || a - b);
     for (const s of free) {
@@ -756,7 +797,7 @@ export class Proxy {
    */
   private send(w: World, units: number[], n: Nest, g: Group, out: Command[]): void {
     const fresh = g.goal !== n.id || w.tick - g.lastOrder >= this.k.refresh * TICK_HZ;
-    const sel = fresh ? units : units.filter((s) => (w.ox[s] - n.x) ** 2 + (w.oy[s] - n.y) ** 2 > 40 ** 2);
+    const sel = fresh ? units : units.filter((s) => (orderX(w, s) - n.x) ** 2 + (orderY(w, s) - n.y) ** 2 > 40 ** 2);
     if (!sel.length || (!fresh && sel.length < 3)) return;
     out.push({ t: 'move', p: this.f, units: sel.map((s) => w.uid[s]), x: n.x, y: n.y, nest: n.id });
     g.goal = n.id;
@@ -883,7 +924,7 @@ export class Proxy {
       if (c.t === 'surge') spent += surgeOrderCost(w, this.f, c.units);
       else if (c.t === 'nova') spent += POWER.novaCost;
       else if (c.t === 'barrage') spent += POWER.barrageCost;
-      else if (c.t === 'fortify') spent += POWER.fortifyCost;
+      else if (c.t === 'fortify') spent += orderCost(w, this.f, 'fortify', c.units);
     }
     if (f.mods.noPowers || f.mods.lockedPowers & POWER_LOCK.surge) return;
     // What the energy left pays for, nearest the group's centre (#469: a big group costs more).
@@ -981,7 +1022,7 @@ export class Proxy {
     const novaLocked = this.novaLocked || (w.factions[me].mods.lockedPowers & POWER_LOCK.nova) !== 0;
     if (!novaLocked && most >= 20 && own.length >= 15 && e >= POWER.novaCost && this.ready(w, 'nova')) cast({ t: 'nova', p: me, units: own });
     else if (ne >= 12 && e >= POWER.barrageCost && this.ready(w, 'barrage') && hasPower(w, me, 'barrage') && barrageLaunch(w, me, ex / ne, ey / ne)) cast({ t: 'barrage', p: me, x: ex / ne, y: ey / ne });
-    else if (this.mode === 'punish' && own.length >= 10 && e >= POWER.fortifyCost && this.ready(w, 'fortify') && hasPower(w, me, 'fortify')) cast({ t: 'fortify', p: me, units: own });
+    else if (this.mode === 'punish' && own.length >= 10 && e >= orderCost(w, me, 'fortify', own) && this.ready(w, 'fortify') && hasPower(w, me, 'fortify')) cast({ t: 'fortify', p: me, units: own });
     else if (own.length >= (flush ? 3 : 6) && (flush || this.ready(w, 'surge'))) {
       // What the energy pays for, nearest the fight first (#469: a big group costs more).
       const g = surgePick(w, me, (cost) => e >= cost, mine, w.x[center], w.y[center]);

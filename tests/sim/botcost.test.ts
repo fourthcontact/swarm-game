@@ -3,7 +3,7 @@ import { BEGINNER, CROWD, DIFFICULTY, crowdPressure, turnOwner } from '../../src
 import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
-import type { World } from '../../src/sim/world';
+import { orderX, orderY, type World } from '../../src/sim/world';
 import { botMatch } from '../helpers';
 
 // #315: cheaper bot thinking, same answers. Each fast path is checked against
@@ -18,7 +18,8 @@ function slowPressure(w: World, myTeam: number): Float64Array {
     if (o === NEUTRAL || w.teamOf[o] === myTeam) continue;
     for (const n of w.nests) {
       if (n.owner < 0 || n.owner === NEUTRAL || n.owner === o || w.teamOf[n.owner] === w.teamOf[o]) continue;
-      if ((w.ox[i] - n.x) ** 2 + (w.oy[i] - n.y) ** 2 <= (n.r + CROWD.near) ** 2) {
+      // the point the order is for, not the formation lane the dot walks to (#505)
+      if ((orderX(w, i) - n.x) ** 2 + (orderY(w, i) - n.y) ** 2 <= (n.r + CROWD.near) ** 2) {
         pressure[n.owner]++;
         break;
       }

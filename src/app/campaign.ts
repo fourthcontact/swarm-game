@@ -67,8 +67,8 @@ export class CampaignFlow {
       starterPick(
         seed,
         {
-          pick: (pack, d) => {
-            const run = newRun(seed, loadPrefs().color, pack, Date.now(), d);
+          pick: (pack, d, rules) => {
+            const run = newRun(seed, loadPrefs().color, pack, Date.now(), d, rules);
             saveRun(run);
             this.app.sfx.runStart();
             this.app.state.fader.through(() => this.showRunMap(run));

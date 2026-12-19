@@ -1,7 +1,10 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, RETALIATE_EXTRA, DT, ENERGY, Kind, NEUTRAL, NUM_FACTIONS, POWER, RETARGET, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { phalanxOf, pierceLineOf } from './doctrine';
+import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
-import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type World } from './world';
+import { onOutNest } from './outriders';
+import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 import { colossusSlain } from './events';
 import { gleanDeath } from './echoes';
 import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
@@ -13,8 +16,13 @@ import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
  */
 const MAX_SCAN = 160;
 
+/** Elbow room (#511) in this match: Tactical rules (#520), and not switched off in a probe. */
+const elbowOn = (w: World): boolean => w.rules.elbow && ELBOW.on;
+
 const TAUNT2 = TRAITS.taunt * TRAITS.taunt;
 const pierceScratch: number[] = [];
+/** Elbow room (#511): short-range attackers on each unit this tick; copied to `w.crowd` at the end. */
+const crowdNow = new Uint8Array(MAX_UNITS);
 
 /**
  * Nearest hostile unit within radius that isn't behind a wall, or -1.
@@ -46,8 +54,21 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
   const r2 = radius * radius;
   const x0 = g.cx(x - radius), x1 = g.cx(x + radius);
   const y0 = g.cy(y - radius), y1 = g.cy(y + radius);
+  // Positioning (#467): a Shield only draws fire from shooters close to it,
+  // and shooters lean toward targets they counter. Tactical rules only (#520).
+  const pos = w.rules.positioning;
+  const tr = pos ? POSITIONING.tauntRange : 0;
+  const tauntR2 = tr > 0 ? tr * tr : Infinity;
+  const lean = pos ? POSITIONING.counter : 0;
+  const vs = DAMAGE_VS[kind[i]];
+  // Elbow room (#511): a short-range shooter passes over a target already
+  // full of attackers last tick, unless it is one of them (its current target).
+  const crowd = elbowOn(w) && kind[i] !== Kind.Lancer ? w.crowd : null;
+  const caps = ELBOW.cap, mine = w.tgt[i];
   let best = -1;
-  let bestD = r2;
+  // A countered target can score past r2 while still in range, so the
+  // ceiling goes once the lean is on.
+  let bestD = lean > 0 ? Infinity : r2;
   let scanned = 0;
   for (let cy = y0; cy <= y1; cy++) {
     for (let cx = x0; cx <= x1; cx++) {
@@ -69,8 +90,14 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
         const dx = xs[j] - x, dy = ys[j] - y;
         const raw = dx * dx + dy * dy;
         if (raw > r2) continue;
+        if (crowd && caps[kind[j]] > 0 && crowd[j] >= caps[kind[j]] && j !== mine) continue;
         // Echo's ghosts draw fire like Shields.
-        const d = kind[j] === Kind.Tank ? raw * TAUNT2 * w.factions[owner[j]].mods.kind[Kind.Tank].taunt : ghost[j] ? raw * TAUNT2 : raw;
+        let d = kind[j] === Kind.Tank && raw <= tauntR2 ? raw * TAUNT2 * w.factions[owner[j]].mods.kind[Kind.Tank].taunt : ghost[j] ? raw * TAUNT2 : raw;
+        if (lean > 0) {
+          // Squared, like the distances: a 1.7× counter at full lean looks 1.7× closer.
+          const v = 1 + lean * (vs[kind[j]] - 1);
+          d /= v * v;
+        }
         if (d < bestD && (!walls || w.terrain.los(x, y, xs[j], ys[j]))) {
           bestD = d;
           best = j;
@@ -88,10 +115,16 @@ export function updateCombat(w: World): void {
   // The ward gate (#252): a heart that can't be hurt isn't worth a shot, so
   // units pass it by on their way to the wards instead of stalling there.
   const skip = shieldedHeart(w);
+  const elbow = elbowOn(w);
+  const siegeOn = w.rules.siege && SPEAR_SIEGE.drain > 0;
+  const spearClose = w.rules.positioning && POSITIONING.spearCloseDmg !== 1;
+  if (elbow) crowdNow.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;
     // Retreating Raiders (Skirmish) don't stop to fight; Echo's ghosts never do.
     if (!w.alive[i] || w.state[i] === UNIT_RETREAT || w.ghost[i]) continue;
+    // Outriders (#513) run for their nest without stopping to fight, then fight on it.
+    if (w.outNest[i] && !onOutNest(w, i)) continue;
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
     const range = st.range * km.range;
@@ -123,16 +156,31 @@ export function updateCombat(w: World): void {
         w.tgt[i] = t;
         w.tgtUid[i] = t >= 0 ? w.uid[t] : 0;
       }
-      if (t < 0) continue;
+      if (t < 0) {
+        // Garrisons and the Bloom only defend: they don't siege.
+        if (w.kind[i] === Kind.Lancer && siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) siege(w, i);
+        continue;
+      }
       const dx = w.x[t] - w.x[i], dy = w.y[t] - w.y[i];
       d2 = dx * dx + dy * dy;
     }
 
     if (d2 <= range * range) {
       const k = w.kind[i];
+      // Elbow room (#511): slots go in slot order, so who fires is deterministic.
+      // A shooter left out doesn't fire, and isn't engaged: it presses on.
+      if (elbow && k !== Kind.Lancer) {
+        const cap = ELBOW.cap[w.kind[t]];
+        if (cap > 0) {
+          if (crowdNow[t] >= cap) continue;
+          crowdNow[t]++;
+        }
+      }
       let mult = (w.surge[i] > w.tick ? POWER.surgeDmg : 1) * DAMAGE_VS[k][w.kind[t]];
       if (k === Kind.Dot) mult *= 1 + Math.min(TRAITS.pack.max * km.pack, w.pack[i] * TRAITS.pack.perAlly * km.pack);
       if (w.called[i] > w.tick) mult *= 1 + km.call;
+      // Spear range payoff (#467): weaker up close, so holding Spears back pays.
+      if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
       const dmg = st.dps * km.dps * mult * DT;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.
@@ -147,8 +195,13 @@ export function updateCombat(w: World): void {
       w.attackerUid[t] = w.uid[i];
       if (w.tick - w.alertTick[t] >= ALERT_EVERY) alert(w, t, i);
       if (k === Kind.Lancer) {
-        if (km.pierceLine) pierceLine(w, i, t, st.dps * km.dps * DT);
+        if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * DT);
         else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
+        // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
+        if (siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) {
+          const id = nestUnder(w, t, w.teamOf[w.owner[i]]);
+          if (id >= 0) drainSiege(w, w.nests[id], w.owner[i]);
+        }
       }
       w.engaged[i] = 1;
       const b = w.beamCount++ * 2;
@@ -156,6 +209,25 @@ export function updateCombat(w: World): void {
       w.beams[b + 1] = t;
     }
   }
+  if (elbow) w.crowd.set(crowdNow.subarray(0, n));
+}
+
+/**
+ * Spear siege (#468): with no unit to shoot, a Spear drains the enemy-held
+ * nest in its range, contested or not. (Its hits on units standing on one
+ * drain that nest too: see updateCombat.) Applied at once, in slot order, so it
+ * stays deterministic; the nest falls to unowned, never to the Spear's side.
+ */
+function siege(w: World, i: number): void {
+  const id = siegeNest(w, i);
+  if (id < 0) return;
+  drainSiege(w, w.nests[id], w.owner[i]);
+}
+
+/** One Spear's siege tick on `n` for faction `by`: drain it, and hold its recovery next tick. */
+function drainSiege(w: World, n: Nest, by: number): void {
+  n.siegedAt = w.tick;
+  drainNest(w, n, siegeDrain(n), by);
 }
 
 const alertScratch: number[] = [];
@@ -224,13 +296,55 @@ function taken(w: World, i: number): number {
   const surged = w.surge[i] > w.tick ? POWER.surgeArmor : 1;
   const fortified = w.fortify[i] > w.tick ? POWER.fortifyArmor * fm.fortifyArmor : 1;
   // Phalanx: Shields shoulder to shoulder take less.
-  const ph = fm.kind[w.kind[i]].phalanx;
+  const ph = phalanxOf(w, w.owner[i], w.kind[i], fm.kind[w.kind[i]].phalanx);
   const phalanx = ph > 0 ? 1 - ph * Math.min(w.guard[i], STRAINS.phalanx.max) : 1;
   return w.armor[i] * surged * fortified * phalanx;
 }
 
+const coverScratch: number[] = [];
+
+/**
+ * The fortified Shield of `i`'s owner that covers it (#469): the nearest
+ * within POWER.fortifyCoverRadius, ties by slot; -1 if none. The renderer
+ * draws its links with this too.
+ */
+export function coverer(w: World, i: number): number {
+  const R = POWER.fortifyCoverRadius;
+  queryRadius(w, w.x[i], w.y[i], R, coverScratch);
+  let best = -1, bd = R * R;
+  for (const s of coverScratch) {
+    if (w.kind[s] !== Kind.Tank || w.owner[s] !== w.owner[i] || w.fortify[s] <= w.tick || w.ghost[s] || !w.alive[s]) continue;
+    const d = (w.x[s] - w.x[i]) ** 2 + (w.y[s] - w.y[i]) ** 2;
+    if (d < bd || (d === bd && (best < 0 || s < best))) (bd = d), (best = s);
+  }
+  return best;
+}
+
+/**
+ * Cover (#469): each of a player's damaged dots that isn't a Shield passes
+ * POWER.fortifyCover of its damage to the Shield covering it, which takes it
+ * with its own armour. Shields don't pass theirs on, so it never chains.
+ */
+function cover(w: World): void {
+  const share = POWER.fortifyCover;
+  if (share <= 0) return;
+  let any = false;
+  for (let i = 0; i < w.n && !any; i++) any = !!w.alive[i] && w.kind[i] === Kind.Tank && w.fortify[i] > w.tick;
+  if (!any) return;
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.dmg[i] === 0 || w.kind[i] === Kind.Tank || w.ghost[i] || w.wild[i]) continue;
+    const best = coverer(w, i);
+    if (best < 0) continue;
+    const moved = w.dmg[i] * share;
+    w.dmg[i] -= moved;
+    w.dmg[best] += moved;
+    w.lastHit[best] = w.lastHit[i];
+  }
+}
+
 /** Apply accumulated damage; remove the dead and credit kills. */
 export function resolveDamage(w: World): void {
+  cover(w);
   const n = w.n;
   for (let i = 0; i < n; i++) {
     if (!w.alive[i] || w.dmg[i] === 0) continue;

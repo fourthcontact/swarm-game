@@ -1,8 +1,11 @@
+import type { StartPicker } from './startPick';
 import { hex, type GameView } from '../../game/view';
+import { inArmy, type World } from '../../sim/world';
 import { heartSlot, standingNests } from '../../sim/modes/heart';
-import { type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, siphonWait, surgeCost, surgeOrderCost } from '../../sim/index';
+import { ATTUNE, type GroupPower, type NestPower, UNIT_STATS, NEUTRAL, POWER, TICK_HZ, bloodCost, oneDotCost, orderCost, siphonWait, slotsCost, surgeCost, surgeOrderCost } from '../../sim/index';
 import { readKey, writeKey } from '../../common/storage';
-import { setHtml, setStyle, setText, setTitle } from '../common/patch';
+import { setDisabled, setHtml, setStyle, setText, setTitle } from '../common/patch';
+import type { AttuneStrip } from './attune';
 import { formatTime } from '../common/format';
 import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
@@ -20,10 +23,6 @@ import { sidesSwitch } from './sides';
 import { sideOf, teamLayout, teamsLine, teamsList, type TeamGroup, type TeamLayout } from './teams';
 
 /** `disabled` only when it changes (#312): setting it to the same value still touches the attribute. */
-const setDisabled = (b: HTMLButtonElement, v: boolean): void => {
-  if (b.disabled !== v) b.disabled = v;
-};
-
 const TIPS = [
   'Drag to select your dots, right-click to send them. Tap on touch.',
   'On a trackpad, hold Space and sweep the cursor to paint-select dots. WASD pans the map.',
@@ -89,6 +88,10 @@ export class Hud {
   private popTick = 0;
   /** teammates' name tags at the start (#410) */
   private readonly mateTags: MateTags;
+  /** Choose your start (#514) */
+  /** Choose your start (#514): loaded the first time a match offers a pick, so it stays out of the main chunk */
+  private startPicker: StartPicker | null = null;
+  private startPickerLoading = false;
   private readonly ownerTag: OwnerTag;
   private clock: HTMLSpanElement;
   private speedMark: HTMLSpanElement;
@@ -116,6 +119,8 @@ export class Hud {
   private readonly keys: KeyStrip;
   private readonly domination: DominationPanel;
   private readonly cards: SelectionCards;
+  /** Attune (#461): the nest-type buttons for a selected nest; loaded only while attune is on, so the parked feature stays out of the main chunk */
+  private attune: AttuneStrip | null = null;
   private tip: HTMLDivElement;
   private aimHint: HTMLDivElement;
   private bottom: HTMLDivElement;
@@ -220,6 +225,7 @@ export class Hud {
     root.appendChild(this.el);
     const q = <T extends HTMLElement>(s: string) => this.el.querySelector(s) as T;
     this.cards = new SelectionCards(this.el, () => this.game);
+    if (ATTUNE.on) void import('./attune').then(({ AttuneStrip }) => (this.attune = new AttuneStrip(q('.actions'), () => this.game)));
     this.bar = q('.strength');
     this.chips = q('.chips');
     this.teamBanner = q('.team-banner');
@@ -301,6 +307,15 @@ export class Hud {
     this.actionsEl = q('.actions');
     window.addEventListener(LAYOUT_EVENT, this.onLayout);
     this.measure();
+  }
+
+  private army: number[] = [];
+  /** What `power` on p's whole army costs (#469): the price a cast with nothing selected readies for. */
+  private armyCost(w: World, p: number, power: GroupPower): number {
+    const a = this.army;
+    a.length = 0;
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === p && inArmy(w, i)) a.push(i);
+    return slotsCost(w, p, power, a);
   }
 
   /** A button's cost label, found once (#312). */
@@ -451,6 +466,16 @@ export class Hud {
       this.goBanner.classList.toggle('on', go);
     }
     this.mateTags.place(g.matesAt, this.names);
+    const pickAt = g.startPickAt;
+    if (pickAt && !this.startPicker && !this.startPickerLoading) {
+      this.startPickerLoading = true;
+      const parent = this.youTag.parentElement!;
+      import('./startPick').then(
+        ({ StartPicker }) => (this.startPicker = new StartPicker(parent, (t) => this.game?.pickStart(t))),
+        () => (this.startPickerLoading = false),
+      );
+    }
+    this.startPicker?.place(pickAt, g.human);
     this.ownerTag.place(g.ownerAt, this.names);
     const you = g.youAt;
     const t = this.youTag;
@@ -651,20 +676,24 @@ export class Hud {
     setDisabled(this.btn.nova, !afford(POWER.novaCost, nUnits, 4) || nUnits < 4);
     // Ready: the whole selection, or with nothing selected the whole army, at its price (#469).
     this.btn.surge.classList.toggle('ready', afford(nUnits || !me ? surge : surgeCost(w, g.human, army), nUnits || army));
+    // Fortify and Blink are priced by the selection (#469), the whole army when nothing is selected.
+    const sel = (p: GroupPower) => (me ? orderCost(w, g.human, p, g.selection.units) : 0);
+    const whole = (p: GroupPower) => (me ? (nUnits ? sel(p) : this.armyCost(w, g.human, p)) : 0);
     // Nest powers only show while you hold the matching nest type.
-    const nestPowers: [NestPower, number, boolean, boolean][] = [
-      ['fortify', POWER.fortifyCost, nUnits > 0, true],
-      ['barrage', POWER.barrageCost, true, false],
-      ['blink', POWER.blinkCost, nUnits > 0, true],
-      ['lockdown', POWER.lockdownCost, true, false],
+    const nestPowers: [NestPower, number, boolean, boolean, number][] = [
+      // Short of energy, a Fortify takes the dots it covers, like Surge: usable while it covers one.
+      ['fortify', sel('fortify'), nUnits > 0, true, me && !blood ? oneDotCost(w, g.human, 'fortify') : sel('fortify')],
+      ['barrage', POWER.barrageCost, true, false, POWER.barrageCost],
+      ['blink', sel('blink'), nUnits > 0, true, sel('blink')],
+      ['lockdown', POWER.lockdownCost, true, false, POWER.lockdownCost],
     ];
-    for (const [p, cost, ok, group] of nestPowers) {
+    for (const [p, cost, ok, group, least] of nestPowers) {
       const b = this.btn[p];
       const owned = g.canUse(p) && !g.locked.has(p);
       setStyle(b, 'display', owned ? '' : 'none');
-      const can = afford(cost, group ? nUnits : 0);
+      const can = afford(least, group ? nUnits : 0);
       setDisabled(b, !can || !ok);
-      b.classList.toggle('ready', group ? afford(cost, nUnits || army) : can);
+      b.classList.toggle('ready', group ? afford(whole(p as GroupPower), nUnits || army) : can);
       b.classList.toggle('aiming', g.aim === p);
       price(b, cost);
     }
@@ -690,6 +719,7 @@ export class Hud {
     setDisabled(this.btn.clear, g.selection.empty);
 
     this.cards.update(g, mobile, layout.team, this.names);
+    this.attune?.update(g);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
   }

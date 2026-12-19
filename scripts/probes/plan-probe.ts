@@ -24,6 +24,7 @@
 // FFAPLANS (default: the named plans, every 0.5 to 10 s and hesitate 5 to 40),
 // MIX='blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}' (lineups of four, split by ;).
 // A plan is a name below or JSON knobs, e.g. PLANS='{"raid":0.25}'.
+// The `siege` plan (#468) stands the blob's Spears off at an enemy nest's ring; it differs from blob only with SPEAR_SIEGE.drain on.
 // PRESET=recorded puts every proxy here, the blob included, on that preset (src/proxy/proxy.ts PROXY_PRESETS),
 // with each plan's knobs on top.
 // Games run on WORKERS threads (default 8, games.ts). 40 games is about ±15%; use 200 for a baseline.
@@ -57,6 +58,9 @@ const PLAN: Record<string, Partial<ProxyKnobs>> = {
   split3: { split: 0.33 },
   raid: { raid: 0.2 },
   raid3: { raid: 0.33 },
+  outriders: { raidKind: true },
+  // Spears stand off and siege enemy nests while the rest go on (#468).
+  siege: { siege: true },
 };
 const fail = (m: string): never => {
   throw new Error(m);
@@ -145,7 +149,7 @@ if (what === 'bots' || what === 'all') {
   rows.push({ title: 'Plans vs bots, 1v1', rows: r });
 }
 if (what === 'ffa' || what === 'dom') {
-  const list = process.env.FFAPLANS ?? 'blob,split,split3,raid,raid3,{"every":0.5},{"every":1},{"every":4},{"every":6},{"every":10},{"hesitate":5},{"hesitate":10},{"hesitate":20},{"hesitate":40}';
+  const list = process.env.FFAPLANS ?? 'blob,split,split3,raid,raid3,siege,{"every":0.5},{"every":1},{"every":4},{"every":6},{"every":10},{"hesitate":5},{"hesitate":10},{"hesitate":20},{"hesitate":40}';
   rows.push({ title: `${modeName} FFA: one proxy vs three ${DIFFICULTY_NAMES[difficulties[0]]} bots (fair: 25%)`, rows: plans(list).map(([name, k]) => ({ name, games: domRow(k, difficulties[0]), ffa: true })) });
 }
 if (what === 'ffamix' || what === 'dommix')

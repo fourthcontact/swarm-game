@@ -18,6 +18,7 @@ import { createWorld, type MatchSetup } from '../src/sim/setup';
 import { step } from '../src/sim/step';
 import { Kind, TICK_HZ } from '../src/sim/constants';
 import { siegeAt } from '../src/sim/modes/siege';
+import { ruleset } from '../src/sim/rules';
 import { spawnUnit, type World } from '../src/sim/world';
 import type { Personality } from '../src/sim/ai/bot';
 
@@ -100,6 +101,10 @@ FORMS.forEach(([form, fill], i) => {
 const BLOOM = { swarm: { first: 30, every: 40, size: 30 }, drop: { first: 75, every: 80 }, colossus: [50], regrow: 7, bloom: true };
 CASES.push(['heart', seats(430, 'medium', ['human', [2, 'rusher'], [1, 'opportunist']], { events: BLOOM, heart: { strength: 8, rule: 'heart+rivals', wound: 0.2 } }), 60]);
 CASES.push(['bloom surge', seats(431, 'small', ['human', [1, 'turtler', { passive: true }]], { events: { ...BLOOM, swarm: null, colossus: [] }, surge: { size: 18 }, domShare: 0.8 }), 365]);
+// Rulesets (#520): the cases above name no rules, so they run the default (Tactical, no start picker).
+// These run each preset: Rush, and Tactical with its start picker (bots pick at GO).
+CASES.push(['rush', seats(440, 'medium', ['human', [2, 'rusher'], [1, 'expander'], [3, 'opportunist']], { rules: ruleset('rush'), events: 'normal' }), 90]);
+CASES.push(['tactical picks', seats(441, 'medium', [[2, 'turtler'], [1, 'rusher'], [2, 'opportunist']], { rules: ruleset('tactical'), opening: 3 * TICK_HZ }), 90]);
 
 const args = process.argv.slice(2);
 const secs = Number(args.find((a) => !a.startsWith('--')) ?? 240);

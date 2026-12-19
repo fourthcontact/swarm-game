@@ -1,4 +1,4 @@
-import { FACTION_UNIT_CAP, NEUTRAL } from './constants';
+import { FACTION_UNIT_CAP, NEST_NAMES, NEUTRAL } from './constants';
 import type { Command } from './commands';
 import { clamp } from './mathx';
 import { KIND_COUNT } from './pings';
@@ -30,6 +30,8 @@ export function limitsOf(w: CommandLimits): CommandLimits {
 
 /** Seconds a `summon` may bring the next swarm forward to. */
 export const SUMMON_SECS = { min: 1, max: 600 } as const;
+/** Nest types a `start` or `attune` may name. */
+const NEST_TYPES = NEST_NAMES.length;
 /** Boon offers hold three choices. */
 const BOON_CHOICES = 3;
 
@@ -70,7 +72,8 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
     case 'move': {
       const u = units(), at = point(w, r.x, r.y);
       if (!u || !at) return null;
-      return { t: 'move', p, units: u, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1 };
+      const move: Command = { t: 'move', p, units: u, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1 };
+      return r.loose === true ? { ...move, loose: true } : move;
     }
     case 'rally': {
       const nests = idList(r.nests, w.nests.length), at = point(w, r.x, r.y);
@@ -80,6 +83,9 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
     case 'upgrade':
     case 'lockdown':
       return nestOk(w, r.nest) ? { t: r.t, p, nest: r.nest } : null;
+    case 'attune':
+      // Any nest type the sim knows; the sim decides whether this one may be attuned (#461).
+      return nestOk(w, r.nest) && isInt(r.type) && r.type >= 0 && r.type < NEST_TYPES ? { t: 'attune', p, nest: r.nest, type: r.type } : null;
     case 'surge':
     case 'nova':
     case 'fortify': {
@@ -120,6 +126,8 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       const at = point(w, r.x, r.y);
       return at ? { t: 'echo', p, x: at.x, y: at.y } : null;
     }
+    case 'start':
+      return isInt(r.type) && r.type >= 0 && r.type < NEST_TYPES ? { t: 'start', p, type: r.type } : null;
     default:
       return null;
   }

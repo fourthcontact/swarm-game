@@ -389,6 +389,11 @@ body.mobile .seat .who .pname { font-size: 16px; }
 .seg button.on { background: rgba(45, 226, 230, 0.22); color: #fff; }
 .seg.wrap { display: flex; flex-wrap: wrap; }
 .seg.wrap button { flex: 1 0 auto; }
+/* The ruleset choice (#520): each button a picture of its game, then its name. */
+.rules-seg { display: flex; }
+.rules-seg button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.rules-glyph { flex: none; opacity: 0.6; }
+.rules-seg button.on .rules-glyph { opacity: 1; color: var(--accent); }
 
 .controls { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
 .controls dt { color: var(--accent); }
@@ -1159,6 +1164,8 @@ body.mobile .coach .coach-row button { padding: 3px 10px; font-size: 12px; }
 .card.campaign .quick label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 4px; }
 .card.campaign .quick .seg { display: flex; }
 .card.campaign .quick .seg button { flex: 1 1 auto; min-width: 0; padding-left: 4px; padding-right: 4px; }
+.card.campaign .menu-buttons .rules-seg button { flex-direction: row; align-items: center; gap: 8px; }
+.card.campaign .menu-buttons .rules-seg span { font-size: inherit; color: inherit; }
 @media (max-width: 420px) { .card.campaign .quick .seg button { font-size: 13px; } }
 .card.campaign .quick button.primary { margin-top: 6px; align-items: center; }
 

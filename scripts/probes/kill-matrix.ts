@@ -1,4 +1,6 @@
 // Who kills whom: are the eventual losers killed by the winner, or by each other?
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
@@ -12,8 +14,8 @@ const players = Number(process.argv[2] ?? 4);
 const size = (process.argv[3] ?? 'medium') as MapSize;
 const games = Number(process.argv[4] ?? 20);
 
-let loserByWinner = 0, loserByLoser = 0, winnerByLoser = 0;
-let ordersAtLeader = 0, ordersAtOthers = 0, leaderBonusActive = 0, thinks = 0;
+// Per-game order counts, reset by `playOne` so a worker can play several games.
+let ordersAtLeader = 0, ordersAtOthers = 0;
 let leaderNow = -1;
 const orig = (Bot.prototype as any).issue;
 (Bot.prototype as any).issue = function (w: World, c: Command) {
@@ -27,7 +29,10 @@ const orig = (Bot.prototype as any).issue;
   return orig.call(this, w, c);
 };
 
-for (let g = 0; g < games; g++) {
+/** One game: who killed whom (as sums by role: winner/loser) and the orders aimed at the leader or at others. */
+function playOne(g: number) {
+  ordersAtLeader = ordersAtOthers = 0;
+  let loserByWinner = 0, loserByLoser = 0, winnerByLoser = 0;
   const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
     seed: 3000 + g, size,
     players: Array.from({ length: players }, (_, i) => ({ faction: i, team: i, human: false, bot: { difficulty: 1, personality: PERSONALITIES[(i + g) % 4] } })),
@@ -57,8 +62,18 @@ for (let g = 0; g < games; g++) {
     else if (k !== win && v !== win) loserByLoser += kills[k][v];
     else if (k !== win && v === win) winnerByLoser += kills[k][v];
   }
+  return { loserByWinner, loserByLoser, winnerByLoser, ordersAtLeader, ordersAtOthers };
+}
+
+let loserByWinner = 0, loserByLoser = 0, winnerByLoser = 0, ordersAtLeaderSum = 0, ordersAtOthersSum = 0;
+for (const r of await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne)) {
+  loserByWinner += r.loserByWinner;
+  loserByLoser += r.loserByLoser;
+  winnerByLoser += r.winnerByLoser;
+  ordersAtLeaderSum += r.ordersAtLeader;
+  ordersAtOthersSum += r.ordersAtOthers;
 }
 const t = loserByWinner + loserByLoser;
 console.log(`losers' dots killed by the winner: ${((loserByWinner / t) * 100).toFixed(0)}%, by other losers: ${((loserByLoser / t) * 100).toFixed(0)}%`);
 console.log(`winner's dots killed (by losers): ${winnerByLoser}  vs losers' dots killed by winner: ${loserByWinner}`);
-console.log(`after 90s, dots bots ordered at the current army leader: ${((ordersAtLeader / (ordersAtLeader + ordersAtOthers)) * 100).toFixed(0)}% of attacks on players`);
+console.log(`after 90s, dots bots ordered at the current army leader: ${((ordersAtLeaderSum / (ordersAtLeaderSum + ordersAtOthersSum)) * 100).toFixed(0)}% of attacks on players`);

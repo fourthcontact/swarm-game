@@ -1,6 +1,8 @@
 // Why do FFAs collapse to two players? Logs who bots attack (by victim size
 // rank), who actually takes nests from whom, and when each player drops out.
 // Usage: npx vite-node scripts/probes/ffa-probe.ts [players] [size] [games]
+// Games run on WORKERS threads (default 8, threads.ts).
+import { mapJobs } from './threads';
 import type { MapSize } from '../../src/sim/mapgen';
 import { CAVES, EVENTS, LAYOUT, TERRAIN } from '../env';
 import { Bot, PERSONALITIES } from '../../src/sim/ai/bot';
@@ -26,12 +28,9 @@ function aliveCount(w: World) {
   return w.factions.slice(0, players).filter((f) => !f.eliminated).length;
 }
 
-const sentByRank = new Array(players + 1).fill(0); // dots ordered at enemy nests, by victim rank
+// Per-game counters: the patched `issue` below fills them, and `playOne` resets them, so a worker can play several games.
+let sentByRank: number[] = []; // dots ordered at enemy nests, by victim rank
 let sentNeutral = 0;
-const takenByRank = new Array(players + 1).fill(0); // enemy nests neutralized, by victim rank
-const attackersOnVictim: number[] = []; // distinct attackers in victim's last 60s
-const knockTimes: number[][] = [];
-let current: World;
 
 const origIssue = (Bot.prototype as any).issue;
 (Bot.prototype as any).issue = function (w: World, c: Command) {
@@ -43,15 +42,20 @@ const origIssue = (Bot.prototype as any).issue;
   return origIssue.call(this, w, c);
 };
 
-for (let g = 0; g < games; g++) {
-  const w = (current = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
+/** One game: the counters above, enemy nests taken by victim rank, distinct attackers per knockout, and the knockout times. */
+function playOne(g: number) {
+  sentByRank = new Array(players + 1).fill(0);
+  sentNeutral = 0;
+  const takenByRank = new Array(players + 1).fill(0); // enemy nests neutralized, by victim rank
+  const attackersOnVictim: number[] = []; // distinct attackers in victim's last 60s
+  const w = createWorld({ terrain: TERRAIN, caves: CAVES, layout: LAYOUT, events: EVENTS, 
     seed: 3000 + g,
     size,
     players: Array.from({ length: players }, (_, i) => ({
       faction: i, team: i, human: false,
       bot: { difficulty: 1, personality: PERSONALITIES[(i + g) % 4] },
     })),
-  }));
+  });
   const hits: { t: number; from: number; to: number }[] = [];
   const knocks: number[] = [];
   let lastAlive = players;
@@ -77,7 +81,21 @@ for (let g = 0; g < games; g++) {
       lastAlive = a;
     }
   }
-  knockTimes.push(knocks);
+  return { sentByRank, sentNeutral, takenByRank, attackersOnVictim, knocks };
+}
+
+const played = await mapJobs(import.meta.url, Array.from({ length: games }, (_, g) => g), playOne);
+const sentTotal = new Array(players + 1).fill(0);
+const takenByRank = new Array(players + 1).fill(0);
+const attackersOnVictim: number[] = [];
+const knockTimes: number[][] = [];
+let sentNeutralTotal = 0;
+for (const r of played) {
+  r.sentByRank.forEach((v, i) => (sentTotal[i] += v));
+  r.takenByRank.forEach((v, i) => (takenByRank[i] += v));
+  attackersOnVictim.push(...r.attackersOnVictim);
+  knockTimes.push(r.knocks);
+  sentNeutralTotal += r.sentNeutral;
 }
 
 const pct = (arr: number[]) => {
@@ -89,7 +107,7 @@ const avgK = (k: number) => {
   return v.length ? (v.reduce((s, x) => s + x, 0) / v.length).toFixed(1) + 'm' : '-';
 };
 console.log(`${players}p ${size}, ${games} games`);
-console.log(`dots ordered vs enemy nests, by victim's size rank (1=biggest): ${pct(sentByRank)}  | vs neutral: ${sentNeutral}, vs enemies: ${sentByRank.reduce((a, b) => a + b, 0)}`);
+console.log(`dots ordered vs enemy nests, by victim's size rank (1=biggest): ${pct(sentTotal)}  | vs neutral: ${sentNeutralTotal}, vs enemies: ${sentTotal.reduce((a, b) => a + b, 0)}`);
 console.log(`enemy nests actually taken, by victim rank: ${pct(takenByRank)}`);
 console.log(`knockout times: ${Array.from({ length: players - 1 }, (_, k) => `${k + 1}st out ${avgK(k)}`).join(', ')}`);
 const multi = attackersOnVictim.filter((n) => n >= 2).length;

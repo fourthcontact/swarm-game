@@ -1,7 +1,8 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { LEVEL, POWER, STRAINS, SUPPLY, TRAITS } from '../src/sim/constants';
+import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { ATTUNE_BOT, FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
 export const TERRAIN = (process.env.TERRAIN ?? 'none') as TerrainLevel;
@@ -10,8 +11,31 @@ export const CAVES = (process.env.CAVES ?? 'off') as CaveLevel;
 /** map layout (#38), e.g. LAYOUT=clusters; default: picked by the seed */
 export const LAYOUT = (process.env.LAYOUT ?? 'random') as MapLayout | 'random';
 
+// Rulesets (#520): the rules of every probe match whose setup names none (the default is Tactical).
+// RULES=rush or RULES=tactical, or a preset with changes: RULES='{"base":"rush","elbow":true}'.
+// The knob overrides below (POSITIONING, FORMATION, …) still set each rule's numbers; an "on":false there turns it off in either ruleset.
+if (process.env.RULES) {
+  const raw = process.env.RULES;
+  const { base = 'tactical', ...set } = (raw.startsWith('{') ? JSON.parse(raw) : { base: raw }) as { base?: RulesetName } & Partial<Rules>;
+  if (!RULESET_NAMES.includes(base)) throw new Error(`RULES: no ruleset '${base}' (${RULESET_NAMES.join(', ')})`);
+  Object.assign(RULES_DEFAULT, RULESETS[base], set);
+}
+/** The probe ruleset, for headers: its preset name, or the rules as JSON. */
+export const RULES_NAME = rulesetName(RULES_DEFAULT) ?? JSON.stringify(RULES_DEFAULT);
+
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
+// Positioning rules (#467), e.g. POSITIONING='{"counter":0.5,"spearCloseDmg":0.7}'
+if (process.env.POSITIONING) Object.assign(POSITIONING, JSON.parse(process.env.POSITIONING));
+// Formation moves (#505), e.g. FORMATION='{"on":true}' (knobs as in constants.ts)
+if (process.env.FORMATION) Object.assign(FORMATION, JSON.parse(process.env.FORMATION));
+// Elbow room (#511), e.g. ELBOW='{"on":false}' or ELBOW='{"cap":[5,8,5,5,0]}'
+if (process.env.ELBOW) Object.assign(ELBOW, JSON.parse(process.env.ELBOW));
+// Outriders (#513), e.g. OUTRIDERS='{"on":false}' or OUTRIDERS='{"reach":300}'
+if (process.env.OUTRIDERS) Object.assign(OUTRIDERS, JSON.parse(process.env.OUTRIDERS));
+// Choose your start (#514): START_PICK='{"all":true}' gives every probe match picks (bots pick at random),
+// '{"all":true,"proxy":1}' has the human proxy pick a Forge, '{"secs":5}' and '{"types":[0,1,2,3]}' set the rest
+if (process.env.START_PICK) Object.assign(START_PICK, JSON.parse(process.env.START_PICK));
 // Nest level rules (#460), e.g. LEVEL='{"handover":"capture"}'
 if (process.env.LEVEL) Object.assign(LEVEL, JSON.parse(process.env.LEVEL));
 
@@ -38,5 +62,17 @@ if (process.env.LEVELBOT) Object.assign(LEVEL_BOT, JSON.parse(process.env.LEVELB
 // Power and splash numbers (#459), e.g. POWER='{"barragePerHit":6,"novaRadiusMax":120}',
 // PIERCE='{"extra":4}' (Spear splash) or LINE='{"extra":5}' (the Piercing strain)
 if (process.env.POWER) Object.assign(POWER, JSON.parse(process.env.POWER));
+// Spear siege (#468), e.g. SPEAR_SIEGE='{"drain":0.01}'
+if (process.env.SPEAR_SIEGE) Object.assign(SPEAR_SIEGE, JSON.parse(process.env.SPEAR_SIEGE));
+// Attune and doctrine (#461), e.g. ATTUNE='{"on":true,"cost":25}' DOCTRINE='{"need":2}'
+if (process.env.ATTUNE) Object.assign(ATTUNE, JSON.parse(process.env.ATTUNE));
+if (process.env.DOCTRINE) Object.assign(DOCTRINE, JSON.parse(process.env.DOCTRINE));
+// When bots attune (#461), e.g. ATTUNE_BOT='{"gain":0.6,"level2":9}'
+if (process.env.ATTUNE_BOT) Object.assign(ATTUNE_BOT, JSON.parse(process.env.ATTUNE_BOT));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));
+// Unit stats and counters (#511): UNITS='{"1":{"dps":5.5}}' patches UNIT_STATS by kind,
+// DVS='{"1":{"0":1.8}}' patches DAMAGE_VS[attacker][target], PACK='{"max":0.35}' the Swarmer pack bonus.
+if (process.env.UNITS) for (const [k, p] of Object.entries(JSON.parse(process.env.UNITS))) Object.assign(UNIT_STATS[Number(k)], p);
+if (process.env.DVS) for (const [k, row] of Object.entries(JSON.parse(process.env.DVS) as Record<string, Record<string, number>>)) for (const [t, v] of Object.entries(row)) (DAMAGE_VS[Number(k)] as number[])[Number(t)] = v;
+if (process.env.PACK) Object.assign(TRAITS.pack, JSON.parse(process.env.PACK));

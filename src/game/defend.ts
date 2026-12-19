@@ -7,7 +7,8 @@
  * your army. Read on the client; it only draws a faint mark.
  */
 import type { Command } from '../sim/commands';
-import { NEUTRAL } from '../sim/constants';
+import { NEUTRAL, UNIT_STATS } from '../sim/constants';
+import { canEnter } from '../sim/gates';
 import { UNIT_FEEDING, type World } from '../sim/world';
 import { queryRadius } from '../sim/spatial';
 
@@ -20,8 +21,8 @@ export const DEFEND = {
   /** send at least this many dots, and this many per attacker, counting dots already on the nest */
   min: 10,
   per: 1.5,
-  /** idle dots farther than this walk (world px) don't come */
-  far: 1600,
+  /** dots that would take longer than this (s) to get there, by foot or through a warp gate, don't come: they'd be too late (playtest, #523) */
+  secs: 12,
   /** another of your nests keeps this many of its dots: only the rest can come (playtest, #523) */
   keep: 8,
   /** dots this far (world px) beyond a nest's radius stand on it */
@@ -38,7 +39,8 @@ export function isIdle(w: World, i: number): boolean {
 /**
  * The order that sends p's nearest idle dots to nest `nest`: DEFEND.per per
  * attacker, at least DEFEND.min, less the dots already on it. Null when it
- * needs none or none can come. It doesn't strip p's other nests (playtest,
+ * needs none or none can come. Only dots that get there within DEFEND.secs
+ * come, walking or through a warp gate. It doesn't strip p's other nests (playtest,
  * #523): each keeps DEFEND.keep dots, and one under attack (in `busy`) keeps
  * all. Dots go one by one, the nearest group first and its dots nearest the
  * nest first, so it sends what's asked and not a whole far group. Ties go to
@@ -74,15 +76,15 @@ export function defendOrder(w: World, p: number, nest: number, attackers: number
   const need = Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per)) - there;
   if (need <= 0) return null;
   const near = groups
-    .map((g, k) => ({ g, k, d: w.terrain.pathDist(g.sx / g.slots.length, g.sy / g.slots.length, n.x, n.y, w.tick) }))
-    .filter((c) => c.d <= DEFEND.far)
+    .map((g, k) => ({ g, k, d: route(w, p, g.sx / g.slots.length, g.sy / g.slots.length, n.x, n.y) }))
     .sort((a, b) => a.d - b.d || a.k - b.k);
   const dist = (i: number) => (w.x[i] - n.x) ** 2 + (w.y[i] - n.y) ** 2;
   const units: number[] = [];
-  for (const { g } of near) {
+  for (const { g, d } of near) {
     g.slots.sort((a, b) => dist(a) - dist(b) || w.uid[a] - w.uid[b]);
     for (const s of g.slots) {
       if (units.length >= need) break;
+      if (d / pace(w, s) > DEFEND.secs) continue;
       const h = home(w.x[s], w.y[s]);
       if (h >= 0) {
         const left = spare.get(h) ?? 0;
@@ -96,6 +98,20 @@ export function defendOrder(w: World, p: number, nest: number, attackers: number
   units.sort((a, b) => a - b);
   return { t: 'move', p, units, x: n.x, y: n.y, nest: n.id };
 }
+
+/** How far a dot walks from (x, y) to (tx, ty): on foot, or through a warp gate p's team can take, as the sim routes a move (sim/gates.ts routeMove). */
+export function route(w: World, p: number, x: number, y: number, tx: number, ty: number): number {
+  const tr = w.terrain, team = w.teamOf[p];
+  let best = tr.pathDist(x, y, tx, ty, w.tick);
+  for (const g of w.gates) {
+    if (canEnter(w, g, team, 1)) best = Math.min(best, tr.pathDist(x, y, g.ax, g.ay, w.tick) + tr.pathDist(g.bx, g.by, tx, ty, w.tick));
+    if (canEnter(w, g, team, -1)) best = Math.min(best, tr.pathDist(x, y, g.bx, g.by, w.tick) + tr.pathDist(g.ax, g.ay, tx, ty, w.tick));
+  }
+  return best;
+}
+
+/** A unit's top speed (world px/s), with its faction's modifier. */
+const pace = (w: World, i: number) => UNIT_STATS[w.kind[i]].speed * w.factions[w.owner[i]].mods.kind[w.kind[i]].speed;
 
 export const WEAK = {
   /** an enemy nest this close (world px) to the center of your biggest group */

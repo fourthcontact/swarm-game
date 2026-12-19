@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALERT, Alerts } from '../../src/game/alerts';
-import { DEFEND, defendOrder, WEAK, weakSpot } from '../../src/game/defend';
+import { DEFEND, defendOrder, route, WEAK, weakSpot } from '../../src/game/defend';
+import { fixedGate } from '../../src/sim/gates';
 import { AlertMarks, type AlertHost } from '../../src/game/view/alertMarks';
 import { setWeakSpots } from '../../src/game/weakSpots';
 import type { AudioEngine } from '../../src/audio/engine';
@@ -192,8 +193,8 @@ describe('quick defend (#523)', () => {
   it(`sends ${DEFEND.per}× the attackers, at least ${DEFEND.min}: dot by dot, not a whole big group`, () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
-    const a = dots(w, 0, 800, 500, 8);
-    const b = dots(w, 0, 1100, 500, 40);
+    const a = dots(w, 0, 700, 500, 8);
+    const b = dots(w, 0, 900, 500, 40);
     // 4 attackers: 6 at 1.5×, but at least 10: group a, then b's 2 nearest
     const cmd = defendOrder(w, 0, n.id, 4)!;
     expect(cmd.units.length).toBe(DEFEND.min);
@@ -221,10 +222,22 @@ describe('quick defend (#523)', () => {
     expect(defendOrder(w, 0, n.id, 5, [other.id])).toBeNull();
   });
 
+  it(`only dots that get there within ${DEFEND.secs} s come: on foot, or through a warp gate`, () => {
+    const w = field();
+    const n = nest(w, 0, 500, 500);
+    const far = dots(w, 0, 2500, 500, 12);
+    expect(defendOrder(w, 0, n.id, 4)).toBeNull();
+    // a map gate from near the far dots to beside the nest, its end held by p 0
+    const g = fixedGate(w, { nest: 0, x: 2450, y: 600 }, { nest: n.id, x: 560, y: 600 });
+    g.hold = [0, -1];
+    expect(defendOrder(w, 0, n.id, 4)!.units.length).toBe(DEFEND.min);
+    expect(route(w, 0, w.x[far[0]], w.y[far[0]], n.x, n.y)).toBeLessThan(400);
+  });
+
   it("leaves dots that are fighting, too far, or not yours; null when none can come", () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
-    dots(w, 0, 500 + DEFEND.far + 200, 500, 6); // a long walk
+    dots(w, 0, 500 + 40 * DEFEND.secs + 100, 500, 6); // a long walk
     dots(w, 1, 700, 500, 6); // the enemy's
     const fighting = dots(w, 0, 600, 900, 6);
     for (const s of fighting) w.engaged[s] = 1;

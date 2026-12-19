@@ -15,6 +15,7 @@ import { KIND_ICON, SelectionCards } from './cards';
 import { Coach } from './coach';
 import { SiegePanel } from './siege';
 import { PingLayer } from './pings';
+import { AlertLayer } from './alerts';
 import { MateTags, OwnerTag } from './mates';
 import { syncWarp, warpHint } from './warp';
 import { WARP } from '../../sim/constants';
@@ -74,6 +75,7 @@ export class Hud {
   private youTag: HTMLDivElement;
   /** your team's flags over the map (#402) */
   private readonly pings: PingLayer;
+  private readonly alertMarks: AlertLayer;
   /** the opening's end (#235): everyone can move */
   private goBanner: HTMLDivElement;
   private teamPop: HTMLDivElement;
@@ -234,6 +236,10 @@ export class Hud {
     this.ownerTag = new OwnerTag(this.youTag.parentElement!);
     this.goBanner = q('.go-banner');
     this.pings = new PingLayer(this.el);
+    this.alertMarks = new AlertLayer(this.el, {
+      jump: (id) => void this.game?.jumpAlert(id),
+      defend: (id) => void (this.game?.defendAlert(id) || this.alertMarks.refuse(id)),
+    });
     this.teamPop = q('.team-pop');
     this.teamPopList = q('.tp-list');
     this.sidesBtn = q('.team-pop .sides-switch');
@@ -458,6 +464,7 @@ export class Hud {
    */
   placeYou(g: GameView): void {
     this.pings.place(g.pings.spots);
+    this.alertMarks.place(g.alerts.spots);
     // GO, as the opening ends (#235): not for a match joined after it
     const w = g.world;
     const go = w.opening > 0 && w.tick >= w.opening && w.tick < w.opening + GO_TICKS;

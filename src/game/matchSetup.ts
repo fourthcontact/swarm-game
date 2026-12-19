@@ -9,6 +9,7 @@ import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '..
 import { hashString } from '../sim/rng';
 import { NEUTRAL, OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
+import { RULESET_NAMES, ruleset, type RulesetName } from '../sim/rules';
 import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { readJson, writeJson } from '../common/storage';
 
@@ -34,6 +35,8 @@ export interface SetupPrefs {
   holder: number;
   /** Hold the line: how hard the waves are, 0..2 */
   waves: number;
+  /** the ruleset (#520) */
+  rules: RulesetName;
 }
 
 const DEFAULT_PREFS: SetupPrefs = {
@@ -52,10 +55,15 @@ const DEFAULT_PREFS: SetupPrefs = {
   mode: 'conquest',
   holder: 0,
   waves: 1,
+  rules: 'rush',
 };
 
 export function loadPrefs(): SetupPrefs {
-  return readJson('swarm.setup', (saved): SetupPrefs => ({ ...DEFAULT_PREFS, ...saved }), structuredClone(DEFAULT_PREFS));
+  return readJson('swarm.setup', (saved): SetupPrefs => {
+    const p = { ...DEFAULT_PREFS, ...saved };
+    if (!RULESET_NAMES.includes(p.rules)) p.rules = DEFAULT_PREFS.rules;
+    return p;
+  }, structuredClone(DEFAULT_PREFS));
 }
 
 export function savePrefs(p: SetupPrefs): void {
@@ -116,6 +124,7 @@ export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
     caves: p.caves,
     layout: p.layout,
     events: p.events,
+    rules: ruleset(p.rules),
     players: [
       { faction: p.color, team: 0, human: true },
       ...bots.map((b, i) => ({
@@ -126,7 +135,7 @@ export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
       })),
     ],
   };
-  return withStartPick(applyMode(setup, p.mode, { holder: 1 + p.holder, waves: p.waves }), p.mode);
+  return applyMode(setup, p.mode, { holder: 1 + p.holder, waves: p.waves });
 }
 
 // ---- match types (#222) --------------------------------------------------------
@@ -248,17 +257,6 @@ export function modeProblem(s: MatchSetup, mode: MatchMode, holder: number): str
  * index in `players`, a bot), `waves` Hold the line's level. A setup that
  * can't be played that way (`modeProblem`) stays Conquest.
  */
-/** The `?starts` URL flag (#514). */
-const startPickFlag = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).has('starts');
-
-/**
- * Choose your start (#514), off by default: the `?starts` URL flag turns it on
- * for skirmishes and the rooms you host. Never in Hold the line, whose start is a fortress.
- */
-export function withStartPick(s: MatchSetup, mode: MatchMode, on = startPickFlag()): MatchSetup {
-  return on && mode !== 'hold' ? { ...s, startPick: true } : s;
-}
-
 export function applyMode(s: MatchSetup, mode: MatchMode, o: { holder?: number; waves?: number } = {}): MatchSetup {
   const holder = o.holder ?? s.players.findIndex((p) => !p.human);
   if (mode === 'conquest' || modeProblem(s, mode, holder)) return s;

@@ -14,6 +14,7 @@
 import { Rng, hashString } from '../../sim/rng';
 import { Kind, NestType } from '../../sim/constants';
 import type { CaveLevel, TerrainLevel } from '../../sim/mapgen';
+import type { RulesetName } from '../../sim/rules';
 import { PACKS, newBrood, type Brood, type PackId } from '../broods';
 import { DOMAIN_RESCUE, DOMAIN_REWARD, STRONGHOLD_REWARD, placeWarlords } from '../warlords';
 import { paceFor } from './bloom';
@@ -75,7 +76,7 @@ function placeHolds(seed: number, nodes: RunNode[], far: number): void {
   }
 }
 
-export function newRun(seedText: string, color: number, pack: PackId = 'swarm', now = Date.now(), difficulty: RunDifficulty = 'standard'): RunState {
+export function newRun(seedText: string, color: number, pack: PackId = 'swarm', now = Date.now(), difficulty: RunDifficulty = 'standard', ruleset: RulesetName = 'tactical'): RunState {
   const rules = RUN_DIFFICULTY[difficulty];
   const seed = hashString(`run:${seedText.trim() || 'swarm'}`);
   const rng = new Rng(seed);
@@ -180,6 +181,7 @@ export function newRun(seedText: string, color: number, pack: PackId = 'swarm', 
     bloom,
     turn: 0,
     difficulty,
+    rules: ruleset,
     ...startBroods(seed, pack),
     biomass: 0,
     perks: [],

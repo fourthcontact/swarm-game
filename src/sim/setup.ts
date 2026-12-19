@@ -9,6 +9,7 @@ import { fixedGate } from './gates';
 import { initHeart } from './modes/heart';
 import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
+import { rulesOf, type Rules } from './rules';
 import { spawnUnit, World, type HeartRule } from './world';
 
 export interface PlayerSetup {
@@ -50,8 +51,8 @@ export interface MatchSetup {
   map?: MapSpec;
   /** ticks at the start where the world waits, for the opening (#235); default none */
   opening?: number;
-  /** Choose your start (#514): players may retype their start nest early on (START_PICK); generated maps only */
-  startPick?: boolean;
+  /** Rulesets (#520): which #456 rules the match plays with; default RULES_DEFAULT (Tactical) */
+  rules?: Rules;
   /** nobody wins by elimination or domination: the mission script ends the match */
   endless?: boolean;
   /** share of nests needed for domination, instead of the map size's default */
@@ -152,8 +153,9 @@ export function createWorld(setup: MatchSetup): World {
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;
   w.endless = !!setup.endless;
   w.opening = Math.max(0, Math.floor(setup.opening ?? 0));
-  // Choose your start (#514): not on hand-made maps (the tutorial's)
-  if ((setup.startPick || START_PICK.all) && !setup.map) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;
+  w.rules = rulesOf(setup.rules);
+  // Choose your start (#514): not on hand-made maps (the tutorial's), nor in Hold the line, whose start is a fortress
+  if ((w.rules.startPick || START_PICK.all) && !setup.map && !setup.siege) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;
   // Warp (#407): Large and Giant generated maps, in skirmish and room matches. Tutorial maps are
   // hand-made, and the campaign's only Large battle is the finale (the heart), so neither has it (#445).
   // POWER_LOCK.warp is there to lock it for one faction.

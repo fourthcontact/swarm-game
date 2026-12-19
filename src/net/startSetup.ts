@@ -8,6 +8,7 @@
 import { DOMINATION_SHARE, MAX_KEYS, STRONGHOLD_PER_SIDE, STRONGHOLD_PROD, STRONGHOLD_SHARE, WAVE_NAMES, skirmishKeys, skirmishSiege } from '../game/matchSetup';
 import { DIFFICULTY, PERSONALITIES, validDifficulty, type BotConfig } from '../sim/ai/bot/config';
 import { CAVE_LEVELS, EVENT_LEVELS, MAP_LAYOUTS, MAP_SIZES, TERRAIN_LEVELS, type MapLayout, type MapSize } from '../sim/mapgen';
+import { parseRules } from '../sim/rules';
 import { validateSetup, type MatchSetup, type PlayerSetup } from '../sim/setup';
 import { MAX_SEATS } from './wire/protocol';
 
@@ -21,7 +22,7 @@ const SIEGES = WAVE_NAMES.map((_, w) => JSON.stringify(skirmishSiege(w)));
  * refused, not dropped: dropping a field the host's sim uses would give the
  * guest a different match.
  */
-const SETUP_KEYS = new Set(['seed', 'size', 'players', 'terrain', 'caves', 'events', 'layout', 'opening', 'keys', 'domShare', 'stronghold', 'siege', 'echoes', 'startPick']);
+const SETUP_KEYS = new Set(['seed', 'size', 'players', 'terrain', 'caves', 'events', 'layout', 'opening', 'keys', 'domShare', 'stronghold', 'siege', 'echoes', 'rules']);
 const PLAYER_KEYS = new Set(['faction', 'team', 'human', 'bot', 'prod']);
 const BOT_KEYS = new Set(['difficulty', 'personality', 'citadel']);
 const only = (o: object, keys: ReadonlySet<string>) => Object.keys(o).every((k) => keys.has(k));
@@ -82,11 +83,10 @@ export function parseStartSetup(json: string, seat: unknown): MatchSetup | null 
   if (o.events !== undefined) s.events = o.events;
   if (o.layout !== undefined) s.layout = o.layout;
   if (o.opening !== undefined) s.opening = o.opening;
-  // Choose your start (#514): only on
-  if (o.startPick !== undefined) {
-    if (o.startPick !== true) return null;
-    s.startPick = true;
-  }
+  // Rulesets (#520): every room names its rules, so each peer runs the host's
+  const rules = parseRules(o.rules);
+  if (!rules) return null;
+  s.rules = rules;
   // Echoes (#443): only on, and only with events (buildNetSetup)
   if (o.echoes !== undefined) {
     if (o.echoes !== true || o.events === undefined || o.events === 'off' || o.siege !== undefined) return null;

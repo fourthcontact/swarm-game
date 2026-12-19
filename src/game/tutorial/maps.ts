@@ -2,6 +2,7 @@ import { EVENT_PRESETS, type EventSpec, type MapSpec, type NestSpec } from '../.
 import type { MatchSetup } from '../../sim/setup';
 import type { CrystalSpec, FieldSpec, Capsule } from '../../sim/terrain';
 import { defaultMods } from '../../sim/mods';
+import { ruleset, type Rules } from '../../sim/rules';
 import type { Mission } from './types';
 
 /** Map and setup builders for the missions' hand-authored maps. */
@@ -63,5 +64,21 @@ export const brisk = (setup: MatchSetup): MatchSetup => ({
   }),
 });
 
-/** A sped-up mission's setup goes through `brisk`: one flag drives both the setup and the briefing's note. */
-export const withPace = (m: Mission): Mission => (m.brisk ? { ...m, setup: () => brisk(m.setup()) } : m);
+/**
+ * The tutorial's rules (#520): Tactical, as it played before rulesets, without
+ * the start picker (its maps are hand-made; the last mission's 1v1 never had one).
+ */
+export const TUTORIAL_RULES: Readonly<Rules> = { ...ruleset('tactical'), startPick: false };
+
+/**
+ * Every mission plays TUTORIAL_RULES, whatever the player's skirmish ruleset
+ * (#520). A sped-up mission's setup goes through `brisk`: one flag drives both
+ * the setup and the briefing's note.
+ */
+export const withPace = (m: Mission): Mission => ({
+  ...m,
+  setup: () => {
+    const s = m.setup();
+    return { ...(m.brisk ? brisk(s) : s), rules: { ...TUTORIAL_RULES } };
+  },
+});

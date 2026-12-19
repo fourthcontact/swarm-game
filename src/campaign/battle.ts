@@ -12,7 +12,7 @@ import type { World } from '../sim/world';
 import { DOMINATION_SHARE, STRONGHOLD_PROD, keyNests } from '../game/matchSetup';
 import { MILITIA, fighters, veteran, type BattleReport } from './broods';
 import { modsFor } from './rewards';
-import { RUN_DIFFICULTY, bloomStrength, difficultyOf, erosion, finaleWarlords, maxFielded, pressure, warlordFighting, type RunState } from './run';
+import { RUN_DIFFICULTY, battleRules, bloomStrength, difficultyOf, runRules, erosion, finaleWarlords, maxFielded, pressure, warlordFighting, type RunState } from './run';
 import { EROSION, EROSION_FLOOR, TRAITS, type TraitId, type Warlord } from './warlords';
 import { CONQUEST_SHARE } from './kinds';
 
@@ -87,6 +87,7 @@ export function nodeSetup(run: RunState, id: number, fielded: number[] = []): Ma
     caves: hold ? 'off' : n.caves,
     layout: 'random',
     events,
+    rules: battleRules(runRules(run)),
     // A stronghold's warlord starts with three nests: half the map would be a head start.
     domShare: n.kind === 'domination' && !hold ? DOMINATION_SHARE : finale ? undefined : CONQUEST_SHARE,
     // The citadel's guards grow with the army you bring, so a late-run swarm can't just rush it.

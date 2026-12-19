@@ -16,6 +16,9 @@ import { heartSlain, heartWard, shieldedHeart } from './modes/heart';
  */
 const MAX_SCAN = 160;
 
+/** Elbow room (#511) in this match: Tactical rules (#520), and not switched off in a probe. */
+const elbowOn = (w: World): boolean => w.rules.elbow && ELBOW.on;
+
 const TAUNT2 = TRAITS.taunt * TRAITS.taunt;
 const pierceScratch: number[] = [];
 /** Elbow room (#511): short-range attackers on each unit this tick; copied to `w.crowd` at the end. */
@@ -52,14 +55,15 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
   const x0 = g.cx(x - radius), x1 = g.cx(x + radius);
   const y0 = g.cy(y - radius), y1 = g.cy(y + radius);
   // Positioning (#467): a Shield only draws fire from shooters close to it,
-  // and shooters lean toward targets they counter.
-  const tr = POSITIONING.tauntRange;
+  // and shooters lean toward targets they counter. Tactical rules only (#520).
+  const pos = w.rules.positioning;
+  const tr = pos ? POSITIONING.tauntRange : 0;
   const tauntR2 = tr > 0 ? tr * tr : Infinity;
-  const lean = POSITIONING.counter;
+  const lean = pos ? POSITIONING.counter : 0;
   const vs = DAMAGE_VS[kind[i]];
   // Elbow room (#511): a short-range shooter passes over a target already
   // full of attackers last tick, unless it is one of them (its current target).
-  const crowd = ELBOW.on && kind[i] !== Kind.Lancer ? w.crowd : null;
+  const crowd = elbowOn(w) && kind[i] !== Kind.Lancer ? w.crowd : null;
   const caps = ELBOW.cap, mine = w.tgt[i];
   let best = -1;
   // A countered target can score past r2 while still in range, so the
@@ -111,7 +115,9 @@ export function updateCombat(w: World): void {
   // The ward gate (#252): a heart that can't be hurt isn't worth a shot, so
   // units pass it by on their way to the wards instead of stalling there.
   const skip = shieldedHeart(w);
-  const elbow = ELBOW.on;
+  const elbow = elbowOn(w);
+  const siegeOn = w.rules.siege && SPEAR_SIEGE.drain > 0;
+  const spearClose = w.rules.positioning && POSITIONING.spearCloseDmg !== 1;
   if (elbow) crowdNow.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;
@@ -152,7 +158,7 @@ export function updateCombat(w: World): void {
       }
       if (t < 0) {
         // Garrisons and the Bloom only defend: they don't siege.
-        if (w.kind[i] === Kind.Lancer && SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) siege(w, i);
+        if (w.kind[i] === Kind.Lancer && siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) siege(w, i);
         continue;
       }
       const dx = w.x[t] - w.x[i], dy = w.y[t] - w.y[i];
@@ -174,7 +180,7 @@ export function updateCombat(w: World): void {
       if (k === Kind.Dot) mult *= 1 + Math.min(TRAITS.pack.max * km.pack, w.pack[i] * TRAITS.pack.perAlly * km.pack);
       if (w.called[i] > w.tick) mult *= 1 + km.call;
       // Spear range payoff (#467): weaker up close, so holding Spears back pays.
-      if (k === Kind.Lancer && POSITIONING.spearCloseDmg !== 1 && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
+      if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
       const dmg = st.dps * km.dps * mult * DT;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.
@@ -192,7 +198,7 @@ export function updateCombat(w: World): void {
         if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * DT);
         else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
         // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
-        if (SPEAR_SIEGE.drain > 0 && w.owner[i] !== NEUTRAL && !w.wild[i]) {
+        if (siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) {
           const id = nestUnder(w, t, w.teamOf[w.owner[i]]);
           if (id >= 0) drainSiege(w, w.nests[id], w.owner[i]);
         }

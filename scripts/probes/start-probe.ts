@@ -10,6 +10,7 @@
 // START_PICK.types are refused, so to test one add it there first, e.g. in a scratch edit.
 // LOCK=8 locks powers for every seat (a POWER_LOCK bitmask: 8 Barrage), to see where a type's edge comes from.
 // Prints a `#json` line of raw counts, so shards (first game) can be added up.
+import { RULES_DEFAULT } from '../../src/sim/rules';
 import { CAVES, EVENTS, TERRAIN } from '../env';
 import { PERSONALITIES } from '../../src/sim/ai/bot/config';
 import { NEST_NAMES, TICK_HZ } from '../../src/sim/constants';
@@ -34,7 +35,7 @@ for (let g = first; g < first + games; g++) {
   // seat i gets slot (i + rot) % 4 and personality (i + round) % 4
   const slot = [0, 1, 2, 3].map((i) => (i + rot) % 4);
   const players = [0, 1, 2, 3].map((i): MatchSetup['players'][number] => ({ faction: i, team: i, human: false, bot: { difficulty, personality: PERSONALITIES[(i + round) % 4] }, ...(lock ? { mods: { ...defaultMods(), lockedPowers: lock } } : {}) }));
-  const w = createWorld({ ...applyMode({ seed: 9100 + round * 7 + si * 1000, size: sizes[si], terrain: TERRAIN, caves: CAVES, events: EVENTS, players }, 'conquest'), startPick: true });
+  const w = createWorld({ ...applyMode({ seed: 9100 + round * 7 + si * 1000, size: sizes[si], terrain: TERRAIN, caves: CAVES, events: EVENTS, players }, 'conquest'), rules: { ...RULES_DEFAULT, startPick: true } });
   const kinds = [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0]);
   const seen = new Uint8Array(w.alive.length);
   while (!w.over && w.tick < minutes * 60 * TICK_HZ) {

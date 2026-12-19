@@ -35,6 +35,9 @@ import { DT, FORMATION, Kind, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './consta
 import { groupArrive } from './commands';
 import type { Nest, World } from './world';
 
+/** Formation moves in this match: Tactical rules (#520), and not switched off by `?formation=off` or a probe. */
+export const formationOn = (w: World): boolean => w.rules.formation && FORMATION.on;
+
 /** px/s of extra (or less) speed per px a unit is behind (or ahead of) the march schedule */
 const CATCH = 1;
 
@@ -149,7 +152,7 @@ export function clusters(w: World, slots: number[], near: number): number[][] {
  */
 export function syncEnd(w: World, p: number, slots: number[], x: number, y: number): number {
   const r = FORMATION.sync;
-  if (!FORMATION.on || r <= 0) return 0;
+  if (!formationOn(w) || r <= 0) return 0;
   const mine = new Set(slots);
   let end = 0;
   for (let i = 0; i < w.n; i++) {
@@ -200,7 +203,7 @@ export function paceMove(w: World, p: number, slots: number[], x: number, y: num
  * order whose group has started its final settle.
  */
 export function formationMove(w: World, slots: number[], x: number, y: number, target: Nest | null = null, finalAr = 0): boolean {
-  if (!FORMATION.on || slots.length < 2) return false;
+  if (!formationOn(w) || slots.length < 2) return false;
   const byKind: number[][] = [];
   for (let k = 0; k < PLAYER_KINDS; k++) byKind.push([]);
   let kinds = 0;

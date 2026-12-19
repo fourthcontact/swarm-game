@@ -1,6 +1,7 @@
 /** A run's data (#350): the map, the Bloom and the run's state as saved, and the difficulty rules. */
 
 import type { CaveLevel, MapSize, TerrainLevel } from '../../sim/mapgen';
+import { ruleset, type Rules, type RulesetName } from '../../sim/rules';
 import type { BattleReport, Brood } from '../broods';
 import type { Warlord } from '../warlords';
 
@@ -62,6 +63,16 @@ export const RUN_DIFFICULTY: Record<RunDifficulty, DifficultyRules> = {
 };
 /** saves from before difficulty were Standard */
 export const difficultyOf = (run: { difficulty?: RunDifficulty }): RunDifficulty => run.difficulty ?? 'standard';
+/**
+ * A run's ruleset (#520). Runs saved before rulesets were played with
+ * Tactical's rules, and the #519 retune was measured with them: Tactical.
+ */
+export const runRules = (run: { rules?: RulesetName }): RulesetName => run.rules ?? 'tactical';
+/**
+ * A battle's rules for a run's ruleset: the preset without the start picker,
+ * which the campaign never had (its starts come from the run's broods).
+ */
+export const battleRules = (name: RulesetName): Rules => ({ ...ruleset(name), startPick: false });
 
 export type NodeKind = 'start' | 'conquest' | 'domination' | 'hold' | 'finale';
 
@@ -143,6 +154,8 @@ export interface RunState {
   turn: number;
   /** chosen at the start (older saves: Standard, see difficultyOf) */
   difficulty?: RunDifficulty;
+  /** the battles' ruleset (#520), chosen at the start (older saves: Tactical, see runRules) */
+  rules?: RulesetName;
   broods: Brood[];
   nextBrood: number;
   /** the broods fielded last time, as the default pick */

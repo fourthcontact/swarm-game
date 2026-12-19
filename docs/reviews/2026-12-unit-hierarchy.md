@@ -319,3 +319,27 @@ Free choice must not settle on one answer. `start-probe` (new) seats four Hard b
 A Spire start's edge comes from Spear siege (#468), and halving the drain or sparing capitals doesn't remove it. Among mixed armies (`mix-probe ONLY=roundrobin`, 12 mixes) there is no single best: Swarmer-heavy mixes lead at 60 s, Swarmer 70 / Shield 30 at 120 s, Spear-heavy and Shield+Spear at 250 s. Swarmer 70 / Shield 30 no longer beats every mix.
 
 **Decided:** A, with Hive, Forge and Den on offer (Spire left out), picked on the map during the opening and the first 10 s after GO. Built behind the `?starts` flag, off by default (`START_PICK` in `src/sim/constants.ts`, `src/sim/starts.ts`). Not in the tutorial, the campaign or Hold the line.
+
+## 12. Campaign retune (#516)
+
+Full runs at skill 1, 72 per row, on validate.ts's seeds, each rule turned off in turn:
+
+| | both off | elbow room off | outriders off | both on |
+|---|---|---|---|---|
+| Standard | 54% | 40% | 50% | 40% |
+| Hard | 38% | 24% | 29% | 22% |
+
+- Outriders caused the drop. Elbow room alone changed little.
+- The losses are in battles with 2–3 rivals mid-run, and in Domination. Fewer runs reach the finale (Standard 79% → 57%). Each finale attempt is won about as often.
+- The run's own dials (Bloom pace, retries, losses kept, salvage, heart carry-over) moved the surrogate by 5 points at most.
+
+The retune lowers rival production (`rivalProd` in `src/campaign/run/types.ts`): Standard 0.9 → 0.75, Hard 1 → 0.85. Gentle and Brutal are unchanged. Full runs, 144 per row:
+
+| | target | before | 0.8 / 0.9 | 0.75 / 0.85 (chosen) |
+|---|---|---|---|---|
+| Standard | 70% | 39% | 60% | 66% |
+| Hard | 45% | 21% | 38% | 47% |
+
+0.8 / 0.9 only undoes the two rules' cost (both off: 58% and 35% at 144 runs). The chosen step also closes most of the gap to the targets, which were set against the proxy. Playtests should check that on human play.
+
+The surrogate now has one offset per run difficulty instead of the bot shift, which Standard and Hard share. validate.ts at 144 runs passes both: Standard 66% full, 55% surrogate; Hard 47% and 44%.

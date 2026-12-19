@@ -9,6 +9,7 @@ import { defaultMods } from '../../src/sim/mods';
 import { step } from '../../src/sim/step';
 import { UNIT_FEEDING, type World } from '../../src/sim/world';
 import { runTicks } from '../helpers';
+import { Alerts } from '../../src/game/alerts';
 import { stubStorage } from '../storage';
 
 /**
@@ -116,10 +117,13 @@ describe('tutorial (#17)', () => {
         const run = new MissionRun(m, i);
         const log: TimedCommand[] = [];
         const locked = new Set(m.locked);
+        // A player who presses B when an alert sounds (#523): the domination lesson on alerts counts it.
+        const alerts = new Alerts();
+        let looks = 0, alertInStep = false;
         // A match that ends early (an early knockout) must fail the test, not spin forever.
         runTicks(w, 6 * 60 * TICK_HZ - w.tick, {
           think: (w) => {
-            const cmds = [...run.take({ w, human: me, log }), ...(w.tick % 30 === 0 ? autopilot(w, me, run, locked) : [])];
+            const cmds = [...run.take({ w, human: me, log, looks }), ...(w.tick % 30 === 0 ? autopilot(w, me, run, locked) : [])];
             for (const c of cmds) log.push({ tick: w.tick + 1, cmd: c });
             return cmds;
           },
@@ -127,7 +131,10 @@ describe('tutorial (#17)', () => {
           each: (w) => {
             // A player reads each tour step and presses Next.
             if (run.current?.next) run.ack();
-            run.update({ w, human: me, log });
+            const said = alerts.update(w, me).length;
+            looks += said;
+            if (said && run.current?.text.desktop.includes('red marker')) alertInStep = true;
+            run.update({ w, human: me, log, looks });
             // Every step's demo must build from live state without throwing.
             if (w.tick % 90 === 0) {
               expect(Array.isArray(run.current?.demo?.({ w, human: me, log }) ?? [])).toBe(true);
@@ -140,6 +147,8 @@ describe('tutorial (#17)', () => {
         expect(w.factions[me].eliminated).toBe(false);
         // The last lesson is domination: it should be how the mission is won.
         if (m.id === 'domination') expect(w.winReason).toBe('domination');
+        // ...and the bot raids while you hold, so the step on alerts has one to show (#523).
+        if (m.id === 'domination') expect(alertInStep).toBe(true);
         return (took = w.tick);
       };
       plays.push(play);
@@ -333,9 +342,25 @@ describe('tutorial hints (#115)', () => {
     }
   });
 
+  it('domination: past the marker, the last step teaches the alert key (#523)', () => {
+    const { m, w, run, log } = play('domination');
+    run.step = m.steps.findIndex((s) => s.text.desktop.includes('No need to storm'));
+    run.update({ w, human: 0, log });
+    expect(run.current?.text.desktop).toContain('No need to storm');
+    // your countdown starts: on to holding, and the alert key
+    w.domTicks[w.teamOf[0]] = 1;
+    run.update({ w, human: 0, log });
+    expect(run.current?.text.desktop).toContain('red marker');
+    expect(run.current?.text.desktop).toContain('<b>B</b>');
+    expect(run.current?.text.mobile).toContain('Tap it');
+    expect(run.waiting({ w, human: 0, log, looks: 0 })).toBe(false);
+    // once you've looked, the coach says to hold on
+    expect(run.waitText({ w, human: 0, log, looks: 1 })?.desktop).toContain('Hold on');
+  });
+
   it('domination: sending dots at a glowing nest says so', () => {
     const { m, w, run, log } = play('domination');
-    run.step = m.steps.length - 1;
+    run.step = m.steps.findIndex((s) => s.text.desktop.includes('No need to storm'));
     const ctx = { w, human: 0, log };
     expect(run.waiting(ctx)).toBe(false);
     sendNest(w, log, 2);

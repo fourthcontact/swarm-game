@@ -35,6 +35,8 @@ export class Coach {
   constructor(
     private readonly s: Pick<Services, 'camera' | 'rings' | 'sfx'>,
     private readonly session: Session,
+    /** alert jumps so far (#523), for the step that teaches them */
+    private readonly looks: () => number = () => 0,
   ) {}
 
   /**
@@ -46,6 +48,7 @@ export class Coach {
     base.w = w;
     base.human = human;
     base.log = this.session.log;
+    base.looks = this.looks();
     let entered = 0;
     const enter = () => {
       for (const c of m.take(m.ctx(base))) {

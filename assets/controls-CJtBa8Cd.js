@@ -1,4 +1,4 @@
-import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
+import{ab as n,i,c as l,A as e,ac as a,l as p}from"./index-Dm07MspF.js";const u=`
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
@@ -16,7 +16,7 @@ import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
     <dt>Y</dt><dd>Side colours in team matches: you, your allies and your enemies in three colours. Settings also has names on hover</dd>
     <dt>WASD / arrows</dt><dd>Pan · wheel zooms · middle-drag pans · 0 fits the map · C centers on selection · H goes home</dd>
     <dt>Touch</dt><dd>Drag selects, tap sends, two fingers pan and zoom, long-press flags the map for your allies</dd>
-  </dl>`,h=`
+  </dl>`,b=`
   <dl class="controls">
     <dt>Drag</dt><dd>Select your dots</dd>
     <dt>Tap</dt><dd>Send the selected dots there · tap a nest to send them onto it</dd>
@@ -30,31 +30,33 @@ import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
     <dt>Warp</dt><dd>Large and Giant maps: tap Warp, then near a team nest for the entry, then near another for the exit</dd>
     <dt>Upgrade</dt><dd>Select one of your nests, then tap Upgrade to feed it nearby dots</dd>
     <dt>Side colours</dt><dd>Team matches: you, your allies and your enemies in three colours. Tap the team strip, or see Settings</dd>
-  </dl>`;function u(){return r()?h:n}const a=t=>Math.round(t/l),i=`
+  </dl>`,g="<dt>Ctrl / Alt + right-click</dt><dd>Send dots in a plain move, without the formation (Shields ahead, Spears behind) a mixed group takes. Cmd works too on a Mac</dd>",m="<dt>Double tap</dt><dd>Send the selected dots in a plain move, without the formation a mixed group takes</dd>";function h(t,s){const r=t?b:u;return s?t?r.replace("<dt>Tap a nest</dt>",`${m}
+    <dt>Tap a nest</dt>`):r.replace("<dt>Q / E</dt>",`${g}
+    <dt>Q / E</dt>`):r}function w(t=n.on){return h(i(),t)}const o=t=>Math.round(t/p),d=(t,s,r)=>`${t} more per dot${s!==t?` (${s} per ${r})`:""}`,c=`
   <p>Powers spend <b>energy</b>, which builds up over time and faster from kills and captures. Surge and Nova are always yours; each other power comes with holding a nest of its type, and a <b>level 3</b> nest makes its power last longer or reach farther.</p>
   <dl class="powers">
     <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${e.surgeCost}+</span><span class="from">always</span></dt>
-    <dd>Your selected dots move ${e.surgeSpeed}× faster, hit ${e.surgeDmg}× harder and take ${Math.round((1-e.surgeArmor)*100)}% less damage for ${a(e.surgeTicks)} seconds. It costs ${e.surgePerDot} more per dot; short of energy, it surges the dots it can pay for.
+    <dd>Your selected dots move ${e.surgeSpeed}× faster, hit ${e.surgeDmg}× harder and take ${Math.round((1-e.surgeArmor)*100)}% less damage for ${o(e.surgeTicks)} seconds. It costs ${d(e.surgePerDot,e.surgePerOwn,"Swarmer or Raider")}; short of energy, it surges the dots it can pay for.
       <i>Tip:</i> fire it as a fight starts, to catch a retreating group, or to dash across a rift.</dd></div>
     <div><dt><b>Nova</b> <kbd>E</kbd><span class="cost">${e.novaCost}</span><span class="from">always</span></dt>
     <dd>Sacrifices a fifth of your selected dots (at least 2; it needs 4) to blast every enemy around them and knock them back. Bigger groups blast wider, and tough units take extra damage.
       <i>Tip:</i> walk a big group into a packed enemy army or onto a nest's guards, then fire. A small group's Nova costs more than it kills.</dd></div>
-    <div><dt><b>Fortify</b> <kbd>R</kbd><span class="cost">${e.fortifyCost}</span><span class="from"><i class="n-sq"></i>Forge</span></dt>
-    <dd>Your selected dots take half damage but move at ${Math.round(e.fortifySlow*100)}% speed for ${a(e.fortifyTicks)} seconds.
+    <div><dt><b>Fortify</b> <kbd>R</kbd><span class="cost">${e.fortifyCost}+</span><span class="from"><i class="n-sq"></i>Forge</span></dt>
+    <dd>Your selected dots take half damage but move at ${Math.round(e.fortifySlow*100)}% speed for ${o(e.fortifyTicks)} seconds.${` A fortified Shield also takes ${Math.round(e.fortifyCover*100)}% of the damage to your dots around it.`}${` It costs ${d(e.fortifyPerDot,e.fortifyPerOwn,"Shield")}; short of energy, it fortifies the dots it can pay for.`}
       <i>Tip:</i> hold a nest against a wave, or push into turret fire. Don't use it to chase.</dd></div>
     <div><dt><b>Barrage</b> <kbd>F</kbd><span class="cost">${e.barrageCost}</span><span class="from"><i class="n-dia"></i>Spire</span></dt>
     <dd>Your nearest nest fires a shell that lands where you aim, up to ${e.barrageRange} px from one of your nests, and hurts only enemies. It flies for a moment first, and one shell has a damage limit, so it wipes out a small group but only dents a big one.
       <i>Tip:</i> clear a neutral nest's guards before you capture it, or break a group sitting on your nest. Aim at dots that are standing still.</dd></div>
-    <div><dt><b>Blink</b> <kbd>G</kbd><span class="cost">${e.blinkCost}</span><span class="from"><i class="n-tri"></i>Den</span></dt>
-    <dd>Your selected dots jump up to ${e.blinkRange} px toward where you aim, even over walls.
+    <div><dt><b>Blink</b> <kbd>G</kbd><span class="cost">${e.blinkCost}+</span><span class="from"><i class="n-tri"></i>Den</span></dt>
+    <dd>Your selected dots jump up to ${e.blinkRange} px toward where you aim, even over walls.${` It costs ${d(e.blinkPerDot,e.blinkPerOwn,"Raider")}.`}
       <i>Tip:</i> get inside a fortress, take a nest from behind its defenders, or pull a losing group out of a fight.</dd></div>
     <div><dt><b>Lockdown</b> <kbd>T</kbd><span class="cost">${e.lockdownCost}</span><span class="from"><i class="n-oct"></i>Bastion</span></dt>
-    <dd>A rival's nest stops spawning and can't repair itself for ${a(e.lockdownTicks)} seconds.
+    <dd>A rival's nest stops spawning and can't repair itself for ${o(e.lockdownTicks)} seconds.
       <i>Tip:</i> lock the nest you're about to attack so no fresh dots defend it, or lock a rival's best nest before a big fight.</dd></div>
-    <div><dt><b>Warp</b> <kbd>X</kbd><span class="cost">${s.cost}</span><span class="from">Large and Giant maps</span></dt>
-    <dd>Opens a gate between two nests your team holds, at least ${s.apart} px of walking apart. After ${a(s.windup)} seconds it stays open for ${a(s.open)}, carrying up to ${s.capacity} of your team's dots in a quick burst. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${a(s.cooldown)} seconds after it closes.
+    <div><dt><b>Warp</b> <kbd>X</kbd><span class="cost">${a.cost}</span><span class="from">Large and Giant maps</span></dt>
+    <dd>Opens a gate between two nests your team holds, at least ${a.apart} px of walking apart. After ${o(a.windup)} seconds it stays open for ${o(a.open)}, carrying up to ${a.capacity} of your team's dots in a quick burst. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${o(a.cooldown)} seconds after it closes.
       <i>Tip:</i> send help to a teammate across the map, or bring your army home to a far nest under attack.</dd></div>
-  </dl>`;function c(t){const o=d(`
+  </dl>`;function y(t){const s=l(`
     <div class="screen modal">
       <div class="card wide howto-mobile">
         <h2>How to play</h2>
@@ -81,7 +83,7 @@ import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
         <p><b>Surge</b> and <b>Nova</b> fire on your selected dots. Nest powers: tap the button, then tap the target. Tap one of your nests, then <b>Upgrade</b> to feed it dots for faster spawns and a turret.</p>
         <details class="powers-more">
           <summary>What each power does</summary>
-          ${i}
+          ${c}
         </details>
         <h3>The map</h3>
         <p>Rock blocks paths (cave maps are mostly rock, with tunnels between chambers), purple nebula slows, red rifts burn the longer you stand in them. Hold a crystal or a supply drop alone for energy. Wild swarms and the Colossus fight everyone.</p>
@@ -89,7 +91,7 @@ import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
         <p>The procedural campaign has its own How to play: Campaign, then Procedural campaign, then How to play, or tap <b>?</b> on a run's map.</p>
         <div class="row end"><button class="primary" data-a="back">Got it</button></div>
       </div>
-    </div>`);return o.querySelector("[data-a=back]").addEventListener("click",t),o}function b(t){if(r())return c(t);const o=d(`
+    </div>`);return s.querySelector("[data-a=back]").addEventListener("click",t),s}function k(t){if(i())return y(t);const s=l(`
     <div class="screen modal">
       <div class="card wide">
         <h2>How to play</h2>
@@ -109,7 +111,7 @@ import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
             <ul class="nests">
               <li><i class="n-hex"></i><b>Hive</b> Swarmers: stronger in packs</li>
               <li><i class="n-sq"></i><b>Forge</b> Shields: draw enemy fire · power <b>Fortify</b></li>
-              <li><i class="n-dia"></i><b>Spire</b> Spears: long range, splash · power <b>Barrage</b></li>
+              <li><i class="n-dia"></i><b>Spire</b> Spears: long range, splash, break enemy nests · power <b>Barrage</b></li>
               <li><i class="n-tri"></i><b>Den</b> Raiders: capture 3× faster · power <b>Blink</b></li>
               <li><i class="n-oct"></i><b>Bastion</b> turret, shields allies · power <b>Lockdown</b></li>
             </ul>
@@ -127,10 +129,10 @@ import{i as r,c as d,x as e,aa as s,l}from"./index-BWVi68rE.js";const n=`
           </div>
         </div>
         <h3>Powers</h3>
-        ${i}
+        ${c}
         <p class="hint">The procedural campaign has its own How to play, with a tour of its map: open it from the campaign's run list, or with <b>?</b> on a run's map.</p>
         <h3>Controls</h3>
-        ${n}
+        ${h(!1,n.on)}
         <div class="row end"><button class="primary" data-a="back">Got it</button></div>
       </div>
-    </div>`);return o.querySelector("[data-a=back]").addEventListener("click",t),o}export{u as controlsHtml,b as howToPlay};
+    </div>`);return s.querySelector("[data-a=back]").addEventListener("click",t),s}export{w as controlsHtml,k as howToPlay};

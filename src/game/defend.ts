@@ -22,7 +22,7 @@ export const DEFEND = {
   min: 10,
   per: 1.5,
   /** dots that would take longer than this (s) to get there, by foot or through a warp gate, don't come: they'd be too late (playtest, #523) */
-  secs: 12,
+  secs: 10,
   /** another of your nests keeps this many of its dots: only the rest can come (playtest, #523) */
   keep: 8,
   /** dots this far (world px) beyond a nest's radius stand on it */

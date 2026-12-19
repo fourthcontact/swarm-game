@@ -216,7 +216,7 @@ describe('quick defend (#523)', () => {
   it(`leaves your other nests ${DEFEND.keep} dots, and all of one under attack`, () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
-    const other = nest(w, 0, 900, 500);
+    const other = nest(w, 0, 800, 500);
     dots(w, 0, other.x, other.y, DEFEND.keep + 3);
     expect(defendOrder(w, 0, n.id, 5)!.units.length).toBe(3);
     expect(defendOrder(w, 0, n.id, 5, [other.id])).toBeNull();
@@ -237,7 +237,7 @@ describe('quick defend (#523)', () => {
   it("leaves dots that are fighting, too far, or not yours; null when none can come", () => {
     const w = field();
     const n = nest(w, 0, 500, 500);
-    dots(w, 0, 500 + 40 * DEFEND.secs + 100, 500, 6); // a long walk
+    dots(w, 0, 500 + 40 * DEFEND.secs + 300, 500, 6); // a long walk
     dots(w, 1, 700, 500, 6); // the enemy's
     const fighting = dots(w, 0, 600, 900, 6);
     for (const s of fighting) w.engaged[s] = 1;

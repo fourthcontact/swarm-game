@@ -126,7 +126,7 @@ export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
       })),
     ],
   };
-  return applyMode(setup, p.mode, { holder: 1 + p.holder, waves: p.waves });
+  return withStartPick(applyMode(setup, p.mode, { holder: 1 + p.holder, waves: p.waves }), p.mode);
 }
 
 // ---- match types (#222) --------------------------------------------------------
@@ -248,6 +248,17 @@ export function modeProblem(s: MatchSetup, mode: MatchMode, holder: number): str
  * index in `players`, a bot), `waves` Hold the line's level. A setup that
  * can't be played that way (`modeProblem`) stays Conquest.
  */
+/** The `?starts` URL flag (#514). */
+const startPickFlag = (): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).has('starts');
+
+/**
+ * Choose your start (#514), off by default: the `?starts` URL flag turns it on
+ * for skirmishes and the rooms you host. Never in Hold the line, whose start is a fortress.
+ */
+export function withStartPick(s: MatchSetup, mode: MatchMode, on = startPickFlag()): MatchSetup {
+  return on && mode !== 'hold' ? { ...s, startPick: true } : s;
+}
+
 export function applyMode(s: MatchSetup, mode: MatchMode, o: { holder?: number; waves?: number } = {}): MatchSetup {
   const holder = o.holder ?? s.players.findIndex((p) => !p.human);
   if (mode === 'conquest' || modeProblem(s, mode, holder)) return s;

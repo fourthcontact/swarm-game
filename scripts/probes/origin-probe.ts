@@ -1,7 +1,7 @@
 // Where each army comes from (#511): every unit spawned in 4-player Conquest
 // FFAs (one blob proxy against three bots, seat rotated, as plan-probe ffa),
 // tagged by the nest that made it:
-//   capital: the seat's own start nest (always a Hive)
+//   capital: the seat's own start nest (a Hive, unless START_PICK is on, #514)
 //   home:    a nest by its own start (naturals, flanking Hives): nearest start is
 //            its own and closer than HOME x the shortest start-to-start distance
 //   centre:  the middle nest

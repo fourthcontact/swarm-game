@@ -25,6 +25,7 @@ import type { World } from './world';
 /** Fields that are constant after setup, derived, or output-only (drained by the client). */
 const SKIP = new Set([
   'seed', 'width', 'height', // checked against the setup on restore
+  'startUntil', // from the setup (#514)
   'grid', // rebuilt every step (and on restore)
   'terrain', // static after construction; caches never change the sim
   'uidToSlot', // rebuilt from uid + alive

@@ -33,10 +33,11 @@
 
 import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
 import { orderCost } from '../sim/powerPrice';
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
+import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { queryRadius } from '../sim/spatial';
+import { canPickStart } from '../sim/starts';
 import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
 
 /** `goal` while assaulting the Bloom's heart (not a nest id) */
@@ -324,6 +325,8 @@ export class Proxy {
    * tick, that is exactly `tick % period === 0`.
    */
   private seen: number | null = null;
+  /** its start pick (#514) went out */
+  private startSent = false;
 
   /** Hostile units within r of (x, y); neutral garrisons (which never move) don't count. */
   private near(w: World, x: number, y: number, r: number): number {
@@ -438,6 +441,11 @@ export class Proxy {
     this.seen = t;
     const due = (period: number) => Math.floor(t / period) > Math.floor(prev / period);
     const me = this.f;
+    // Choose your start (#514), in probes: START_PICK.proxy, once, as soon as picks are open.
+    if (START_PICK.proxy >= 0 && !this.startSent && canPickStart(w, me)) {
+      this.startSent = true;
+      out.push({ t: 'start', p: me, type: START_PICK.proxy });
+    }
     if (w.factions[me].eliminated) return out;
 
     // Our blob, and every faction's army weight.

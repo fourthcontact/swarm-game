@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { briefsSeen } from '../../src/campaign/briefings';
 import { abandoned, settleAbandoned } from '../../src/campaign/inBattle';
-import { moves, RUN_VERSION, type RunState } from '../../src/campaign/run';
+import { moves, runRules, RUN_VERSION, type RunState } from '../../src/campaign/run';
+import { nodeSetup } from '../../src/campaign/battle';
+import { RULESETS } from '../../src/sim/rules';
 import { listRuns, loadHistory, loadRun, saveRun, type PastRun } from '../../src/campaign/store';
 import { loadGuide } from '../../src/campaign/tour';
 import { buildSetup, loadPrefs, prefsProblem, type SetupPrefs } from '../../src/game/matchSetup';
@@ -65,6 +67,11 @@ const CHECKS: Record<string, (f: SaveFixture) => void> = {
     // and saves again as it loads
     saveRun(run);
     expect(loadRun(run.id)).toEqual(run);
+    // Rulesets (#520): a run from before them was played with Tactical's rules, and keeps them (no start picker)
+    if (v.rules === undefined) {
+      expect(runRules(run)).toBe('tactical');
+      expect(nodeSetup(run, run.nodes.find((n) => n.kind === 'conquest')!.id).rules).toEqual({ ...RULESETS.tactical, startPick: false });
+    }
   },
   'campaign-history': (f) => {
     restore(f);
@@ -96,6 +103,8 @@ const CHECKS: Record<string, (f: SaveFixture) => void> = {
     expect(p).toEqual({ ...p, ...(f.value as Partial<SetupPrefs>) });
     expect(prefsProblem(p)).toBeNull();
     expect(() => buildSetup(p, 'fixture')).not.toThrow();
+    // Rulesets (#520): prefs from before them play Rush, the skirmish default
+    if ((f.value as Partial<SetupPrefs>).rules === undefined) expect(buildSetup(p, 'fixture').rules).toEqual(RULESETS.rush);
   },
   'seat-token': (f) => {
     restore(f);

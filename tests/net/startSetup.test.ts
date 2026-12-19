@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildNetSetup, HostLobby, type StartInfo } from '../../src/net/lobby';
+import { buildNetSetup, HostLobby, parseLobby, roomRules, type StartInfo } from '../../src/net/lobby';
+import { RULESETS } from '../../src/sim/rules';
+import { createWorld } from '../../src/sim/setup';
 import { LOBBY_KINDS } from '../../src/net/transport/transport';
 import { encodeMsg } from '../../src/net/wire/codec';
 import { parseStartSetup } from '../../src/net/startSetup';
@@ -66,6 +68,28 @@ describe('the setup a guest gets from its host (#317)', () => {
     const rm = room();
     const lobby = new HostLobby(rm.link('H2').view(LOBBY_KINDS), { build: 'test', char: 0, prefs: prefs(), echoes: false, seed: 'x', clock: () => 0, roomKey: 'r.s3cret' });
     expect(lobby.state.echoes).toBeUndefined();
+  });
+
+  it('the ruleset (#520): Rush by default, the host can pick Tactical, and the setup carries it to every guest', () => {
+    const { h, a } = setupRoom();
+    expect(roomRules(h.lobby.state)).toBe('rush');
+    expect(buildNetSetup(h.lobby.state).rules).toEqual(RULESETS.rush);
+    h.lobby.setRules('tactical');
+    expect(a.lobby.state?.rules).toBe('tactical');
+    const s = buildNetSetup(h.lobby.state);
+    expect(s.rules).toEqual(RULESETS.tactical);
+    expect(roundTrip(s)).toEqual(s);
+    expect(createWorld(roundTrip(s)!).rules).toEqual(RULESETS.tactical);
+    // back to Rush, the state leaves it out
+    h.lobby.setRules('rush');
+    expect(h.lobby.state.rules).toBeUndefined();
+    expect(parseLobby(JSON.stringify({ ...h.lobby.state, rules: 'chaos' }))).toBeNull();
+    // a host whose skirmish ruleset is Tactical opens rooms with it
+    const rm = room();
+    expect(new HostLobby(rm.link('H3').view(LOBBY_KINDS), { build: 'test', char: 0, prefs: prefs({ rules: 'tactical' }), seed: 'x', clock: () => 0, roomKey: 'r.s3cret' }).state.rules).toBe('tactical');
+    // a setup without rules, or with others than a preset's shape, is refused
+    const { rules: _, ...none } = s;
+    for (const bad of [none, { ...s, rules: 'tactical' }, { ...s, rules: { ...s.rules, extra: true } }]) expect(parseStartSetup(JSON.stringify(bad), 0)).toBeNull();
   });
 
   it('a giant room’s twelve seats come through (#389)', () => {

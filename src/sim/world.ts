@@ -431,6 +431,12 @@ export class World {
   readonly outX = new Float64Array(MAX_UNITS);
   readonly outY = new Float64Array(MAX_UNITS);
   readonly outAr = new Float64Array(MAX_UNITS);
+  /**
+   * Unit jobs (#529): JOB_DOOR + checks with no fight for a Shield on a
+   * Doorstop (outNest is its nest, as for an outrider), JOB_MARCH for a Spear
+   * firing on the march; 0 for none.
+   */
+  readonly job = new Uint8Array(MAX_UNITS);
   /** Elbow room (#511): short-range attackers that hit this unit last tick */
   readonly crowd = new Uint8Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
@@ -672,6 +678,7 @@ export function spawnUnit(
   w.pack[i] = 0;
   w.crowd[i] = 0;
   w.outNest[i] = 0;
+  w.job[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;
   w.guard[i] = 0;

@@ -21,7 +21,7 @@ function field(rules: Rules, width = 800, height = 600): World {
 }
 
 describe('rulesets (#520)', () => {
-  it('Rush is outriders only; Tactical is everything; a setup without rules plays as before', () => {
+  it('Rush is outriders only; Tactical is everything but unit jobs (#529); a setup without rules plays as before', () => {
     expect(RULESETS.rush).toEqual({ positioning: false, formation: false, siege: false, elbow: false, outriders: true, startPick: false });
     expect(Object.values(RULESETS.tactical).every(Boolean)).toBe(true);
     expect(RULES_DEFAULT).toEqual({ ...RULESETS.tactical, startPick: false });
@@ -108,7 +108,7 @@ describe('rulesets (#520)', () => {
     expect(tactical).toBeLessThan(rush * 0.8);
   });
 
-  it('parses rules from the wire or a save: exactly the six booleans', () => {
+  it('parses rules from the wire or a save: the known booleans and nothing else', () => {
     expect(parseRules(JSON.parse(JSON.stringify(ruleset('rush'))))).toEqual(RULESETS.rush);
     expect(parseRules({ ...ruleset('rush'), extra: true })).toBeNull();
     expect(parseRules({ ...ruleset('rush'), elbow: 1 })).toBeNull();
@@ -116,5 +116,19 @@ describe('rulesets (#520)', () => {
     expect(parseRules(short)).toBeNull();
     expect(parseRules('rush')).toBeNull();
     expect(parseRules(null)).toBeNull();
+  });
+
+  it('unit jobs (#529): a save without the key reads as off and stays without it; with it, it is kept', () => {
+    const { jobs: _, ...old } = ruleset('tactical');
+    const back = parseRules(old)!;
+    expect(back).toEqual(old);
+    expect('jobs' in back).toBe(false);
+    expect(parseRules({ ...old, jobs: true })).toEqual({ ...old, jobs: true });
+    expect(parseRules({ ...old, jobs: 'yes' })).toBeNull();
+    expect(rulesetName({ ...old, jobs: false })).toBe(rulesetName(old));
+  });
+
+  it('unit jobs (#529) are off in both presets and by default, until approved', () => {
+    expect([RULESETS.rush.jobs, RULESETS.tactical.jobs, RULES_DEFAULT.jobs].map(Boolean)).toEqual([false, false, false]);
   });
 });

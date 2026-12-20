@@ -1,9 +1,10 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, JOBS, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
 import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
 import { segDist2 } from './terrain';
 import { onOutNest } from './outriders';
+import { marchNest } from './jobs';
 import { pushFx, removeUnit, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 import { colossusSlain } from './events';
 import { gleanDeath } from './echoes';
@@ -220,14 +221,16 @@ export function updateCombat(w: World): void {
  */
 function siege(w: World, i: number): void {
   const id = siegeNest(w, i);
-  if (id < 0) return;
-  drainSiege(w, w.nests[id], w.owner[i]);
+  if (id >= 0) return drainSiege(w, w.nests[id], w.owner[i]);
+  // Fire on the march (#529): a marching Spear of a mixed group reaches a little farther, at part of the drain.
+  const far = marchNest(w, i);
+  if (far >= 0) drainSiege(w, w.nests[far], w.owner[i], JOBS.marchDrain);
 }
 
-/** One Spear's siege tick on `n` for faction `by`: drain it, and hold its recovery next tick. */
-function drainSiege(w: World, n: Nest, by: number): void {
+/** One Spear's siege tick on `n` for faction `by`, at `share` of the drain: drain it, and hold its recovery next tick. */
+function drainSiege(w: World, n: Nest, by: number, share = 1): void {
   n.siegedAt = w.tick;
-  drainNest(w, n, siegeDrain(n), by);
+  drainNest(w, n, siegeDrain(n) * share, by);
 }
 
 const alertScratch: number[] = [];

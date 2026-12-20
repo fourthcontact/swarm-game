@@ -126,6 +126,41 @@ export const OUTRIDERS = {
 };
 
 /**
+ * Unit jobs (#529): small jobs a type does inside a mixed group, on the
+ * group's own order, as Raiders do with outriders. They point outward, at
+ * enemy nests: #527's defensive jobs helped the blob. They run only with the
+ * `jobs` rule (rules.ts), off in both rulesets until approved; each job here
+ * is on, so the rule alone decides. JOBS='{"door":false}' turns one off in probes.
+ */
+export const JOBS = {
+  /**
+   * Doorstop: when a mixed group fights near an enemy nest, spare Shields
+   * stand on its ring, so it is contested and stops spawning.
+   */
+  door: true,
+  /** a fight this close to the nest's ring (px from the Shield) */
+  doorReach: 180,
+  /** at most this many Shields of one player on a nest */
+  doorMax: 3,
+  /** the group's Shields nearest its order point (its front row) stay in the line */
+  doorKeep: 3,
+  /** checks in a row with no fight in the group before the Shields rejoin */
+  doorCalm: 3,
+  /**
+   * Fire on the march: a marching Spear of a mixed group sieges an enemy nest
+   * this much past its range too, at `marchDrain` of the standing drain. Inside
+   * its range it sieges as usual (#468).
+   */
+  march: true,
+  marchReach: 20,
+  marchDrain: 0.5,
+  /** groupmates within this of the unit count: same owner and order point */
+  group: 160,
+  /** ticks between a unit's checks, staggered by slot */
+  every: 10,
+};
+
+/**
  * Choose your start (#514): with MatchSetup.startPick on, each player may
  * retype their start nest during the opening and the first `secs` seconds
  * after GO, by the `start` command. Bots pick one of `types` at random at GO.

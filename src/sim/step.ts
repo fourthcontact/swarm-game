@@ -5,6 +5,7 @@ import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateOutriders } from './outriders';
+import { updateJobs } from './jobs';
 import { updateNests } from './nests';
 import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
@@ -59,6 +60,7 @@ export function step(w: World, commands: readonly Command[]): void {
   updateCombat(w);
   resolveDamage(w);
   updateOutriders(w);
+  updateJobs(w);
   updateMovement(w);
   updateGates(w);
   updateCrystals(w);

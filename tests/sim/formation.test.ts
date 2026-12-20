@@ -455,3 +455,72 @@ describe('formation moves (#505)', () => {
     expect(through).toBeGreaterThan(0);
   });
 });
+
+// Quick march (#526, the quickMarch rule, in Tactical): the formation marches at the mean pace of its
+// non-Raider members, carrying the slower ones, and units ahead of the schedule don't wait.
+describe('quick march (#526)', () => {
+  /** Seconds until 90% of the group is within `near` of (x, y), with quick march on or off; and the kinds' depths then. */
+  function cross(quick: boolean, counts: [number, number, number, number]) {
+    const w = field();
+    w.rules = { ...w.rules, quickMarch: quick };
+    const uids = blob(w, 200, 560, counts);
+    let at = -1, d: number[] = [], lead = 0, pace = 0;
+    runTicks(w, 80 * 30, {
+      think: (w) => (w.tick === 1 ? [move(uids, 1600, 600)] : []),
+      each: (w) => {
+        if (w.tick === 15 * 30) {
+          lead = depth(w)[Kind.Swift] - depth(w)[Kind.Tank];
+          for (let i = 0; i < w.n; i++) if (w.alive[i] && w.march[i]) pace = w.march[i];
+        }
+        let near = 0;
+        for (let i = 0; i < w.n; i++) if (w.alive[i] && (w.x[i] - 1600) ** 2 + (w.y[i] - 600) ** 2 < 110 ** 2) near++;
+        if (at < 0 && near >= 0.9 * uids.length) at = w.tick / 30;
+        // units ahead don't wait, so the rows finish sorting out as the group arrives
+        if (at > 0 && w.tick / 30 >= at + 6) {
+          d = depth(w);
+          return true;
+        }
+      },
+    });
+    return { at, d, lead, pace };
+  }
+
+  it('a mixed army crosses about a quarter faster, still together and in its rows', () => {
+    const counts: [number, number, number, number] = [30, 12, 12, 10];
+    const slow = cross(false, counts), quick = cross(true, counts);
+    expect(slow.at).toBeGreaterThan(0);
+    expect(quick.at).toBeGreaterThan(0);
+    expect(quick.at).toBeLessThan(slow.at * 0.8);
+    // the pace is the mean of the non-Raiders, above the Shields' own speed
+    const s = UNIT_STATS;
+    expect(quick.pace).toBeCloseTo((30 * s[Kind.Dot].speed + 12 * s[Kind.Tank].speed + 12 * s[Kind.Lancer].speed) / 54, 6);
+    expect(slow.pace).toBe(s[Kind.Tank].speed);
+    // together: Raiders haven't run off ahead of the carried Shields
+    expect(Math.abs(quick.lead)).toBeLessThan(40);
+    // rows in order once arrived
+    expect(quick.d[Kind.Tank]).toBeGreaterThan(quick.d[Kind.Dot] + 10);
+    expect(quick.d[Kind.Dot]).toBeGreaterThan(quick.d[Kind.Lancer] + 20);
+  });
+
+  it('a group with no slower kind gains only from not waiting', () => {
+    // Swarmers and Raiders: the mean of the non-Raiders is the Swarmers' own speed, as before
+    const slow = cross(false, [40, 0, 0, 10]), quick = cross(true, [40, 0, 0, 10]);
+    expect(quick.pace).toBe(slow.pace);
+    expect(quick.at).toBeLessThanOrEqual(slow.at);
+  });
+
+  it('in a fight a carried Shield moves at its own speed', () => {
+    const w = field();
+    w.rules = { ...w.rules, quickMarch: true };
+    const uids = blob(w, 200, 560, [30, 12, 0, 0]);
+    applyCommand(w, move(uids, 1600, 600));
+    const shield = [...Array(w.n).keys()].find((i) => w.alive[i] && w.kind[i] === Kind.Tank)!;
+    expect(w.march[shield]).toBeGreaterThan(UNIT_STATS[Kind.Tank].speed);
+    // an enemy dot in sight: it fights at its own pace
+    const e = spawnUnit(w, 1, Kind.Dot, w.x[shield] + 15, w.y[shield], w.x[shield] + 15, w.y[shield], 10);
+    w.hp[e] = 1e6;
+    runTicks(w, 20);
+    expect(w.tgt[shield]).toBeGreaterThanOrEqual(0);
+    expect(Math.hypot(w.vx[shield], w.vy[shield])).toBeLessThanOrEqual(UNIT_STATS[Kind.Tank].speed * 1.3 + 1e-6);
+  });
+});

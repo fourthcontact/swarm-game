@@ -22,9 +22,9 @@ function field(rules: Rules, width = 800, height = 600): World {
 
 describe('rulesets (#520)', () => {
   it('Rush is outriders only; Tactical is everything; a setup without rules plays as before', () => {
-    expect(RULESETS.rush).toEqual({ positioning: false, formation: false, siege: false, elbow: false, outriders: true, startPick: false });
+    expect(RULESETS.rush).toEqual({ positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false });
     expect(Object.values(RULESETS.tactical).every(Boolean)).toBe(true);
-    expect(RULES_DEFAULT).toEqual({ ...RULESETS.tactical, startPick: false });
+    expect(RULES_DEFAULT).toEqual({ ...RULESETS.tactical, startPick: false, quickMarch: false });
     expect(rulesetName(ruleset('rush'))).toBe('rush');
     expect(rulesetName(RULES_DEFAULT)).toBeNull();
   });
@@ -108,7 +108,7 @@ describe('rulesets (#520)', () => {
     expect(tactical).toBeLessThan(rush * 0.8);
   });
 
-  it('parses rules from the wire or a save: exactly the six booleans', () => {
+  it('parses rules from the wire or a save: exactly the known booleans, quick march optional', () => {
     expect(parseRules(JSON.parse(JSON.stringify(ruleset('rush'))))).toEqual(RULESETS.rush);
     expect(parseRules({ ...ruleset('rush'), extra: true })).toBeNull();
     expect(parseRules({ ...ruleset('rush'), elbow: 1 })).toBeNull();
@@ -116,5 +116,8 @@ describe('rulesets (#520)', () => {
     expect(parseRules(short)).toBeNull();
     expect(parseRules('rush')).toBeNull();
     expect(parseRules(null)).toBeNull();
+    // a setup from before quick march (#526) plays without it
+    const { quickMarch: __, ...old } = ruleset('tactical');
+    expect(parseRules(old)).toEqual({ ...RULESETS.tactical, quickMarch: false });
   });
 });

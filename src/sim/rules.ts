@@ -18,27 +18,29 @@ export interface Rules {
   elbow: boolean;
   /** outriders (#513, OUTRIDERS) */
   outriders: boolean;
+  /** quick march (#526): formations march at their mean pace and don't wait (FORMATION.quickFloor) */
+  quickMarch: boolean;
   /** choose your start (#514, START_PICK): generated maps, and never in Hold the line */
   startPick: boolean;
 }
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
-export const RULE_KEYS: readonly (keyof Rules)[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'startPick'];
+export const RULE_KEYS: readonly (keyof Rules)[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
 
 export const RULESETS: Readonly<Record<RulesetName, Readonly<Rules>>> = {
-  rush: { positioning: false, formation: false, siege: false, elbow: false, outriders: true, startPick: false },
-  tactical: { positioning: true, formation: true, siege: true, elbow: true, outriders: true, startPick: true },
+  rush: { positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false },
+  tactical: { positioning: true, formation: true, siege: true, elbow: true, outriders: true, quickMarch: true, startPick: true },
 };
 
 /**
  * The rules of a setup that names none: what the sim ran before rulesets, so
  * tests, goldens and old replays keep their outcomes. That is Tactical
- * without the start picker, which a setup had to ask for (#514). The app
- * always names its rules. Probes set this with the RULES env option
+ * without the start picker, which a setup had to ask for (#514), and without
+ * quick march, which came later (#526). The app always names its rules. Probes set this with the RULES env option
  * (scripts/env.ts); nothing else should change it.
  */
-export const RULES_DEFAULT: Rules = { ...RULESETS.tactical, startPick: false };
+export const RULES_DEFAULT: Rules = { ...RULESETS.tactical, startPick: false, quickMarch: false };
 
 /** A setup's rules: its own, else RULES_DEFAULT. A fresh copy. */
 export function rulesOf(rules: Rules | undefined): Rules {
@@ -53,10 +55,13 @@ export function rulesetName(r: Rules): RulesetName | null {
 /** A preset's rules, as a fresh object for a setup. */
 export const ruleset = (name: RulesetName): Rules => ({ ...RULESETS[name] });
 
-/** Rules from the wire or a save: exactly the known keys, each a boolean; else null. */
+/** Keys a setup from an older build may lack, and what that means: the rule wasn't there (#526). */
+const LATER_KEYS: Partial<Rules> = { quickMarch: false };
+
+/** Rules from the wire or a save: exactly the known keys, each a boolean; else null. A key added later (LATER_KEYS) may be missing. */
 export function parseRules(o: unknown): Rules | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
-  const r = o as Record<string, unknown>;
+  const r: Record<string, unknown> = { ...LATER_KEYS, ...(o as Record<string, unknown>) };
   if (Object.keys(r).length !== RULE_KEYS.length) return null;
   const out = {} as Rules;
   for (const k of RULE_KEYS) {

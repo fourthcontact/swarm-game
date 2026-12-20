@@ -6,7 +6,8 @@
 
 - **The root cause is about place, not about units.** In Conquest there is no reason to be in two places at once. A nest is cheap to lose, quick to retake, and pays the taker at once. So the best plan is to put everything in one place, and every unit rule we add is used best by whoever has the most dots there.
 - **Every other RTS that limits the deathball does it with at least one of three things:** income that is spread out and fragile, damage that grows with how tightly the enemy is packed, or a real advantage for a small force that holds ground. SWARM has weak versions of all three, and each one is capped or fades out.
-- **The evidence agrees across four sessions of probes.** The only things that have ever lowered the blob's win rate are things that make it pay for being in one place: raids, outriders, Domination, a large map. The things that raised it were free defence (hunters, Doorstop).
+- **The evidence agrees across four sessions of probes.** The only things that have ever lowered the blob's win rate are things that make it pay for being in one place: raids, outriders, Domination. The things that raised it were free defence (hunters, Doorstop).
+- **A large map is not a fix.** The single blob does worse there, but playtesters answer by running two or three mixed blobs of 150 or more dots each. That is the same strategy, copied. It only works where the unit cap is high enough, on Large and Giant.
 - **A focused, single-type strategy can't beat the blob today because it can't exist.** The map picks your unit mix. The one time a type choice was offered with a job attached (a Spire start, with siege), it won 46% of four-way bot matches and was removed for being too strong.
 - **Best bet: make absence cost (direction 1).** Losing a nest should hurt at once, a small party should take an unguarded nest nearly as fast as a blob, and a nest taken from a player should not feed the taker straight away. Then give players the choice of type through capturing (direction 2), so the focused strategies have something to be.
 
@@ -87,8 +88,8 @@ Both are rules about place. Hunters and Doorstop were rules about groups.
 **Is the map too open?** Partly. What matters is the number of separate places, not walls.
 - Heavy terrain changed nothing (blob 61% → 61%).
 - Caves lowered the blob against bots (61% → 45%), but they lowered every proxy plan equally, and the bots' largest detachment rose from 115 to 179. That reads as the proxy handling tunnels worse than bots, not as chokes punishing blobs.
-- A large map is the strong result: the blob falls to 39% and an even split rises to 78%.
-- Slowing every unit by 30% on a medium map (the same travel times as a bigger map, but no more nests) raised the blob to 77%. Distance alone doesn't do it. More places to be does.
+- On a large map the single blob falls to 39% and an even split rises to 78%. Don't read this as diversity. The split plan is two mixed blobs, and playtesters found the same answer on their own: two or three blobs of similar size. It needs a unit cap high enough for each to reach 150 or more dots, so it only appears on Large and Giant. The map made room for more blobs. It didn't make any other kind of army.
+- Slowing every unit by 30% on a medium map (the same travel times as a bigger map, but no more nests) raised the blob to 77%. Distance alone does nothing.
 
 **Is the lack of fog a factor?** No, not a main one. Galcon, Mushroom Wars and Eufloria have none and aren't blob games. Fog would cost readability and phone play, and it would hide raids from the casual player more than from the blob. Leave it.
 
@@ -127,7 +128,8 @@ Both are rules about place. Hunters and Doorstop were rules about groups.
 
 Reading:
 - **No fight-rule knob moves the 1v1 rows.** Split stays at 27–44% and raid at 55–63% under every condition. Splash, pack, upkeep and supply are not where the blob's edge is.
-- **The blob drops when there are more places that matter:** a large map, and Domination. On a large map an even split is twice as good as the blob.
+- **The single blob drops in Domination and on a large map,** but for different reasons. In Domination the plan that gains is the raid (44%), and the split doesn't (28%). On a large map the plan that gains is the split (78%), which is two blobs. Only the first is a different strategy.
+- **"The blob proxy's win rate" is not enough as a measure.** A rule can lower it by turning one blob into three. Each prototype should also report what the winner's army looked like: its largest detachment's share of the army, and how mixed each detachment was.
 - **A raiding plan beats the blob 1v1 in every condition but caves.** It is the one plan that has done so since the first baseline (#456), and hunters, which cancel raids, gave the blob 20 points (#527).
 - Limits: a proxy against bots also measures the bots (#511 review). `LAYOUT=clusters` gave results identical to the baseline, so `plan-probe` does not seem to apply `LAYOUT`. Layouts are untested here.
 
@@ -159,6 +161,7 @@ Raw outputs are in the session scratchpad and are not committed.
 - Pass: the blob falls to 35% or less in FFA on medium (61% now), and raid and outriders reach 65% or more against the blob 1v1 (63% and 57% now).
 - `personality-probe` stays within ±8 of fair.
 - Median length within one minute.
+- The win must not come from more blobs. Report the winner's largest detachment as a share of its army and each detachment's type mix. An even split of mixed blobs beating the blob is not a pass; a raid or a type-focused plan beating it is.
 - Re-run the hunters prototype as a control. If hunters still add 20 points, defence is still too cheap.
 
 ### 2. Type chosen by capturing
@@ -202,17 +205,17 @@ Raw outputs are in the session scratchpad and are not committed.
 
 **Probe.** A flag on turret splash. Use the "assault" cases from the #529 probe (mixed field against a held nest), `plan-probe ffa`, and `personality-probe` with the Turtler at 35% or less.
 
-### 5. More places on the map
+### 5. More places on the map (weak: it makes more blobs)
 
 **What changes.** Tactical prefers maps with more nests for each player, and more distance between each player's clusters: Large for four players, or Medium with five nests per sector. Fix `LAYOUT` in `plan-probe` first so Clusters and Hubs can be measured.
 
-**Why the blob loses.** Measured: 39% on large against 61% on medium, with an even split at 78%. More places means more of them are out of the blob's reach.
+**Why the blob loses.** The single blob does: 39% on large against 61% on medium, with an even split at 78%. But the winner is still a blob player. Playtesters on Large and Giant maps run two or three mixed blobs of 150 or more dots, which the higher unit cap allows. Nothing here favours a focused or single-type force.
 
 **Borrowed from.** StarCraft map design, SupCom's scale.
 
-**Risks.** Phone screens and match length. Bots may just be worse on big maps, and the 78% split comes from a proxy sending about 50 orders a minute, which a casual player won't. This supports direction 1 and should not be done alone.
+**Risks.** It doesn't meet the goal alone, and it costs phone readability and match length. Its use is as a setting for direction 1: with more places, a raid has more targets, and each of three blobs is a smaller answer to it.
 
-**Probe.** `plan-probe ffa 200` for each size and layout, plus `ffamix`, where four proxies meet and bot weakness drops out.
+**Probe.** `plan-probe ffa 200` for each size and layout, plus `ffamix`, where four proxies meet and bot weakness drops out. Report detachment count, size and mix, not only win rates.
 
 ### Not recommended
 
@@ -229,6 +232,6 @@ Raw outputs are in the session scratchpad and are not committed.
 2. Prototype direction 1 as three flags and measure each alone, then together. The dormant-nest flag is the smallest and the cleanest test of the "conquest feeds the front" claim.
 3. If direction 1 passes, prototype direction 2 with supply by weight, then return to the #511 unit numbers.
 4. Direction 4 only if holding ground is still too weak after 1.
-5. Fix `plan-probe`'s `LAYOUT`, and validate large-map results with `ffamix`.
+5. Fix `plan-probe`'s `LAYOUT`, and add detachment count, size and type mix to its report, so "one blob became three" shows up as a failure.
 
 Every sim step changes outcomes: old replays stop reproducing, and peers on another build are refused. Each is a Tactical rule key, off in Rush and in `RULES_DEFAULT`, so goldens hold until numbers are approved.

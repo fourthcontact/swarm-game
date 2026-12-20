@@ -1,4 +1,4 @@
-import{ab as n,i,c as l,A as e,ac as a,l as p}from"./index-BMy-4ziX.js";const u=`
+import{ab as n,i,c as l,A as e,ac as a,l as p}from"./index-D1R3x-rU.js";const u=`
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>

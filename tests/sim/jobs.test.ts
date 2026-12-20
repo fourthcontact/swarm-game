@@ -82,6 +82,12 @@ describe('Doorstop (#529)', () => {
     for (const s of shields) expect(w.job[s]).toBe(0);
   });
 
+  it('not onto the nest the group is sent to: its Shields go there anyway', () => {
+    const { w, shields } = door(mixed, { ox: 480, oy: 300 });
+    runTicks(w, 120);
+    for (const s of shields) expect(w.job[s]).toBe(0);
+  });
+
   it('the Shields rejoin once the fight is over', () => {
     const { w, shields, n } = door(mixed);
     runTicks(w, 6 * 30);

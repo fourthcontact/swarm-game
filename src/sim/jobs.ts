@@ -16,6 +16,7 @@ import { orderX, orderY, UNIT_FEEDING, UNIT_RETREAT, type Nest, type World } fro
  *    spawning, so the defender's reinforcements stop. The front row's first
  *    JOBS.doorKeep Shields stay in the line. The Shields go back to the order
  *    once the fight ends or the nest changes hands, already on it to capture.
+ *    Not onto the nest the group is sent to: its Shields go there anyway.
  *  - Fire on the march (Spear): a marching Spear of a mixed group sieges an
  *    enemy nest JOBS.marchReach past its range, at JOBS.marchDrain of the
  *    drain (combat.ts siege, via marchNest). It never leaves the group or slows.
@@ -113,18 +114,21 @@ function groupOf(w: World, i: number): Group {
 
 /** Send spare Shield i onto the nearest enemy nest within reach of the fight, if its group qualifies. */
 function tryDoor(w: World, i: number): void {
-  if (holding(w, i, orderX(w, i), orderY(w, i))) return;
+  const gx = orderX(w, i), gy = orderY(w, i);
+  if (holding(w, i, gx, gy)) return;
   const id = doorNest(w, i);
   if (id < 0) return;
+  // A group sent onto this nest takes its Shields there anyway: sent ahead, they only leave the line.
+  const target = w.nests[id];
+  if ((target.x - gx) ** 2 + (target.y - gy) ** 2 <= target.r * target.r) return;
   const g = groupOf(w, i);
   if (!g.mixed || !g.killing || g.ahead < JOBS.doorKeep) return;
-  const nest = w.nests[id];
-  if (doorCount(w, w.owner[i], nest) >= JOBS.doorMax) return;
-  w.outX[i] = orderX(w, i);
-  w.outY[i] = orderY(w, i);
+  if (doorCount(w, w.owner[i], target) >= JOBS.doorMax) return;
+  w.outX[i] = gx;
+  w.outY[i] = gy;
   w.outAr[i] = w.thenAr[i] > 0 ? w.thenAr[i] : w.arrive[i];
   w.march[i] = w.thenAr[i] = 0;
-  send(w, i, nest);
+  send(w, i, target);
   w.job[i] = JOB_DOOR;
 }
 

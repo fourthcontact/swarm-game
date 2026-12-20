@@ -1,5 +1,5 @@
-// Marching speed (#526): where does the time go in Tactical? Runs each config in CONFIGS (a ruleset,
-// plus FORMATION knobs) through one or both parts:
+// Marching speed (#526): where does the time go in Tactical, and what does quick march change? Runs each
+// config in CONFIGS (a ruleset, plus FORMATION knobs) through one or both parts:
 //   cross: a mixed army sent across an empty medium or giant field, to open ground ("own") or onto an
 //          undefended enemy nest ("attack"). Seconds until 10%, 50%, 90% and all of the army are near
 //          the order point, the spread (t90 - t10), and in an attack, seconds until the nest falls.
@@ -28,17 +28,16 @@ interface Config {
 const CONFIG: Record<string, Config> = {
   rush: { rules: { base: 'rush' } },
   tactical: { rules: { base: 'tactical' } },
+  // Tactical as it was before quick march (#526): the slowest member's pace, and units ahead wait
+  slowMarch: { rules: { base: 'tactical', quickMarch: false } },
+  // quick march's mean pace, but units ahead still wait (FORMATION.floor)
+  meanOnly: { rules: { base: 'tactical' }, form: { quickFloor: 0.5 } },
+  // quick march with units ahead slowing to 80% of the pace, so the rows sort out on the way
+  floor08: { rules: { base: 'tactical' }, form: { quickFloor: 0.8 } },
   noform: { rules: { base: 'tactical', formation: false } },
   nopos: { rules: { base: 'tactical', positioning: false } },
   noelbow: { rules: { base: 'tactical', elbow: false } },
   nosiege: { rules: { base: 'tactical', siege: false } },
-  // the options (#526)
-  A_mean: { rules: { base: 'tactical' }, form: { pace: 1 } },
-  B_farLoose: { rules: { base: 'tactical' }, form: { farLoose: true } },
-  C_meanFar: { rules: { base: 'tactical' }, form: { pace: 2 } },
-  // no waiting: a unit ahead of the schedule keeps the pace (#526)
-  D_noWait: { rules: { base: 'tactical' }, form: { floor: 1 } },
-  AD: { rules: { base: 'tactical' }, form: { pace: 1, floor: 1 } },
 };
 const FORM0 = { ...FORMATION };
 const rulesFor = (c: Config): Rules => {

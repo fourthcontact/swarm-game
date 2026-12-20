@@ -162,7 +162,9 @@ export const SPEAR_SIEGE = {
  * each type in its own row along the facing (group centre to order point),
  * and the group travels at its slowest member's pace. An order onto a nest
  * marches to a staging point, then settles on it. A group sent where another
- * marches in formation paces itself to arrive with it. On (`?formation=off` in
+ * marches in formation paces itself to arrive with it. With the quickMarch rule
+ * (#526), the group marches at its members' mean pace instead (slower ones are
+ * carried) and units ahead don't wait (quickFloor). On (`?formation=off` in
  * the dev server, `FORMATION='{"on":false}'` for probes, turn it off).
  */
 export const FORMATION = {
@@ -196,16 +198,10 @@ export const FORMATION = {
   /** units within this many px of one another (in chains) march as one block on one schedule; blocks farther apart don't wait for each other. 0: the whole order is one block */
   near: 100,
   /**
-   * Marching speed (#526), probes only for now; all off keeps #505 as it was.
-   * pace: 0 the slowest member's pace; 1 the mean pace of the non-Raider members, with slower
-   * members carried up to it while they march (never in a fight); 2 the mean pace only for an order
-   * clear of enemies (see contact), the slowest pace into contact.
+   * Quick march (#526), with the quickMarch rule: a unit ahead of the march schedule keeps this share
+   * of the pace (in place of `floor`). 1: it never slows to wait for the rest.
    */
-  pace: 0,
-  /** an order is clear of enemies when no hostile unit or enemy nest is within this of its point (px) */
-  contact: 300,
-  /** an order clear of enemies is a plain move, no formation (#526) */
-  farLoose: false,
+  quickFloor: 1,
 };
 
 /**

@@ -30,8 +30,15 @@
  * Timed flanks: an order to a point near where other dots of the same player
  * are already marching takes their schedule, so a group split off for a
  * flank arrives with the main body, not ahead of it (`syncEnd`, `paceMove`).
+ *
+ * Quick march (#526, the quickMarch rule): playtesters found formations too
+ * slow. The slowest-pace march made a mixed army cross a map ~45% slower than
+ * its Swarmers, and units ahead of the schedule spent over half their march
+ * waiting. With the rule the group marches at the mean pace of its non-Raider
+ * members, slower members are carried up to it while they march (never in a
+ * fight), and units ahead keep the pace. The rows still arrive within ~2 s.
  */
-import { DT, FORMATION, Kind, NEUTRAL, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './constants';
+import { DT, FORMATION, Kind, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './constants';
 import { groupArrive } from './commands';
 import type { Nest, World } from './world';
 
@@ -111,18 +118,6 @@ function meanPace(w: World, slots: number[]): number {
     if (v > 0) (sum += v), k++;
   }
   return k ? sum / k : slowest(w, slots);
-}
-
-/** Is (x, y) clear of p's enemies: no hostile unit, and no nest of another player, within FORMATION.contact (#526)? */
-export function clearOfEnemies(w: World, p: number, x: number, y: number): boolean {
-  const r = FORMATION.contact, r2 = r * r;
-  for (const n of w.nests) {
-    if (n.owner === NEUTRAL || !w.hostile(p, n.owner)) continue;
-    const rr = r + n.r;
-    if ((n.x - x) ** 2 + (n.y - y) ** 2 < rr * rr) return false;
-  }
-  for (let i = 0; i < w.n; i++) if (w.alive[i] && w.hostile(p, w.owner[i]) && (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 < r2) return false;
-  return true;
 }
 
 /** The `FORMATION.from` share of `ways` (by default the middle): the schedule follows the bulk of the group, not its far side. */
@@ -237,10 +232,8 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
     byKind[k].push(s);
   }
   if (kinds < 2) return false;
-  // Marching speed (#526): pace 2 and farLoose look at whether the order goes near the enemy.
-  const clearOrder = (FORMATION.pace === 2 || FORMATION.farLoose) && clearOfEnemies(w, w.owner[slots[0]], x, y);
-  if (FORMATION.farLoose && clearOrder) return false;
-  const mean = FORMATION.pace === 1 || (FORMATION.pace === 2 && clearOrder);
+  // Quick march (#526): the group marches at its members' mean pace, not its slowest's.
+  const mean = w.rules.quickMarch;
 
   let cx = 0, cy = 0;
   for (const s of slots) {
@@ -460,7 +453,7 @@ export function marchSpeed(w: World, i: number, spd: number, d: number, ar: numb
   const t = w.tgt[i];
   if (t >= 0 && w.alive[t] && w.uid[t] === w.tgtUid[i]) return spd;
   // Carried (#526): a member slower than the march pace keeps up with it while it marches.
-  if (FORMATION.pace) {
+  if (w.rules.quickMarch) {
     const own = pace(w, i);
     if (own > 0 && mv > own) spd = (mv * spd) / own;
   }
@@ -470,6 +463,8 @@ export function marchSpeed(w: World, i: number, spd: number, d: number, ar: numb
   if (off >= 0) return Math.min(spd, mv + off * CATCH);
   // Ahead of it: it falls back onto the schedule over FORMATION.form seconds (0: over the whole way
   // left), so the rows sort out without the front coming to a crawl.
+  // With quick march (#526) it doesn't wait for the rest (quickFloor 1): the rows form at the end.
   const span = FORMATION.form > 0 ? FORMATION.form : Math.max(DT, (w.marchEnd[i] - w.tick) * DT);
-  return Math.min(spd, Math.max(mv * FORMATION.floor, mv + off / span));
+  const floor = w.rules.quickMarch ? FORMATION.quickFloor : FORMATION.floor;
+  return Math.min(spd, Math.max(mv * floor, mv + off / span));
 }

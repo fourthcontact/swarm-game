@@ -195,6 +195,17 @@ export const FORMATION = {
   lag: 0,
   /** units within this many px of one another (in chains) march as one block on one schedule; blocks farther apart don't wait for each other. 0: the whole order is one block */
   near: 100,
+  /**
+   * Marching speed (#526), probes only for now; all off keeps #505 as it was.
+   * pace: 0 the slowest member's pace; 1 the mean pace of the non-Raider members, with slower
+   * members carried up to it while they march (never in a fight); 2 the mean pace only for an order
+   * clear of enemies (see contact), the slowest pace into contact.
+   */
+  pace: 0,
+  /** an order is clear of enemies when no hostile unit or enemy nest is within this of its point (px) */
+  contact: 300,
+  /** an order clear of enemies is a plain move, no formation (#526) */
+  farLoose: false,
 };
 
 /**

@@ -31,7 +31,7 @@
  * are already marching takes their schedule, so a group split off for a
  * flank arrives with the main body, not ahead of it (`syncEnd`, `paceMove`).
  */
-import { DT, FORMATION, Kind, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './constants';
+import { DT, FORMATION, Kind, NEUTRAL, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './constants';
 import { groupArrive } from './commands';
 import type { Nest, World } from './world';
 
@@ -100,6 +100,29 @@ function slowest(w: World, slots: number[]): number {
     if (v > 0) slow = Math.min(slow, v);
   }
   return slow;
+}
+
+/** The mean pace of the non-Raider members of `slots` (Raiders ride the wings); the slowest if there are none (#526). */
+function meanPace(w: World, slots: number[]): number {
+  let sum = 0, k = 0;
+  for (const s of slots) {
+    if (w.kind[s] === Kind.Swift) continue;
+    const v = pace(w, s);
+    if (v > 0) (sum += v), k++;
+  }
+  return k ? sum / k : slowest(w, slots);
+}
+
+/** Is (x, y) clear of p's enemies: no hostile unit, and no nest of another player, within FORMATION.contact (#526)? */
+export function clearOfEnemies(w: World, p: number, x: number, y: number): boolean {
+  const r = FORMATION.contact, r2 = r * r;
+  for (const n of w.nests) {
+    if (n.owner === NEUTRAL || !w.hostile(p, n.owner)) continue;
+    const rr = r + n.r;
+    if ((n.x - x) ** 2 + (n.y - y) ** 2 < rr * rr) return false;
+  }
+  for (let i = 0; i < w.n; i++) if (w.alive[i] && w.hostile(p, w.owner[i]) && (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 < r2) return false;
+  return true;
 }
 
 /** The `FORMATION.from` share of `ways` (by default the middle): the schedule follows the bulk of the group, not its far side. */
@@ -214,6 +237,10 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
     byKind[k].push(s);
   }
   if (kinds < 2) return false;
+  // Marching speed (#526): pace 2 and farLoose look at whether the order goes near the enemy.
+  const clearOrder = (FORMATION.pace === 2 || FORMATION.farLoose) && clearOfEnemies(w, w.owner[slots[0]], x, y);
+  if (FORMATION.farLoose && clearOrder) return false;
+  const mean = FORMATION.pace === 1 || (FORMATION.pace === 2 && clearOrder);
 
   let cx = 0, cy = 0;
   for (const s of slots) {
@@ -366,8 +393,8 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   const pace = new Map<number, number>(), due = new Map<number, number>();
   const flank = syncEnd(w, w.owner[slots[0]], slots, x, y);
   for (const group of clusters(w, slots, FORMATION.near)) {
-    let slow = slowest(w, group);
-    if (slow === Infinity) slow = slowest(w, slots);
+    let slow = mean ? meanPace(w, group) : slowest(w, group);
+    if (slow === Infinity) slow = mean ? meanPace(w, slots) : slowest(w, slots);
     // The schedule ends when the slowest covers the way of the cluster's middle (`from`), or later if
     // other dots of this player are marching to the same place: a timed flank arrives together.
     // A re-sent order to the same point (a player clicking again, bots every 2 s) keeps the schedule
@@ -432,6 +459,11 @@ export function marchSpeed(w: World, i: number, spd: number, d: number, ar: numb
   // In a fight (a target in sight), its own speed.
   const t = w.tgt[i];
   if (t >= 0 && w.alive[t] && w.uid[t] === w.tgtUid[i]) return spd;
+  // Carried (#526): a member slower than the march pace keeps up with it while it marches.
+  if (FORMATION.pace) {
+    const own = pace(w, i);
+    if (own > 0 && mv > own) spd = (mv * spd) / own;
+  }
   const left = mv * Math.max(0, w.marchEnd[i] - w.tick) * DT;
   const off = d - ar - left;
   // Behind the schedule: it catches up at once, up to its own speed.

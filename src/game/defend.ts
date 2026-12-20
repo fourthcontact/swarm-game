@@ -159,7 +159,7 @@ const pace = (w: World, i: number) => UNIT_STATS[w.kind[i]].speed * w.factions[w
 
 export const WEAK = {
   /** a strike is this many times the nest's defenders, and at least `min` dots */
-  ratio: 3,
+  ratio: 2,
   min: 12,
   /** defenders count within the nest's radius plus this */
   guard: 90,

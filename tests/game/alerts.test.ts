@@ -280,7 +280,7 @@ describe('weak spots (#523)', () => {
     nest(w, NEUTRAL, 900, 1100); // wild, not an enemy's
     const s = weakSpot(w, 0)!;
     expect(s.nest).toBe(light.id);
-    // 2 defenders want 6, but a strike is at least WEAK.min
+    // 2 defenders want 4, but a strike is at least WEAK.min
     expect(s.order).toMatchObject({ t: 'move', p: 0, nest: light.id });
     expect(s.order.units.length).toBe(WEAK.min);
     expect(strikeOrder(w, 0, light.id)).toEqual(s.order);
@@ -295,7 +295,7 @@ describe('weak spots (#523)', () => {
     dots(w, 0, 1000 + 40 * DEFEND.secs + 600, 1000, 10); // too far
     expect(weakSpot(w, 0)).toBeNull();
     const w2 = field();
-    dots(w2, 0, 1000, 1000, 30);
+    dots(w2, 0, 1000, 1000, 12 * WEAK.ratio - 1); // one short of the strike on 12
     const n = nest(w2, 1, 1000, 1300);
     dots(w2, 1, n.x, n.y, 12);
     expect(weakSpot(w2, 0)).toBeNull();

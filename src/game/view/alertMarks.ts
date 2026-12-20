@@ -74,11 +74,12 @@ const WEAK_HOLD = 8, WEAK_REST = 20;
 /** How often (s) to look for a weak spot. */
 const WEAK_EVERY = 1;
 /**
- * The strike button stays this long (s) after the strike stops adding up
- * (playtest, #523): a defender wandering in or a dot that hasn't quite
- * settled made it blink on and off. Pressed then, it sends the last strike.
+ * The strike button, and quick defend's shield, stay this long (s) after
+ * their order stops adding up (playtest, #523): a defender wandering in or a
+ * dot that hasn't quite settled made them blink on and off. Pressed then,
+ * they send the last order.
  */
-const WEAK_GRACE = 2;
+const GRACE = 2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -94,7 +95,8 @@ export class AlertMarks {
   /** the last strike on the weak spot that added up, and when */
   private weakOrder: MoveCommand | null = null;
   private weakOkAt = -1e9;
-  private readonly sends = new Map<number, number>();
+  /** per alert id: the last quick-defend order that found dots, and when */
+  private readonly held = new Map<number, { order: MoveCommand; at: number }>();
   private countAt = -1e9;
   /** times the player looked at an alert: the tutorial's step on the jump key reads it */
   looks = 0;
@@ -122,8 +124,7 @@ export class AlertMarks {
     if (said.length && !h.spectating && said.some((a) => !a.lost)) this.sfx.ping(PING_KINDS.indexOf('danger'));
     if (time - this.countAt >= COUNT_EVERY) {
       this.countAt = time;
-      this.sends.clear();
-      if (h.canOrder) for (const a of this.alerts.shown) if (!a.lost) this.sends.set(a.id, this.order(w, viewer, a)?.units.length ?? 0);
+      this.countDefend(w, viewer, time);
       this.countWeak(w, viewer, time);
     }
     this.updateWeak(w, weakSpots() && !h.spectating ? viewer : -1, time);
@@ -145,8 +146,10 @@ export class AlertMarks {
   send(id = -1): boolean {
     const h = this.host;
     const a = id >= 0 ? this.find(id) : this.inView();
-    const cmd = a && h.canOrder ? this.defend(h.world, h.viewer, a.id) : null;
+    const cmd = a && h.canOrder ? (this.defend(h.world, h.viewer, a.id) ?? this.held.get(a.id)?.order ?? null) : null;
     if (!cmd || !h.order(cmd)) return false;
+    // sent: don't hold this order for another press
+    this.held.delete(a!.id);
     const n = h.world.nests[cmd.nest];
     this.rings.add({ x: n.x, y: n.y, r0: n.r * 1.8, r1: n.r * 1.1, dur: h.ringDur, c: PING_RGB[PING_KINDS.indexOf('defend')], thick: 2.5 });
     this.sfx.order();
@@ -173,11 +176,24 @@ export class AlertMarks {
     return true;
   }
 
-  /** The strike, held through a short gap: see WEAK_GRACE. */
+  /** Quick defend's order for each alert shown, held through a short gap: see GRACE. */
+  private countDefend(w: World, viewer: number, time: number): void {
+    const live = new Set<number>();
+    if (this.host.canOrder)
+      for (const a of this.alerts.shown) {
+        if (a.lost) continue;
+        live.add(a.id);
+        const o = this.order(w, viewer, a);
+        if (o) this.held.set(a.id, { order: o, at: time });
+      }
+    for (const [id, x] of this.held) if (!live.has(id) || time - x.at > GRACE) this.held.delete(id);
+  }
+
+  /** The strike, held through a short gap: see GRACE. */
   private countWeak(w: World, viewer: number, time: number): void {
     const o = this.weak >= 0 && this.host.canOrder ? this.strike(w, viewer) : null;
     if (o) (this.weakOrder = o), (this.weakOkAt = time);
-    else if (this.weak < 0 || time - this.weakOkAt > WEAK_GRACE) this.weakOrder = null;
+    else if (this.weak < 0 || time - this.weakOkAt > GRACE) this.weakOrder = null;
   }
 
   /** Dots the weak spot's button shows. */
@@ -268,7 +284,7 @@ export class AlertMarks {
     this.weakLook = time;
     if (viewer < 0) return;
     if (this.weak >= 0) {
-      // after its hold, it goes once its strike has stopped adding up for WEAK_GRACE, not on one bad look
+      // after its hold, it goes once its strike has stopped adding up for GRACE, not on one bad look
       if (!this.weakOrder && time - this.weakAt >= WEAK_HOLD) this.dropWeak(time);
       return;
     }
@@ -296,7 +312,7 @@ export class AlertMarks {
     for (const a of this.alerts.shown) {
       const life = this.alerts.life(a, tick);
       if (life <= 0) continue;
-      this.spot(a.x, a.y, { id: a.id, nest: a.nest, life, lost: a.lost, send: this.sends.get(a.id) ?? 0, age: a.said >= 0 ? (tick - a.said) / TICK_HZ : 0, weak: false });
+      this.spot(a.x, a.y, { id: a.id, nest: a.nest, life, lost: a.lost, send: this.held.get(a.id)?.order.units.length ?? 0, age: a.said >= 0 ? (tick - a.said) / TICK_HZ : 0, weak: false });
     }
     const n = this.weak >= 0 ? w.nests[this.weak] : null;
     if (n) this.spot(n.x, n.y, { id: WEAK_ID, nest: n.id, life: 1, lost: false, send: this.weakSend, age: time - this.weakAt, weak: true });

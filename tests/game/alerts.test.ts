@@ -441,6 +441,34 @@ describe('alerts on screen (#523)', () => {
     setWeakSpots(false);
   });
 
+  it("quick defend's shield doesn't blink: it holds through a short gap, then goes", () => {
+    const { w, marks, sent } = rig();
+    const n = nest(w, 0, 2500, 300);
+    const near = dots(w, 0, 2200, 300, 12);
+    w.tick = 1;
+    marks.update(0);
+    hit(w, n.id);
+    w.tick = 2;
+    marks.update(1);
+    const shield = () => marks.spots.find((x) => !x.weak)?.send ?? 0;
+    expect(shield()).toBe(DEFEND.min);
+    // the dots get busy for a moment: the shield stays, and a press sends the last order
+    for (const s of near) w.engaged[s] = 1;
+    marks.update(1.5);
+    expect(shield()).toBe(DEFEND.min);
+    expect(marks.send()).toBe(true);
+    expect(sent).toEqual([expect.objectContaining({ t: 'move', nest: n.id })]);
+    for (const s of near) w.engaged[s] = 0;
+    marks.update(2);
+    expect(shield()).toBe(DEFEND.min);
+    // gone for longer than the grace: the shield goes
+    for (const s of near) w.engaged[s] = 1;
+    marks.update(3);
+    expect(shield()).toBe(DEFEND.min);
+    marks.update(4.5);
+    expect(shield()).toBe(0);
+  });
+
   it("the strike button doesn't blink: it holds through a short gap, then goes, and the mark with it", () => {
     const { w, marks, sent } = rig();
     const army = dots(w, 0, 1000, 1000, 20);

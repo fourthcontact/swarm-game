@@ -11,6 +11,7 @@ import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 import { drawCover } from './cover';
 import { drawSpearSiege } from './spearSiege';
+import { drawDoorstop } from './doorstop';
 import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
 export interface SceneOpts {
@@ -74,6 +75,7 @@ export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
   drawBeams(r, w, o);
   drawCover(r, w, o.time);
   drawSpearSiege(r, w, o.alpha, o.frame);
+  drawDoorstop(r, w, o.alpha);
   r.setGooColors(BLOOM_RGB, BLOOM_GLOW);
   drawUnits(r, w, o);
   drawBurns(r, w, o);

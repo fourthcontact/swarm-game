@@ -40,6 +40,7 @@ Dev URL flags:
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
 - `?positioning=off` turns the positioning rules (#467: counter-preferring targeting and weaker Spears up close) off in Tactical matches, to compare. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
 - `?formation=off` turns formation moves (#505, see How it plays) off in Tactical matches, to compare. `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200,from:0.9,floor:0.5,form:3,lag:0,near:100` sets the knobs (`FORMATION` in `src/sim/constants.ts`). Like `?positioning`, every player in a room needs the same flag.
+- `?jobs` plays Tactical matches started on the page with unit jobs (#529, see How it plays: Doorstop and Fire on the march), which are off until approved. `?jobs=door` or `?jobs=march` plays with one. A room follows its host's `?jobs`; for the one-job forms every player needs the same flag.
 
 ### Multiplayer
 Menu > Multiplayer > **Host a game** opens a room and gives you a link (`…#room=<id>.<secret>`). Anyone who opens it joins the lobby: they pick a character, a colour and a team, and the host fills the other seats with bots and starts. A room has six seats, or twelve on a Giant map.
@@ -139,6 +140,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `UNITS='{"1":{"dps":5.5}}'` changes unit stats by kind (0 Swarmer, 1 Shield, 2 Spear, 3 Raider), `DVS='{"1":{"0":1.8}}'` a counter multiplier (`DAMAGE_VS[attacker][target]`), and `PACK='{"max":0.35}'` the Swarmer pack bonus (#511).
   - `ELBOW='{"on":false}'` turns off elbow room (#511): a unit takes at most 4 short-range attackers at once (6 on a Shield; Spears are exempt). `cap` sets the limits by target kind, e.g. `ELBOW='{"cap":[5,8,5,5,0]}'`.
   - `OUTRIDERS='{"on":false}'` turns off outriders (#513), and `reach` sets how far a Raider looks for a nest (400 px).
+  - `RULES='{"jobs":true}'` turns on unit jobs (#529) in Tactical, and `JOBS='{"door":false}'` or `JOBS='{"march":false}'` leaves one out (knobs in `JOBS`, `src/sim/constants.ts`).
   - `START_PICK='{"all":true}'` gives every match on a generated map start picks (#514): bots pick at random. Add `"proxy":1` to have the human proxy pick that type (0 Hive, 1 Forge, 3 Den), and `"types":[0,1,2,3]` to offer Spire too.
   - `PROXY='{"react":2}'` changes the human proxy.
 
@@ -173,6 +175,8 @@ npx vite-node scripts/probes/hoard-probe.ts 20                  # idle hoarder v
 npx vite-node scripts/probes/takeoff-probe.ts 24                # runaway leaders: top/2nd army ratio, comebacks
 npx vite-node scripts/probes/power-value-probe.ts 40,100,160 30 100,160 40 100,50  # powers and Spear splash by army size and density; value per energy (Surge at its price for that many dots, #469); a blob assaulting a defended nest over 40 layouts, surging what 100 or 50 energy pays for
 npx vite-node scripts/probes/nest-drain-probe.ts 30  # Spear siege (#468): seconds for 10 of a kind to knock a nest down, by level; a Shield screen with Spears standing off vs the same army together on a defended nest
+npx vite-node scripts/probes/jobs-probe.ts 200 medium  # unit jobs (#529): Hard-bot FFAs: match length, how often each job runs, nests falling with no defender, to siege, and capitals
+npx vite-node scripts/probes/assault-probe.ts 40      # unit jobs (#529): a mixed army and a Swarmer army of the same cost attack a defended, spawning nest (mix-probe has no nests, so jobs never fire there); DEFENCE=56,10
 npx vite-node scripts/probes/power-usage-probe.ts               # how often bots cast each power
 EVENTS=normal npx vite-node scripts/probes/event-probe.ts 4 medium 20   # events per game, who profits
 npx vite-node scripts/probes/trace.ts 5 large 1005              # 30 s timeline of one match
@@ -276,6 +280,9 @@ Replays only reproduce on the commit that recorded them (stored as `build`); the
   - **Forge → Shields:** draw enemy fire.
   - **Spire → Spears:** long range, shots splash onto nearby enemies. In Tactical, up close (within 30 px) they deal only 70% damage (#467), and they siege (#468): with nothing to shoot, they drain an enemy nest in range, even while it's contested, and their hits on units standing on an enemy nest drain it too. Siege never captures: the nest falls to unowned. Capitals take half.
   - **Den → Raiders:** fast, fragile, capture nests 3× faster. **Outriders (#513):** when a mixed group fights, its Raiders leave the line for the nearest undefended enemy or neutral nest within reach and drain it, then rejoin their order once it's taken or a defender comes. Send Raiders on their own to keep them in a fight.
+- **Unit jobs** (#529, Tactical, off until approved; `?jobs` to playtest): two more jobs a type does inside a mixed group, like outriders. A one-type group gets neither, and neither runs for a group sent onto its own or an ally's nest.
+  - **Doorstop (Shields):** when a mixed group fights within 180 px of an enemy nest, with its Swarmers or Spears doing the killing, up to 3 spare Shields walk onto the nest's ring and stand there. A contested nest doesn't spawn, so the defender's reinforcements stop. The 3 Shields nearest the group's order point stay in the line. They rejoin once the fight ends or the nest changes hands, or on a new order. Not for a group already sent onto that nest.
+  - **Fire on the march (Spears):** a Spear of a mixed group on its way to its order point also sieges an enemy nest up to 20 px past its range, at half the drain. It doesn't stop or slow down.
   - **Bastion:** spawns slowly, beam turret, shields allies in range.
 - **Choose your start** (#514, Tactical): during the opening and the first 10 s after GO, three nest shapes sit by your start. Tap one to make your start a Hive, Forge or Den; you can change your mind until the bar under them runs out. Your starting army stays Swarmers. Bots pick at random at GO. Spire isn't offered: with Spear siege, a Spire start won far too often. Not in the tutorial, the campaign or Hold the line.
 - **Nest powers:** holding a nest type unlocks its power. **Fortify** (Forge, R): selected dots take half damage but move slower, and a fortified Shield takes half the damage to its side's dots near it. It costs 10 plus 0.4 per dot, 0.1 per Shield. **Barrage** (Spire, F): telegraphed strike at the cursor; the more enemies under it, the more damage it deals. **Blink** (Den, G): teleport the selection toward a point, for 12 plus 0.4 per dot, 0.1 per Raider; G aims first and shows its reach, then click (or G again for the cursor). **Lockdown** (Bastion, T): an enemy nest can't spawn or recover for 8s.
@@ -357,6 +364,7 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   pings.ts      map pings, flags and emotes (#402, #406): adding one, the spam limit, following and expiry, who sees them, which ones bots hear
   hash.ts       state checksum
   rules.ts      rulesets (#520): which of the #456 rules a match plays (MatchSetup.rules), the Rush and Tactical presets
+  jobs.ts       unit jobs (#529): Doorstop (Shields) and Fire on the march (Spears) in mixed groups
 src/main.ts   the app shell: the menu and skirmish screens, a match's start and end, the pause menu, and the frame loop
 src/app/      the app's flows (#308): context.ts (the state and calls they share, so none imports main.ts). The campaign, tutorial, room and dev scenes each load on first use (#197, lazy.ts): main.ts imports them by type only, and prefetches the campaign and tutorial once the menu is up. A failed load (offline, or an old tab after a deploy) offers a reload
   tutorial.ts   the tutorial's menu, mission briefing, play and debrief, and the ghost cursor

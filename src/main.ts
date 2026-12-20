@@ -34,6 +34,7 @@ import { Fader } from './ui/common/fade';
 import type { AppState, StartOpts } from './app/context';
 import { exposeApp, lagLink, LazyPerfOverlay, netLog, StepTimer, wantsDevScene, type DevContext } from './app/dev';
 import { applyFormation } from './app/dev/formation';
+import { applyJobs } from './app/dev/jobs';
 import { applyPositioning } from './app/dev/positioning';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
 
@@ -183,6 +184,7 @@ class App implements DevContext {
     const q = new URLSearchParams(location.search);
     applyPositioning(q.get('positioning'));
     applyFormation(q.get('formation'));
+    applyJobs(q.get('jobs'));
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);

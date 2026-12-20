@@ -51,6 +51,7 @@ export class MissionRun {
     x.human = c.human;
     x.log = c.log;
     x.since = this.since;
+    x.looks = c.looks;
     return x;
   }
 

@@ -18,6 +18,8 @@ export interface StepCtx {
   log: readonly TimedCommand[];
   /** where in `log` the current step began (#115): orders after it are this step's */
   since?: number;
+  /** times the player looked at an attack alert (#523): the jump key, or a tap on a marker */
+  looks?: number;
 }
 
 export interface Step {

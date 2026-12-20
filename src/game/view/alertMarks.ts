@@ -73,6 +73,12 @@ const COUNT_EVERY = 0.25;
 const WEAK_HOLD = 8, WEAK_REST = 20;
 /** How often (s) to look for a weak spot. */
 const WEAK_EVERY = 1;
+/**
+ * The strike button stays this long (s) after the strike stops adding up
+ * (playtest, #523): a defender wandering in or a dot that hasn't quite
+ * settled made it blink on and off. Pressed then, it sends the last strike.
+ */
+const WEAK_GRACE = 2;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -85,8 +91,9 @@ export class AlertMarks {
   private weakAt = -1e9;
   private weakEnd = -1e9;
   private weakLook = -1e9;
-  /** dots the strike on the weak spot would send now */
-  private weakSend = 0;
+  /** the last strike on the weak spot that added up, and when */
+  private weakOrder: MoveCommand | null = null;
+  private weakOkAt = -1e9;
   private readonly sends = new Map<number, number>();
   private countAt = -1e9;
   /** times the player looked at an alert: the tutorial's step on the jump key reads it */
@@ -117,7 +124,7 @@ export class AlertMarks {
       this.countAt = time;
       this.sends.clear();
       if (h.canOrder) for (const a of this.alerts.shown) if (!a.lost) this.sends.set(a.id, this.order(w, viewer, a)?.units.length ?? 0);
-      this.weakSend = this.weak >= 0 && h.canOrder ? (this.strike(w, viewer)?.units.length ?? 0) : 0;
+      this.countWeak(w, viewer, time);
     }
     this.updateWeak(w, weakSpots() && !h.spectating ? viewer : -1, time);
     this.place(w, time);
@@ -157,13 +164,25 @@ export class AlertMarks {
   /** The weak spot's button: strike it with the dots it showed. The mark goes once the order is out. */
   strikeWeak(): boolean {
     const h = this.host;
-    const cmd = this.weak >= 0 && h.canOrder ? this.strike(h.world, h.viewer) : null;
+    const cmd = this.weak >= 0 && h.canOrder ? (this.strike(h.world, h.viewer) ?? this.weakOrder) : null;
     if (!cmd || !h.order(cmd)) return false;
     const n = h.world.nests[cmd.nest];
     this.rings.add({ x: n.x, y: n.y, r0: n.r * 1.8, r1: n.r * 1.1, dur: h.ringDur, c: WEAK_RGB, thick: 2.5 });
     this.sfx.order();
     this.dropWeak(this.weakLook);
     return true;
+  }
+
+  /** The strike, held through a short gap: see WEAK_GRACE. */
+  private countWeak(w: World, viewer: number, time: number): void {
+    const o = this.weak >= 0 && this.host.canOrder ? this.strike(w, viewer) : null;
+    if (o) (this.weakOrder = o), (this.weakOkAt = time);
+    else if (this.weak < 0 || time - this.weakOkAt > WEAK_GRACE) this.weakOrder = null;
+  }
+
+  /** Dots the weak spot's button shows. */
+  get weakSend(): number {
+    return this.weakOrder?.units.length ?? 0;
   }
 
   private strike(w: World, viewer: number): MoveCommand | null {
@@ -248,22 +267,25 @@ export class AlertMarks {
     if (time - this.weakLook < WEAK_EVERY) return;
     this.weakLook = time;
     if (viewer < 0) return;
-    // It shows while you defend too (playtest): the strike only takes dots quick defend's rules would spare.
-    const spot = weakSpot(w, viewer, this.busy(null), this.scratch)?.nest ?? -1;
     if (this.weak >= 0) {
-      // a spot that's no longer weak goes after its hold
-      if (spot !== this.weak && time - this.weakAt >= WEAK_HOLD) this.dropWeak(time);
+      // after its hold, it goes once its strike has stopped adding up for WEAK_GRACE, not on one bad look
+      if (!this.weakOrder && time - this.weakAt >= WEAK_HOLD) this.dropWeak(time);
       return;
     }
-    if (spot >= 0 && time - this.weakEnd >= WEAK_REST) {
+    if (time - this.weakEnd < WEAK_REST) return;
+    // It shows while you defend too (playtest): the strike only takes dots quick defend's rules would spare.
+    const spot = weakSpot(w, viewer, this.busy(null), this.scratch)?.nest ?? -1;
+    if (spot >= 0) {
       this.weak = spot;
       this.weakAt = time;
-      this.weakSend = this.host.canOrder ? (this.strike(w, viewer)?.units.length ?? 0) : 0;
+      this.weakOrder = null;
+      this.countWeak(w, viewer, time);
     }
   }
 
   private dropWeak(time: number): void {
     this.weak = -1;
+    this.weakOrder = null;
     this.weakEnd = time;
   }
 

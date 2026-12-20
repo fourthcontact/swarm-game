@@ -440,6 +440,39 @@ describe('alerts on screen (#523)', () => {
     expect(marks.weak).toBe(-1);
     setWeakSpots(false);
   });
+
+  it("the strike button doesn't blink: it holds through a short gap, then goes, and the mark with it", () => {
+    const { w, marks, sent } = rig();
+    const army = dots(w, 0, 1000, 1000, 20);
+    const light = nest(w, 1, 1000, 1300);
+    setWeakSpots(true);
+    w.tick = 1;
+    marks.update(100);
+    expect(marks.weak).toBe(light.id);
+    const send = () => marks.spots.find((x) => x.weak)?.send ?? 0;
+    expect(send()).toBe(WEAK.min);
+    // the dots get busy for a moment: the button stays
+    for (const s of army) w.engaged[s] = 1;
+    marks.update(101);
+    expect(send()).toBe(WEAK.min);
+    // pressed then, it sends the last strike
+    expect(marks.strikeWeak()).toBe(true);
+    expect(sent).toEqual([expect.objectContaining({ t: 'move', nest: light.id })]);
+    // a new mark whose strike stays gone: the button goes after the grace, the mark after its hold
+    marks.update(130);
+    for (const s of army) w.engaged[s] = 0;
+    marks.update(131);
+    expect(marks.weak).toBe(light.id);
+    for (const s of army) w.engaged[s] = 1;
+    marks.update(132);
+    expect(send()).toBe(WEAK.min);
+    marks.update(134);
+    expect(send()).toBe(0);
+    expect(marks.weak).toBe(light.id);
+    marks.update(140);
+    expect(marks.weak).toBe(-1);
+    setWeakSpots(false);
+  });
 });
 
 describe('edge markers keep off the HUD cards (#523)', () => {

@@ -8,6 +8,7 @@ import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el } from '../common/dom';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { ownerNames, setOwnerNames } from '../../game/ownerNames';
+import { setWeakSpots, weakSpots } from '../../game/weakSpots';
 import { sideSwatches } from '../hud/sides';
 
 const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', desktop: 'Desktop' };
@@ -27,6 +28,7 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
       <div class="seg" data-a="sides"><button data-v="0">Players</button><button data-v="1">${sideSwatches()}Sides</button></div>
       <p class="hint">Side colours: team matches only. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
       <label class="check mouse-only"><input type="checkbox" data-a="owners"> Names on hover</label>
+      <label class="check"><input type="checkbox" data-a="weak"> Show enemy weak spots</label>
       <h3>Resolution</h3>
       <div class="seg" data-a="res">${RESOLUTIONS.map((v) => `<button data-v="${v}">${RES_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">On a high-resolution screen, Balanced and Fast draw battles and the campaign map with fewer pixels. Try them if either stutters.</p>
@@ -72,6 +74,9 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
   const owners = m.querySelector('[data-a=owners]') as HTMLInputElement;
   owners.checked = ownerNames();
   owners.addEventListener('change', () => setOwnerNames(owners.checked));
+  const weak = m.querySelector('[data-a=weak]') as HTMLInputElement;
+  weak.checked = weakSpots();
+  weak.addEventListener('change', () => setWeakSpots(weak.checked));
   const res = [...m.querySelectorAll<HTMLButtonElement>('[data-a=res] button')];
   const markRes = () => res.forEach((b) => b.classList.toggle('on', b.dataset.v === resolution()));
   res.forEach((b) =>

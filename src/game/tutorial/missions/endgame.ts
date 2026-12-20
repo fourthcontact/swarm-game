@@ -62,7 +62,8 @@ export const ENDGAME = [
           desktop: 'Take the glowing nests. The top bar shows nests held: <b>stay past its marker for 30 seconds</b> to win by domination. No need to storm the enemy’s home.',
           mobile: 'Take the glowing nests. The top bar shows nests held: <b>stay past its marker for 30 seconds</b> to win by domination. No need to storm the enemy’s home.',
         },
-        done: won,
+        // Won, or past the marker: the countdown runs, and the next step is holding on.
+        done: (c) => won(c) || c.w.domTicks[c.w.teamOf[c.human]] > 0,
         // The nests to take; once they're held, home: hold on rather than attack.
         highlight: (c) => {
           const left = toTake(c);
@@ -77,6 +78,21 @@ export const ENDGAME = [
                 ? '⏳ Good, dots on their way. Keep taking the glowing nests until the top bar passes its marker.'
                 : '⏳ Hold on: stay past the top bar’s marker for 30 seconds to win. Send dots to any nest the enemy raids.',
             ),
+        },
+        demo: sendTo(toTake),
+      },
+      // Alerts (#523): the bot raids while you hold, and a red marker shows where.
+      {
+        text: {
+          desktop: 'Now hold for 30 seconds. The enemy will raid: a <b>red marker</b> shows where. Press <b>B</b> to look.',
+          mobile: 'Now hold for 30 seconds. The enemy will raid: a <b>red marker</b> shows where. <b>Tap it</b> to look.',
+        },
+        done: won,
+        highlight: (c) => (toTake(c).length ? toTake(c) : []),
+        // Once you've looked, it's a matter of holding on.
+        wait: {
+          when: (c) => (c.looks ?? 0) > 0,
+          text: same('⏳ Hold on past the top bar’s marker for 30 seconds. Send dots to any nest the enemy raids.'),
         },
         demo: sendTo(toTake),
       },

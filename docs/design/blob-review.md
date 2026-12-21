@@ -235,3 +235,41 @@ Raw outputs are in the session scratchpad and are not committed.
 5. Fix `plan-probe`'s `LAYOUT`, and add detachment count, size and type mix to its report, so "one blob became three" shows up as a failure.
 
 Every sim step changes outcomes: old replays stop reproducing, and peers on another build are refused. Each is a Tactical rule key, off in Rush and in `RULES_DEFAULT`, so goldens hold until numbers are approved.
+
+## 6. Option study for directions 1 and 2 (21 December)
+
+Five agents prototyped options behind off-by-default flags and measured them with `plan-probe` (Tactical, medium, 120 games per row unless noted, about ±9 points). The prototypes are on local `proto/456-d1-*` branches and are not merged. This section overrides sections 4 and 5 where they disagree.
+
+| Option | FFA blob (baseline 61%) | 1v1 raid vs blob (63%) | Verdict |
+|---|---|---|---|
+| **Drain enemy-held nests ×2, capitals ×1** (200 games) | 43% | 70% (outriders 64%) | The one rule that moves 1v1 toward raids. Split doesn't gain in 1v1 |
+| Dormant nests after a capture from a player, 30 s / 90 s | no change / 68% | – | Fails. The blob wins the field fight, not through the spawns of nests it takes |
+| Forced neutral period after a knock, 30 s | no change | – | Fails. Matches 1.2–1.8 min longer, and it undoes raids |
+| Flatter capture curve on unguarded nests | – | no gain | Fails. Split 38% → 52–53%: it makes more blobs |
+| Dots die or weaken when their origin nest falls | 59–68% | 55–58% | Fails. A penalty for losing a nest rewards taking one, and the blob takes the most |
+| Excess dots over the supply cap decay (#463) | 63% | – | Harmless but idle: armies are over their cap 1–3% of the time |
+| Dots fight weaker far from home | 59–68% | – | Fails. Free defence |
+| Lose your capital and you're out | 57% | within ±4 | Fails. With four proxies, someone is out before minute 4 in 95% of games |
+| Supply anchored to capitals | 58–74% | 63% | Fails. It feeds whoever takes capitals, and the split gains |
+| Nests count only near, or linked to, a capital | 62–78% | 54–57% | Fails. Attacks run out for both sides, raids included. Bot matches 8.4 → 15 min |
+| Nest converts to the type that captures it | 55–68% | – | Fails. The blob drifts to all Hives and Spires die out. Only an all-Raider plan beats it, and only 1v1 |
+| Nest can only be taken by its own kind or its counter | 38% | – | Fails. Stalls: 26–40% of 1v1s drawn. It taxes pure groups and spares the mixed blob |
+| Own kind captures faster | no change | no change | No effect: the blob always has 24 of the right kind |
+| **Feed to retype** (a level-up fed 75% by one kind retypes the nest) | 61% | Spire feeder 62%, Den feeder 66% | The most even four-proxy FFA found: blob 32 / Forge 21 / Spire 23 / Den 24. A candidate for direction 2 |
+
+What this changes:
+- **Direction 1 is now one rule, not three.** Faster drain of player-held nests stays. Dormant nests, the flat capture curve and the supply-cap penalty are dropped. The claim in section 2 that conquest feeding the front is a lever was wrong: nests change hands about 6 times a minute, and the blob's edge is the field fight.
+- **Direction 2 changes form.** Converting on capture fails. Feed to retype is the version worth a prototype, after direction 1. It would be a wire change, and its numbers need approval.
+- **One decisive place helps the blob.** Three studies (tether, capital, expansion) found the same thing: the blob is the best tool for taking a single point, whether that is a capital, a home region or the nest an army came from. Absence only costs when what is left behind is spread out.
+- **Faster drain is a partial fix.** It misses the FFA mark (43% against 35%). At ×3 it passes, but the split gains more than the raid.
+
+Limits on all of it:
+- **Bot awareness moves results by about 20 points.** Two lines of rule awareness in bot targeting did that in the expansion study, and a capital guard alone took the blob from 61% to 77%. Any rule must teach the bots in the same change.
+- **Under faster drain every proxy plan falls against bots,** raid included (68% → 58%), and with four proxies and no bots it gave raids no gain. The clean evidence is the 1v1 rows.
+- **No proxy plan garrisons,** so the answer to a raid is untested.
+- **Not run:** the hunters control, Domination, teams, and whether a raid landing in about 0.9 s feels answerable on a phone (×1.5 is the fallback).
+
+Next steps, replacing section 5's items 2 to 4:
+1. Faster drain as a Tactical rule key behind a flag, with bots and a garrisoning proxy plan taught in the same change. Then 200-game rows, the four-proxy mix, the hunters control and a phone playtest.
+2. Feed to retype as a prototype on top of it.
+3. Domination as Tactical's default mode is still the cheapest step, and it is untouched by these results.

@@ -14,15 +14,16 @@ let bad = 0;
 function replayOne(i: number) {
   const t0 = performance.now();
   const out = replay(recs[i]);
-  return { ok: out.ok, ms: performance.now() - t0 };
+  return { ok: out.ok, partial: out.partial, ms: performance.now() - t0 };
 }
 const done = await mapJobs(import.meta.url, recs.map((_, i) => i), replayOne);
 console.log(`${recs.length} recordings, current build ${here}`);
 recs.forEach((r, i) => {
-  const { ok, ms } = done[i];
+  const { ok, partial, ms } = done[i];
   const same = r.build === here;
-  const verdict = ok ? 'ok' : same ? 'MISMATCH' : `differs (recorded on ${r.build})`;
-  if (!ok && same) bad++;
+  // joined part way (#524): the log can't be re-run from the start
+  const verdict = partial ? `partial (log from tick ${r.from})` : ok ? 'ok' : same ? 'MISMATCH' : `differs (recorded on ${r.build})`;
+  if (!ok && !partial && same) bad++;
   const mins = (r.end.tick / TICK_HZ / 60).toFixed(1);
   console.log(`${r.date.slice(0, 16)}  ${label(r).padEnd(20)} ${r.end.reason.padEnd(8)} ${mins.padStart(5)}m  ${String(r.log.length).padStart(5)} cmds  ${verdict}  (${ms.toFixed(0)} ms)`);
 });

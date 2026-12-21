@@ -488,7 +488,7 @@ export class RoomLifecycle {
       lobby.announce();
       r.seen = structuredClone(lobby.state);
       const match = mp.NetMatch.resume(r.router.view(mp.MATCH_KINDS), save);
-      this.app.startGame(save.setup, { seat: save.seat, match, record: false });
+      this.app.startGame(save.setup, { seat: save.seat, match });
     } catch (e) {
       console.warn('couldn’t resume the match', e);
       return this.cantResume(r.id);
@@ -609,7 +609,7 @@ export class RoomLifecycle {
   private hostGo(go: HostGo): void {
     const r = this.room;
     if (!r?.router || !this.mp) return;
-    this.app.startGame(go.setup, { seat: go.hostSeat, match: this.mp.NetMatch.host(r.router.view(this.mp.MATCH_KINDS), go), record: false });
+    this.app.startGame(go.setup, { seat: go.hostSeat, match: this.mp.NetMatch.host(r.router.view(this.mp.MATCH_KINDS), go) });
   }
 
   private guestGo(s: StartInfo): void {
@@ -643,7 +643,7 @@ export class RoomLifecycle {
           void deleteMatch(id);
         };
       }
-      this.app.startGame(s.setup, { seat: s.seat, match, record: false });
+      this.app.startGame(s.setup, { seat: s.seat, match });
     } catch {
       r.view.status('The host sent a match this version can’t play.', true);
       return;

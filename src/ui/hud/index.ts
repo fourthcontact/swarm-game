@@ -43,7 +43,7 @@ export const DELAY_WARN_MS = 200;
 export const DELAY_BAD_MS = 350;
 
 type HudAction =
-  | 'all' | 'surge' | 'nova' | 'upgrade' | 'clear' | 'nearest' | 'pause' | 'mute'
+  | 'all' | 'surge' | 'nova' | 'upgrade' | 'clear' | 'nearest' | 'home' | 'pause' | 'mute'
   | 'fortify' | 'barrage' | 'blink' | 'lockdown' | 'warp' | 'skip' | 'go' | 'next';
 
 /** How long GO shows (#235), ticks. */
@@ -226,6 +226,7 @@ export class Hud {
           <button data-a="upgrade" style="display:none"><span class="ulabel">Upgrade</span><kbd>U</kbd><small class="ucost"></small></button>
           <button data-a="nearest" class="touch" title="Send the selected dots to your nearest nest">⌂</button>
           <button data-a="clear" class="touch">✕</button>
+          <button data-a="home" class="rallyhome" title="Send every rally point back to its nest, so new dots stay home">⟲<kbd>L</kbd></button>
         </div>
       </div>`;
     root.appendChild(this.el);
@@ -706,6 +707,11 @@ export class Hud {
     price(this.btn.surge, surge);
     price(this.btn.nova, POWER.novaCost);
     setDisabled(this.btn.nearest, nUnits === 0);
+    // nothing to send home while every rally point is on its nest (#532)
+    const away = g.awayRally;
+    setDisabled(this.btn.home, !away);
+    // on a phone it only takes a place in the bar while it has something to do
+    this.btn.home.classList.toggle('idle', !away);
     setDisabled(this.btn.nova, !afford(POWER.novaCost, nUnits, 4) || nUnits < 4);
     // Ready: the whole selection, or with nothing selected the whole army, at its price (#469).
     this.btn.surge.classList.toggle('ready', afford(nUnits || !me ? surge : surgeCost(w, g.human, army), nUnits || army));

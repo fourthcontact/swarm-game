@@ -344,6 +344,13 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       for (const id of c.nests) {
         const n = w.nests[id];
         if (!n || n.owner !== c.p) continue;
+        // Onto the nest itself (#532): exactly home, so its dots gather round it as they did before any rally.
+        // Orders arrive rounded (normalizeCommand), so a point within a pixel of the centre counts.
+        if ((c.x - n.x) ** 2 + (c.y - n.y) ** 2 <= 1) {
+          n.rallyX = n.x;
+          n.rallyY = n.y;
+          continue;
+        }
         [n.rallyX, n.rallyY] = w.terrain.freePoint(clamp(c.x, 4, w.width - 4), clamp(c.y, 4, w.height - 4));
       }
       return null;

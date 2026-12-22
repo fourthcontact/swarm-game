@@ -20,6 +20,7 @@ import type { Watch } from './watch';
 import { placingOf, type Placing } from '../standing';
 import { Recorder, type SelectMethod } from '../replay/recording';
 import { nearestNestOrders } from '../nearest';
+import { hasAwayRally, rallyHomeOrders } from '../rallyHome';
 import { inNova } from '../nova';
 import { LocalSession, type OrderFail, type Session } from '../session';
 import { applySpeed } from '../speed';
@@ -861,6 +862,26 @@ export class GameView {
     if (sent && n && isAlly(this.world, this.human, n.owner)) this.allyFlash.add(n.id, n.owner, this.now);
     this.s.sfx.order();
     return true;
+  }
+
+  /** L: every rally point back onto its own nest (#532). Returns how many moved. */
+  rallyHome(): number {
+    const orders = rallyHomeOrders(this.world, this.human);
+    const c = MATCH_RGB[this.human];
+    let sent = 0;
+    for (const o of orders) {
+      if (o.t !== 'rally' || !this.order(o)) continue;
+      sent++;
+      const n = this.world.nests[o.nests[0]];
+      this.s.rings.add({ x: n.x, y: n.y, r0: n.r * 1.8, r1: n.r * 1.1, dur: this.ringDur(), c, thick: 2 });
+    }
+    if (sent) this.s.sfx.order();
+    return sent;
+  }
+
+  /** A rally point of ours is away from its nest (#532): the HUD's button has something to do. */
+  get awayRally(): boolean {
+    return hasAwayRally(this.world, this.human);
   }
 
   /** N: send the selected dots to the nearest nest we own; split groups go to their own. Returns the first nest. */

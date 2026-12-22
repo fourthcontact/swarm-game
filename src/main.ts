@@ -427,6 +427,7 @@ class App implements DevContext {
       upgrade: () => this.game?.upgrade(),
       clear: () => this.game?.clearSelection(),
       nearest: () => this.game?.toNearestNest(),
+      home: () => this.game?.rallyHome(),
       pause: () => this.togglePause(),
       mute: () => this.toggleMute(),
       fortify: () => this.game?.startAim('fortify'),

@@ -987,6 +987,10 @@ body.mobile .actions button {
 }
 body.mobile .actions button small { margin: 0; font-size: 11px; }
 body.mobile .actions .touch { display: flex; font-size: 18px; }
+/* rally points home (#532): last in the bar, and on a phone only there while a rally point is away */
+.actions .rallyhome { font-size: 16px; }
+body.mobile .actions .rallyhome { font-size: 18px; }
+body.mobile .actions .rallyhome.idle { display: none; }
 
 /* Floating panels move above the bar (--hudb is its height, set by the HUD). */
 body.mobile .counters { width: 88px; top: auto; bottom: calc(var(--hudb, 120px) + 8px); right: calc(8px + env(safe-area-inset-right)); }

@@ -15,6 +15,7 @@ const CONTROLS_HTML = `
     <dt>X</dt><dd>Warp (Large and Giant maps): click near one of your team's nests for a gate's entry, then near another for its exit. With dots selected, the entry starts at the team nest nearest them. Esc or right-click cancels</dd>
     <dt>U</dt><dd>Upgrade the selected nest (feeds it nearby dots)</dd>
     <dt>N</dt><dd>Send the selected dots to your nearest nest (double-tap to look there)</dd>
+    <dt>L</dt><dd>Send every rally point back to its nest, so new dots stay home</dd>
     <dt>Ctrl+5–9, 5–9</dt><dd>Save / recall control groups</dd>
     <dt>V</dt><dd>Ping the map for your allies · hold V and move the mouse, or hold the right button and click one, to pick a flag: Attack, Going, Danger, Defend, Help</dd>
     <dt>B / Shift+B</dt><dd>Look at the latest attack on your nests (again: the next one) · send your nearest idle dots to the one in view. The red marker and the blue shield beside it do the same</dd>
@@ -31,6 +32,7 @@ const TOUCH_CONTROLS_HTML = `
     <dt>Two fingers</dt><dd>Pan and pinch to zoom</dd>
     <dt>Long-press</dt><dd>Flag the map for your allies: slide to a flag and lift, or lift at once to ping</dd>
     <dt>⌂</dt><dd>Send the selected dots to your nearest nest</dd>
+    <dt>⟲</dt><dd>Send every rally point back to its nest, so new dots stay home</dd>
     <dt>✕</dt><dd>Clear the selection</dd>
     <dt>Type chips</dt><dd>Keep only that type from your group</dd>
     <dt>Powers</dt><dd>Surge and Nova fire at once · nest powers: tap the button, then tap the target</dd>

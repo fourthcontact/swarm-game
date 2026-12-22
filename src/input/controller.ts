@@ -610,6 +610,10 @@ export class InputController {
         this.lastGroupT = performance.now();
         break;
       }
+      // rally points back to their nests (#532)
+      case 'l':
+        if (!e.repeat) g.rallyHome();
+        break;
       case '0':
         this.camera.fit();
         break;

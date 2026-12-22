@@ -482,7 +482,8 @@ export function lobbyScreen(link: string, choices: Character[], h: LobbyHandlers
   namesBox?.addEventListener('change', () => h.host?.names(namesBox.checked));
   echoesBox?.addEventListener('change', () => h.host?.echoes(echoesBox.checked));
   const rules = rulesSeg('rush', (r) => h.host?.rules(r));
-  $('.rules-seg').replaceWith(rules.el);
+  // a guest has no Game section (#392): without the check their room screen threw here (#520)
+  m.querySelector('.rules-seg')?.replaceWith(rules.el);
   seedInput.addEventListener('change', () => h.host?.seed(seedInput.value));
   m.querySelector('[data-a=dice]')?.addEventListener('click', () => {
     seedInput.value = randomSeed();

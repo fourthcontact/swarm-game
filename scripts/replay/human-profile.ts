@@ -117,7 +117,9 @@ function profile(i: number) {
   botLog = [];
   const out = replay(r);
   const w: World = out.world;
-  if (!out.ok) warn = `${r.id}: replay diverged${r.build === here ? ' on its own build' : ` (recorded on ${r.build})`}: no bot tempo`;
+  // a room recording from a rejoin (#524) has no start to replay from
+  if (out.partial) warn = `${r.id}: log starts at tick ${r.from}: no bot tempo`;
+  else if (!out.ok) warn = `${r.id}: replay diverged${r.build === here ? ' on its own build' : ` (recorded on ${r.build})`}: no bot tempo`;
   else {
     for (const p of r.setup.players) {
       if (p.human || !p.bot) continue;

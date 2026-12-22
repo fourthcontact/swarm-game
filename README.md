@@ -254,6 +254,7 @@ npx vite-node scripts/rundump.ts > tests/fixtures/golden/rundump.txt
 1. Turn on Settings → Recording → "Record my games".
    - Each match is stored in the browser (IndexedDB) with its setup, command log and a client trace: camera, selections, input source, nest alerts, pauses, game speed changes, and per-faction stats every 5 s.
    - Skirmish setup then offers fixed **Recording session** scenarios on fixed seeds.
+   - Room matches record too (#524). One player's recording holds every seat's orders, the seat changes and the room's names, so only one player needs the setting on. The camera, selection and input trace is that player's alone. A player who rejoined part way gets a partial recording: its trace and stats hold, but it can't be re-run.
 2. Settings → Download exports everything as one JSON file. Nothing is uploaded.
 3. Analyze the export:
    ```bash

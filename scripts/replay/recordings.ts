@@ -29,4 +29,4 @@ export function currentBuild(): string {
   }
 }
 
-export const label = (r: Recording) => r.scenario ?? 'custom';
+export const label = (r: Recording) => r.scenario ?? (r.names ? 'room' : 'custom');

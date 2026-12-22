@@ -27,6 +27,12 @@ export interface Recording {
   names?: Record<number, string>;
   /** a networked match's control entries (seats to a bot and back, pauses), by the tick they applied before (#164) */
   ctrl?: { tick: number; ctrl: Ctrl }[];
+  /**
+   * The first tick `log` and `ctrl` cover, when it isn't 1 (#524): this
+   * client joined from a snapshot (#164, #316), so the recording can't be
+   * re-run. Its trace and stats still hold.
+   */
+  from?: number;
   end: { reason: EndReason; tick: number; hash: number };
   client: { mobile: boolean; touch: boolean; w: number; h: number };
   trace: Trace;
@@ -152,7 +158,7 @@ export class Recorder {
     }
   }
 
-  finish(w: World, log: TimedCommand[], reason: EndReason, ctrl?: { tick: number; ctrl: Ctrl }[]): Recording {
+  finish(w: World, log: TimedCommand[], reason: EndReason, ctrl?: { tick: number; ctrl: Ctrl }[], from = 1): Recording {
     return {
       v: 1,
       id: this.id,
@@ -163,11 +169,31 @@ export class Recorder {
       human: this.human,
       log: log.slice(),
       ...(ctrl?.length ? { ctrl: ctrl.slice() } : {}),
+      ...(from > 1 ? { from } : {}),
       end: { reason, tick: w.tick, hash: worldHash(w) },
       client: this.client,
       trace: this.trace,
     };
   }
+}
+
+/** What a recording takes from a session: a NetSession also has its control entries and where its log starts. */
+export interface Recorded {
+  readonly world: World;
+  readonly log: TimedCommand[];
+  readonly ctrlLog?: { tick: number; ctrl: Ctrl }[];
+  readonly logFrom?: number;
+}
+
+/**
+ * A session's match as a recording. A room match (#524) keeps its seat
+ * changes, the names the room showed, and where the log starts if this
+ * client joined part way.
+ */
+export function recordSession(rec: Recorder, s: Recorded, reason: EndReason, names?: Record<number, string>): Recording {
+  const out = rec.finish(s.world, s.log, reason, s.ctrlLog, s.logFrom ?? 1);
+  if (names) out.names = names;
+  return out;
 }
 
 /** [tick, ...per faction (nests held, units, supply cap, energy)] */

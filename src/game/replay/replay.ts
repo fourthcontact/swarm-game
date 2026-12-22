@@ -42,6 +42,8 @@ export interface ReplayResult {
   hash: number;
   /** the final hash matches the one recorded */
   ok: boolean;
+  /** the log starts part way (#524): nothing was re-run, and `world` is the match's start */
+  partial: boolean;
 }
 
 /**
@@ -49,7 +51,11 @@ export interface ReplayResult {
  * after each step, for analysis that needs full sim state.
  */
 export function replay(rec: Recording, onTick?: (w: World) => void): ReplayResult {
+  if ((rec.from ?? 1) > 1) {
+    const start = createWorld(rec.setup);
+    return { world: start, hash: worldHash(start), ok: false, partial: true };
+  }
   const w = replayLog(rec.setup, rec.log, rec.ctrl ?? [], rec.end.tick, onTick);
   const hash = worldHash(w);
-  return { world: w, hash, ok: hash === rec.end.hash && w.tick === rec.end.tick };
+  return { world: w, hash, ok: hash === rec.end.hash && w.tick === rec.end.tick, partial: false };
 }

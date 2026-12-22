@@ -4,7 +4,7 @@ import { AudioEngine } from './audio/engine';
 import { FACTION_RGB } from './content/factions';
 import { MATCH_HEX, nameOf, paintPlayers, setRoomNames } from './render/palette';
 import { GameView, type Services } from './game/view';
-import type { EndReason, Recording } from './game/replay/recording';
+import { recordSession, type EndReason } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
@@ -619,11 +619,9 @@ class App implements DevContext {
     const log = g.session.log;
     // A match left within seconds with no orders tells us nothing.
     if (!log.length && g.world.tick < 15 * TICK_HZ) return;
-    const ctrl = 'ctrlLog' in g.session ? (g.session.ctrlLog as Recording['ctrl']) : undefined;
-    const rec = g.rec.finish(g.world, log, reason, ctrl);
     const net = this.net;
-    if (net?.room) rec.names = Object.fromEntries(rec.setup.players.map((p) => [p.faction, net.seatName(p.faction)]));
-    void saveRecording(rec);
+    const names = net?.room ? Object.fromEntries(g.setup.players.map((p) => [p.faction, net.seatName(p.faction)])) : undefined;
+    void saveRecording(recordSession(g.rec, g.session, reason, names));
     if (final) this.recSaved = true;
   }
 

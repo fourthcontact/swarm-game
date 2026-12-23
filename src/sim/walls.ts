@@ -414,9 +414,16 @@ export function updateWalls(w: World): void {
   /** uids with a place on some wall, so no wall takes another's Shield */
   const taken = new Set<number>();
   for (const L of walls) for (const u of L.uid) if (u) taken.add(u);
+  // A player with no nest left is out of the fight for ground, and its walls
+  // fall at once: its last Shields held a ring nobody could gain by breaking,
+  // and they kept it from being eliminated (#534). The Shields go free.
+  const out: number[] = [];
+  for (let p = 0; p < w.factions.length; p++) out.push(w.factions[p].active && !w.factions[p].eliminated ? 1 : 0);
+  const owns = out.map(() => 0);
+  for (const n of w.nests) if (n.owner >= 0 && n.owner < owns.length) owns[n.owner] = 1;
+  for (let p = 0; p < out.length; p++) out[p] = out[p] && owns[p] ? 0 : 1;
   for (const L of walls) {
-    const f = w.factions[L.p];
-    const gone = !f.active || f.eliminated;
+    const gone = out[L.p] === 1;
     let live = 0;
     for (let k = 0; k < L.uid.length; k++) {
       if (!L.uid[k]) continue;
@@ -440,7 +447,7 @@ export function updateWalls(w: World): void {
   for (let wi = 0; wi < lives.length; wi++) {
     const L = walls[wi];
     const f = w.factions[L.p];
-    const gone = !f.active || f.eliminated;
+    const gone = out[L.p] === 1;
     const n = L.posts.length, max = WALLS.hp;
     let standing = 0;
     for (let k = 0; k < L.hp.length; k++) {
@@ -462,7 +469,7 @@ export function updateWalls(w: World): void {
           f.energy -= add * WALLS.energy;
         }
         L.hp[k] += add;
-      } else if (!manned && L.hp[k] > 0) L.hp[k] = Math.max(0, L.hp[k] - WALLS.decay * DT);
+      } else if (!manned && L.hp[k] > 0) L.hp[k] = gone ? 0 : Math.max(0, L.hp[k] - WALLS.decay * DT);
       if (L.up[k] === 1 && L.hp[k] <= 0) breakSeg(w, L, k, -1);
       if (L.hp[k] > 0) standing++;
     }

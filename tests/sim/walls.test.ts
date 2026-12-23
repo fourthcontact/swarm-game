@@ -152,6 +152,21 @@ describe('drawn walls', () => {
     expect(L.hp[0]).toBeGreaterThan(500);
   });
 
+  it("a player with no nest left loses its walls at once, and its Shields go free", () => {
+    const { w } = walled();
+    const L = w.walls![0];
+    const shields = L.uid.map((u) => w.uidToSlot.get(u)!);
+    expect(L.up.every((u) => u === 1)).toBe(true);
+    for (const n of w.nests) if (n.owner === 1) n.owner = 0;
+    runTicks(w, 2);
+    expect(w.walls!.length).toBe(0);
+    expect(w.wallSegs.length).toBe(0);
+    for (const s of shields) {
+      expect(w.alive[s]).toBe(1);
+      expect(w.wallHold[s]).toBe(0);
+    }
+  });
+
   it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
     const { w, holders } = walled();
     for (const s of holders) removeUnit(w, s);

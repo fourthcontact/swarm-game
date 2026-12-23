@@ -14,7 +14,7 @@ export interface WallsSim {
   updateWalls(w: World): void;
   wallOrder(w: World, p: number, slots: number[], pts: number[]): 'locked' | 'units' | 'target' | null;
   wallBlock(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
-  hitWall(w: World, i: number, dps: number): boolean;
+  hitWall(w: World, i: number, dps: number, tx: number, ty: number): boolean;
   blinkStop(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
   keepHolders(w: World, slots: number[]): number[];
   shelterMult(w: World, n: Nest): number;

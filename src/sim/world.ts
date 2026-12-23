@@ -556,6 +556,8 @@ export class World {
   shelter?: number[];
   wallHeld: number[] = [];
   wallSegs: number[] = [];
+  /** this step's strikes on walls, for the art: [attacker slot, x, y, ...]; never hashed */
+  wallShots: number[] = [];
   /** the next gate's id */
   gateSeq = 1;
   /** the tick each player may open a gate again */

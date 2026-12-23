@@ -404,6 +404,7 @@ export function updateWalls(w: World): void {
   for (const s of hold) w.wallHold[s] = 0;
   hold.length = 0;
   segs.length = 0;
+  w.wallShots.length = 0;
   const walls = w.walls;
   if (!walls) return;
   /** Shields still assigned, per wall */
@@ -696,18 +697,17 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
     if (Math.abs(s1) >= th && s0 * s1 > 0) continue;
     const side = s0 > 0 || (s0 === 0 && s1 >= 0) ? 1 : -1;
     let t = t1;
-    if (!w.engaged[i]) {
-      // The nearer open end of this run, along the segment's line.
-      let best = Infinity, dir = 0;
-      for (let e = 0; e < 2; e++) {
-        if (!segs[k + 9 + e * 3]) continue;
-        const te = (segs[k + 7 + e * 3] - ax) * ux + (segs[k + 8 + e * 3] - ay) * uy;
-        const d = Math.abs(te - t1);
-        if (d < best) (best = d), (dir = Math.sign(te - t1) || (e ? 1 : -1));
-      }
-      if (best <= WALLS.detour) t += dir * st.speed * DT;
-      else hit = 1;
+    // The nearer open end of this run, along the segment's line.
+    let best = Infinity, dir = 0;
+    for (let e = 0; e < 2; e++) {
+      if (!segs[k + 9 + e * 3]) continue;
+      const te = (segs[k + 7 + e * 3] - ax) * ux + (segs[k + 8 + e * 3] - ay) * uy;
+      const d = Math.abs(te - t1);
+      if (d < best) (best = d), (dir = Math.sign(te - t1) || (e ? 1 : -1));
     }
+    // A unit that is fighting stays put; one that isn't walks round a near end.
+    if (best > WALLS.detour) hit = 1;
+    else if (!w.engaged[i]) t += dir * st.speed * DT;
     out[0] = ax + ux * t + nx * side * th;
     out[1] = ay + uy * t + ny * side * th;
     out[2] = 1;
@@ -716,25 +716,42 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
 }
 
 /**
- * Combat: unit i, with no unit to fight and stopped at an enemy wall, hits the
- * nearest hostile segment in reach. True if it did.
+ * Combat: unit i strikes an enemy wall that is in its way to (tx, ty), its
+ * target or its order point: the first hostile segment the line there crosses,
+ * if that is in reach. A unit a wall stopped last step (wallHit) strikes the
+ * nearest segment in reach even off that line. True if it struck one.
  */
-export function hitWall(w: World, i: number, dps: number): boolean {
+export function hitWall(w: World, i: number, dps: number, tx: number, ty: number): boolean {
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
   const reach = st.range + st.size * 0.5 + WALLS.thick + 2;
-  let best = -1, bd = reach * reach;
   const x = w.x[i], y = w.y[i];
-  for (let k = 0; k < segs.length; k += SEG) {
+  const rx = tx - x, ry = ty - y, len = hyp(rx, ry);
+  let best = -1, bu = len > 0 ? Math.min(1, reach / len) : 0, px = 0, py = 0;
+  // the first crossing on the way, within reach
+  for (let k = 0; k < segs.length && len > 0; k += SEG) {
     if (!isFoe(w, me, segs[k + 4])) continue;
-    const ax = segs[k], ay = segs[k + 1], dx = segs[k + 2] - ax, dy = segs[k + 3] - ay;
-    const l2 = dx * dx + dy * dy;
-    const t = l2 > 0 ? clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1) : 0;
-    const d = (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2;
-    if (d < bd) (bd = d), (best = k);
+    const ax = segs[k], ay = segs[k + 1], sx = segs[k + 2] - ax, sy = segs[k + 3] - ay;
+    const den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-9) continue;
+    const u = ((ax - x) * sy - (ay - y) * sx) / den, v = ((ax - x) * ry - (ay - y) * rx) / den;
+    if (u >= 0 && u <= bu && v >= 0 && v <= 1) (bu = u), (best = k), (px = x + rx * u), (py = y + ry * u);
+  }
+  if (best < 0 && w.wallHit[i]) {
+    let bd = reach * reach;
+    for (let k = 0; k < segs.length; k += SEG) {
+      if (!isFoe(w, me, segs[k + 4])) continue;
+      const ax = segs[k], ay = segs[k + 1], dx = segs[k + 2] - ax, dy = segs[k + 3] - ay;
+      const l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1) : 0;
+      const qx = ax + dx * t, qy = ay + dy * t;
+      const d = (qx - x) ** 2 + (qy - y) ** 2;
+      if (d < bd) (bd = d), (best = k), (px = qx), (py = qy);
+    }
   }
   if (best < 0) return false;
+  w.wallShots.push(i, px, py);
   const L = w.walls![segs[best + 5]], seg = segs[best + 6];
   const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
   L.hp[seg] = Math.max(0, L.hp[seg] - hit);

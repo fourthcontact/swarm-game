@@ -32,7 +32,7 @@ const SKIP = new Set([
   'uidToSlot', // rebuilt from uid + alive
   'bots', // saved as {faction, cfg, state} below
   'beams', 'beamCount', 'deaths', 'fx', // render output
-  'wallHeld', 'wallSegs', // drawn walls (#534): rebuilt from `walls` at the start of every step
+  'wallHeld', 'wallSegs', 'wallShots', // drawn walls (#534): rebuilt from `walls` at the start of every step
 ]);
 
 /**

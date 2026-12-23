@@ -159,8 +159,8 @@ export function updateCombat(w: World): void {
         w.tgtUid[i] = t >= 0 ? w.uid[t] : 0;
       }
       if (t < 0) {
-        // Drawn walls (#534): stopped at an enemy wall with nobody to fight, break it.
-        if (w.wallHit[i] && w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1))) {
+        // Drawn walls (#534): nobody to fight and an enemy wall in the way to its order point: break it.
+        if (w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.ox[i], w.oy[i])) {
           w.engaged[i] = 1;
           continue;
         }
@@ -172,6 +172,11 @@ export function updateCombat(w: World): void {
       d2 = dx * dx + dy * dy;
     }
 
+    // Drawn walls (#534): an enemy wall between a unit and its target takes the fire.
+    if (w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.x[t], w.y[t])) {
+      w.engaged[i] = 1;
+      continue;
+    }
     if (d2 <= range * range) {
       const k = w.kind[i];
       // Elbow room (#511): slots go in slot order, so who fires is deterministic.
@@ -214,9 +219,6 @@ export function updateCombat(w: World): void {
       const b = w.beamCount++ * 2;
       w.beams[b] = i;
       w.beams[b + 1] = t;
-    } else if (w.wallHit[i] && w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1))) {
-      // Drawn walls (#534): stopped at an enemy wall, its target out of reach behind it: break the wall.
-      w.engaged[i] = 1;
     }
   }
   if (elbow) w.crowd.set(crowdNow.subarray(0, n));

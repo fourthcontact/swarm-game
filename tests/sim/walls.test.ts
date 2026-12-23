@@ -110,6 +110,29 @@ describe('drawn walls', () => {
     expect(time(Kind.Lancer)).toBeLessThan(time(Kind.Dot) / 2);
   });
 
+  it('units fire on a wall in their way: Spears from range, and before the units behind it', () => {
+    const { w } = walled();
+    w.factions[1].energy = 0;
+    const L = w.walls![0];
+    // a defender just behind the wall, in a Spear's range from the other side
+    const behind = spawnUnit(w, 1, Kind.Dot, 520, 300, 520, 300, 4);
+    const spears = [0, 1, 2].map((k) => spawnUnit(w, 0, Kind.Lancer, 470, 292 + k * 8, 470, 292 + k * 8, 4));
+    const before = Math.min(...L.hp);
+    runTicks(w, 30, { each: (ww) => void (ww.factions[1].energy = 0) });
+    // they never walked into the wall, yet it took their fire, and the defender behind it took none
+    for (const s of spears) expect(w.x[s]).toBeLessThan(480);
+    expect(Math.min(...L.hp)).toBeLessThan(before - 5);
+    expect(w.hp[behind]).toBe(10);
+    expect(w.wallShots.length).toBeGreaterThan(0);
+    // with an order past the wall and nobody to fight, they fire on it from where it comes into range
+    removeUnit(w, behind);
+    const far = spawnUnit(w, 0, Kind.Lancer, 300, 330, 700, 330, 4);
+    const hp0 = L.hp.reduce((a, b) => a + b, 0);
+    runTicks(w, 12 * 30, { each: (ww) => void (ww.factions[1].energy = 0) });
+    expect(w.x[far]).toBeLessThan(500);
+    expect(L.hp.reduce((a, b) => a + b, 0)).toBeLessThan(hp0 - 50);
+  });
+
   it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
     const { w, holders } = walled();
     for (const s of holders) removeUnit(w, s);

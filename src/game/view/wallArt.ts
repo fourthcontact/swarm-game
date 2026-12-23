@@ -51,9 +51,10 @@ const GAP: RGB = [255, 96, 80];
 
 /** Each segment's hit points last frame, by wall id, to flash the ones being hit. */
 const last = new Map<number, number[]>();
-/** When each segment was last hit (ms), by wall id. */
+/** When each segment was last hit (app clock, seconds), by wall id. */
 const hitAt = new Map<number, number[]>();
 
+/** `time` is the app clock, in seconds. */
 export function drawWalls(d: WallDraw, time: number): void {
   const w = d.h.world, r = d.s.renderer;
   const seen = new Set<number>();
@@ -77,10 +78,12 @@ export function drawWalls(d: WallDraw, time: number): void {
         const sx = (b.x - a.x) * 0.18, sy = (b.y - a.y) * 0.18;
         r.beam(a.x, a.y, a.x + sx, a.y + sy, c[0], c[1], c[2], 110, 2);
         r.beam(b.x, b.y, b.x - sx, b.y - sy, c[0], c[1], c[2], 110, 2);
-        if (!L.uid[k]) r.shape(true, L.stand[k * 2], L.stand[k * 2 + 1], 5 + 1.5 * Math.sin(time / 260), 0, 1, 0, 0.25, GAP, 170);
+        if (!L.uid[k]) r.shape(true, L.stand[k * 2], L.stand[k * 2 + 1], 5 + 1.5 * Math.sin(time * 5), 0, 1, 0, 0.25, GAP, 170);
         continue;
       }
-      const flash = Math.max(0, 1 - (time - hits[k]) / 180);
+      // 0.18 s. It was written for milliseconds on a clock in seconds, so a struck
+      // segment stayed white for three minutes (#534).
+      const flash = Math.max(0, 1 - (time - hits[k]) / 0.18);
       // a dark edge, then the bar: thick when whole, thinner as it wears
       const width = 2.4 + 3.2 * f;
       r.beam(a.x, a.y, b.x, b.y, 12, 10, 18, 190, width + 2.2);
@@ -100,7 +103,7 @@ export function drawWalls(d: WallDraw, time: number): void {
       const t = shelterRamp(w, n);
       if (t <= 0) continue;
       const c = MATCH_RGB[n.owner] ?? WHITE;
-      const pulse = 0.5 + 0.5 * Math.sin(time / 500);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2);
       r.shape(true, n.x, n.y, n.r + 9, 0, t, -Math.PI / 2, 0.08, c, Math.round(120 + 80 * pulse * t));
     }
   }

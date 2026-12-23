@@ -67,22 +67,24 @@ export function drawWalls(d: WallDraw, time: number): void {
       if (prev[k] !== undefined && hp < prev[k] - 1e-6) hits[k] = time;
       if (hp <= 0) continue;
       const flash = Math.max(0, 1 - (time - hits[k]) / 180);
-      if (L.up[k]) {
+      if (L.up[k] === 1) {
         // a dark edge, then the bar: thick when whole, thinner as it wears
         const width = 2.4 + 3.2 * f;
         r.beam(a.x, a.y, b.x, b.y, 12, 10, 18, 190, width + 2.2);
         const mix = (v: number, t: number) => Math.round(v + (255 - v) * t);
         r.beam(a.x, a.y, b.x, b.y, mix(c[0], flash), mix(c[1], flash), mix(c[2], flash), Math.round(150 + 105 * f), width);
       } else {
-        // still going up: a faint line that fills in
-        r.beam(a.x, a.y, b.x, b.y, c[0], c[1], c[2], Math.round(60 + 120 * (f / WALLS.raise)), 1 + 2 * (f / WALLS.raise));
+        // broken and being rebuilt: a thin line that blinks, so it never reads as a wall that blocks
+        const blink = 0.5 + 0.5 * Math.sin(time / 110);
+        r.beam(a.x, a.y, b.x, b.y, c[0], c[1], c[2], Math.round((50 + 90 * (f / WALLS.raise)) * (0.35 + 0.65 * blink)), 1.2);
       }
     }
     last.set(L.id, L.hp.slice());
     hitAt.set(L.id, hits);
     for (const q of L.posts) {
       if (q.anchor) r.shape(true, q.x, q.y, 4.5, 4, 1, 0, 0.5, ROCK, 200);
-      else if (!q.uid) r.shape(true, q.x, q.y, 4, 0, 1, 0, 0.3, c, 140);
+      // an empty post: it pulses while it waits for a Shield
+      else if (!q.uid) r.shape(true, q.x, q.y, 4 + 1.5 * Math.sin(time / 260), 0, 1, 0, 0.3, c, 140);
     }
   }
   for (const id of last.keys()) if (!seen.has(id)) (last.delete(id), hitAt.delete(id));

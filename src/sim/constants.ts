@@ -288,13 +288,89 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
  */
 export const ATTUNE = {
   on: false,
-  /** energy */
-  cost: 25,
+  /** energy: 15, down from 25, after the first walls playtest (#534) */
+  cost: 15,
   /** control the nest drops to: 1 keeps it spawning; 0.25 would pause it about 9 s unattended */
   control: 1,
   /** levels the nest loses (never below 1) */
   levels: 1,
 };
+/**
+ * Drawn walls (#534), with Rules.walls on (off in every ruleset; the `?walls`
+ * dev flag and RULES='{"base":"tactical","walls":true}' turn it on). Shields
+ * drawn along a stroke stand on its posts. While a holder is in place it
+ * builds the two segments beside it, paying energy as they grow. A raised
+ * segment stops enemies (allies walk through) until its hit points run out.
+ * A segment with no holder at either end decays, so a wall outlasts its
+ * builders for a while but not for good. Every number is a proposal (#534).
+ * Mutable so probes and tests can set it.
+ */
+export const WALLS = {
+  /** px between posts: a Shield stands on each one that isn't joined to rock or another wall */
+  space: 30,
+  /** fewest Shields one stroke takes; it takes as many as its length needs, up to those selected (no cap, #534) */
+  min: 2,
+  /**
+   * a segment's hit points. 600, up from 100 after playtests (#534): a party of 20 deals 80 or
+   * more a second, and a segment that falls in a second is no wall.
+   */
+  hp: 600,
+  /** hp a second its Shield builds or repairs: 10 s from the free start to full */
+  build: 30,
+  /** seconds after a segment was last struck before its Shield builds it up again: no repair under fire */
+  calm: 4,
+  /**
+   * energy per hp built past the free start (WALLS.raise): finishing a segment costs 3,
+   * a ring of 10 Shields 30, a wall of 50 about 150. The Shields standing in it are most of the price.
+   */
+  energy: 0.01,
+  /**
+   * a segment stands at this share of its hp, free, as soon as its Shield is in place.
+   * When it breaks, its Shield dies with it.
+   */
+  raise: 0.5,
+  /** an empty segment takes a Shield within this many px: a spare of the same order first, then any idle Shield of the owner's */
+  refill: 260,
+  /** hp a second a segment loses with no Shield in place: 25 s from full */
+  decay: 24,
+  /** half thickness of the barrier, past a unit's radius */
+  thick: 3,
+  /**
+   * damage an attacker other than a Spear takes back when it hits a segment, times its own dps.
+   * 0.4, down from 1 with the tougher segments (#534): at 1 a ring killed most of a 150-dot blob by itself.
+   */
+  thorns: 0.4,
+  /** damage to a segment, times the attacker's dps, by kind: Swarmer, Shield, Spear, Raider, Colossus. Spears break walls. */
+  vs: [1, 0.5, 2, 0.4, 4] as readonly number[],
+  /** a stroke's end this close to your own wall, rock or the map's edge joins it */
+  snap: 24,
+  /** an enemy stopped at a wall walks round when an open end is this close along it; farther, it breaks through */
+  detour: 90,
+  /** Blink: 'stop' lands short of an enemy wall; 'free' jumps it */
+  blink: 'stop' as 'stop' | 'free',
+  /** how far short of the wall a stopped Blink lands, and how near a wall's end a jump may pass */
+  blinkBack: 30,
+  /**
+   * Shelter, the entrenched economy (#534): a nest of yours enclosed by your
+   * own standing walls spawns up to `gain` faster, building up over `ramp`
+   * seconds; a breach starts it over. Joined walls, rock and the map's edge
+   * all count toward one enclosure, of at most `area` px² (so a wall across a
+   * map doesn't shelter half of it). `energy` adds that much energy a second
+   * per sheltered nest at full ramp.
+   */
+  shelter: { gain: 0.25, ramp: 30, energy: 0, area: 500000 },
+};
+
+/**
+ * Retype (#534), with Rules.retype on: attune (#461) for players in a normal
+ * match, with a changeover. The nest drops to `control`, so it stops spawning
+ * until it recovers (about 6 s at level 1, 3 s at level 2+); the energy and
+ * the level it costs are ATTUNE's. A proposal.
+ */
+export const RETYPE = {
+  control: 0.5,
+};
+
 /** The types a nest can be attuned to, in the card's order (#461). */
 export const ATTUNE_TYPES: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];
 

@@ -5,7 +5,7 @@
  * command during the opening and the first START_PICK.secs seconds after
  * GO, as often as they like in that time. Bots pick at GO.
  */
-import { NEST_RADIUS, START_PICK } from './constants';
+import { NEST_KIND, NEST_RADIUS, START_PICK, UNIT_STATS } from './constants';
 import { hashString } from './rng';
 import { pushFx, type Nest, type World } from './world';
 
@@ -30,6 +30,17 @@ export function pickStart(w: World, p: number, type: number): 'locked' | 'target
   if (n.type === type) return 'needless';
   n.type = type;
   n.r = NEST_RADIUS[type];
+  // Retype (#534): the starting dots become the picked kind too, so a Forge
+  // or Den start opens with its own army. Each keeps its share of hit points.
+  if (w.rules.retype) {
+    const kind = NEST_KIND[type], mods = w.factions[p].mods.kind;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.owner[i] !== p || w.kind[i] === kind) continue;
+      const was = w.kind[i];
+      w.hp[i] = (w.hp[i] / (UNIT_STATS[was].hp * mods[was].hp)) * UNIT_STATS[kind].hp * mods[kind].hp;
+      w.kind[i] = kind;
+    }
+  }
   pushFx(w, 'retype', n.x, n.y, p, n.r, n.id);
   return null;
 }

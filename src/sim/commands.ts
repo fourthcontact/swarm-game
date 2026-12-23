@@ -8,6 +8,7 @@ import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { pickStart } from './starts';
+import { wallsSim } from './playtest';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
 import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
@@ -32,6 +33,8 @@ export type Command =
   | { t: 'lockdown'; p: number; nest: number }
   /** Attune (#461): p retypes its nest `nest` to NestType `type`, for ATTUNE.cost energy */
   | { t: 'attune'; p: number; nest: number; type: number }
+  /** Drawn walls (#534): p's selected Shields hold a wall along the stroke `pts` [x, y, x, y, ...] (walls.ts) */
+  | { t: 'wall'; p: number; units: number[]; pts: number[] }
   /** tutorial missions only (endless worlds): bring the next wild swarm forward to `secs` from now */
   | { t: 'summon'; p: number; secs: number }
   /** Hold the line (#67): take boon `k` of the current offer */
@@ -98,6 +101,8 @@ export function feedNeed(n: { control: number; level: number; feedProgress: numb
 }
 
 const scratch: number[] = [];
+/** blinkStop's output, reused (#534) */
+const blinkOut = [0, 0];
 
 /**
  * Cluster's three aim points (#125): greedily, the enemy within `reach` of
@@ -300,7 +305,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
 
   switch (c.t) {
     case 'move': {
-      const slots = resolve(w, c.p, c.units);
+      // Drawn walls (#534): a box drag that catches holders leaves them on the wall.
+      const slots = w.walls?.length ? wallsSim().keepHolders(w, resolve(w, c.p, c.units)) : resolve(w, c.p, c.units);
       if (slots.length === 0) return 'units';
       let x = c.x, y = c.y, nestR = 0;
       const nest = w.nests[c.nest];
@@ -365,7 +371,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       queryRadius(w, n.x, n.y, UPGRADE_PICK_RADIUS, scratch);
       const cand: number[] = [];
       for (const s of scratch) {
-        if (w.owner[s] === c.p && inArmy(w, s)) cand.push(s);
+        if (w.owner[s] === c.p && inArmy(w, s) && !w.wallHold[s]) cand.push(s);
       }
       if (cand.length < need) {
         pushFx(w, 'upgradeFail', n.x, n.y, c.p, need - cand.length, n.id);
@@ -485,6 +491,11 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
           nx = tr.ox;
           ny = tr.oy;
         }
+        // Drawn walls (#534): Blink doesn't cross an enemy's wall.
+        if (w.walls?.length) {
+          wallsSim().blinkStop(w, s, w.x[s], w.y[s], nx, ny, blinkOut);
+          [nx, ny] = blinkOut;
+        }
         w.x[s] = w.px[s] = nx;
         w.y[s] = w.py[s] = ny;
         [w.ox[s], w.oy[s]] = tr.freePoint(cx + dx, cy + dy);
@@ -512,6 +523,12 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       if (!pay(w, c.p, ATTUNE.cost, null, 1, n.x, n.y)) return 'cost';
       attuneNest(w, n, c.type, c.p);
       return null;
+    }
+    case 'wall': {
+      if (!w.rules.walls) return 'locked';
+      const slots = resolve(w, c.p, c.units);
+      if (!slots.length) return 'units';
+      return wallsSim().wallOrder(w, c.p, slots, c.pts);
     }
     case 'resign':
       resign(w, c.p);

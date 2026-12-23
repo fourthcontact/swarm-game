@@ -14,6 +14,7 @@ import type { Bot } from './index';
 import { supportAttack } from './powers';
 import { stageFor } from './staging';
 import { warpFor } from './warp';
+import { wallsBot } from '../../playtest';
 
 let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
@@ -279,7 +280,13 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   }
   if (best && available >= bestNeed) {
     b.focus = best.id;
-    const group = take(best.x, best.y, Math.min(available, bestNeed * b.d.push + 8), 1e9);
+    const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
+    const count = Math.min(available, bestNeed * b.d.push + 8);
+    // Drawn walls (#534): Spears first into a walled nest; a closed ring is hit at its weakest segment.
+    const walled = w.walls?.length && walls && walls[best.id] > 0;
+    const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];
+    const group = pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
+    const aim = walled ? wallsBot().wallAim(w, me, best) : null;
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
     const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
@@ -290,7 +297,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     } else {
       // a long walk to a target the team holds a nest beside: a gate first, and the order routes through it (#407)
       if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);
-      send(group, best);
+      if (aim && group.length) b.issue(w, { t: 'move', p: me, units: group.map((s) => w.uid[s]), x: aim[0], y: aim[1], nest: -1 });
+      else send(group, best);
       if (b.d.powers && group.length > 0) supportAttack(b, w, group, best);
     }
   }

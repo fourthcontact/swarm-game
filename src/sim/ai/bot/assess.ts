@@ -8,6 +8,7 @@ import { CHOKE_BOT, CITADEL_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
 import { mouthUnderAttack } from './staging';
+import { wallsBot } from '../../playtest';
 
 /** Idle units, strength around each nest, owned nests and mouths: a new think's context. */
 export function assess(b: Bot, w: World): ThinkCtx {
@@ -26,9 +27,10 @@ export function assess(b: Bot, w: World): ThinkCtx {
     if (dx * dx + dy * dy <= (w.arrive[i] * 1.8 + 6) ** 2) idle.push(i);
   }
 
-  // Strength around each nest.
+  // Strength around each nest. Drawn walls (#534) count as defence.
   const hostile: number[] = [];
   const friendly: number[] = [];
+  const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
   for (const n of w.nests) {
     let h = 0, f = 0;
     queryRadius(w, n.x, n.y, n.r + 70, scratch);
@@ -47,6 +49,7 @@ export function assess(b: Bot, w: World): ThinkCtx {
     else if (n.level >= 2 && n.type !== NestType.Bastion && n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] !== myTeam) {
       h += LEVEL.turret.dps * LEVEL.turret.targets * 0.5;
     }
+    if (walls) h += walls[n.id];
     hostile.push(h);
     friendly.push(f);
   }

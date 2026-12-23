@@ -784,13 +784,13 @@ export class Proxy {
     const centres: [number, number][] = [];
     for (const L of w.walls ?? []) {
       if (L.p !== me) continue;
-      const live = L.posts.filter((q) => q.uid);
+      const live = L.uid.filter((u) => u);
       if (live.length < WALLS.min) continue;
       mine++;
       let x = 0, y = 0;
       for (const q of L.posts) (x += q.x), (y += q.y);
       centres.push([x / L.posts.length, y / L.posts.length]);
-      for (const q of live) held.add(q.uid);
+      for (const u of live) held.add(u);
     }
     if (!decide || mine >= this.k.walls || w.tick < this.k.wallFrom * TICK_HZ) return held;
     const pool = army.filter((s) => w.kind[s] === Kind.Tank && !held.has(w.uid[s]));

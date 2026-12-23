@@ -93,7 +93,7 @@ export function worldHash(w: World): number {
   if (w.walls) {
     for (const L of w.walls) {
       mix(L.id);
-      for (const q of L.posts) mix(q.uid);
+      for (const u of L.uid) mix(u);
       for (const hp of L.hp) mix(Math.round(hp * 64));
       for (const up of L.up) mix(up);
       for (const u of L.spare) mix(u);

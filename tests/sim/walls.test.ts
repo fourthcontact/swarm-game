@@ -7,7 +7,7 @@ import '../../src/sim/playtestLoad';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { createWorld } from '../../src/sim/setup';
 import { ruleset } from '../../src/sim/rules';
-import { planWall, shelterMult } from '../../src/sim/walls';
+import { planWall, shelterMult, standAt } from '../../src/sim/walls';
 import { removeUnit, spawnUnit, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
 
@@ -24,12 +24,12 @@ function walledArena(): World {
   return w;
 }
 
-/** Shields of p1 holding a wall at x=500 from y=240 to 360, built up. */
+/** Shields of p1 holding a wall at x=500 from y=225 to 375, one in each of its five segments, built up. */
 function walled(n = 5): { w: World; holders: number[] } {
   const w = walledArena();
   const holders: number[] = [];
   for (let k = 0; k < n; k++) holders.push(spawnUnit(w, 1, Kind.Tank, 540, 250 + k * 25, 540, 250 + k * 25, 10));
-  expect(applyCommand(w, { t: 'wall', p: 1, units: holders.map((s) => w.uid[s]), pts: [500, 240, 500, 360] })).toBeNull();
+  expect(applyCommand(w, { t: 'wall', p: 1, units: holders.map((s) => w.uid[s]), pts: [500, 225, 500, 375] })).toBeNull();
   runTicks(w, 15 * 30);
   return { w, holders };
 }
@@ -42,15 +42,16 @@ describe('drawn walls', () => {
     expect(w.walls).toBeUndefined();
   });
 
-  it('holders stand on the posts and build the segments with energy', () => {
+  it('a Shield stands in the middle of each segment and builds it with energy', () => {
     const { w, holders } = walled();
     const L = w.walls![0];
-    expect(L.posts.length).toBe(5);
-    for (const s of holders) expect(Math.abs(w.x[s] - 500)).toBeLessThan(3);
+    expect(L.posts.length).toBe(6);
+    expect(L.uid.slice().sort()).toEqual(holders.map((s) => w.uid[s]).sort());
+    for (const s of holders) expect(Math.abs(w.x[s] - 500)).toBeLessThan(10);
     for (const hp of L.hp) expect(hp).toBe(WALLS.hp);
     expect(L.up.every((u) => u === 1)).toBe(true);
-    // four full segments paid for, against the energy gained meanwhile
-    expect(w.factions[1].energy).toBeLessThan(100 - 4 * WALLS.hp * WALLS.energy + 15 * 0.9 * 1.5);
+    // five segments built up from their free start, against the energy gained meanwhile
+    expect(w.factions[1].energy).toBeLessThan(100 - 5 * WALLS.hp * (1 - WALLS.raise) * WALLS.energy + 15 * 0.9 * 1.5);
   });
 
   it('takes only the Shields the stroke needs, nearest first; the rest keep their orders', () => {
@@ -58,8 +59,8 @@ describe('drawn walls', () => {
     const near = [0, 1, 2].map((k) => spawnUnit(w, 1, Kind.Tank, 520, 280 + k * 20, 520, 280 + k * 20, 10));
     const far = spawnUnit(w, 1, Kind.Tank, 900, 300, 950, 300, 10);
     const dot = spawnUnit(w, 1, Kind.Dot, 520, 300, 700, 500, 10);
-    expect(applyCommand(w, { t: 'wall', p: 1, units: [...near, far, dot].map((s) => w.uid[s]), pts: [500, 270, 500, 330] })).toBeNull();
-    expect(w.walls![0].posts.map((q) => q.uid).sort()).toEqual(near.map((s) => w.uid[s]).sort());
+    expect(applyCommand(w, { t: 'wall', p: 1, units: [...near, far, dot].map((s) => w.uid[s]), pts: [500, 255, 500, 345] })).toBeNull();
+    expect(w.walls![0].uid.slice().sort()).toEqual(near.map((s) => w.uid[s]).sort());
     expect([w.ox[far], w.ox[dot]]).toEqual([950, 700]);
   });
 
@@ -75,15 +76,15 @@ describe('drawn walls', () => {
     expect(crossed).toBe(false);
   });
 
-  it('outlasts a dead holder: the segment stands until broken or decayed', () => {
+  it('a segment whose Shield is gone stands a while, decaying; with every Shield gone the wall goes', () => {
     const { w, holders } = walled();
+    const L = w.walls![0];
+    const k = L.uid.indexOf(w.uid[holders[2]]);
     removeUnit(w, holders[2]);
     runTicks(w, 2);
-    const L = w.walls![0];
-    expect(L.posts[2].uid).toBe(0);
-    // segments 1 and 2 still have a holder at their other end: they stand and repair
-    expect(L.up[1] && L.up[2]).toBe(1);
-    // with every holder gone, segments decay to nothing and the wall goes
+    expect(L.uid[k]).toBe(0);
+    expect(L.up[k]).toBe(1);
+    expect(L.hp[k]).toBeLessThan(WALLS.hp);
     for (const s of holders) removeUnit(w, s);
     runTicks(w, Math.ceil((WALLS.hp / WALLS.decay) * 30) + 30);
     expect(w.walls!.length).toBe(0);
@@ -133,11 +134,11 @@ describe('drawn walls', () => {
     const other = spawnUnit(w, 1, Kind.Dot, 560, 300, 560, 300, 4);
     applyCommand(w, { t: 'move', p: 1, units: [...holders, other].map((s) => w.uid[s]), x: 900, y: 300, nest: -1 });
     runTicks(w, 60);
-    for (const s of holders) expect(Math.abs(w.x[s] - 500)).toBeLessThan(3);
+    for (const s of holders) expect(Math.abs(w.x[s] - 500)).toBeLessThan(10);
     expect(w.x[other]).toBeGreaterThan(600);
     applyCommand(w, { t: 'move', p: 1, units: holders.map((s) => w.uid[s]), x: 900, y: 300, nest: -1 });
     runTicks(w, 5);
-    expect(w.walls![0].posts.every((q) => q.uid === 0)).toBe(true);
+    expect(w.walls![0].uid.every((u) => u === 0)).toBe(true);
   });
 
   it('a wall drawn from a box that caught an old wall\'s holders uses only the fresh Shields', () => {
@@ -148,8 +149,8 @@ describe('drawn walls', () => {
     expect(applyCommand(w, { t: 'wall', p: 1, units, pts: [503, 300, 640, 300] })).toBeNull();
     runTicks(w, 30);
     const [old, joined] = w.walls!;
-    expect(old.posts.map((q) => q.uid)).toEqual(holders.map((s) => w.uid[s]));
-    const used = joined.posts.filter((q) => q.uid).map((q) => q.uid);
+    expect(old.uid.slice().sort()).toEqual(holders.map((s) => w.uid[s]).sort());
+    const used = joined.uid.filter((u) => u);
     expect(used.length).toBeGreaterThan(0);
     for (const u of used) expect(fresh.map((s) => w.uid[s])).toContain(u);
   });
@@ -193,7 +194,7 @@ describe('drawn walls', () => {
   /** p1 draws `pts` with a Shield spawned on every post it needs, then it is built up with energy to spare. */
   const build = (w: World, pts: number[], shields = 200): void => {
     const plan = planWall(w, 1, pts, shields)!;
-    const units = plan.posts.filter((q) => !q.anchor).map((q) => spawnUnit(w, 1, Kind.Tank, q.x, q.y, q.x, q.y, 10));
+    const units = Array.from({ length: plan.need }, (_, k) => standAt(plan, k)).map(([x, y]) => spawnUnit(w, 1, Kind.Tank, x, y, x, y, 10));
     expect(applyCommand(w, { t: 'wall', p: 1, units: units.map((s) => w.uid[s]), pts })).toBeNull();
     for (let t = 0; t < 20 * 30; t++) {
       w.factions[1].energy = 100;
@@ -219,25 +220,25 @@ describe('drawn walls', () => {
     w.factions[1].energy = 0;
     const pts = [100, 300, 900, 300];
     const plan = planWall(w, 1, pts, 60)!;
-    const units = plan.posts.map((q) => spawnUnit(w, 1, Kind.Tank, q.x, q.y, q.x, q.y, 10));
+    const units = plan.posts.slice(1).map((_, k) => standAt(plan, k)).map(([x, y]) => spawnUnit(w, 1, Kind.Tank, x, y, x, y, 10));
     expect(applyCommand(w, { t: 'wall', p: 1, units: units.map((s) => w.uid[s]), pts })).toBeNull();
     runTicks(w, 3);
     const L = w.walls![0];
     expect(L.up.every((u) => u === 1)).toBe(true);
     expect(Math.min(...L.hp)).toBeGreaterThanOrEqual(WALLS.hp * WALLS.raise);
     // worn through: the Shield on its first post dies with it, and it stays down
-    const holder = w.uidToSlot.get(L.posts[4].uid)!;
+    const holder = w.uidToSlot.get(L.uid[4])!;
     L.hp[4] = 0;
     runTicks(w, 2);
     expect(L.up[4]).toBe(0);
     expect(w.alive[holder]).toBe(0);
-    expect(L.posts[4].uid).toBe(0);
+    expect(L.uid[4]).toBe(0);
     runTicks(w, 30);
     expect(L.up[4]).toBe(0);
     // a new Shield on the post raises it again
     const fresh = spawnUnit(w, 1, Kind.Tank, L.posts[4].x + 40, 330, L.posts[4].x + 40, 330, 10);
     runTicks(w, 6 * 30);
-    expect(L.posts[4].uid).toBe(w.uid[fresh]);
+    expect(L.uid[4]).toBe(w.uid[fresh]);
     expect(L.up[4]).toBe(1);
   });
 
@@ -258,7 +259,7 @@ describe('drawn walls', () => {
     }
     expect(broke).toBeGreaterThanOrEqual(0);
     runTicks(w, 2);
-    expect(w.alive[holders[broke]]).toBe(0);
+    expect(L.uid[broke]).toBe(0);
     expect(holders.filter((s) => w.alive[s]).length).toBe(holders.length - 1);
   });
 
@@ -267,30 +268,30 @@ describe('drawn walls', () => {
     const near = [0, 1, 2, 3, 4].map((k) => spawnUnit(w, 1, Kind.Tank, 520, 250 + k * 25, 520, 250 + k * 25, 10));
     const spare = [0, 1].map((k) => spawnUnit(w, 1, Kind.Tank, 600, 290 + k * 20, 600, 290 + k * 20, 10));
     const far = spawnUnit(w, 1, Kind.Tank, 950, 560, 950, 560, 10);
-    expect(applyCommand(w, { t: 'wall', p: 1, units: [...near, ...spare, far].map((s) => w.uid[s]), pts: [500, 240, 500, 360] })).toBeNull();
+    expect(applyCommand(w, { t: 'wall', p: 1, units: [...near, ...spare, far].map((s) => w.uid[s]), pts: [500, 225, 500, 375] })).toBeNull();
     runTicks(w, 5 * 30);
     const L = w.walls![0];
-    expect(L.posts.every((q) => q.uid !== 0)).toBe(true);
+    expect(L.uid.every((u) => u !== 0)).toBe(true);
     expect(L.spare.length).toBe(3);
-    const dead = w.uidToSlot.get(L.posts[2].uid)!;
+    const dead = w.uidToSlot.get(L.uid[2])!;
     removeUnit(w, dead);
     runTicks(w, 5 * 30);
-    expect(L.posts[2].uid).not.toBe(0);
-    expect(spare.map((s) => w.uid[s])).toContain(L.posts[2].uid);
-    expect(w.wallHold[w.uidToSlot.get(L.posts[2].uid)!]).toBeGreaterThan(0);
+    expect(L.uid[2]).not.toBe(0);
+    expect(spare.map((s) => w.uid[s])).toContain(L.uid[2]);
+    expect(w.wallHold[w.uidToSlot.get(L.uid[2])!]).toBeGreaterThan(0);
     expect(L.spare.length).toBe(2);
     // the far Shield is past WALLS.refill: with the near spares gone, a post stays empty
     for (const s of spare) if (w.alive[s] && !w.wallHold[s]) removeUnit(w, s);
-    removeUnit(w, w.uidToSlot.get(L.posts[0].uid)!);
+    removeUnit(w, w.uidToSlot.get(L.uid[0])!);
     runTicks(w, 5 * 30);
-    expect(L.posts[0].uid).toBe(0);
+    expect(L.uid[0]).toBe(0);
     expect(w.ox[far]).toBe(950);
   });
 
   it('with no spare, an idle Shield nearby takes the empty post; a busy or far one does not', () => {
     const w = walledArena();
     const near = [0, 1, 2, 3, 4].map((k) => spawnUnit(w, 1, Kind.Tank, 520, 250 + k * 25, 520, 250 + k * 25, 10));
-    expect(applyCommand(w, { t: 'wall', p: 1, units: near.map((s) => w.uid[s]), pts: [500, 240, 500, 360] })).toBeNull();
+    expect(applyCommand(w, { t: 'wall', p: 1, units: near.map((s) => w.uid[s]), pts: [500, 225, 500, 375] })).toBeNull();
     runTicks(w, 5 * 30);
     const L = w.walls![0];
     expect(L.spare.length).toBe(0);
@@ -299,21 +300,21 @@ describe('drawn walls', () => {
     const busy = spawnUnit(w, 1, Kind.Tank, 560, 300, 950, 100, 10);
     const far = spawnUnit(w, 1, Kind.Tank, 950, 560, 950, 560, 10);
     const dot = spawnUnit(w, 1, Kind.Dot, 540, 330, 540, 330, 10);
-    removeUnit(w, w.uidToSlot.get(L.posts[2].uid)!);
+    removeUnit(w, w.uidToSlot.get(L.uid[2])!);
     runTicks(w, 8 * 30);
-    expect(L.posts[2].uid).toBe(w.uid[idle]);
+    expect(L.uid[2]).toBe(w.uid[idle]);
     expect(w.wallHold[idle]).toBeGreaterThan(0);
     expect(w.ox[busy]).toBe(950);
     expect(w.ox[far]).toBe(950);
     expect(w.ox[dot]).toBe(540);
     // another wall's holder is never taken
     const other = [0, 1, 2].map((k) => spawnUnit(w, 1, Kind.Tank, 580, 280 + k * 20, 580, 280 + k * 20, 10));
-    expect(applyCommand(w, { t: 'wall', p: 1, units: other.map((s) => w.uid[s]), pts: [600, 270, 600, 330] })).toBeNull();
+    expect(applyCommand(w, { t: 'wall', p: 1, units: other.map((s) => w.uid[s]), pts: [600, 255, 600, 345] })).toBeNull();
     runTicks(w, 3 * 30);
-    removeUnit(w, w.uidToSlot.get(L.posts[0].uid)!);
+    removeUnit(w, w.uidToSlot.get(L.uid[0])!);
     runTicks(w, 6 * 30);
-    expect(L.posts[0].uid).toBe(0);
-    expect(w.walls![1].posts.every((q) => q.uid !== 0)).toBe(true);
+    expect(L.uid[0]).toBe(0);
+    expect(w.walls![1].uid.every((u) => u !== 0)).toBe(true);
   });
 
   it('two joined strokes shelter the nest between them, until one is breached', () => {

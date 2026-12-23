@@ -1,24 +1,22 @@
-// Drawn walls (#534), from the #456 "lines" prototype. Shields drawn along a
-// stroke stand on its posts. A segment stands as soon as both its ends are set
-// (a holder in place, or a join), at WALLS.raise of its hit points; its holders
-// then build it up, paying energy (WALLS.build, WALLS.energy). A standing
-// segment blocks enemies; allies walk through. It has its own
-// hit points, so a wall is stronger than the same Shields standing alone: a
-// dead holder doesn't open a gap until the segment itself is broken, and a
-// segment with no holder at either end decays.
+// Drawn walls (#534), from the #456 "lines" prototype. A stroke becomes a row
+// of segments between posts, and one selected Shield goes to stand in the
+// middle of each segment. A segment stands as soon as its Shield is in place,
+// at WALLS.raise of its hit points; the Shield then builds it up, paying
+// energy (WALLS.build, WALLS.energy). A standing segment blocks enemies;
+// allies walk through.
+//
+// The segment is what enemies fight. Its Shield is part of it: it is rooted,
+// can't be struck and doesn't fight. When the segment's hit points run out it
+// breaks and its Shield dies with it. A Shield that takes the empty place
+// (WALLS.refill: a spare of the order first, then any idle Shield of the
+// owner's nearby) raises it again. A segment whose Shield left decays.
 //
 // Joins: a stroke's end within WALLS.snap of your own wall, rock or the map's
-// edge is pinned there and needs no Shield, so walls chain into each other and
-// into terrain. A stroke that ends near its start is a ring.
+// edge is pinned there, so walls chain into each other and into terrain. A
+// stroke that ends near its start is a ring.
 //
-// Holders: a holder in place is rooted. At an end of a standing segment it is
-// part of the wall: enemies can't strike it, they strike the segment, and it
-// doesn't fight. When a segment breaks, the Shield that held it up dies with
-// it; a new Shield on that post raises it again. A move that mixes holders
-// with other dots leaves the holders in place (box drags catch them); a move
-// of holders alone lifts them.
-// A post whose holder died is taken by a Shield nearby (WALLS.refill): a spare
-// of the same order first, then any idle Shield of the owner's.
+// A move that mixes holders with other dots leaves the holders in place (box
+// drags catch them); a move of holders alone lifts them.
 //
 // Breaking: enemies stopped at a wall walk round an open end within
 // WALLS.detour; farther from one, or at a closed ring, they hit the segment
@@ -35,12 +33,10 @@ import { clamp } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
 import { PLAYTEST } from './playtest';
 
-/** A wall post: held by a Shield (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
+/** A wall post, where segments meet: free (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
 export interface WallPost {
   x: number;
   y: number;
-  /** the holder's uid; 0 for an anchor, or once the holder has left or died */
-  uid: number;
   anchor: number;
 }
 
@@ -51,21 +47,30 @@ export interface Wall {
   /** a ring: a last segment joins the last post to the first */
   closed: boolean;
   /**
-   * per segment (k joins post k to k+1, wrapping on a ring): hit points, and
-   * whether it stands (1: it blocks) or not (0: not yet up, or broken)
+   * per segment (k joins post k to k+1, wrapping on a ring): hit points,
+   * whether it stands (1: it blocks) or not (0: not yet up, or broken), and
+   * the uid of the Shield assigned to stand in its middle (0: none)
    */
   hp: number[];
   up: number[];
-  /** uids of the order's spare Shields: one near an empty post takes it (WALLS.refill) */
+  uid: number[];
+  /** per segment: 1 when it lies in rock, which stands in for it: no Shield, nothing to break */
+  rock: number[];
+  /** per segment: where its Shield stands, [x, y, ...]: its middle, or the middle of the part clear of rock */
+  stand: number[];
+  /** uids of the order's spare Shields: one near an empty segment takes it (WALLS.refill) */
   spare: number[];
 }
 
-/** A planned wall: its posts (holders not yet chosen) and how many Shields it takes. */
+/** A planned wall: its posts and how many Shields it takes, one a segment. */
 export interface WallPlan {
   posts: { x: number; y: number; anchor: number }[];
   closed: boolean;
-  /** Shields it takes: posts that aren't anchors */
+  /** Shields it takes: one for each segment that isn't in rock */
   need: number;
+  /** per segment: 1 when rock stands in for it, and where its Shield stands (see Wall) */
+  rock: number[];
+  stand: number[];
   /** the stroke was longer than the Shields could hold, so it was cut round its middle (joins dropped) */
   cut: boolean;
   /** energy to build it from nothing */
@@ -199,10 +204,8 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     if (a) (P[0] = a.x), (P[1] = a.y);
     if (b) (P[z] = b.x), (P[z + 1] = b.y);
     len = length(P);
-    let m = Math.max(1, Math.ceil(len / WALLS.space - 1e-9));
-    let need = m + 1 - (a ? 1 : 0) - (b ? 1 : 0);
-    if (need < 1) (m = 2), (need = 3 - (a ? 1 : 0) - (b ? 1 : 0));
-    if (need <= avail) {
+    const m = Math.max(1, Math.ceil(len / WALLS.space - 1e-9));
+    if (m <= avail) {
       for (let k = 0; k <= m; k++) {
         const [x, y] = at(P, (len * k) / m);
         posts.push({ x, y, anchor: k === 0 && a ? a.anchor : k === m && b ? b.anchor : 0 });
@@ -210,17 +213,45 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     } else {
       // Too long for the Shields: cut round its middle, joins dropped.
       cut = true;
-      const want = (avail - 1) * WALLS.space, t0 = (len - want) / 2;
-      for (let k = 0; k < avail; k++) {
-        const [x, y] = at(P, t0 + (want * k) / (avail - 1));
+      const want = avail * WALLS.space, t0 = (len - want) / 2;
+      for (let k = 0; k <= avail; k++) {
+        const [x, y] = at(P, t0 + (want * k) / avail);
         posts.push({ x, y, anchor: 0 });
       }
     }
   }
-  let need = 0;
-  for (const q of posts) if (!q.anchor) need++;
+  // Rock stands in for the wall where the stroke crosses it (#534): a post in
+  // rock is a join, a segment with both ends in rock needs no Shield, and a
+  // segment that runs into rock is held from the middle of its clear part.
+  const tr = w.terrain;
+  const room = UNIT_STATS[Kind.Tank].size * 0.5 + 1.5;
+  const clear = (x: number, y: number): boolean => !tr.hasWalls || tr.clearance(x, y) >= room;
+  const inRock = posts.map((q) => !clear(q.x, q.y));
+  posts.forEach((q, k) => {
+    if (inRock[k] && !q.anchor) q.anchor = 1;
+  });
   const segs = closed ? posts.length : posts.length - 1;
-  return { posts, closed, need, cut, cost: segs * WALLS.hp * WALLS.energy };
+  const rock: number[] = [], stand: number[] = [];
+  let need = 0;
+  for (let k = 0; k < segs; k++) {
+    const j = (k + 1) % posts.length, a = posts[k], b = posts[j];
+    let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ok = clear(x, y);
+    if (inRock[k] !== inRock[j]) {
+      // from the clear end, the farthest point still clear; stand halfway to it
+      const f = inRock[k] ? b : a, t = inRock[k] ? a : b;
+      let far = 0;
+      for (let i = 1; i <= 8; i++) if (clear(f.x + ((t.x - f.x) * i) / 8, f.y + ((t.y - f.y) * i) / 8)) far = i / 8;
+        else break;
+      x = f.x + (t.x - f.x) * far * 0.5;
+      y = f.y + (t.y - f.y) * far * 0.5;
+      ok = clear(x, y);
+    }
+    rock.push(ok ? 0 : 1);
+    stand.push(x, y);
+    if (ok) need++;
+  }
+  if (!need) return null;
+  return { posts, closed, need, cut, rock, stand, cost: need * WALLS.hp * (1 - WALLS.raise) * WALLS.energy };
 }
 
 /** p's Shields among `slots` free to hold a new wall. */
@@ -233,9 +264,25 @@ export function wallShields(w: World, slots: readonly number[]): number[] {
   return free.length && free.length < out.length ? free : out;
 }
 
+/** Where segment k's Shield stands. */
+export function standAt(L: { stand: number[] }, k: number): [number, number] {
+  return [L.stand[k * 2], L.stand[k * 2 + 1]];
+}
+
+/** Send slot s to stand at (x, y). */
+function man(w: World, s: number, x: number, y: number): void {
+  w.ox[s] = x;
+  w.oy[s] = y;
+  w.arrive[s] = 0;
+  w.settled[s] = 0;
+  w.march[s] = w.thenAr[s] = 0;
+  w.via[s] = 0;
+}
+
 /**
- * The `wall` command: the nearest of p's selected Shields stand on the posts
- * of the wall planned along `pts`. The rest of the selection keeps its orders.
+ * The `wall` command: the nearest of p's selected Shields go to stand in the
+ * segments of the wall planned along `pts`, one each. The rest of the
+ * selection keeps its orders, and stands by as the wall's spares.
  */
 export function wallOrder(w: World, p: number, slots: number[], pts: number[]): 'locked' | 'units' | 'target' | null {
   if (!wallsOn(w)) return 'locked';
@@ -243,52 +290,38 @@ export function wallOrder(w: World, p: number, slots: number[], pts: number[]): 
   if (shields.length < WALLS.min) return 'units';
   const plan = planWall(w, p, pts, shields.length);
   if (!plan) return 'target';
-  // Greedy nearest match, post by post, ties by slot: few holders cross.
+  // Greedy nearest match, segment by segment, ties by slot: few holders cross.
   const free = shields.slice().sort((a, b) => a - b);
-  const posts: WallPost[] = [];
-  for (const q of plan.posts) {
-    if (q.anchor) {
-      posts.push({ x: q.x, y: q.y, uid: 0, anchor: q.anchor });
+  const posts: WallPost[] = plan.posts.map((q) => ({ x: q.x, y: q.y, anchor: q.anchor }));
+  const m = segCount({ posts, closed: plan.closed });
+  const uid: number[] = [];
+  for (let k = 0; k < m; k++) {
+    if (plan.rock[k]) {
+      uid.push(0);
       continue;
     }
+    const [x, y] = standAt(plan, k);
     let bi = 0, bd = Infinity;
     for (let j = 0; j < free.length; j++) {
-      const d = (w.x[free[j]] - q.x) ** 2 + (w.y[free[j]] - q.y) ** 2;
+      const d = (w.x[free[j]] - x) ** 2 + (w.y[free[j]] - y) ** 2;
       if (d < bd) (bd = d), (bi = j);
     }
     const s = free.splice(bi, 1)[0];
-    posts.push({ x: q.x, y: q.y, uid: w.uid[s], anchor: 0 });
-    w.ox[s] = q.x;
-    w.oy[s] = q.y;
-    w.arrive[s] = 0;
-    w.settled[s] = 0;
-    w.march[s] = w.thenAr[s] = 0;
-    w.via[s] = 0;
+    uid.push(w.uid[s]);
+    man(w, s, x, y);
     w.wallHold[s] = 0;
   }
-  const m = segCount({ posts, closed: plan.closed });
   const id = (w.wallSeq = (w.wallSeq ?? 0) + 1);
-  // The Shields left over stand by: one near a post whose holder dies takes it.
+  // The Shields left over stand by: one near a segment whose Shield dies takes its place.
   const spare = free.filter((s) => !w.wallHold[s]).map((s) => w.uid[s]);
-  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0), spare });
+  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0), uid, rock: plan.rock, stand: plan.stand, spare });
   let mx = 0, my = 0;
   for (const q of posts) (mx += q.x), (my += q.y);
   pushFx(w, 'wall', mx / posts.length, my / posts.length, p, posts.length, id);
   return null;
 }
 
-/** Send slot s to stand on post q. */
-function man(w: World, s: number, q: WallPost): void {
-  q.uid = w.uid[s];
-  w.ox[s] = q.x;
-  w.oy[s] = q.y;
-  w.arrive[s] = 0;
-  w.settled[s] = 0;
-  w.march[s] = w.thenAr[s] = 0;
-  w.via[s] = 0;
-}
-
-/** Ticks between looks for idle Shields to man empty posts. */
+/** Ticks between looks for idle Shields to man empty segments. */
 const REFILL_EVERY = 10;
 
 /** Is Shield s idle: at its order point, not fighting, feeding or queued at a gate? */
@@ -299,17 +332,15 @@ function idleShield(w: World, s: number): boolean {
 }
 
 /**
- * Empty posts of L take a Shield within WALLS.refill, so a wall that loses
- * holders fills in by itself: the nearest spare of its order first, then,
+ * Empty segments of L take a Shield within WALLS.refill, so a wall that loses
+ * Shields fills in by itself: the nearest spare of its order first, then,
  * every REFILL_EVERY ticks, the nearest idle Shield of its owner. `taken`
- * holds the uids that already have a post on any wall. Returns how many
- * posts were manned.
+ * holds the uids that already have a place on any wall. Returns how many
+ * segments were manned.
  */
 function refill(w: World, L: Wall, taken: Set<number>): number {
-  let empty = 0;
-  for (const q of L.posts) if (!q.uid && !q.anchor) empty++;
-  if (!empty) return 0;
-  // spares that are gone, or hold a post somewhere, are spares no longer
+  if (!L.uid.some((u, k) => !u && !L.rock[k])) return 0;
+  // spares that are gone, or stand in a wall somewhere, are spares no longer
   L.spare = L.spare.filter((u) => {
     const s = w.uidToSlot.get(u);
     return s !== undefined && w.alive[s] && w.owner[s] === L.p && w.kind[s] === Kind.Tank && !taken.has(u);
@@ -330,14 +361,15 @@ function refill(w: World, L: Wall, taken: Set<number>): number {
   if (!cand.length) return 0;
   let manned = 0;
   const r2 = WALLS.refill * WALLS.refill;
-  for (const q of L.posts) {
-    if (q.uid || q.anchor) continue;
+  for (let k = 0; k < L.uid.length; k++) {
+    if (L.uid[k] || L.rock[k]) continue;
+    const [x, y] = standAt(L, k);
     // a spare before any other Shield, then the nearest; ties by the list's order (slot order within each part)
     let bi = -1, bd = r2, bs = false;
     for (let j = 0; j < cand.length; j++) {
       const s = cand[j];
       if (s < 0) continue;
-      const d = (w.x[s] - q.x) ** 2 + (w.y[s] - q.y) ** 2;
+      const d = (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
       if (d > r2) continue;
       const sp = j < spares;
       if (bi < 0 || (sp && !bs) || (sp === bs && d < bd)) (bi = j), (bd = d), (bs = sp);
@@ -345,7 +377,8 @@ function refill(w: World, L: Wall, taken: Set<number>): number {
     if (bi < 0) continue;
     const s = cand[bi];
     cand[bi] = -1;
-    man(w, s, q);
+    L.uid[k] = w.uid[s];
+    man(w, s, x, y);
     taken.add(w.uid[s]);
     const at = L.spare.indexOf(w.uid[s]);
     if (at >= 0) L.spare.splice(at, 1);
@@ -354,20 +387,17 @@ function refill(w: World, L: Wall, taken: Set<number>): number {
   return manned;
 }
 
-/** Is slot s standing on post q? */
-const inPlace = (w: World, s: number, q: WallPost): boolean => (w.x[s] - q.x) ** 2 + (w.y[s] - q.y) ** 2 < 9;
-
-/** Is post q held in place by its Shield this step? */
-function held(w: World, q: WallPost): boolean {
-  if (!q.uid) return false;
-  const s = w.uidToSlot.get(q.uid);
+/** Is the Shield with uid `u` standing in its place in a wall this step? */
+function held(w: World, u: number): boolean {
+  if (!u) return false;
+  const s = w.uidToSlot.get(u);
   return s !== undefined && w.wallHold[s] !== 0;
 }
 
 /**
- * Each step, before combat: drop holders that left or died, mark those in
- * place, build, repair and decay segments, rebuild the live segments, and
- * count sheltered nests.
+ * Each step, before combat: drop Shields that left or died, mark those in
+ * place, fill empty segments, raise, build and decay segments, rebuild the
+ * live segments, and count sheltered nests.
  */
 export function updateWalls(w: World): void {
   const hold = w.wallHeld, segs = w.wallSegs;
@@ -376,25 +406,26 @@ export function updateWalls(w: World): void {
   segs.length = 0;
   const walls = w.walls;
   if (!walls) return;
-  let keep = 0;
-  /** holders still assigned, per wall */
+  /** Shields still assigned, per wall */
   const lives: number[] = [];
-  /** uids with a post on some wall, so no wall takes another's holder */
+  /** uids with a place on some wall, so no wall takes another's Shield */
   const taken = new Set<number>();
-  for (const L of walls) for (const q of L.posts) if (q.uid) taken.add(q.uid);
+  for (const L of walls) for (const u of L.uid) if (u) taken.add(u);
   for (const L of walls) {
     const f = w.factions[L.p];
     const gone = !f.active || f.eliminated;
     let live = 0;
-    for (const q of L.posts) {
-      if (!q.uid) continue;
-      const s = w.uidToSlot.get(q.uid);
-      if (gone || s === undefined || !w.alive[s] || w.owner[s] !== L.p || !inArmy(w, s) || w.ox[s] !== q.x || w.oy[s] !== q.y) {
-        q.uid = 0;
+    for (let k = 0; k < L.uid.length; k++) {
+      if (!L.uid[k]) continue;
+      const s = w.uidToSlot.get(L.uid[k]);
+      const [x, y] = standAt(L, k);
+      if (gone || s === undefined || !w.alive[s] || w.owner[s] !== L.p || !inArmy(w, s) || w.ox[s] !== x || w.oy[s] !== y) {
+        L.uid[k] = 0;
         continue;
       }
       live++;
-      if (inPlace(w, s, q)) {
+      // near enough: a crowd can keep a Shield a few px off its spot, and it roots where it is
+      if ((w.x[s] - x) ** 2 + (w.y[s] - y) ** 2 < 100) {
         w.wallHold[s] = 1;
         hold.push(s);
       }
@@ -402,68 +433,46 @@ export function updateWalls(w: World): void {
     if (!gone) live += refill(w, L, taken);
     lives.push(live);
   }
-  // A new segment stands as soon as both its ends are set, a Shield in place
-  // or a join, at WALLS.raise of its hit points and for no energy: the wall
-  // you see is a wall that blocks (#534). A broken one is rebuilt with energy.
-  const set = (q: WallPost): boolean => q.anchor !== 0 || held(w, q);
-  for (const L of walls) {
-    const f = w.factions[L.p];
-    if (!f.active || f.eliminated) continue;
-    const n = L.posts.length;
-    for (let k = 0; k < L.hp.length; k++) {
-      if (L.up[k] !== 0) continue;
-      const a = L.posts[k], b = L.posts[(k + 1) % n];
-      if (!set(a) || !set(b)) continue;
-      L.up[k] = 1;
-      L.hp[k] = WALLS.hp * WALLS.raise;
-      pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
-    }
-  }
-  // Its holders then build it up, paying energy.
-  for (const L of walls) {
-    const f = w.factions[L.p];
-    if (!f.active || f.eliminated) continue;
-    const n = L.posts.length, max = WALLS.hp;
-    for (let k = 0; k < L.hp.length; k++) {
-      // at 0 it is about to break (below): nothing to build on
-      if (L.up[k] !== 1 || L.hp[k] >= max || L.hp[k] <= 0) continue;
-      if (!held(w, L.posts[k]) && !held(w, L.posts[(k + 1) % n])) continue;
-      let add = Math.min(max - L.hp[k], WALLS.build * DT);
-      if (WALLS.energy > 0) {
-        add = Math.min(add, f.energy / WALLS.energy);
-        f.energy -= add * WALLS.energy;
-      }
-      L.hp[k] += add;
-    }
-  }
+  let keep = 0;
   for (let wi = 0; wi < lives.length; wi++) {
     const L = walls[wi];
     const f = w.factions[L.p];
     const gone = !f.active || f.eliminated;
-    const live = lives[wi];
-    const n = L.posts.length, m = L.hp.length;
+    const n = L.posts.length, max = WALLS.hp;
     let standing = 0;
-    for (let k = 0; k < m; k++) {
+    for (let k = 0; k < L.hp.length; k++) {
+      if (L.rock[k]) continue;
       const a = L.posts[k], b = L.posts[(k + 1) % n];
-      const manned = !gone && (held(w, a) || held(w, b));
-      if (!manned && L.hp[k] > 0) L.hp[k] = Math.max(0, L.hp[k] - WALLS.decay * DT);
+      const manned = !gone && held(w, L.uid[k]);
+      if (manned && !L.up[k]) {
+        // Its Shield is in place: it stands, at WALLS.raise of its hit points
+        // and for no energy. The wall you see is a wall that blocks (#534).
+        L.up[k] = 1;
+        L.hp[k] = max * WALLS.raise;
+        pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
+      } else if (manned && L.hp[k] > 0 && L.hp[k] < max) {
+        // then the Shield builds it up, paying energy
+        let add = Math.min(max - L.hp[k], WALLS.build * DT);
+        if (WALLS.energy > 0) {
+          add = Math.min(add, f.energy / WALLS.energy);
+          f.energy -= add * WALLS.energy;
+        }
+        L.hp[k] += add;
+      } else if (!manned && L.hp[k] > 0) L.hp[k] = Math.max(0, L.hp[k] - WALLS.decay * DT);
       if (L.up[k] === 1 && L.hp[k] <= 0) breakSeg(w, L, k, -1);
       if (L.hp[k] > 0) standing++;
     }
-    if (!live && !standing) continue;
+    if (!lives[wi] && !standing) continue;
     walls[keep++] = L;
   }
   walls.length = keep;
-  // A holder in place at an end of a standing segment is part of the wall
-  // (wallHold 2): it can't be struck, and doesn't fight, until the segment goes.
+  // The Shield of a standing segment is part of the wall (wallHold 2): it
+  // can't be struck, and doesn't fight, until the segment goes.
   for (const L of walls) {
-    const n = L.posts.length;
     for (let k = 0; k < L.hp.length; k++) {
-      if (!stands(L, k)) continue;
-      for (const q of [L.posts[k], L.posts[(k + 1) % n]]) {
-        const s = q.uid ? w.uidToSlot.get(q.uid) : undefined;
-        if (s !== undefined && w.wallHold[s]) w.wallHold[s] = 2;
-      }
+      if (!stands(L, k) || !L.uid[k]) continue;
+      const s = w.uidToSlot.get(L.uid[k]);
+      if (s !== undefined && w.wallHold[s]) w.wallHold[s] = 2;
     }
   }
   walls.forEach((L, wi) => pushSegs(w, L, wi));
@@ -471,20 +480,18 @@ export function updateWalls(w: World): void {
 }
 
 /**
- * Segment k of L is broken (by faction `by`, or -1 when it wore away). The
- * Shield that held it up goes with it: the one on its first post, or on its
- * second when the first is a join. A new Shield on that post raises it again.
+ * Segment k of L is broken (by faction `by`, or -1 when it wore away), and
+ * its Shield dies with it. A new Shield in its place raises it again.
  */
 function breakSeg(w: World, L: Wall, k: number, by: number): void {
-  const n = L.posts.length, a = L.posts[k], b = L.posts[(k + 1) % n];
+  const [x, y] = standAt(L, k);
   L.up[k] = 0;
   L.hp[k] = 0;
-  pushFx(w, 'wallBreak', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
-  const q = a.anchor ? b : a;
-  const s = q.uid ? w.uidToSlot.get(q.uid) : undefined;
-  // only a holder in place: one still walking to the post takes it
+  pushFx(w, 'wallBreak', x, y, L.p, k, L.id);
+  const s = L.uid[k] ? w.uidToSlot.get(L.uid[k]) : undefined;
+  // only a Shield in place: one still walking there takes the segment over
   if (s === undefined || !w.wallHold[s]) return;
-  q.uid = 0;
+  L.uid[k] = 0;
   w.wallHold[s] = 1;
   w.dmg[s] += 1e9;
   if (by >= 0) w.lastHit[s] = by;
@@ -497,7 +504,7 @@ const stands = (L: Wall, k: number): boolean => L.up[k] === 1 && L.hp[k] > 0;
 function pushSegs(w: World, L: Wall, wi: number): void {
   const segs = w.wallSegs, n = L.posts.length, m = L.hp.length;
   let all = true;
-  for (let k = 0; k < m; k++) if (!stands(L, k)) all = false;
+  for (let k = 0; k < m; k++) if (!stands(L, k) && !L.rock[k]) all = false;
   for (let k = 0; k < m; k++) {
     if (!stands(L, k)) continue;
     // Walk back and forward along standing segments to the run's ends.

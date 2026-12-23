@@ -101,7 +101,7 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
   for (const L of w.walls ?? []) {
     if (!L.closed || !w.hostile(me, L.p) || !near(L, n, n.r + 140)) continue;
     let gap = false;
-    for (let k = 0; k < L.hp.length; k++) if (!(L.up[k] === 1 && L.hp[k] > 0)) gap = true;
+    for (let k = 0; k < L.hp.length; k++) if (!L.rock[k] && !(L.up[k] === 1 && L.hp[k] > 0)) gap = true;
     if (gap) return null;
     const m = segCount(L);
     for (let k = 0; k < m; k++) {

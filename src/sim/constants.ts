@@ -288,8 +288,8 @@ export const UPGRADE_COST: readonly number[] = [0, 12, 24, 0];
  */
 export const ATTUNE = {
   on: false,
-  /** energy */
-  cost: 25,
+  /** energy: 15, down from 25, after the first walls playtest (#534) */
+  cost: 15,
   /** control the nest drops to: 1 keeps it spawning; 0.25 would pause it about 9 s unattended */
   control: 1,
   /** levels the nest loses (never below 1) */

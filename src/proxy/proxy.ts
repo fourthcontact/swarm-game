@@ -33,7 +33,8 @@
 
 import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
 import { orderCost } from '../sim/powerPrice';
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, bastionTurret } from '../sim/constants';
+import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, WALLS, bastionTurret } from '../sim/constants';
+import { TAU, dcos, dsin } from '../sim/mathx';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { queryRadius } from '../sim/spatial';
@@ -140,6 +141,17 @@ export interface ProxyKnobs {
   cap: number;
   /** no level-ups before this many seconds: the recordings expand first (0: any time) */
   upgradeFrom: number;
+  /**
+   * Drawn walls (#534), with Rules.walls on: most walls held at once (0:
+   * none). Each is a ring of `wallSize` Shields round one of our nests, from
+   * `wallFrom` s: the rear nest with most of our nests round it ('rear'), the
+   * one nearest an enemy ('front'), or every nest in turn ('all', a turtle).
+   * 'threat' rings a nest only once enemies are near it.
+   */
+  walls: number;
+  wallSize: number;
+  wallFrom: number;
+  wallAt: 'rear' | 'front' | 'all' | 'threat';
 }
 
 /** Tuned to the recordings (see the module comment). */
@@ -172,6 +184,10 @@ export const EXPERT: ProxyKnobs = {
   siege: false,
   cap: 0,
   upgradeFrom: 0,
+  walls: 0,
+  wallSize: 10,
+  wallFrom: 60,
+  wallAt: 'rear',
 };
 
 /**
@@ -465,6 +481,16 @@ export class Proxy {
     cx /= army.length;
     cy /= army.length;
 
+    // Drawn walls (#534): Shields on our walls are not army for orders.
+    if (this.k.walls > 0 && w.rules.walls) {
+      const held = this.walls(w, army, weight, due(Math.max(1, Math.round(this.k.every * TICK_HZ))), out);
+      if (held.size) {
+        const keep = army.filter((s) => !held.has(w.uid[s]));
+        army.length = 0;
+        army.push(...keep);
+        if (!army.length) return out;
+      }
+    }
     if (due(TICK_HZ)) this.powers(w, army, out);
     if (!due(Math.max(1, Math.round(this.k.every * TICK_HZ)))) return out;
 
@@ -746,6 +772,62 @@ export class Proxy {
    * The raiding detachment (#457), topped up to its share of the army with
    * Raiders first, if it has an enemy nest weak enough to take; else none.
    */
+  /**
+   * Drawn walls (#534): keep up to `walls` rings. Returns the uids on (or
+   * walking to) our walls. A wall down to fewer than WALLS.min holders is
+   * given up: they rejoin the army.
+   */
+  private walls(w: World, army: number[], _weight: Float64Array | number[], decide: boolean, out: Command[]): Set<number> {
+    const me = this.f;
+    const held = new Set<number>();
+    let mine = 0;
+    const centres: [number, number][] = [];
+    for (const L of w.walls ?? []) {
+      if (L.p !== me) continue;
+      const live = L.posts.filter((q) => q.uid);
+      if (live.length < WALLS.min) continue;
+      mine++;
+      let x = 0, y = 0;
+      for (const q of L.posts) (x += q.x), (y += q.y);
+      centres.push([x / L.posts.length, y / L.posts.length]);
+      for (const q of live) held.add(q.uid);
+    }
+    if (!decide || mine >= this.k.walls || w.tick < this.k.wallFrom * TICK_HZ) return held;
+    const pool = army.filter((s) => w.kind[s] === Kind.Tank && !held.has(w.uid[s]));
+    if (pool.length < this.k.wallSize) return held;
+    const own = w.nests.filter((n) => n.owner === me);
+    const foes = w.nests.filter((n) => n.owner >= 0 && n.owner !== NEUTRAL && w.hostile(n.owner, me));
+    let best: Nest | null = null, bestS = -Infinity;
+    for (const n of own) {
+      if (centres.some(([x, y]) => (x - n.x) ** 2 + (y - n.y) ** 2 < 150 * 150)) continue;
+      let s: number;
+      if (this.k.wallAt === 'front') {
+        let d = Infinity;
+        for (const f of foes) d = Math.min(d, (f.x - n.x) ** 2 + (f.y - n.y) ** 2);
+        s = -d;
+      } else if (this.k.wallAt === 'threat') {
+        let near = 0;
+        queryRadius(w, n.x, n.y, n.r + 150, scratch);
+        for (const j of scratch) if (w.hostile(w.owner[j], me) && w.owner[j] !== NEUTRAL) near++;
+        if (near < 4) continue;
+        s = near;
+      } else {
+        let cluster = 0;
+        for (const m of own) if ((m.x - n.x) ** 2 + (m.y - n.y) ** 2 < 300 * 300) cluster++;
+        s = cluster * 1e6 + (n.level - 1) * 3e5 - n.id;
+      }
+      if (s > bestS) (bestS = s), (best = n);
+    }
+    if (!best) return held;
+    const take = this.nearest(w, pool, best.x, best.y, this.k.wallSize);
+    const r = Math.max(best.r + 26, Math.min(130, (take.length * WALLS.space) / TAU));
+    const pts: number[] = [];
+    for (let k = 0; k <= 16; k++) pts.push(best.x + dcos((k / 16) * TAU) * r, best.y + dsin((k / 16) * TAU) * r);
+    out.push({ t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts });
+    for (const s of take) held.add(w.uid[s]);
+    return held;
+  }
+
   private raiding(w: World, army: number[], blob: number[]): number[] {
     const members = new Set<number>();
     for (const s of army) {

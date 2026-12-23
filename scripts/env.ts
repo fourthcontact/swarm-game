@@ -1,7 +1,8 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
-import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS } from '../src/sim/constants';
+import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, RETYPE, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS, WALLS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { ATTUNE_BOT, FLAG_BOT, LEVEL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { ATTUNE_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import '../src/sim/playtestLoad';
 import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
@@ -69,6 +70,11 @@ if (process.env.ATTUNE) Object.assign(ATTUNE, JSON.parse(process.env.ATTUNE));
 if (process.env.DOCTRINE) Object.assign(DOCTRINE, JSON.parse(process.env.DOCTRINE));
 // When bots attune (#461), e.g. ATTUNE_BOT='{"gain":0.6,"level2":9}'
 if (process.env.ATTUNE_BOT) Object.assign(ATTUNE_BOT, JSON.parse(process.env.ATTUNE_BOT));
+// Drawn walls, shelter and retype (#534), with RULES='{"base":"tactical","walls":true,"retype":true}':
+// WALLS='{"hp":100,"shelter":{"gain":0.5,"ramp":30,"energy":0}}' (shelter replaces the whole object), RETYPE='{"control":0.5}', WALL_BOT='{"chance":0.5}'
+if (process.env.WALLS) Object.assign(WALLS, JSON.parse(process.env.WALLS));
+if (process.env.RETYPE) Object.assign(RETYPE, JSON.parse(process.env.RETYPE));
+if (process.env.WALL_BOT) Object.assign(WALL_BOT, JSON.parse(process.env.WALL_BOT));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));
 // Unit stats and counters (#511): UNITS='{"1":{"dps":5.5}}' patches UNIT_STATS by kind,

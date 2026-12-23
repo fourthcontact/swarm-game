@@ -1,0 +1,114 @@
+/**
+ * What drawn walls look like (#534), loaded only in matches with walls on
+ * (see wallDraw.ts). Show, don't tell:
+ * - a raised segment is a solid bar in its owner's colour, thinner and
+ *   fainter as it loses hit points, and it flashes white as it is hit;
+ * - a segment still building is a thin, faint line that thickens as it grows;
+ * - a broken segment is a gap, with a burst where it went;
+ * - posts: a held post is a small square, an empty one a hollow ring, a
+ *   join (rock, edge or another wall) a diamond;
+ * - a sheltered nest wears a slow ring that fills as its shelter builds;
+ * - while drawing: the posts the stroke will get, diamonds where it joins,
+ *   and amber when it is too long for the Shields (it will be cut).
+ */
+import { WHITE, type RGB } from '../../content/factions';
+import { MATCH_RGB } from '../../render/palette';
+import { WALLS } from '../../sim/constants';
+import { planWall, segCount, shelterRamp } from '../../sim/walls';
+import type { FxEvent } from '../../sim/world';
+import type { WallDraw } from './wallDraw';
+
+const AMBER: RGB = [255, 182, 39];
+const ROCK: RGB = [170, 176, 196];
+
+/** Each segment's hit points last frame, by wall id, to flash the ones being hit. */
+const last = new Map<number, number[]>();
+/** When each segment was last hit (ms), by wall id. */
+const hitAt = new Map<number, number[]>();
+
+export function drawWalls(d: WallDraw, time: number): void {
+  const w = d.h.world, r = d.s.renderer;
+  const seen = new Set<number>();
+  for (const L of w.walls ?? []) {
+    seen.add(L.id);
+    const c = MATCH_RGB[L.p] ?? WHITE;
+    const n = L.posts.length, m = segCount(L);
+    const prev = last.get(L.id) ?? [];
+    const hits = hitAt.get(L.id) ?? new Array<number>(m).fill(-1e9);
+    for (let k = 0; k < m; k++) {
+      const a = L.posts[k], b = L.posts[(k + 1) % n];
+      const hp = L.hp[k], f = hp / WALLS.hp;
+      if (prev[k] !== undefined && hp < prev[k] - 1e-6) hits[k] = time;
+      if (hp <= 0) continue;
+      const flash = Math.max(0, 1 - (time - hits[k]) / 180);
+      if (L.up[k]) {
+        // a dark edge, then the bar: thick when whole, thinner as it wears
+        const width = 2.4 + 3.2 * f;
+        r.beam(a.x, a.y, b.x, b.y, 12, 10, 18, 190, width + 2.2);
+        const mix = (v: number, t: number) => Math.round(v + (255 - v) * t);
+        r.beam(a.x, a.y, b.x, b.y, mix(c[0], flash), mix(c[1], flash), mix(c[2], flash), Math.round(150 + 105 * f), width);
+      } else {
+        // still going up: a faint line that fills in
+        r.beam(a.x, a.y, b.x, b.y, c[0], c[1], c[2], Math.round(60 + 120 * (f / WALLS.raise)), 1 + 2 * (f / WALLS.raise));
+      }
+    }
+    last.set(L.id, L.hp.slice());
+    hitAt.set(L.id, hits);
+    for (const q of L.posts) {
+      if (q.anchor) r.shape(true, q.x, q.y, 4.5, 4, 1, 0, 0.5, ROCK, 200);
+      else if (!q.uid) r.shape(true, q.x, q.y, 4, 0, 1, 0, 0.3, c, 140);
+    }
+  }
+  for (const id of last.keys()) if (!seen.has(id)) (last.delete(id), hitAt.delete(id));
+  // Shelter: a slow ring on each sheltered nest, filling as it builds up.
+  if (w.shelter) {
+    for (const n of w.nests) {
+      const t = shelterRamp(w, n);
+      if (t <= 0) continue;
+      const c = MATCH_RGB[n.owner] ?? WHITE;
+      const pulse = 0.5 + 0.5 * Math.sin(time / 500);
+      r.shape(true, n.x, n.y, n.r + 9, 0, t, -Math.PI / 2, 0.08, c, Math.round(120 + 80 * pulse * t));
+    }
+  }
+  drawPreview(d);
+}
+
+/** The stroke being drawn, and the wall it would make. */
+function drawPreview(d: WallDraw): void {
+  const st = d.stroke;
+  if (!st || st.length < 4) return;
+  const w = d.h.world, r = d.s.renderer;
+  const c = MATCH_RGB[d.h.human] ?? WHITE;
+  for (let k = 2; k < st.length; k += 2) r.beam(st[k - 2], st[k - 1], st[k], st[k + 1], 255, 255, 255, 50, 1.2);
+  const plan = planWall(w, d.h.human, st, d.shields().length);
+  if (!plan) return;
+  const col = plan.cut ? AMBER : c;
+  const n = plan.posts.length, m = segCount(plan);
+  for (let k = 0; k < m; k++) {
+    const a = plan.posts[k], b = plan.posts[(k + 1) % n];
+    r.beam(a.x, a.y, b.x, b.y, col[0], col[1], col[2], 150, 2.4);
+  }
+  for (const q of plan.posts) {
+    if (q.anchor) r.shape(true, q.x, q.y, 7, 4, 1, 0, 0.5, WHITE, 230);
+    else r.shape(true, q.x, q.y, 4.5, 2, 1, 0, 1, col, 220);
+  }
+}
+
+export function wallFeedback(d: WallDraw, e: FxEvent): void {
+  const { rings, particles, sfx } = d.s;
+  const c = MATCH_RGB[e.f] ?? WHITE;
+  const mine = e.f === d.h.human;
+  switch (e.type) {
+    case 'wall':
+      if (mine) rings.add({ x: e.x, y: e.y, r0: 30, r1: 8, dur: 0.4, c, thick: 2 });
+      break;
+    case 'wallUp':
+      particles.burst(e.x, e.y, c, 5, 30, 1.8, 0.4);
+      break;
+    case 'wallBreak':
+      particles.burst(e.x, e.y, c, 16, 90, 2.4, 0.6);
+      rings.add({ x: e.x, y: e.y, r0: 6, r1: 26, dur: 0.45, c: WHITE, thick: 2 });
+      sfx.barrageHit(e.x, e.y, mine);
+      break;
+  }
+}

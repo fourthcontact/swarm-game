@@ -11,7 +11,7 @@ import './attune.css';
 
 /** The nest the strip is for: exactly one of yours selected, no dots, attunable at all. */
 export function attuneTarget(g: GameView): Nest | null {
-  if (!ATTUNE.on || g.spectating || g.selection.units.size > 0 || g.selection.nests.size !== 1) return null;
+  if (!(ATTUNE.on || g.world.rules.retype) || g.spectating || g.selection.units.size > 0 || g.selection.nests.size !== 1) return null;
   const [id] = g.selection.nests;
   const n = g.world.nests[id];
   if (!n || n.owner !== g.human || n.capital || n.type === NestType.Bastion) return null;

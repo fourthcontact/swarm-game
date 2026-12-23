@@ -196,7 +196,8 @@ export class InputController {
     }
     if (e.button === 2) {
       // Right-click cancels a pending aim instead of ordering.
-      if (this.game.warp.active) this.game.warp.cancel();
+      if (this.game.walls.armed) this.game.walls.cancel();
+      else if (this.game.warp.active) this.game.warp.cancel();
       else if (this.game.aim) this.game.aim = null;
       else {
         const [wx, wy] = this.world(x, y);
@@ -271,11 +272,37 @@ export class InputController {
       this.camera.pan(dx, dy);
       return;
     }
+    // Drawn walls (#534): a stroke under way, a right-drag with Shields selected, or a drag once the Wall button is armed.
+    if (this.wallPtr === p.id) {
+      const [wx, wy] = this.world(x, y);
+      this.game.walls.extend(wx, wy);
+      return;
+    }
+    if (p.moved) {
+      const rh = this.rightHold;
+      const walls = this.game.walls;
+      if (rh && rh.id === p.id && walls.canDraw()) {
+        this.rightHold = null;
+        return this.startWall(p);
+      }
+      if (walls.armed && !this.boxing && (p.type === 'mouse' ? p.button === 0 : ts.length === 1)) return this.startWall(p);
+    }
     const isSelectDrag = (p.type === 'mouse' && p.button === 0) || p.type === 'touch' || p.type === 'pen';
     if (isSelectDrag && p.moved) {
       this.boxing = true;
       this.drawBox(p);
     }
+  }
+
+  /** id of the pointer drawing a wall (#534), or -1 */
+  private wallPtr = -1;
+
+  private startWall(p: Ptr): void {
+    this.wallPtr = p.id;
+    this.endBox(false);
+    if (this.pinger?.id === p.id) this.pinger = null;
+    this.game!.walls.begin(...this.world(p.sx, p.sy));
+    this.game!.walls.extend(...this.world(p.x, p.y));
   }
 
   private drawBox(p: Ptr): void {
@@ -323,6 +350,12 @@ export class InputController {
       return;
     }
     if (pg && pg.id === p.id) this.pinger = null;
+    if (this.wallPtr === p.id) {
+      this.wallPtr = -1;
+      this.rightHold = null;
+      this.game.walls.finish();
+      return;
+    }
 
     if (p.type === 'touch') {
       if (this.touches().length > 0) {
@@ -355,6 +388,7 @@ export class InputController {
     const [wx, wy] = this.world(p.x, p.y);
     // Warp (#407): the click places a gate end
     if (this.game.warp.click(wx, wy, p.x, p.y)) return;
+    if (this.wallClick(wx, wy)) return;
     if (this.game.aim) {
       this.game.castAt(this.game.aim, wx, wy);
       return;
@@ -379,6 +413,7 @@ export class InputController {
     // A tap near a nest lands on it (#115): 24 px past its rim on screen, at any zoom.
     const near = snapNest(g.world.nests, wx, wy, (24 * this.renderer.dpr) / this.camera.zoom);
     if (g.warp.click(wx, wy, sx, sy)) return;
+    if (this.wallClick(near ? near.x : wx, near ? near.y : wy)) return;
     if (g.aim) {
       // Ground powers aim where you tapped; Lockdown wants a nest.
       if (g.aim === 'lockdown' && near) g.castAt(g.aim, near.x, near.y);
@@ -394,6 +429,16 @@ export class InputController {
       if (near && !g.spectating && !g.hasOwnUnitsNear(wx, wy, r)) g.selectAt(near.x, near.y, r, false);
       else g.selectAt(wx, wy, r, false);
     }
+  }
+
+  /** A click or tap while the Wall button is armed (#534): on your nest, ring it; elsewhere, disarm. True if it took it. */
+  private wallClick(wx: number, wy: number): boolean {
+    const g = this.game!;
+    if (!g.walls.armed) return false;
+    const n = g.nestAt(wx, wy);
+    if (n && n.owner === g.human) g.walls.ring(n);
+    else g.walls.cancel();
+    return true;
   }
 
   /**
@@ -461,6 +506,10 @@ export class InputController {
 
   private cancel(e: PointerEvent): void {
     if (this.pinger?.id === e.pointerId) this.endPing(false);
+    if (this.wallPtr === e.pointerId) {
+      this.wallPtr = -1;
+      this.game?.walls.cancel();
+    }
     if (this.swallow === e.pointerId) this.swallow = -1;
     this.ptrs.delete(e.pointerId);
     this.endBox(false);
@@ -483,7 +532,8 @@ export class InputController {
       if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld()) return;
       // an emote picked while watching (#453)
       if (this.game.watch?.disarm()) return;
-      if (this.game.warp.active) this.game.warp.cancel();
+      if (this.game.walls.armed || this.game.walls.stroke) this.game.walls.cancel();
+      else if (this.game.warp.active) this.game.warp.cancel();
       else if (this.game.aim) this.game.aim = null;
       else this.onPause();
       return;
@@ -610,6 +660,10 @@ export class InputController {
         this.lastGroupT = performance.now();
         break;
       }
+      // drawn walls (#534): K arms drawing, as the Wall button does
+      case 'k':
+        if (!e.repeat && g.walls.on) g.walls.toggle();
+        break;
       // rally points back to their nests (#532)
       case 'l':
         if (!e.repeat) g.rallyHome();
@@ -695,6 +749,7 @@ export class InputController {
     this.swallow = -1;
     this.rightHold = null;
     this.stopPaint();
+    this.wallPtr = -1;
     this.ptrs.clear();
     this.keys.clear();
     this.codes.clear();

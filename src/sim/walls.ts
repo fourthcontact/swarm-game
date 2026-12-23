@@ -1,7 +1,8 @@
 // Drawn walls (#534), from the #456 "lines" prototype. Shields drawn along a
-// stroke stand on its posts. While a holder stands in place it builds the two
-// segments beside it, paying energy as they grow (WALLS.build, WALLS.energy).
-// A segment blocks enemies once raised; allies walk through. It has its own
+// stroke stand on its posts. A segment stands as soon as both its ends are set
+// (a holder in place, or a join), at WALLS.raise of its hit points; its holders
+// then build it up, paying energy (WALLS.build, WALLS.energy). A standing
+// segment blocks enemies; allies walk through. It has its own
 // hit points, so a wall is stronger than the same Shields standing alone: a
 // dead holder doesn't open a gap until the segment itself is broken, and a
 // segment with no holder at either end decays.
@@ -44,9 +45,15 @@ export interface Wall {
   posts: WallPost[];
   /** a ring: a last segment joins the last post to the first */
   closed: boolean;
-  /** per segment (k joins post k to k+1, wrapping on a ring): hit points, and whether it has been raised */
+  /**
+   * per segment (k joins post k to k+1, wrapping on a ring): hit points, and
+   * its state: 0 not yet up, 1 standing (it blocks), 2 broken (it must be
+   * rebuilt with energy to WALLS.raise before it blocks again)
+   */
   hp: number[];
   up: number[];
+  /** uids of the order's spare Shields: one near an empty post takes it (WALLS.refill) */
+  spare: number[];
 }
 
 /** A planned wall: its posts (holders not yet chosen) and how many Shields it takes. */
@@ -257,11 +264,53 @@ export function wallOrder(w: World, p: number, slots: number[], pts: number[]): 
   }
   const m = segCount({ posts, closed: plan.closed });
   const id = (w.wallSeq = (w.wallSeq ?? 0) + 1);
-  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0) });
+  // The Shields left over stand by: one near a post whose holder dies takes it.
+  const spare = free.filter((s) => !w.wallHold[s]).map((s) => w.uid[s]);
+  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0), spare });
   let mx = 0, my = 0;
   for (const q of posts) (mx += q.x), (my += q.y);
   pushFx(w, 'wall', mx / posts.length, my / posts.length, p, posts.length, id);
   return null;
+}
+
+/** Send slot s to stand on post q. */
+function man(w: World, s: number, q: WallPost): void {
+  q.uid = w.uid[s];
+  w.ox[s] = q.x;
+  w.oy[s] = q.y;
+  w.arrive[s] = 0;
+  w.settled[s] = 0;
+  w.march[s] = w.thenAr[s] = 0;
+  w.via[s] = 0;
+}
+
+/**
+ * Empty posts of L take the nearest spare Shield of its order still within
+ * WALLS.refill, so a wall that loses holders fills in by itself. Returns how
+ * many posts were manned.
+ */
+function refill(w: World, L: Wall): number {
+  // spares that are gone, or hold a post somewhere, are spares no longer
+  L.spare = L.spare.filter((u) => {
+    const s = w.uidToSlot.get(u);
+    return s !== undefined && w.alive[s] && w.owner[s] === L.p && w.kind[s] === Kind.Tank && !w.wallHold[s];
+  });
+  let manned = 0;
+  const r2 = WALLS.refill * WALLS.refill;
+  for (const q of L.posts) {
+    if (q.uid || q.anchor || !L.spare.length) continue;
+    let bi = -1, bd = r2;
+    for (let j = 0; j < L.spare.length; j++) {
+      const s = w.uidToSlot.get(L.spare[j])!;
+      if (!inArmy(w, s)) continue;
+      const d = (w.x[s] - q.x) ** 2 + (w.y[s] - q.y) ** 2;
+      if (d <= bd) (bd = d), (bi = j);
+    }
+    if (bi < 0) continue;
+    man(w, w.uidToSlot.get(L.spare.splice(bi, 1)[0])!, q);
+    manned++;
+  }
+  return manned;
 }
 
 /** Is slot s standing on post q? */
@@ -306,18 +355,36 @@ export function updateWalls(w: World): void {
         hold.push(s);
       }
     }
+    if (!gone && L.spare.length) live += refill(w, L);
     lives.push(live);
   }
-  // Energy goes first to segments that don't block yet, on every wall, so a
-  // long wall closes before any of it is topped up (#534): one stroke can
-  // cost more than a player's whole store.
+  // A new segment stands as soon as both its ends are set, a Shield in place
+  // or a join, at WALLS.raise of its hit points and for no energy: the wall
+  // you see is a wall that blocks (#534). A broken one is rebuilt with energy.
+  const set = (q: WallPost): boolean => q.anchor !== 0 || held(w, q);
+  for (const L of walls) {
+    const f = w.factions[L.p];
+    if (!f.active || f.eliminated) continue;
+    const n = L.posts.length;
+    for (let k = 0; k < L.hp.length; k++) {
+      if (L.up[k] !== 0) continue;
+      const a = L.posts[k], b = L.posts[(k + 1) % n];
+      if (!set(a) || !set(b)) continue;
+      L.up[k] = 1;
+      L.hp[k] = WALLS.hp * WALLS.raise;
+      pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
+    }
+  }
+  // Energy goes first to broken segments, on every wall, so a wall closes
+  // before any of it is topped up (#534): one stroke can cost more than a
+  // player's whole store.
   for (let pass = 0; pass < 2; pass++) {
     for (const L of walls) {
       const f = w.factions[L.p];
       if (!f.active || f.eliminated) continue;
       const n = L.posts.length, max = WALLS.hp;
       for (let k = 0; k < L.hp.length; k++) {
-        if ((L.up[k] === 1) !== (pass === 1) || L.hp[k] >= max) continue;
+        if (L.up[k] !== (pass === 0 ? 2 : 1) || L.hp[k] >= max) continue;
         if (!held(w, L.posts[k]) && !held(w, L.posts[(k + 1) % n])) continue;
         let add = Math.min(max - L.hp[k], WALLS.build * DT);
         if (WALLS.energy > 0) {
@@ -340,11 +407,11 @@ export function updateWalls(w: World): void {
       const manned = !gone && (held(w, a) || held(w, b));
       const max = WALLS.hp;
       if (!manned && L.hp[k] > 0) L.hp[k] = Math.max(0, L.hp[k] - WALLS.decay * DT);
-      if (!L.up[k] && L.hp[k] >= max * WALLS.raise) {
+      if (L.up[k] === 2 && L.hp[k] >= max * WALLS.raise) {
         L.up[k] = 1;
         pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
-      } else if (L.up[k] && L.hp[k] <= 0) {
-        L.up[k] = 0;
+      } else if (L.up[k] === 1 && L.hp[k] <= 0) {
+        L.up[k] = 2;
         pushFx(w, 'wallBreak', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
       }
       if (L.hp[k] > 0) standing++;
@@ -603,9 +670,9 @@ export function hitWall(w: World, i: number, dps: number): boolean {
     w.dmg[i] += dps * WALLS.thorns * DT;
     w.lastHit[i] = L.p;
   }
-  if (L.hp[seg] <= 0 && L.up[seg]) {
-    // Broken: it must be raised again from nothing before it blocks.
-    L.up[seg] = 0;
+  if (L.hp[seg] <= 0 && L.up[seg] === 1) {
+    // Broken: it must be rebuilt from nothing, with energy, before it blocks.
+    L.up[seg] = 2;
     pushFx(w, 'wallBreak', (segs[best] + segs[best + 2]) / 2, (segs[best + 1] + segs[best + 3]) / 2, L.p, seg, L.id);
   }
   return true;

@@ -315,12 +315,17 @@ export const WALLS = {
   /** hp a second a manned segment builds or repairs: about 11 s from nothing to full */
   build: 9,
   /**
-   * energy per hp built: a full segment costs 2, a ring of 10 Shields about 20, a wall of 50 about 100.
+   * energy per hp built past the free start (WALLS.raise): finishing a segment costs 1.4, a ring of 10 Shields about 15, a wall of 50 about 70.
    * Down from 0.06 after the first playtest (#534): the Shields standing in it are most of the price.
    */
   energy: 0.02,
-  /** a new segment blocks once it reaches this share of its hp, then until it falls to 0 */
+  /**
+   * a new segment stands at this share of its hp, free, as soon as both its ends are set
+   * (a Shield in place, or a join); a broken one blocks again once rebuilt to it
+   */
   raise: 0.3,
+  /** an empty post takes the nearest spare Shield of the same order within this many px */
+  refill: 260,
   /** hp a second a segment loses with no holder in place at either end: 25 s from full */
   decay: 4,
   /** half thickness of the barrier, past a unit's radius */

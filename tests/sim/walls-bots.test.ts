@@ -52,7 +52,7 @@ describe('bots and drawn walls', () => {
     expect(Math.hypot(aim[0] - (a.x + b.x) / 2, aim[1] - (a.y + b.y) / 2)).toBeCloseTo(24, 0);
     // with a gap, go for the nest
     L.hp[2] = 0;
-    L.up[2] = 0;
+    L.up[2] = 2;
     expect(wallAim(w, 0, far)).toBeNull();
   });
 });

@@ -73,7 +73,7 @@ export function wallDefence(w: World, me: number): Float64Array | null {
   for (const L of w.walls) {
     if (L.p === NEUTRAL || w.teamOf[L.p] === myTeam) continue;
     let hp = 0;
-    for (let k = 0; k < L.hp.length; k++) if (L.up[k]) hp += L.hp[k];
+    for (let k = 0; k < L.hp.length; k++) if (L.up[k] === 1) hp += L.hp[k];
     if (hp <= 0) continue;
     for (const n of w.nests) if (n.owner === L.p && near(L, n, n.r + 140)) out[n.id] += hp * WALL_BOT.perHp * cut;
   }
@@ -101,7 +101,7 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
   for (const L of w.walls ?? []) {
     if (!L.closed || !w.hostile(me, L.p) || !near(L, n, n.r + 140)) continue;
     let gap = false;
-    for (let k = 0; k < L.hp.length; k++) if (!(L.up[k] && L.hp[k] > 0)) gap = true;
+    for (let k = 0; k < L.hp.length; k++) if (!(L.up[k] === 1 && L.hp[k] > 0)) gap = true;
     if (gap) return null;
     const m = segCount(L);
     for (let k = 0; k < m; k++) {

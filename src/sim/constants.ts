@@ -310,30 +310,36 @@ export const WALLS = {
   space: 30,
   /** fewest Shields one stroke takes; it takes as many as its length needs, up to those selected (no cap, #534) */
   min: 2,
-  /** a segment's hit points: about three Shields' worth, so a held wall is stronger than its holders alone */
-  hp: 100,
-  /** hp a second a manned segment builds or repairs: about 11 s from nothing to full */
-  build: 9,
   /**
-   * energy per hp built past the free start (WALLS.raise): finishing a segment costs 1.4, a ring of 10 Shields about 15, a wall of 50 about 70.
-   * Down from 0.06 after the first playtest (#534): the Shields standing in it are most of the price.
+   * a segment's hit points. 600, up from 100 after playtests (#534): a party of 20 deals 80 or
+   * more a second, and a segment that falls in a second is no wall.
    */
-  energy: 0.02,
+  hp: 600,
+  /** hp a second its Shield builds or repairs: 10 s from the free start to full */
+  build: 30,
   /**
-   * a segment stands at this share of its hp, free, as soon as both its ends are set
-   * (a Shield in place, or a join). When it breaks, the Shield that held it up dies with it.
+   * energy per hp built past the free start (WALLS.raise): finishing a segment costs 3,
+   * a ring of 10 Shields 30, a wall of 50 about 150. The Shields standing in it are most of the price.
    */
-  raise: 0.3,
-  /** an empty post takes a Shield within this many px: a spare of the same order first, then any idle Shield of the owner's */
+  energy: 0.01,
+  /**
+   * a segment stands at this share of its hp, free, as soon as its Shield is in place.
+   * When it breaks, its Shield dies with it.
+   */
+  raise: 0.5,
+  /** an empty segment takes a Shield within this many px: a spare of the same order first, then any idle Shield of the owner's */
   refill: 260,
-  /** hp a second a segment loses with no holder in place at either end: 25 s from full */
-  decay: 4,
+  /** hp a second a segment loses with no Shield in place: 25 s from full */
+  decay: 24,
   /** half thickness of the barrier, past a unit's radius */
   thick: 3,
-  /** damage an attacker other than a Spear takes back when it hits a segment, times its own dps */
-  thorns: 1,
+  /**
+   * damage an attacker other than a Spear takes back when it hits a segment, times its own dps.
+   * 0.4, down from 1 with the tougher segments (#534): at 1 a ring killed most of a 150-dot blob by itself.
+   */
+  thorns: 0.4,
   /** damage to a segment, times the attacker's dps, by kind: Swarmer, Shield, Spear, Raider, Colossus. Spears break walls. */
-  vs: [1, 0.5, 3, 0.4, 4] as readonly number[],
+  vs: [1, 0.5, 2, 0.4, 4] as readonly number[],
   /** a stroke's end this close to your own wall, rock or the map's edge joins it */
   snap: 24,
   /** an enemy stopped at a wall walks round when an open end is this close along it; farther, it breaks through */

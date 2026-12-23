@@ -99,6 +99,8 @@ describe('drawn walls', () => {
       WALLS.detour = 0;
       for (const s of holders) removeUnit(w, s);
       runTicks(w, 2);
+      // a worn wall, so four attackers can bring it down in the time
+      w.walls![0].hp.fill(100);
       for (let k = 0; k < 4; k++) spawnUnit(w, 0, kind, 470, 292 + k * 5, 620, 292 + k * 5, 10);
       let t = 0;
       runTicks(w, 900, { each: (ww) => (t++, ww.walls![0].up[2] !== 1) });

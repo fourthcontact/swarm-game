@@ -57,7 +57,21 @@ export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   b.issue(w, { t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts: ring(pick, take.length) });
 }
 
-/** Defence that p's rivals' standing walls add round each nest, by nest id; null without walls. */
+/** Do segments a-b and c-d cross? */
+function cross(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean {
+  const d1 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx), d2 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  const d3 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), d4 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+/**
+ * Defence that p's rivals' standing walls add to each nest as a target, by
+ * nest id; null without walls. A wall costs what its weakest standing segment
+ * takes to open. It counts for its owner's nests beside it, and for any nest
+ * it stands in the way of, on the straight line from the bot's nearest nest:
+ * so a bot sends enough to open it, or picks another target, and doesn't feed
+ * dots into it a few at a time (#534).
+ */
 export function wallDefence(w: World, me: number): Float64Array | null {
   if (!w.walls?.length) return null;
   const myTeam = w.teamOf[me];
@@ -69,13 +83,37 @@ export function wallDefence(w: World, me: number): Float64Array | null {
     if (w.kind[i] === Kind.Lancer) spears++;
   }
   const cut = 1 - WALL_BOT.spearCut * (all ? spears / all : 0);
+  const mine = w.nests.filter((n) => n.owner === me);
   const out = new Float64Array(w.nests.length);
   for (const L of w.walls) {
     if (L.p === NEUTRAL || w.teamOf[L.p] === myTeam) continue;
-    let hp = 0;
-    for (let k = 0; k < L.hp.length; k++) if (L.up[k] === 1) hp += L.hp[k];
-    if (hp <= 0) continue;
-    for (const n of w.nests) if (n.owner === L.p && near(L, n, n.r + 140)) out[n.id] += hp * WALL_BOT.perHp * cut;
+    let low = Infinity;
+    for (let k = 0; k < L.hp.length; k++) if (L.up[k] === 1 && L.hp[k] > 0 && L.hp[k] < low) low = L.hp[k];
+    if (low === Infinity) continue;
+    const cost = low * WALL_BOT.perHp * cut;
+    const np = L.posts.length;
+    for (const n of w.nests) {
+      if (n.owner === me) continue;
+      if (n.owner === L.p && near(L, n, n.r + 140)) {
+        out[n.id] += cost;
+        continue;
+      }
+      // in the way: from my nearest nest to this one
+      let from: Nest | null = null, bd = Infinity;
+      for (const m of mine) {
+        const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
+        if (d < bd) (bd = d), (from = m);
+      }
+      if (!from) continue;
+      for (let k = 0; k < L.hp.length; k++) {
+        if (L.up[k] !== 1 || L.hp[k] <= 0) continue;
+        const a = L.posts[k], c = L.posts[(k + 1) % np];
+        if (cross(from.x, from.y, n.x, n.y, a.x, a.y, c.x, c.y)) {
+          out[n.id] += cost;
+          break;
+        }
+      }
+    }
   }
   return out;
 }

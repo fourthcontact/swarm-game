@@ -208,7 +208,11 @@ export const WALL_BOT = {
   reach: 360,
   /** energy kept for the wall to build */
   energy: 30,
-  /** a standing segment near an enemy nest counts as this much defence per hp (a full one: 4 Shields' weight... less with Spears) */
+  /**
+   * a wall counts as this much defence per hp of its weakest standing segment, the one an attack
+   * opens (a full one: 24, about 8 Shields' weight; less with Spears). It counts for the owner's
+   * nests beside it, and for any target it stands in the way of.
+   */
   perHp: 0.04,
   /** share of wall defence Spears discount, at an all-Spear army */
   spearCut: 0.7,

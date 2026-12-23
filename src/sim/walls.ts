@@ -215,7 +215,10 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
 export function wallShields(w: World, slots: readonly number[]): number[] {
   const out: number[] = [];
   for (const s of slots) if (w.kind[s] === Kind.Tank && inArmy(w, s)) out.push(s);
-  return out;
+  // A box drag (#534) that caught an old wall's holders and fresh Shields: the
+  // fresh ones build, and the old wall keeps its holders. Holders alone move.
+  const free = out.filter((s) => !w.wallHold[s]);
+  return free.length && free.length < out.length ? free : out;
 }
 
 /**

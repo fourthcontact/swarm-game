@@ -4,11 +4,13 @@
  * wallArt.ts, loaded only in matches with walls on, to keep the main chunk
  * small (#197).
  *
- * Desktop: with 2+ Shields selected, a right-button drag draws a wall (a
- * right-click is still a move, and a right-button hold still opens the flag
- * wheel). Both modes: the Wall button arms drawing; then a drag draws, and a
- * click or tap on one of your nests rings it. Esc, a right-click or the
- * button again cancels.
+ * Left button only, and the same on touch: with 2+ free Shields selected
+ * (not already holding a wall), K or the Wall button arms drawing. Then a
+ * drag draws a wall, and a click or tap on one of your nests rings it. A
+ * click or tap anywhere else, the button again, K again or Esc cancels.
+ * Drawing disarms after one stroke, so an ordinary box drag never draws.
+ * Joining needs no gesture: a stroke that ends at your wall, rock or the
+ * map's edge pins there (the preview shows a diamond).
  */
 import { Lazy } from '../../app/lazy';
 import { Kind, WALLS } from '../../sim/constants';
@@ -45,14 +47,19 @@ export class WallDraw {
     return !!this.h.world.rules.walls;
   }
 
-  /** The selected Shields that could hold a wall. */
+  /**
+   * The selected Shields that could hold a wall. Like the sim's wall order: a
+   * box that caught an old wall's holders and fresh Shields leaves the
+   * holders on their wall.
+   */
   shields(): number[] {
-    const w = this.h.world, out: number[] = [];
+    const w = this.h.world, all: number[] = [];
     for (const u of this.h.selected()) {
       const s = w.uidToSlot.get(u);
-      if (s !== undefined && w.alive[s] && w.owner[s] === this.h.human && w.kind[s] === Kind.Tank) out.push(s);
+      if (s !== undefined && w.alive[s] && w.owner[s] === this.h.human && w.kind[s] === Kind.Tank) all.push(s);
     }
-    return out;
+    const free = all.filter((s) => !w.wallHold[s]);
+    return free.length && free.length < all.length ? free : all;
   }
 
   /** Enough Shields selected to draw a wall now. */

@@ -139,6 +139,20 @@ describe('drawn walls', () => {
     expect(w.walls![0].posts.every((q) => q.uid === 0)).toBe(true);
   });
 
+  it('a wall drawn from a box that caught an old wall\'s holders uses only the fresh Shields', () => {
+    const { w, holders } = walled();
+    const fresh = [0, 1, 2].map((k) => spawnUnit(w, 1, Kind.Tank, 620, 280 + k * 20, 620, 280 + k * 20, 10));
+    w.factions[1].energy = 100;
+    const units = [...holders, ...fresh].map((s) => w.uid[s]);
+    expect(applyCommand(w, { t: 'wall', p: 1, units, pts: [503, 300, 640, 300] })).toBeNull();
+    runTicks(w, 30);
+    const [old, joined] = w.walls!;
+    expect(old.posts.map((q) => q.uid)).toEqual(holders.map((s) => w.uid[s]));
+    const used = joined.posts.filter((q) => q.uid).map((q) => q.uid);
+    expect(used.length).toBeGreaterThan(0);
+    for (const u of used) expect(fresh.map((s) => w.uid[s])).toContain(u);
+  });
+
   it('joins: a stroke ending at your wall or the map edge is pinned there and needs no Shield', () => {
     const { w } = walled();
     // from the wall's side out toward the right: the start joins it

@@ -97,6 +97,12 @@ export function drawWalls(d: WallDraw, time: number): void {
     for (const q of L.posts) if (q.anchor) r.shape(true, q.x, q.y, 4.5, 4, 1, 0, 0.5, ROCK, 200);
   }
   for (const id of last.keys()) if (!seen.has(id)) (last.delete(id), hitAt.delete(id));
+  // strikes on walls this step: a thin beam from each attacker to where it hits
+  const shots = w.wallShots;
+  for (let k = 0; k < shots.length; k += 3) {
+    const i = shots[k], c = MATCH_RGB[w.owner[i]] ?? WHITE;
+    if (w.alive[i]) r.beam(w.x[i], w.y[i], shots[k + 1], shots[k + 2], c[0], c[1], c[2], 150, 1.1);
+  }
   // Shelter: a slow ring on each sheltered nest, filling as it builds up.
   if (w.shelter) {
     for (const n of w.nests) {

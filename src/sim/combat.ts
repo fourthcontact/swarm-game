@@ -87,7 +87,8 @@ function scanTarget(w: World, i: number, radius: number, walls: boolean, skip: n
       }
       for (; k < e; k++) {
         const j = list[k];
-        if (teamOf[owner[j]] === myTeam || !alive[j] || j === skip) continue;
+        // a Shield that is part of a standing wall (#534) can't be struck: the wall is
+        if (teamOf[owner[j]] === myTeam || !alive[j] || j === skip || w.wallHold[j] === 2) continue;
         const dx = xs[j] - x, dy = ys[j] - y;
         const raw = dx * dx + dy * dy;
         if (raw > r2) continue;
@@ -123,20 +124,19 @@ export function updateCombat(w: World): void {
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;
     // Retreating Raiders (Skirmish) don't stop to fight; Echo's ghosts never do.
-    if (!w.alive[i] || w.state[i] === UNIT_RETREAT || w.ghost[i]) continue;
+    if (!w.alive[i] || w.state[i] === UNIT_RETREAT || w.ghost[i] || w.wallHold[i] === 2) continue;
     // Outriders (#513) run for their nest without stopping to fight, then fight on it.
     if (w.outNest[i] && !onOutNest(w, i)) continue;
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
-    // Drawn walls (#534): a holder in place reaches along its wall.
-    const range = w.wallHold[i] === 1 ? st.range * km.range * WALLS.reach : st.range * km.range;
+    const range = st.range * km.range;
     const aggro = range + AGGRO_EXTRA;
 
     // Targets stay valid a little past notice range, so a unit can keep
     // answering an attacker that outranges it.
     const reach = aggro + RETALIATE_EXTRA;
     let t = w.tgt[i];
-    let valid = t >= 0 && t !== skip && w.alive[t] === 1 && w.uid[t] === w.tgtUid[i];
+    let valid = t >= 0 && t !== skip && w.alive[t] === 1 && w.uid[t] === w.tgtUid[i] && w.wallHold[t] !== 2;
     let d2 = 0;
     if (valid) {
       const dx = w.x[t] - w.x[i], dy = w.y[t] - w.y[i];
@@ -188,8 +188,6 @@ export function updateCombat(w: World): void {
       if (w.called[i] > w.tick) mult *= 1 + km.call;
       // Spear range payoff (#467): weaker up close, so holding Spears back pays.
       if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
-      // Drawn walls (#534): a Shield holding a wall braces against all but Spears.
-      if (w.wallHold[t] && k !== Kind.Lancer) mult *= WALLS.brace;
       const dmg = st.dps * km.dps * mult * DT;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.
@@ -360,6 +358,11 @@ export function resolveDamage(w: World): void {
   const n = w.n;
   for (let i = 0; i < n; i++) {
     if (!w.alive[i] || w.dmg[i] === 0) continue;
+    // Drawn walls (#534): part of a standing wall, so blasts miss it too.
+    if (w.wallHold[i] === 2) {
+      w.dmg[i] = 0;
+      continue;
+    }
     let ward = 1;
     if (w.wild[i] === WILD_HEART) {
       ward = heartWard(w);

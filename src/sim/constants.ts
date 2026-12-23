@@ -320,8 +320,8 @@ export const WALLS = {
    */
   energy: 0.02,
   /**
-   * a new segment stands at this share of its hp, free, as soon as both its ends are set
-   * (a Shield in place, or a join); a broken one blocks again once rebuilt to it
+   * a segment stands at this share of its hp, free, as soon as both its ends are set
+   * (a Shield in place, or a join). When it breaks, the Shield that held it up dies with it.
    */
   raise: 0.3,
   /** an empty post takes a Shield within this many px: a spare of the same order first, then any idle Shield of the owner's */
@@ -330,10 +330,6 @@ export const WALLS = {
   decay: 4,
   /** half thickness of the barrier, past a unit's radius */
   thick: 3,
-  /** share of damage a holder in place takes from anything but Spears ("Spears pierce Shields") */
-  brace: 0.4,
-  /** a holder in place reaches this much farther, so it covers the segments beside it */
-  reach: 1.6,
   /** damage an attacker other than a Spear takes back when it hits a segment, times its own dps */
   thorns: 1,
   /** damage to a segment, times the attacker's dps, by kind: Swarmer, Shield, Spear, Raider, Colossus. Spears break walls. */
@@ -344,6 +340,8 @@ export const WALLS = {
   detour: 90,
   /** Blink: 'stop' lands short of an enemy wall; 'free' jumps it */
   blink: 'stop' as 'stop' | 'free',
+  /** how far short of the wall a stopped Blink lands, and how near a wall's end a jump may pass */
+  blinkBack: 30,
   /**
    * Shelter, the entrenched economy (#534): a nest of yours enclosed by your
    * own standing walls spawns up to `gain` faster, building up over `ramp`

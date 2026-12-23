@@ -188,6 +188,43 @@ export function groupArrive(n: number): number {
   return 6 + Math.sqrt(n) * 4.2;
 }
 
+/** dots in the same or touching squares this wide (px) share one Blink effect */
+const KNOT = 48;
+
+/**
+ * The knots of dots in a Blink, biggest first, and the middle of each before
+ * the jump. Every dot jumps by the same vector from where it stands, so a
+ * scattered group needs an effect at each knot: with one in the middle of
+ * them all, the outliers looked like dots teleporting on their own. Render
+ * only: it decides nothing but the fx.
+ */
+function blinkKnots(w: World, slots: number[]): { slots: number[]; x: number; y: number }[] {
+  const cols = Math.ceil(w.width / KNOT) + 2;
+  const cells = new Map<number, number[]>();
+  for (const s of slots) {
+    const c = (Math.floor(w.y[s] / KNOT) + 1) * cols + Math.floor(w.x[s] / KNOT) + 1;
+    const at = cells.get(c);
+    if (at) at.push(s);
+    else cells.set(c, [s]);
+  }
+  const out: { slots: number[]; x: number; y: number }[] = [];
+  for (const first of [...cells.keys()]) {
+    if (!cells.has(first)) continue;
+    const knot: number[] = [], todo = [first];
+    while (todo.length) {
+      const c = todo.pop()!;
+      const at = cells.get(c);
+      if (!at) continue;
+      cells.delete(c);
+      knot.push(...at);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) todo.push(c + dy * cols + dx);
+    }
+    const [x, y] = centroid(w, knot);
+    out.push({ slots: knot, x, y });
+  }
+  return out.sort((a, b) => b.slots.length - a.slots.length || a.slots[0] - b.slots[0]);
+}
+
 /**
  * Blink Echo (#60): harmless ghosts stay behind where the group was. They draw
  * fire like Shields, never fight or capture, and don't count toward the army.
@@ -479,6 +516,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       if (f.mods.echo) echo(w, c.p, slots, cx, cy);
       // Blink jumps walls, but nobody lands inside one.
       const tr = w.terrain;
+      const knots = blinkKnots(w, slots);
       for (const s of slots) {
         let nx = clamp(w.x[s] + dx, 2, w.width - 2), ny = clamp(w.y[s] + dy, 2, w.height - 2);
         if (tr.hasWalls && tr.collide(nx, ny, UNIT_STATS[w.kind[s]].size * 0.5)) {
@@ -491,7 +529,10 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
         w.arrive[s] = ar;
         w.via[s] = 0;
       }
-      pushFx(w, 'blink', cx + dx, cy + dy, c.p, ar + 10, -1, -1, cx, cy);
+      for (const k of knots) {
+        const [x, y] = centroid(w, k.slots);
+        pushFx(w, 'blink', x, y, c.p, groupArrive(k.slots.length) + 10, -1, -1, k.x, k.y);
+      }
       return null;
     }
 

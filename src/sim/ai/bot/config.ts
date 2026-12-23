@@ -192,6 +192,30 @@ export const ATTUNE_BOT = {
   keepHive: 0,
 };
 
+/**
+ * Drawn walls and retype (#534), only with those rules on. Proposals: they
+ * need the owner's OK, like any bot knob.
+ */
+export const WALL_BOT = {
+  /** chance per think, times upgradeSkill, to ring a threatened nest with idle Shields nearby */
+  chance: 0.5,
+  /** chance per think, times upgradeSkill, to ring a quiet level-2+ nest for shelter */
+  calm: 0.08,
+  /** fewest idle Shields within `reach` of the nest to try */
+  min: 6,
+  reach: 360,
+  /** energy kept for the wall to build */
+  energy: 30,
+  /** a standing segment near an enemy nest counts as this much defence per hp (a full one: 4 Shields' weight... less with Spears) */
+  perHp: 0.04,
+  /** share of wall defence Spears discount, at an all-Spear army */
+  spearCut: 0.7,
+  /** Spears taken first into an attack on a walled nest, as a share of the group */
+  spears: 0.4,
+  /** retype under Rules.retype: chance per think, times upgradeSkill (ATTUNE_BOT's policy otherwise) */
+  retype: 0.15,
+};
+
 export const UPGRADE_BOT = {
   /** repair an owned nest below this control once nobody threatens it */
   repairBelow: 0.75,

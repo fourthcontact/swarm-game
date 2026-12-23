@@ -96,6 +96,7 @@ export function worldHash(w: World): number {
       for (const u of L.uid) mix(u);
       for (const hp of L.hp) mix(Math.round(hp * 64));
       for (const up of L.up) mix(up);
+      for (const t of L.hit) mix(t);
       for (const u of L.spare) mix(u);
     }
   }

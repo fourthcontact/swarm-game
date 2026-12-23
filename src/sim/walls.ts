@@ -54,6 +54,8 @@ export interface Wall {
   hp: number[];
   up: number[];
   uid: number[];
+  /** per segment: the tick it was last struck (0: never); it isn't built up again until WALLS.calm after */
+  hit: number[];
   /** per segment: 1 when it lies in rock, which stands in for it: no Shield, nothing to break */
   rock: number[];
   /** per segment: where its Shield stands, [x, y, ...]: its middle, or the middle of the part clear of rock */
@@ -314,7 +316,7 @@ export function wallOrder(w: World, p: number, slots: number[], pts: number[]): 
   const id = (w.wallSeq = (w.wallSeq ?? 0) + 1);
   // The Shields left over stand by: one near a segment whose Shield dies takes its place.
   const spare = free.filter((s) => !w.wallHold[s]).map((s) => w.uid[s]);
-  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0), uid, rock: plan.rock, stand: plan.stand, spare });
+  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0), uid, hit: new Array<number>(m).fill(0), rock: plan.rock, stand: plan.stand, spare });
   let mx = 0, my = 0;
   for (const q of posts) (mx += q.x), (my += q.y);
   pushFx(w, 'wall', mx / posts.length, my / posts.length, p, posts.length, id);
@@ -451,8 +453,9 @@ export function updateWalls(w: World): void {
         L.up[k] = 1;
         L.hp[k] = max * WALLS.raise;
         pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
-      } else if (manned && L.hp[k] > 0 && L.hp[k] < max) {
-        // then the Shield builds it up, paying energy
+      } else if (manned && L.hp[k] > 0 && L.hp[k] < max && (!L.hit[k] || w.tick - L.hit[k] >= WALLS.calm * TICK_HZ)) {
+        // then the Shield builds it up, paying energy: not under fire, or repair
+        // out-heals any attack short of a blob and a siege never ends (#534)
         let add = Math.min(max - L.hp[k], WALLS.build * DT);
         if (WALLS.energy > 0) {
           add = Math.min(add, f.energy / WALLS.energy);
@@ -754,6 +757,7 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
   w.wallShots.push(i, px, py);
   const L = w.walls![segs[best + 5]], seg = segs[best + 6];
   const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
+  L.hit[seg] = w.tick;
   L.hp[seg] = Math.max(0, L.hp[seg] - hit);
   // Spiked: all but Spears take some of it back, so only Spears break walls cheaply.
   if (w.kind[i] !== Kind.Lancer && WALLS.thorns > 0) {

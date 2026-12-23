@@ -317,6 +317,8 @@ export const WALLS = {
   hp: 600,
   /** hp a second its Shield builds or repairs: 10 s from the free start to full */
   build: 30,
+  /** seconds after a segment was last struck before its Shield builds it up again: no repair under fire */
+  calm: 4,
   /**
    * energy per hp built past the free start (WALLS.raise): finishing a segment costs 3,
    * a ring of 10 Shields 30, a wall of 50 about 150. The Shields standing in it are most of the price.

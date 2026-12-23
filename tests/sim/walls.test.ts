@@ -133,6 +133,25 @@ describe('drawn walls', () => {
     expect(L.hp.reduce((a, b) => a + b, 0)).toBeLessThan(hp0 - 50);
   });
 
+  it('a segment is not built up while under fire, only WALLS.calm after the last strike', () => {
+    const { w } = walled();
+    const L = w.walls![0];
+    L.hp.fill(300);
+    const spear = spawnUnit(w, 0, Kind.Lancer, 470, 300, 700, 300, 4);
+    const k = 2;
+    runTicks(w, 3 * 30, { each: (ww) => void (ww.factions[1].energy = 100) });
+    // struck the whole time: it only went down, with a Shield in it and energy to spare
+    expect(L.hp[k]).toBeLessThan(300);
+    const low = L.hp[k];
+    removeUnit(w, spear);
+    runTicks(w, Math.round(WALLS.calm * 30) - 5, { each: (ww) => void (ww.factions[1].energy = 100) });
+    expect(L.hp[k]).toBe(low);
+    runTicks(w, 60, { each: (ww) => void (ww.factions[1].energy = 100) });
+    expect(L.hp[k]).toBeGreaterThan(low);
+    // a segment nobody struck was built all along
+    expect(L.hp[0]).toBeGreaterThan(500);
+  });
+
   it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
     const { w, holders } = walled();
     for (const s of holders) removeUnit(w, s);

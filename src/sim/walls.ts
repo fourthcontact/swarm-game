@@ -14,6 +14,8 @@
 // Holders: a holder in place is rooted, and braced (WALLS.brace) against all
 // but Spears. A move that mixes holders with other dots leaves the holders in
 // place (box drags catch them); a move of holders alone lifts them.
+// A post whose holder died is taken by a Shield nearby (WALLS.refill): a spare
+// of the same order first, then any idle Shield of the owner's.
 //
 // Breaking: enemies stopped at a wall walk round an open end within
 // WALLS.detour; farther from one, or at a closed ring, they hit the segment
@@ -284,30 +286,67 @@ function man(w: World, s: number, q: WallPost): void {
   w.via[s] = 0;
 }
 
+/** Ticks between looks for idle Shields to man empty posts. */
+const REFILL_EVERY = 10;
+
+/** Is Shield s idle: at its order point, not fighting, feeding or queued at a gate? */
+function idleShield(w: World, s: number): boolean {
+  if (w.kind[s] !== Kind.Tank || !inArmy(w, s) || w.engaged[s] || w.via[s]) return false;
+  const dx = w.ox[s] - w.x[s], dy = w.oy[s] - w.y[s];
+  return dx * dx + dy * dy <= (w.arrive[s] * 1.8 + 6) ** 2;
+}
+
 /**
- * Empty posts of L take the nearest spare Shield of its order still within
- * WALLS.refill, so a wall that loses holders fills in by itself. Returns how
- * many posts were manned.
+ * Empty posts of L take a Shield within WALLS.refill, so a wall that loses
+ * holders fills in by itself: the nearest spare of its order first, then,
+ * every REFILL_EVERY ticks, the nearest idle Shield of its owner. `taken`
+ * holds the uids that already have a post on any wall. Returns how many
+ * posts were manned.
  */
-function refill(w: World, L: Wall): number {
+function refill(w: World, L: Wall, taken: Set<number>): number {
+  let empty = 0;
+  for (const q of L.posts) if (!q.uid && !q.anchor) empty++;
+  if (!empty) return 0;
   // spares that are gone, or hold a post somewhere, are spares no longer
   L.spare = L.spare.filter((u) => {
     const s = w.uidToSlot.get(u);
-    return s !== undefined && w.alive[s] && w.owner[s] === L.p && w.kind[s] === Kind.Tank && !w.wallHold[s];
+    return s !== undefined && w.alive[s] && w.owner[s] === L.p && w.kind[s] === Kind.Tank && !taken.has(u);
   });
+  // candidates: spares (walking or not), then idle Shields on the slower beat
+  const cand: number[] = [];
+  for (const u of L.spare) {
+    const s = w.uidToSlot.get(u)!;
+    if (inArmy(w, s)) cand.push(s);
+  }
+  const spares = cand.length;
+  if ((w.tick + L.id) % REFILL_EVERY === 0) {
+    for (let s = 0; s < w.n; s++) {
+      if (!w.alive[s] || w.owner[s] !== L.p || taken.has(w.uid[s]) || !idleShield(w, s) || L.spare.includes(w.uid[s])) continue;
+      cand.push(s);
+    }
+  }
+  if (!cand.length) return 0;
   let manned = 0;
   const r2 = WALLS.refill * WALLS.refill;
   for (const q of L.posts) {
-    if (q.uid || q.anchor || !L.spare.length) continue;
-    let bi = -1, bd = r2;
-    for (let j = 0; j < L.spare.length; j++) {
-      const s = w.uidToSlot.get(L.spare[j])!;
-      if (!inArmy(w, s)) continue;
+    if (q.uid || q.anchor) continue;
+    // a spare before any other Shield, then the nearest; ties by the list's order (slot order within each part)
+    let bi = -1, bd = r2, bs = false;
+    for (let j = 0; j < cand.length; j++) {
+      const s = cand[j];
+      if (s < 0) continue;
       const d = (w.x[s] - q.x) ** 2 + (w.y[s] - q.y) ** 2;
-      if (d <= bd) (bd = d), (bi = j);
+      if (d > r2) continue;
+      const sp = j < spares;
+      if (bi < 0 || (sp && !bs) || (sp === bs && d < bd)) (bi = j), (bd = d), (bs = sp);
     }
     if (bi < 0) continue;
-    man(w, w.uidToSlot.get(L.spare.splice(bi, 1)[0])!, q);
+    const s = cand[bi];
+    cand[bi] = -1;
+    man(w, s, q);
+    taken.add(w.uid[s]);
+    const at = L.spare.indexOf(w.uid[s]);
+    if (at >= 0) L.spare.splice(at, 1);
     manned++;
   }
   return manned;
@@ -338,6 +377,9 @@ export function updateWalls(w: World): void {
   let keep = 0;
   /** holders still assigned, per wall */
   const lives: number[] = [];
+  /** uids with a post on some wall, so no wall takes another's holder */
+  const taken = new Set<number>();
+  for (const L of walls) for (const q of L.posts) if (q.uid) taken.add(q.uid);
   for (const L of walls) {
     const f = w.factions[L.p];
     const gone = !f.active || f.eliminated;
@@ -355,7 +397,7 @@ export function updateWalls(w: World): void {
         hold.push(s);
       }
     }
-    if (!gone && L.spare.length) live += refill(w, L);
+    if (!gone) live += refill(w, L, taken);
     lives.push(live);
   }
   // A new segment stands as soon as both its ends are set, a Shield in place

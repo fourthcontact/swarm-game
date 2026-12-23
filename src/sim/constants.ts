@@ -324,7 +324,7 @@ export const WALLS = {
    * (a Shield in place, or a join); a broken one blocks again once rebuilt to it
    */
   raise: 0.3,
-  /** an empty post takes the nearest spare Shield of the same order within this many px */
+  /** an empty post takes a Shield within this many px: a spare of the same order first, then any idle Shield of the owner's */
   refill: 260,
   /** hp a second a segment loses with no holder in place at either end: 25 s from full */
   decay: 4,

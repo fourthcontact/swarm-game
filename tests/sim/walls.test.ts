@@ -263,6 +263,35 @@ describe('drawn walls', () => {
     expect(w.ox[far]).toBe(950);
   });
 
+  it('with no spare, an idle Shield nearby takes the empty post; a busy or far one does not', () => {
+    const w = walledArena();
+    const near = [0, 1, 2, 3, 4].map((k) => spawnUnit(w, 1, Kind.Tank, 520, 250 + k * 25, 520, 250 + k * 25, 10));
+    expect(applyCommand(w, { t: 'wall', p: 1, units: near.map((s) => w.uid[s]), pts: [500, 240, 500, 360] })).toBeNull();
+    runTicks(w, 5 * 30);
+    const L = w.walls![0];
+    expect(L.spare.length).toBe(0);
+    // none of these was in the order: one idle nearby, one walking past, one idle far away, and a Swarmer
+    const idle = spawnUnit(w, 1, Kind.Tank, 620, 300, 620, 300, 10);
+    const busy = spawnUnit(w, 1, Kind.Tank, 560, 300, 950, 100, 10);
+    const far = spawnUnit(w, 1, Kind.Tank, 950, 560, 950, 560, 10);
+    const dot = spawnUnit(w, 1, Kind.Dot, 540, 330, 540, 330, 10);
+    removeUnit(w, w.uidToSlot.get(L.posts[2].uid)!);
+    runTicks(w, 8 * 30);
+    expect(L.posts[2].uid).toBe(w.uid[idle]);
+    expect(w.wallHold[idle]).toBe(1);
+    expect(w.ox[busy]).toBe(950);
+    expect(w.ox[far]).toBe(950);
+    expect(w.ox[dot]).toBe(540);
+    // another wall's holder is never taken
+    const other = [0, 1, 2].map((k) => spawnUnit(w, 1, Kind.Tank, 580, 280 + k * 20, 580, 280 + k * 20, 10));
+    expect(applyCommand(w, { t: 'wall', p: 1, units: other.map((s) => w.uid[s]), pts: [600, 270, 600, 330] })).toBeNull();
+    runTicks(w, 3 * 30);
+    removeUnit(w, w.uidToSlot.get(L.posts[0].uid)!);
+    runTicks(w, 6 * 30);
+    expect(L.posts[0].uid).toBe(0);
+    expect(w.walls![1].posts.every((q) => q.uid !== 0)).toBe(true);
+  });
+
   it('two joined strokes shelter the nest between them, until one is breached', () => {
     const w = walledArena();
     const n = nest(w, 1, 500, 300, { spawnAcc: -1e9 });

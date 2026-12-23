@@ -129,6 +129,7 @@ The sim runs in Node, so balance questions are answered by running many bot-vs-b
   - `CHOKE='{"flank":false}'` changes chokepoint play.
   - `FLAGS='{"teamCap":3}'` changes how bots answer and send flags (#403); `FLAGS='{"read":false}'` turns answering off.
   - `WARPBOT='{"far":700}'` changes when bots open a Warp gate (#407).
+  - `BLINKBOT='{"knot":150}'` changes which dots of an attack bots Blink with.
   - `SUPPLY='{"upkeep":0.4}'` changes supply.
   - `LEVEL='{"handover":"capture"}'` changes nest level rules, such as when a nest drops a level as it changes hands (#460).
   - `LEVELBOT='{"expectDrop":true}'` makes bots weigh a player's nest at the level a capture leaves it (#460).
@@ -224,7 +225,7 @@ npx vite-node -c scripts/capture-saves/vite.config.ts scripts/capture-saves/capt
 ```
 `tests/net/saves.test.ts` loads every save in `tests/fixtures/saves/` through today's loaders. When a change touches a save format, capture on `main` first; see the README in that folder.
 
-Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `hierarchy-probe.ts` (one unit pairing at one army size, with fight details: margin, shooters per target, pack bonus; `ARENA`, `SHAPE`, `TAUNT`, `MODS`, #511), `origin-probe.ts` (where each army comes from: own start, nests by it, the centre, rivals' starts, the field; `HOME_R`, #511), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
+Also in `scripts/probes/`: `matchup-probe.ts` (unit-kind rock-paper-scissors), `hierarchy-probe.ts` (one unit pairing at one army size, with fight details: margin, shooters per target, pack bonus; `ARENA`, `SHAPE`, `TAUNT`, `MODS`, #511), `origin-probe.ts` (where each army comes from: own start, nests by it, the centre, rivals' starts, the field; `HOME_R`, #511), `idle-probe.ts`, `late-start-probe.ts`, `proxy-probe.ts`, `team-dom-probe.ts`, `siege-probe.ts` and `stronghold-probe.ts`. In `scripts/replay/`: `blink-spread.ts` (how scattered the groups are that bots Blink with), `death-split.ts`, `proxy-seat.ts` and `proxy-fit.ts`. In `scripts/net/`: `netsim.ts` (#160), `desync.ts` and `snapdiff.ts`.
 
 `src/proxy/proxy.ts` is a scripted stand-in for a human, built from recorded games (#29): it expands at once, moves one big blob and spends energy freely. Its `recorded` preset (#457) expands about three times as fast, with capture squads that Surge as they go and rallies that follow each order; `scripts/replay/proxy-fit.ts` checks it against a recording.
 

@@ -468,6 +468,14 @@ export const WARP_BOT = {
   gateSquad: 6,
 };
 
+/** Blink behind an attack: which dots of the attack group a bot jumps with. */
+export const BLINK_BOT = {
+  /** only dots within this many px of one of them: Blink moves the whole group by one vector, so strays land off course */
+  knot: 100,
+  /** dots this close (px) to the target nest walk on: a jump would throw them past it */
+  close: 110,
+};
+
 /** Why a bot opened a gate, for probes: `Bot.warps` counts casts by this index. */
 export const WARP_WHY = ['defend', 'ally', 'attack'] as const;
 export type WarpWhy = (typeof WARP_WHY)[number];

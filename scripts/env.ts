@@ -1,7 +1,7 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
 import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, RETYPE, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS, WALLS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { ATTUNE_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import '../src/sim/playtestLoad';
 import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -58,6 +58,8 @@ if (process.env.CHOKE) Object.assign(CHOKE_BOT, JSON.parse(process.env.CHOKE));
 if (process.env.FLAGS) Object.assign(FLAG_BOT, JSON.parse(process.env.FLAGS));
 // Bot Warp knobs (#407), e.g. WARPBOT='{"far":700}'
 if (process.env.WARPBOT) Object.assign(WARP_BOT, JSON.parse(process.env.WARPBOT));
+// Which dots of an attack bots Blink with, e.g. BLINKBOT='{"knot":150}'
+if (process.env.BLINKBOT) Object.assign(BLINK_BOT, JSON.parse(process.env.BLINKBOT));
 // Bots and the nest level drop (#460), e.g. LEVELBOT='{"expectDrop":true}'
 if (process.env.LEVELBOT) Object.assign(LEVEL_BOT, JSON.parse(process.env.LEVELBOT));
 // Power and splash numbers (#459), e.g. POWER='{"barragePerHit":6,"novaRadiusMax":120}',

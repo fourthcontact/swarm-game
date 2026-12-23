@@ -144,7 +144,8 @@ describe('NetSession (#159)', () => {
     }
     // and the hash reports do get compared: a world nudged out of step is caught
     b.world.hp[b.world.alive.indexOf(1)] -= 1;
-    for (let f = 0; f < 3 * 60; f++) {
+    // (6 s: the lossy link can drop a report a second for three in a row, as it did once bots stopped Blinking strays)
+    for (let f = 0; f < 6 * 60; f++) {
       clock.now += FRAME;
       seq.update();
       for (const n of nets) {

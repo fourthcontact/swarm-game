@@ -79,6 +79,8 @@ export class Feedback {
       toast('At the citadel: take it to win', hex(warlord ?? w.nests[w.citadel].owner));
     }
 
+    /** whose Blink has sounded this update: one cast sends an effect per knot of dots, biggest first */
+    let blinked = -1;
     for (const e of w.fx) {
       const c = MATCH_RGB[e.f] ?? WHITE;
       const nest = w.nests[e.nest];
@@ -161,13 +163,17 @@ export class Feedback {
           sfx.barrageHit(e.x, e.y, e.f === human);
           break;
         }
-        case 'blink':
-          particles.burst(e.x0, e.y0, c, 30, 90, 2.2, 0.5);
-          particles.burst(e.x, e.y, c, 30, 90, 2.2, 0.5);
+        case 'blink': {
+          // a stray dot or two gets a smaller puff than a full group
+          const motes = Math.min(30, Math.round(e.r * 0.8));
+          particles.burst(e.x0, e.y0, c, motes, 90, 2.2, 0.5);
+          particles.burst(e.x, e.y, c, motes, 90, 2.2, 0.5);
           rings.add({ x: e.x0, y: e.y0, r0: e.r, r1: 4, dur: 0.3, c, thick: 2 });
           rings.add({ x: e.x, y: e.y, r0: 4, r1: e.r * 1.3, dur: 0.4, c, thick: 2 });
-          sfx.blink(e.x0, e.y0, e.x, e.y, e.f === human);
+          if (blinked !== e.f) sfx.blink(e.x0, e.y0, e.x, e.y, e.f === human);
+          blinked = e.f;
           break;
+        }
         case 'lockdown':
           rings.add({ x: e.x, y: e.y, r0: e.r * 3, r1: e.r * 1.2, dur: 0.5, c: WHITE, thick: 3 });
           sfx.lockdown(e.x, e.y, e.f === human || e.prev === human);

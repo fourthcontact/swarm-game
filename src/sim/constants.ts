@@ -308,9 +308,8 @@ export const ATTUNE = {
 export const WALLS = {
   /** px between posts: a Shield stands on each one that isn't joined to rock or another wall */
   space: 30,
-  /** fewest and most Shields one stroke takes */
+  /** fewest Shields one stroke takes; it takes as many as its length needs, up to those selected (no cap, #534) */
   min: 2,
-  max: 16,
   /** a segment's hit points: about three Shields' worth, so a held wall is stronger than its holders alone */
   hp: 100,
   /** hp a second a manned segment builds or repairs: about 11 s from nothing to full */
@@ -338,12 +337,14 @@ export const WALLS = {
   /** Blink: 'stop' lands short of an enemy wall; 'free' jumps it */
   blink: 'stop' as 'stop' | 'free',
   /**
-   * Shelter, the entrenched economy (#534): a nest of yours inside a closed
-   * ring of your own wall, every segment standing, spawns up to `gain` faster,
-   * building up over `ramp` seconds; a breach starts it over. `energy` adds
-   * that much energy a second per sheltered nest at full ramp.
+   * Shelter, the entrenched economy (#534): a nest of yours enclosed by your
+   * own standing walls spawns up to `gain` faster, building up over `ramp`
+   * seconds; a breach starts it over. Joined walls, rock and the map's edge
+   * all count toward one enclosure, of at most `area` px² (so a wall across a
+   * map doesn't shelter half of it). `energy` adds that much energy a second
+   * per sheltered nest at full ramp.
    */
-  shelter: { gain: 0.25, ramp: 30, energy: 0 },
+  shelter: { gain: 0.25, ramp: 30, energy: 0, area: 500000 },
 };
 
 /**

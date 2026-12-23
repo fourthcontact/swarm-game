@@ -18,8 +18,9 @@
 // WALLS.detour; farther from one, or at a closed ring, they hit the segment
 // (WALLS.vs: Spears hit hardest). Blink lands short of an enemy wall.
 //
-// Shelter (the entrenched economy): a nest inside a closed ring of its
-// owner's wall, every segment standing, spawns faster (WALLS.shelter).
+// Shelter (the entrenched economy): a nest enclosed by its owner's standing
+// walls spawns faster (WALLS.shelter). Joined walls, rock and the map's edge
+// all count toward the one enclosure.
 //
 // All of it runs only with Rules.walls on; with it off nothing here is reached
 // and no state is created, so such matches hash as before.
@@ -158,7 +159,7 @@ export function strokeCloses(P: number[]): boolean {
  * Null when there aren't enough Shields or the stroke is too short.
  */
 export function planWall(w: World, p: number, pts: number[], shields: number): WallPlan | null {
-  const avail = Math.min(shields, WALLS.max);
+  const avail = shields;
   if (avail < WALLS.min || pts.length < 4) return null;
   let P = pts.slice();
   let len = length(P);
@@ -286,6 +287,8 @@ export function updateWalls(w: World): void {
   const walls = w.walls;
   if (!walls) return;
   let keep = 0;
+  /** holders still assigned, per wall */
+  const lives: number[] = [];
   for (const L of walls) {
     const f = w.factions[L.p];
     const gone = !f.active || f.eliminated;
@@ -303,20 +306,40 @@ export function updateWalls(w: World): void {
         hold.push(s);
       }
     }
-    const n = L.posts.length, m = L.hp.length;
-    let standing = 0;
-    for (let k = 0; k < m; k++) {
-      const a = L.posts[k], b = L.posts[(k + 1) % n];
-      const manned = !gone && (held(w, a) || held(w, b));
-      const max = WALLS.hp;
-      if (manned && L.hp[k] < max) {
+    lives.push(live);
+  }
+  // Energy goes first to segments that don't block yet, on every wall, so a
+  // long wall closes before any of it is topped up (#534): one stroke can
+  // cost more than a player's whole store.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const L of walls) {
+      const f = w.factions[L.p];
+      if (!f.active || f.eliminated) continue;
+      const n = L.posts.length, max = WALLS.hp;
+      for (let k = 0; k < L.hp.length; k++) {
+        if ((L.up[k] === 1) !== (pass === 1) || L.hp[k] >= max) continue;
+        if (!held(w, L.posts[k]) && !held(w, L.posts[(k + 1) % n])) continue;
         let add = Math.min(max - L.hp[k], WALLS.build * DT);
         if (WALLS.energy > 0) {
           add = Math.min(add, f.energy / WALLS.energy);
           f.energy -= add * WALLS.energy;
         }
         L.hp[k] += add;
-      } else if (!manned && L.hp[k] > 0) L.hp[k] = Math.max(0, L.hp[k] - WALLS.decay * DT);
+      }
+    }
+  }
+  for (let wi = 0; wi < lives.length; wi++) {
+    const L = walls[wi];
+    const f = w.factions[L.p];
+    const gone = !f.active || f.eliminated;
+    const live = lives[wi];
+    const n = L.posts.length, m = L.hp.length;
+    let standing = 0;
+    for (let k = 0; k < m; k++) {
+      const a = L.posts[k], b = L.posts[(k + 1) % n];
+      const manned = !gone && (held(w, a) || held(w, b));
+      const max = WALLS.hp;
+      if (!manned && L.hp[k] > 0) L.hp[k] = Math.max(0, L.hp[k] - WALLS.decay * DT);
       if (!L.up[k] && L.hp[k] >= max * WALLS.raise) {
         L.up[k] = 1;
         pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
@@ -357,32 +380,126 @@ function pushSegs(w: World, L: Wall, wi: number): void {
   }
 }
 
-/** Is (x, y) inside the polygon of L's posts (even-odd)? */
-function inside(L: Wall, x: number, y: number): boolean {
-  let c = false;
-  const P = L.posts;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+/** Cell size of the enclosure grid, px: half a post spacing, so a segment always crosses some cell edge. */
+const CELL = 15;
+
+/** Do segments p1-p2 and p3-p4 touch or cross? Inclusive, so a step through a join counts as blocked. */
+function crosses(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, x4: number, y4: number): boolean {
+  const d1 = (x4 - x3) * (y1 - y3) - (y4 - y3) * (x1 - x3), d2 = (x4 - x3) * (y2 - y3) - (y4 - y3) * (x2 - x3);
+  const d3 = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1), d4 = (x2 - x1) * (y4 - y1) - (y2 - y1) * (x4 - x1);
+  if (d1 * d2 < 0 && d3 * d4 < 0) return true;
+  const on = (ax: number, ay: number, bx: number, by: number, px: number, py: number): boolean =>
+    px >= Math.min(ax, bx) && px <= Math.max(ax, bx) && py >= Math.min(ay, by) && py <= Math.max(ay, by);
+  return (d1 === 0 && on(x3, y3, x4, y4, x1, y1)) || (d2 === 0 && on(x3, y3, x4, y4, x2, y2)) || (d3 === 0 && on(x1, y1, x2, y2, x3, y3)) || (d4 === 0 && on(x1, y1, x2, y2, x4, y4));
+}
+
+/**
+ * Enclosures, derived from the standing segments alone: per owner, which nests
+ * (by id) its walls enclose. Kept per world with the segments it was built
+ * from, so it is rebuilt only when a segment rises or falls; a restored world
+ * rebuilds the same answer.
+ */
+const ENCLOSED = new WeakMap<World, { sig: string; by: Map<number, Uint8Array> }>();
+
+/**
+ * Which nests p's standing walls enclose: a flood from each nest over a grid,
+ * stopped by p's segments, rock and the map's edge. A nest is enclosed when
+ * the flood stays within WALLS.shelter.area and met a wall of p's. So joined
+ * strokes, and walls joined to rock or the edge, make one enclosure.
+ */
+function enclosedBy(w: World, p: number): Uint8Array {
+  const out = new Uint8Array(w.nests.length);
+  const cols = Math.ceil(w.width / CELL), rows = Math.ceil(w.height / CELL);
+  // Cell edges a standing segment of p's crosses: bit 1 to the right, bit 2 down.
+  const edge = new Uint8Array(cols * rows);
+  let any = false;
+  for (const L of w.walls!) {
+    if (L.p !== p) continue;
+    const n = L.posts.length;
+    for (let k = 0; k < L.hp.length; k++) {
+      if (!stands(L, k)) continue;
+      any = true;
+      const a = L.posts[k], b = L.posts[(k + 1) % n];
+      let ax = a.x, ay = a.y, bx = b.x, by = b.y;
+      // An end pinned to rock or the edge sits only just inside it: reach a
+      // cell and a half further, so no step slips between the wall and the rock.
+      const l = hyp(bx - ax, by - ay) || 1, ex = ((bx - ax) / l) * CELL * 1.5, ey = ((by - ay) / l) * CELL * 1.5;
+      if (a.anchor === 1) (ax -= ex), (ay -= ey);
+      if (b.anchor === 1) (bx += ex), (by += ey);
+      const c0 = Math.max(0, Math.floor(Math.min(ax, bx) / CELL) - 1), c1 = Math.min(cols - 1, Math.floor(Math.max(ax, bx) / CELL) + 1);
+      const r0 = Math.max(0, Math.floor(Math.min(ay, by) / CELL) - 1), r1 = Math.min(rows - 1, Math.floor(Math.max(ay, by) / CELL) + 1);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const x = (c + 0.5) * CELL, y = (r + 0.5) * CELL;
+          if (crosses(x, y, x + CELL, y, ax, ay, bx, by)) edge[r * cols + c] |= 1;
+          if (crosses(x, y, x, y + CELL, ax, ay, bx, by)) edge[r * cols + c] |= 2;
+        }
+      }
+    }
   }
-  return c;
+  if (!any) return out;
+  const tr = w.terrain;
+  // an env override replaces WALLS.shelter whole, so `area` may be missing
+  const max = Math.floor((WALLS.shelter.area || 500000) / (CELL * CELL));
+  // 0 unseen, 1 open (part of a region past the area), 2 enclosed, 3 in this flood
+  const mark = new Uint8Array(cols * rows);
+  const queue: number[] = [];
+  for (const nest of w.nests) {
+    const start = clamp(Math.floor(nest.y / CELL), 0, rows - 1) * cols + clamp(Math.floor(nest.x / CELL), 0, cols - 1);
+    if (mark[start] === 1 || mark[start] === 2) {
+      out[nest.id] = mark[start] === 2 ? 1 : 0;
+      continue;
+    }
+    queue.length = 0;
+    queue.push(start);
+    mark[start] = 3;
+    let open = false, walled = false;
+    for (let q = 0; q < queue.length && !open; q++) {
+      const cell = queue[q], c = cell % cols, r = (cell - c) / cols;
+      for (let d = 0; d < 4; d++) {
+        const nc = d === 0 ? c + 1 : d === 1 ? c - 1 : c, nr = d === 2 ? r + 1 : d === 3 ? r - 1 : r;
+        if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+        const to = nr * cols + nc;
+        if (d === 0 ? edge[cell] & 1 : d === 1 ? edge[to] & 1 : d === 2 ? edge[cell] & 2 : edge[to] & 2) {
+          walled = true;
+          continue;
+        }
+        if (mark[to] === 3) continue;
+        if (mark[to] === 1) {
+          open = true;
+          break;
+        }
+        if (tr.hasWalls && tr.clearance((nc + 0.5) * CELL, (nr + 0.5) * CELL) <= 0) continue;
+        mark[to] = 3;
+        queue.push(to);
+      }
+      if (queue.length > max) open = true;
+    }
+    const res = !open && walled ? 2 : 1;
+    for (const cell of queue) mark[cell] = res;
+    out[nest.id] = res === 2 ? 1 : 0;
+  }
+  return out;
 }
 
 /** Ticks each nest has been sheltered, by nest id; a breach starts it over. */
 function shelter(w: World): void {
   const sh = (w.shelter ??= new Array<number>(w.nests.length).fill(0));
+  // Which segments stand: the enclosures follow from these alone.
+  let sig = '';
+  for (const L of w.walls!) {
+    sig += `${L.id}:`;
+    for (let k = 0; k < L.hp.length; k++) sig += stands(L, k) ? '1' : '0';
+    sig += ';';
+  }
+  let e = ENCLOSED.get(w);
+  if (!e || e.sig !== sig) ENCLOSED.set(w, (e = { sig, by: new Map() }));
   for (const nest of w.nests) {
     let ok = false;
     if (nest.owner >= 0 && nest.owner < NEUTRAL) {
-      for (const L of w.walls!) {
-        if (L.p !== nest.owner || !L.closed) continue;
-        let all = true;
-        for (let k = 0; k < L.hp.length && all; k++) if (!stands(L, k)) all = false;
-        if (all && inside(L, nest.x, nest.y)) {
-          ok = true;
-          break;
-        }
-      }
+      let by = e.by.get(nest.owner);
+      if (!by) e.by.set(nest.owner, (by = enclosedBy(w, nest.owner)));
+      ok = by[nest.id] === 1;
     }
     sh[nest.id] = ok ? sh[nest.id] + 1 : 0;
     if (ok && WALLS.shelter.energy > 0) {

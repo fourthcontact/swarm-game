@@ -203,6 +203,8 @@ export const WALL_BOT = {
   calm: 0.08,
   /** fewest idle Shields within `reach` of the nest to try */
   min: 6,
+  /** most Shields a bot puts in one ring (players have no cap) */
+  max: 16,
   reach: 360,
   /** energy kept for the wall to build */
   energy: 30,

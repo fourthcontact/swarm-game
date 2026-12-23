@@ -1,7 +1,7 @@
 // Drawn walls (#534): a wall held by Shields, built with energy, joined to
 // rock and other walls, broken by Spears, and shelter for a nest in a ring.
 import { afterEach, describe, expect, it } from 'vitest';
-import { ATTUNE, Kind, NestType, RETYPE, WALLS } from '../../src/sim/constants';
+import { ATTUNE, Kind, NestType, NEUTRAL, RETYPE, WALLS } from '../../src/sim/constants';
 import { applyCommand } from '../../src/sim/commands';
 import '../../src/sim/playtestLoad';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
@@ -188,6 +188,102 @@ describe('drawn walls', () => {
     w.walls![0].up[3] = 0;
     runTicks(w, 2);
     expect(shelterMult(w, n)).toBe(1);
+  });
+
+  /** p1 draws `pts` with a Shield spawned on every post it needs, then it is built up with energy to spare. */
+  const build = (w: World, pts: number[], shields = 200): void => {
+    const plan = planWall(w, 1, pts, shields)!;
+    const units = plan.posts.filter((q) => !q.anchor).map((q) => spawnUnit(w, 1, Kind.Tank, q.x, q.y, q.x, q.y, 10));
+    expect(applyCommand(w, { t: 'wall', p: 1, units: units.map((s) => w.uid[s]), pts })).toBeNull();
+    for (let t = 0; t < 20 * 30; t++) {
+      w.factions[1].energy = 100;
+      runTicks(w, 1);
+    }
+  };
+  const arc = (cx: number, cy: number, r: number, from: number, to: number, n = 12): number[] => {
+    const pts: number[] = [];
+    for (let k = 0; k <= n; k++) pts.push(cx + r * Math.cos(from + ((to - from) * k) / n), cy + r * Math.sin(from + ((to - from) * k) / n));
+    return pts;
+  };
+
+  it('a stroke takes as many Shields as its length needs: no cap', () => {
+    const w = walledArena();
+    const plan = planWall(w, 1, [100, 300, 900, 300], 60)!;
+    expect(plan.cut).toBe(false);
+    expect(plan.need).toBeGreaterThan(25);
+    expect(plan.need).toBeLessThanOrEqual(28);
+  });
+
+  it('short of energy, a long wall raises every segment before it tops any up', () => {
+    const w = walledArena();
+    const pts = [100, 300, 900, 300];
+    const plan = planWall(w, 1, pts, 60)!;
+    const units = plan.posts.map((q) => spawnUnit(w, 1, Kind.Tank, q.x, q.y, q.x, q.y, 10));
+    expect(applyCommand(w, { t: 'wall', p: 1, units: units.map((s) => w.uid[s]), pts })).toBeNull();
+    // the whole wall costs more than a full store; raising it all costs less
+    expect(plan.cost).toBeGreaterThan(100);
+    runTicks(w, 12 * 30);
+    const L = w.walls![0];
+    expect(L.up.every((u) => u === 1)).toBe(true);
+    expect(Math.min(...L.hp)).toBeLessThan(WALLS.hp);
+  });
+
+  it('two joined strokes shelter the nest between them, until one is breached', () => {
+    const w = walledArena();
+    const n = nest(w, 1, 500, 300, { spawnAcc: -1e9 });
+    build(w, arc(500, 300, 70, Math.PI / 2, (3 * Math.PI) / 2));
+    runTicks(w, 2);
+    expect(w.walls![0].closed).toBe(false);
+    expect(w.shelter![n.id]).toBe(0);
+    build(w, arc(500, 300, 70, -Math.PI / 2, Math.PI / 2));
+    const second = w.walls![1];
+    expect(second.closed).toBe(false);
+    expect(second.posts[0].anchor).toBe(2);
+    expect(second.posts[second.posts.length - 1].anchor).toBe(2);
+    expect(w.shelter![n.id]).toBeGreaterThan(0);
+    second.hp[2] = 0;
+    second.up[2] = 0;
+    runTicks(w, 2);
+    expect(w.shelter![n.id]).toBe(0);
+  });
+
+  it("a wall joined to the map's edge at both ends shelters the nest behind it", () => {
+    const w = walledArena();
+    const n = nest(w, 1, 40, 300, { spawnAcc: -1e9 });
+    build(w, arc(0, 300, 90, -Math.PI / 2 + 0.1, Math.PI / 2 - 0.1));
+    const L = w.walls![0];
+    expect(L.posts[0].anchor).toBe(1);
+    expect(L.posts[L.posts.length - 1].anchor).toBe(1);
+    expect(w.shelter![n.id]).toBeGreaterThan(0);
+    // the other nests are outside it
+    expect(w.shelter!.filter((t) => t > 0).length).toBe(1);
+  });
+
+  it('an enclosure past WALLS.shelter.area shelters nothing', () => {
+    WALLS.shelter.area = 10000;
+    const w = walledArena();
+    const n = nest(w, 1, 500, 300, { spawnAcc: -1e9 });
+    const ring = arc(500, 300, 70, 0, 2 * Math.PI, 16);
+    build(w, ring);
+    expect(w.walls![0].closed).toBe(true);
+    expect(w.shelter![n.id]).toBe(0);
+  });
+
+  it('wild dots stop at a standing ring', () => {
+    const w = walledArena();
+    nest(w, 1, 500, 300, { spawnAcc: -1e9 });
+    build(w, arc(500, 300, 60, 0, 2 * Math.PI, 16));
+    const wild: number[] = [];
+    for (let k = 0; k < 30; k++) {
+      const s = spawnUnit(w, NEUTRAL, k % 5 === 4 ? Kind.Swift : Kind.Dot, 200 + (k % 6) * 8, 280 + Math.floor(k / 6) * 8, 500, 300, 10);
+      w.wild[s] = 1;
+      wild.push(s);
+    }
+    for (let t = 0; t < 10 * 30; t++) {
+      w.factions[1].energy = 100;
+      runTicks(w, 1);
+      for (const s of wild) if (w.alive[s]) expect(Math.hypot(w.x[s] - 500, w.y[s] - 300)).toBeGreaterThan(45);
+    }
   });
 
   it('a bot match with walls plays the same twice, and bots draw walls', () => {

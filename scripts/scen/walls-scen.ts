@@ -26,7 +26,7 @@ function trial(name: string, att: Mix, def: { sh: number; sp?: number }, ring: b
   put(Kind.Tank, def.sh);
   put(Kind.Lancer, def.sp ?? 0);
   if (ring) {
-    const r = Math.max(n.r + 26, (Math.min(def.sh, WALLS.max) * WALLS.space) / (2 * Math.PI));
+    const r = Math.max(n.r + 26, (def.sh * WALLS.space) / (2 * Math.PI));
     const pts: number[] = [];
     for (let i = 0; i <= 16; i++) pts.push(800 + Math.cos((i / 16) * 2 * Math.PI) * r, 400 + Math.sin((i / 16) * 2 * Math.PI) * r);
     const why = applyCommand(w, { t: 'wall', p: 1, units: d.filter((s) => w.kind[s] === Kind.Tank).map((s) => w.uid[s]), pts });

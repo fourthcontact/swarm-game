@@ -38,7 +38,7 @@ export function thinStroke(pts: number[], gap: number): number[] {
 
 /** A closed loop round nest n, sized to `shields` Shields standing WALLS.space apart. */
 export function ringStroke(n: Nest, shields: number): number[] {
-  const r = Math.max(n.r + 26, Math.min(130, (Math.min(shields, WALLS.max) * WALLS.space) / (2 * Math.PI)));
+  const r = Math.max(n.r + 26, Math.min(130, (shields * WALLS.space) / (2 * Math.PI)));
   const pts: number[] = [];
   for (let k = 0; k <= 16; k++) pts.push(n.x + r * Math.cos((k / 16) * 2 * Math.PI), n.y + r * Math.sin((k / 16) * 2 * Math.PI));
   return pts;

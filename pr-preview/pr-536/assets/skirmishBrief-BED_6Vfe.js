@@ -1,0 +1,1 @@
+import{b as o,a as e,m}from"./briefings-_ui9X08y.js";import{M as t}from"./run-BbTSiX7b.js";import"./index-CEV1sv6b.js";import"./kinds-Da7d9kx1.js";function c(s,r){const n=`skirmish:${r}`;if(o().includes(n))return null;const i=e(s,r==="stronghold"?"conquest":r);return i?{run:new t(i,0),done:()=>m(n)}:null}export{c as skirmishBrief};

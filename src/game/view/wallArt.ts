@@ -46,6 +46,8 @@ export function ringStroke(n: Nest, shields: number): number[] {
 
 const AMBER: RGB = [255, 182, 39];
 const ROCK: RGB = [170, 176, 196];
+/** an open gap in a wall */
+const GAP: RGB = [255, 96, 80];
 
 /** Each segment's hit points last frame, by wall id, to flash the ones being hit. */
 const last = new Map<number, number[]>();
@@ -62,30 +64,32 @@ export function drawWalls(d: WallDraw, time: number): void {
     const prev = last.get(L.id) ?? [];
     const hits = hitAt.get(L.id) ?? new Array<number>(m).fill(-1e9);
     for (let k = 0; k < m; k++) {
+      // rock stands in for this one
+      if (L.rock[k]) continue;
       const a = L.posts[k], b = L.posts[(k + 1) % n];
       const hp = L.hp[k], f = hp / WALLS.hp;
       if (prev[k] !== undefined && hp < prev[k] - 1e-6) hits[k] = time;
-      if (hp <= 0) continue;
-      const flash = Math.max(0, 1 - (time - hits[k]) / 180);
-      if (L.up[k] === 1) {
-        // a dark edge, then the bar: thick when whole, thinner as it wears
-        const width = 2.4 + 3.2 * f;
-        r.beam(a.x, a.y, b.x, b.y, 12, 10, 18, 190, width + 2.2);
-        const mix = (v: number, t: number) => Math.round(v + (255 - v) * t);
-        r.beam(a.x, a.y, b.x, b.y, mix(c[0], flash), mix(c[1], flash), mix(c[2], flash), Math.round(150 + 105 * f), width);
-      } else {
-        // broken and being rebuilt: a thin line that blinks, so it never reads as a wall that blocks
-        const blink = 0.5 + 0.5 * Math.sin(time / 110);
-        r.beam(a.x, a.y, b.x, b.y, c[0], c[1], c[2], Math.round((50 + 90 * (f / WALLS.raise)) * (0.35 + 0.65 * blink)), 1.2);
+      if (L.up[k] !== 1) {
+        // down, or not yet up: a broken stub at each end and an open gap, so
+        // it never reads as a wall that blocks; the gap's ring pulses while
+        // it waits for a Shield
+        const sx = (b.x - a.x) * 0.18, sy = (b.y - a.y) * 0.18;
+        r.beam(a.x, a.y, a.x + sx, a.y + sy, c[0], c[1], c[2], 110, 2);
+        r.beam(b.x, b.y, b.x - sx, b.y - sy, c[0], c[1], c[2], 110, 2);
+        if (!L.uid[k]) r.shape(true, L.stand[k * 2], L.stand[k * 2 + 1], 5 + 1.5 * Math.sin(time / 260), 0, 1, 0, 0.25, GAP, 170);
+        continue;
       }
+      const flash = Math.max(0, 1 - (time - hits[k]) / 180);
+      // a dark edge, then the bar: thick when whole, thinner as it wears
+      const width = 2.4 + 3.2 * f;
+      r.beam(a.x, a.y, b.x, b.y, 12, 10, 18, 190, width + 2.2);
+      const mix = (v: number, t: number) => Math.round(v + (255 - v) * t);
+      r.beam(a.x, a.y, b.x, b.y, mix(c[0], flash), mix(c[1], flash), mix(c[2], flash), Math.round(150 + 105 * f), width);
     }
     last.set(L.id, L.hp.slice());
     hitAt.set(L.id, hits);
-    for (const q of L.posts) {
-      if (q.anchor) r.shape(true, q.x, q.y, 4.5, 4, 1, 0, 0.5, ROCK, 200);
-      // an empty post: it pulses while it waits for a Shield
-      else if (!q.uid) r.shape(true, q.x, q.y, 4 + 1.5 * Math.sin(time / 260), 0, 1, 0, 0.3, c, 140);
-    }
+    // joins to rock or another wall
+    for (const q of L.posts) if (q.anchor) r.shape(true, q.x, q.y, 4.5, 4, 1, 0, 0.5, ROCK, 200);
   }
   for (const id of last.keys()) if (!seen.has(id)) (last.delete(id), hitAt.delete(id));
   // Shelter: a slow ring on each sheltered nest, filling as it builds up.
@@ -113,13 +117,13 @@ function drawPreview(d: WallDraw): void {
   const col = plan.cut ? AMBER : c;
   const n = plan.posts.length, m = segCount(plan);
   for (let k = 0; k < m; k++) {
+    if (plan.rock[k]) continue;
     const a = plan.posts[k], b = plan.posts[(k + 1) % n];
     r.beam(a.x, a.y, b.x, b.y, col[0], col[1], col[2], 150, 2.4);
   }
-  for (const q of plan.posts) {
-    if (q.anchor) r.shape(true, q.x, q.y, 7, 4, 1, 0, 0.5, WHITE, 230);
-    else r.shape(true, q.x, q.y, 4.5, 2, 1, 0, 1, col, 220);
-  }
+  for (const q of plan.posts) if (q.anchor) r.shape(true, q.x, q.y, 7, 4, 1, 0, 0.5, WHITE, 230);
+  // where each Shield will stand: the middle of its segment
+  for (let k = 0; k < m; k++) if (!plan.rock[k]) r.shape(true, plan.stand[k * 2], plan.stand[k * 2 + 1], 4.5, 2, 1, 0, 1, col, 220);
 }
 
 export function wallFeedback(d: WallDraw, e: FxEvent): void {

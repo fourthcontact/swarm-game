@@ -176,6 +176,18 @@ describe('drawn walls', () => {
     expect(shelterMult(w, n)).toBe(1);
   });
 
+  it('a bot match with walls plays the same twice, and bots draw walls', () => {
+    const setup = { ...botMatch(31, 4), rules: { ...ruleset('tactical'), walls: true, retype: true } };
+    const play = () => {
+      const w = createWorld(setup);
+      runTicks(w, 4 * 60 * 30);
+      return w;
+    };
+    const a = play(), b = play();
+    expect(fullHash(a)).toBe(fullHash(b));
+    expect(a.wallSeq ?? 0).toBeGreaterThan(0);
+  }, 60_000);
+
   it('snapshots and restores mid-wall to the same state', () => {
     const setup = { ...botMatch(21, 2), rules: { ...ruleset('tactical'), walls: true, retype: true } };
     const w = createWorld(setup);

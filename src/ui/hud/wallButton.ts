@@ -18,7 +18,7 @@ export class WallButton {
   constructor(parent: HTMLElement, game: () => GameView | null) {
     const b = (this.el = document.createElement('button'));
     b.className = 'power wallbtn';
-    b.title = 'Wall: drag a line for your selected Shields to hold, or tap one of your nests to ring it. Right-drag does the same.';
+    b.title = 'Wall (K): then drag a line for your selected Shields to hold, or click one of your nests to ring it.';
     b.innerHTML = `${ICON}<kbd>K</kbd><small></small>`;
     this.cost = b.querySelector('small')!;
     b.addEventListener('click', (e) => {

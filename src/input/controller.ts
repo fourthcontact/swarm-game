@@ -1,6 +1,7 @@
 import { DoubleTap, looseKey } from './loose';
 import { keyWheelOpens, PingWheel, rightHoldOpens } from './pingwheel';
 import { snapNest } from './snap';
+import { drawsWall } from './wallGesture';
 import type { GameView } from '../game/view';
 import type { Camera } from '../render/camera';
 import type { Renderer } from '../render/renderer';
@@ -272,21 +273,14 @@ export class InputController {
       this.camera.pan(dx, dy);
       return;
     }
-    // Drawn walls (#534): a stroke under way, a right-drag with Shields selected, or a drag once the Wall button is armed.
+    // Drawn walls (#534): a stroke under way, or a left drag (one finger) once K or the Wall button armed drawing.
+    // Only an armed drag draws: an ordinary box drag never starts a wall, and the right button plays no part.
     if (this.wallPtr === p.id) {
       const [wx, wy] = this.world(x, y);
       this.game.walls.extend(wx, wy);
       return;
     }
-    if (p.moved) {
-      const rh = this.rightHold;
-      const walls = this.game.walls;
-      if (rh && rh.id === p.id && walls.canDraw()) {
-        this.rightHold = null;
-        return this.startWall(p);
-      }
-      if (walls.armed && !this.boxing && (p.type === 'mouse' ? p.button === 0 : ts.length === 1)) return this.startWall(p);
-    }
+    if (p.moved && drawsWall(this.game.walls.armed, this.boxing, p.type, p.button, ts.length)) return this.startWall(p);
     const isSelectDrag = (p.type === 'mouse' && p.button === 0) || p.type === 'touch' || p.type === 'pen';
     if (isSelectDrag && p.moved) {
       this.boxing = true;
@@ -738,7 +732,8 @@ export class InputController {
       }
       const n = this.game.nestAt(wx, wy);
       this.game.hoverNest = n ? n.id : -1;
-      this.canvas.style.cursor = n ? 'pointer' : 'crosshair';
+      // armed to draw a wall (#534): a cell cursor, so the next drag reads as drawing, not a box
+      this.canvas.style.cursor = this.game.walls.armed ? 'cell' : n ? 'pointer' : 'crosshair';
     }
   }
 

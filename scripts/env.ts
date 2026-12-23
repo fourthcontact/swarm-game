@@ -71,7 +71,7 @@ if (process.env.DOCTRINE) Object.assign(DOCTRINE, JSON.parse(process.env.DOCTRIN
 // When bots attune (#461), e.g. ATTUNE_BOT='{"gain":0.6,"level2":9}'
 if (process.env.ATTUNE_BOT) Object.assign(ATTUNE_BOT, JSON.parse(process.env.ATTUNE_BOT));
 // Drawn walls, shelter and retype (#534), with RULES='{"base":"tactical","walls":true,"retype":true}':
-// WALLS='{"hp":100,"shelter":{"gain":0.5,"ramp":30,"energy":0}}' (shelter replaces the whole object), RETYPE='{"control":0.5}', WALL_BOT='{"chance":0.5}'
+// WALLS='{"hp":100,"shelter":{"gain":0.25,"ramp":30,"energy":0}}' (shelter replaces the whole object), RETYPE='{"control":0.5}', WALL_BOT='{"chance":0.5}'
 if (process.env.WALLS) Object.assign(WALLS, JSON.parse(process.env.WALLS));
 if (process.env.RETYPE) Object.assign(RETYPE, JSON.parse(process.env.RETYPE));
 if (process.env.WALL_BOT) Object.assign(WALL_BOT, JSON.parse(process.env.WALL_BOT));

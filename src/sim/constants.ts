@@ -343,7 +343,7 @@ export const WALLS = {
    * building up over `ramp` seconds; a breach starts it over. `energy` adds
    * that much energy a second per sheltered nest at full ramp.
    */
-  shelter: { gain: 0.5, ramp: 30, energy: 0 },
+  shelter: { gain: 0.25, ramp: 30, energy: 0 },
 };
 
 /**

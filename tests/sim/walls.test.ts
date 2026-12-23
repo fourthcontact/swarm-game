@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ATTUNE, Kind, NestType, RETYPE, WALLS } from '../../src/sim/constants';
 import { applyCommand } from '../../src/sim/commands';
+import '../../src/sim/playtestLoad';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { createWorld } from '../../src/sim/setup';
 import { ruleset } from '../../src/sim/rules';
@@ -104,6 +105,17 @@ describe('drawn walls', () => {
       return t;
     };
     expect(time(Kind.Lancer)).toBeLessThan(time(Kind.Dot) / 2);
+  });
+
+  it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
+    const { w, holders } = walled();
+    for (const s of holders) removeUnit(w, s);
+    WALLS.detour = 0;
+    const sw = spawnUnit(w, 0, Kind.Dot, 470, 300, 620, 300, 4);
+    const sp = spawnUnit(w, 0, Kind.Lancer, 470, 320, 620, 320, 4);
+    runTicks(w, 3 * 30);
+    expect(w.alive[sw] ? w.hp[sw] : 0).toBeLessThan(10);
+    expect(w.hp[sp]).toBe(8);
   });
 
   it('Blink stops short of an enemy wall', () => {

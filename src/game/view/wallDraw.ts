@@ -13,7 +13,6 @@
 import { Lazy } from '../../app/lazy';
 import { Kind, WALLS } from '../../sim/constants';
 import type { Command } from '../../sim/commands';
-import { WALL_POINTS } from '../../sim/sanitize';
 import type { FxEvent, Nest, World } from '../../sim/world';
 import type { Services } from './index';
 
@@ -30,31 +29,6 @@ export interface WallHost {
 }
 
 const art = new Lazy(() => import('./wallArt'));
-
-/** Thin a stroke to points at least `gap` apart, then to WALL_POINTS at most, keeping both ends. */
-export function thinStroke(pts: number[], gap: number): number[] {
-  const out = [pts[0], pts[1]];
-  for (let k = 2; k < pts.length - 2; k += 2) {
-    if (Math.hypot(pts[k] - out[out.length - 2], pts[k + 1] - out[out.length - 1]) >= gap) out.push(pts[k], pts[k + 1]);
-  }
-  if (pts.length >= 4) out.push(pts[pts.length - 2], pts[pts.length - 1]);
-  const n = out.length / 2;
-  if (n <= WALL_POINTS) return out;
-  const thin: number[] = [];
-  for (let k = 0; k < WALL_POINTS; k++) {
-    const j = Math.round((k * (n - 1)) / (WALL_POINTS - 1));
-    thin.push(out[j * 2], out[j * 2 + 1]);
-  }
-  return thin;
-}
-
-/** A closed loop round nest n, sized to `shields` Shields standing WALLS.space apart. */
-export function ringStroke(n: Nest, shields: number): number[] {
-  const r = Math.max(n.r + 26, Math.min(130, (Math.min(shields, WALLS.max) * WALLS.space) / (2 * Math.PI)));
-  const pts: number[] = [];
-  for (let k = 0; k <= 16; k++) pts.push(n.x + r * Math.cos((k / 16) * 2 * Math.PI), n.y + r * Math.sin((k / 16) * 2 * Math.PI));
-  return pts;
-}
 
 export class WallDraw {
   /** armed by the Wall button: the next drag draws, a click on your nest rings it */
@@ -116,14 +90,16 @@ export class WallDraw {
     this.stroke = null;
     this.armed = false;
     if (!st || st.length < 4) return false;
-    return this.send(thinStroke(st, 10));
+    const a = art.value;
+    return !!a && this.send(a.thinStroke(st, 10));
   }
 
   /** A click or tap on nest n while armed: ring it. */
   ring(n: Nest): boolean {
     this.armed = false;
     this.stroke = null;
-    return this.send(ringStroke(n, this.shields().length));
+    const a = art.value;
+    return !!a && this.send(a.ringStroke(n, this.shields().length));
   }
 
   private send(pts: number[]): boolean {

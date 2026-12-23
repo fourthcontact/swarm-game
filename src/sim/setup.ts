@@ -1,3 +1,4 @@
+import { needPlaytest } from './playtest';
 import { DOMINATION, KEYS, START_PICK, Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEST_RADIUS, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ } from './constants';
 import { defaultMods, type FactionMods } from './mods';
 import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
@@ -148,6 +149,8 @@ function teamDomShares(w: World, setup: MatchSetup): void {
 
 export function createWorld(setup: MatchSetup): World {
   validateSetup(setup);
+  // Drawn walls (#534): their code loads on first use; a match that needs it must have it.
+  needPlaytest(setup.rules);
   const map = setup.map ?? generateMap(mapParamsOf(setup));
   const w = new World(setup.seed, map.width, map.height, map.terrain);
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;

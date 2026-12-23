@@ -1,5 +1,5 @@
 import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS, WALLS } from './constants';
-import { hitWall } from './walls';
+import { wallsSim } from './playtest';
 import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
@@ -128,7 +128,8 @@ export function updateCombat(w: World): void {
     if (w.outNest[i] && !onOutNest(w, i)) continue;
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
-    const range = st.range * km.range;
+    // Drawn walls (#534): a holder in place reaches along its wall.
+    const range = w.wallHold[i] === 1 ? st.range * km.range * WALLS.reach : st.range * km.range;
     const aggro = range + AGGRO_EXTRA;
 
     // Targets stay valid a little past notice range, so a unit can keep
@@ -159,7 +160,7 @@ export function updateCombat(w: World): void {
       }
       if (t < 0) {
         // Drawn walls (#534): stopped at an enemy wall with nobody to fight, break it.
-        if (w.wallHit[i] && w.wallSegs.length && hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1))) {
+        if (w.wallHit[i] && w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1))) {
           w.engaged[i] = 1;
           continue;
         }
@@ -215,6 +216,9 @@ export function updateCombat(w: World): void {
       const b = w.beamCount++ * 2;
       w.beams[b] = i;
       w.beams[b + 1] = t;
+    } else if (w.wallHit[i] && w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1))) {
+      // Drawn walls (#534): stopped at an enemy wall, its target out of reach behind it: break the wall.
+      w.engaged[i] = 1;
     }
   }
   if (elbow) w.crowd.set(crowdNow.subarray(0, n));

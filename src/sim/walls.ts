@@ -26,6 +26,7 @@
 import { DT, ENERGY, Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
+import { PLAYTEST } from './playtest';
 
 /** A wall post: held by a Shield (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
 export interface WallPost {
@@ -475,7 +476,13 @@ export function hitWall(w: World, i: number, dps: number): boolean {
   }
   if (best < 0) return false;
   const L = w.walls![segs[best + 5]], seg = segs[best + 6];
-  L.hp[seg] = Math.max(0, L.hp[seg] - dps * (WALLS.vs[w.kind[i]] ?? 1) * DT);
+  const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
+  L.hp[seg] = Math.max(0, L.hp[seg] - hit);
+  // Spiked: all but Spears take some of it back, so only Spears break walls cheaply.
+  if (w.kind[i] !== Kind.Lancer && WALLS.thorns > 0) {
+    w.dmg[i] += dps * WALLS.thorns * DT;
+    w.lastHit[i] = L.p;
+  }
   if (L.hp[seg] <= 0 && L.up[seg]) {
     // Broken: it must be raised again from nothing before it blocks.
     L.up[seg] = 0;
@@ -529,3 +536,5 @@ export function holdersOf(w: World, p: number): number {
   for (const s of w.wallHeld) if (w.owner[s] === p) c++;
   return c;
 }
+
+PLAYTEST.walls = { updateWalls, wallOrder, wallBlock, hitWall, blinkStop, keepHolders, shelterMult };

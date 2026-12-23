@@ -6,6 +6,8 @@ import { MATCH_HEX, nameOf, paintPlayers, setRoomNames } from './render/palette'
 import { GameView, type Services } from './game/view';
 import { recordSession, type EndReason } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
+import { loadPlaytest, wallsFlag } from './game/playtest';
+import { PLAYTEST } from './sim/playtest';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
 import { MISSION_LIST } from './game/tutorial/catalog';
@@ -183,6 +185,8 @@ class App implements DevContext {
     const q = new URLSearchParams(location.search);
     applyPositioning(q.get('positioning'));
     applyFormation(q.get('formation'));
+    // Drawn walls (#534): their code loads with the `?walls` flag, before any match can start.
+    if (wallsFlag()) void loadPlaytest();
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);
@@ -400,6 +404,8 @@ class App implements DevContext {
    * `opts.match`: a networked match (#162), which brings its own session.
    */
   startGame(setup: MatchSetup, opts: StartOpts = {}, prevEnd: EndReason = 'quit'): void {
+    // A replay or setup with walls (#534) waits for their code.
+    if (setup.rules?.walls && !PLAYTEST.bot) return void loadPlaytest().then(() => this.startGame(setup, opts, prevEnd));
     this.endGame(prevEnd);
     this.match = opts.match ?? null;
     // a phone running the match hands it on when its page hides (#193): it freezes there

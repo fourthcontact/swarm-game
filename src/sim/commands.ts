@@ -8,7 +8,7 @@ import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { pickStart } from './starts';
-import { blinkStop, keepHolders, wallOrder } from './walls';
+import { wallsSim } from './playtest';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
 import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
@@ -306,7 +306,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
   switch (c.t) {
     case 'move': {
       // Drawn walls (#534): a box drag that catches holders leaves them on the wall.
-      const slots = keepHolders(w, resolve(w, c.p, c.units));
+      const slots = w.walls?.length ? wallsSim().keepHolders(w, resolve(w, c.p, c.units)) : resolve(w, c.p, c.units);
       if (slots.length === 0) return 'units';
       let x = c.x, y = c.y, nestR = 0;
       const nest = w.nests[c.nest];
@@ -493,7 +493,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
         }
         // Drawn walls (#534): Blink doesn't cross an enemy's wall.
         if (w.walls?.length) {
-          blinkStop(w, s, w.x[s], w.y[s], nx, ny, blinkOut);
+          wallsSim().blinkStop(w, s, w.x[s], w.y[s], nx, ny, blinkOut);
           [nx, ny] = blinkOut;
         }
         w.x[s] = w.px[s] = nx;
@@ -525,9 +525,10 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       return null;
     }
     case 'wall': {
+      if (!w.rules.walls) return 'locked';
       const slots = resolve(w, c.p, c.units);
       if (!slots.length) return 'units';
-      return wallOrder(w, c.p, slots, c.pts);
+      return wallsSim().wallOrder(w, c.p, slots, c.pts);
     }
     case 'resign':
       resign(w, c.p);

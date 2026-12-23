@@ -5,6 +5,7 @@ import { Bot } from '../../src/sim/ai/bot';
 import { wallAim, wallDefence } from '../../src/sim/ai/bot/walls';
 import { Kind } from '../../src/sim/constants';
 import { applyCommand } from '../../src/sim/commands';
+import '../../src/sim/playtestLoad';
 import { spawnUnit } from '../../src/sim/world';
 import { arena, nest, runTicks } from '../helpers';
 

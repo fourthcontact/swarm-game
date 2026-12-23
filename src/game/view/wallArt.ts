@@ -15,8 +15,34 @@ import { WHITE, type RGB } from '../../content/factions';
 import { MATCH_RGB } from '../../render/palette';
 import { WALLS } from '../../sim/constants';
 import { planWall, segCount, shelterRamp } from '../../sim/walls';
-import type { FxEvent } from '../../sim/world';
+import { WALL_POINTS } from '../../sim/sanitize';
+import type { FxEvent, Nest } from '../../sim/world';
 import type { WallDraw } from './wallDraw';
+
+/** Thin a stroke to points at least `gap` apart, then to WALL_POINTS at most, keeping both ends. */
+export function thinStroke(pts: number[], gap: number): number[] {
+  const out = [pts[0], pts[1]];
+  for (let k = 2; k < pts.length - 2; k += 2) {
+    if (Math.hypot(pts[k] - out[out.length - 2], pts[k + 1] - out[out.length - 1]) >= gap) out.push(pts[k], pts[k + 1]);
+  }
+  if (pts.length >= 4) out.push(pts[pts.length - 2], pts[pts.length - 1]);
+  const n = out.length / 2;
+  if (n <= WALL_POINTS) return out;
+  const thin: number[] = [];
+  for (let k = 0; k < WALL_POINTS; k++) {
+    const j = Math.round((k * (n - 1)) / (WALL_POINTS - 1));
+    thin.push(out[j * 2], out[j * 2 + 1]);
+  }
+  return thin;
+}
+
+/** A closed loop round nest n, sized to `shields` Shields standing WALLS.space apart. */
+export function ringStroke(n: Nest, shields: number): number[] {
+  const r = Math.max(n.r + 26, Math.min(130, (Math.min(shields, WALLS.max) * WALLS.space) / (2 * Math.PI)));
+  const pts: number[] = [];
+  for (let k = 0; k <= 16; k++) pts.push(n.x + r * Math.cos((k / 16) * 2 * Math.PI), n.y + r * Math.sin((k / 16) * 2 * Math.PI));
+  return pts;
+}
 
 const AMBER: RGB = [255, 182, 39];
 const ROCK: RGB = [170, 176, 196];

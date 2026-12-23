@@ -12,3 +12,6 @@ export function wallsFlag(): boolean {
 export function playtestRules(rules: Rules, on = wallsFlag()): Rules {
   return on && rules.positioning ? { ...rules, walls: true, retype: true } : rules;
 }
+
+/** Load the walls code (#534, sim/playtest.ts): its own chunk. */
+export const loadPlaytest = (): Promise<unknown> => import('../sim/playtestLoad');

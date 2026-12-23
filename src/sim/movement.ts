@@ -1,7 +1,7 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
-import { wallBlock } from './walls';
+import { wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
 const blockOut = [0, 0, 0];
@@ -311,7 +311,7 @@ export function updateMovement(w: World): void {
       ny = y;
       w.vx[i] = w.vy[i] = 0;
     } else if (w.wallSegs.length) {
-      wallBlock(w, i, x, y, nx, ny, blockOut);
+      wallsSim().wallBlock(w, i, x, y, nx, ny, blockOut);
       if (blockOut[2]) {
         nx = blockOut[0];
         ny = blockOut[1];

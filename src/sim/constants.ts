@@ -325,6 +325,10 @@ export const WALLS = {
   thick: 3,
   /** share of damage a holder in place takes from anything but Spears ("Spears pierce Shields") */
   brace: 0.4,
+  /** a holder in place reaches this much farther, so it covers the segments beside it */
+  reach: 1.6,
+  /** damage an attacker other than a Spear takes back when it hits a segment, times its own dps */
+  thorns: 1,
   /** damage to a segment, times the attacker's dps, by kind: Swarmer, Shield, Spear, Raider, Colossus. Spears break walls. */
   vs: [1, 0.5, 3, 0.4, 4] as readonly number[],
   /** a stroke's end this close to your own wall, rock or the map's edge joins it */

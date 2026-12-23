@@ -11,6 +11,7 @@ import { TAU, dcos, dsin } from '../../mathx';
 import { segCount, type Wall } from '../../walls';
 import type { Nest, World } from '../../world';
 import { WALL_BOT } from './config';
+import { PLAYTEST } from '../../playtest';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
 
@@ -114,3 +115,5 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
   }
   return best;
 }
+
+PLAYTEST.bot = { wallUp, wallDefence, spearsFirst, wallAim };

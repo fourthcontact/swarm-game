@@ -14,7 +14,7 @@ import type { Bot } from './index';
 import { supportAttack } from './powers';
 import { stageFor } from './staging';
 import { warpFor } from './warp';
-import { spearsFirst, wallAim, wallDefence } from './walls';
+import { wallsBot } from '../../playtest';
 
 let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
@@ -280,13 +280,13 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   }
   if (best && available >= bestNeed) {
     b.focus = best.id;
-    const walls = wallDefence(w, me);
+    const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
     const count = Math.min(available, bestNeed * b.d.push + 8);
     // Drawn walls (#534): Spears first into a walled nest; a closed ring is hit at its weakest segment.
     const walled = w.walls?.length && walls && walls[best.id] > 0;
-    const pre = walled ? spearsFirst(w, t, best, count) : [];
+    const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];
     const group = pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
-    const aim = walled ? wallAim(w, me, best) : null;
+    const aim = walled ? wallsBot().wallAim(w, me, best) : null;
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
     const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;

@@ -8,7 +8,7 @@ import { CHOKE_BOT, CITADEL_BOT } from './config';
 import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
 import { mouthUnderAttack } from './staging';
-import { wallDefence } from './walls';
+import { wallsBot } from '../../playtest';
 
 /** Idle units, strength around each nest, owned nests and mouths: a new think's context. */
 export function assess(b: Bot, w: World): ThinkCtx {
@@ -30,7 +30,7 @@ export function assess(b: Bot, w: World): ThinkCtx {
   // Strength around each nest. Drawn walls (#534) count as defence.
   const hostile: number[] = [];
   const friendly: number[] = [];
-  const walls = wallDefence(w, me);
+  const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
   for (const n of w.nests) {
     let h = 0, f = 0;
     queryRadius(w, n.x, n.y, n.r + 70, scratch);

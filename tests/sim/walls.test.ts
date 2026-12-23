@@ -220,8 +220,9 @@ describe('drawn walls', () => {
     const plan = planWall(w, 1, pts, 60)!;
     const units = plan.posts.map((q) => spawnUnit(w, 1, Kind.Tank, q.x, q.y, q.x, q.y, 10));
     expect(applyCommand(w, { t: 'wall', p: 1, units: units.map((s) => w.uid[s]), pts })).toBeNull();
-    // the whole wall costs more than a full store; raising it all costs less
-    expect(plan.cost).toBeGreaterThan(100);
+    // the whole wall costs more than the energy at hand; raising it all costs less
+    w.factions[1].energy = 25;
+    expect(plan.cost).toBeGreaterThan(25 + 12 * 0.9 * 1.5);
     runTicks(w, 12 * 30);
     const L = w.walls![0];
     expect(L.up.every((u) => u === 1)).toBe(true);

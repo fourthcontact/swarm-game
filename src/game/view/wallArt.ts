@@ -68,7 +68,8 @@ export function drawWalls(d: WallDraw, time: number): void {
       if (L.rock[k]) continue;
       const a = L.posts[k], b = L.posts[(k + 1) % n];
       const hp = L.hp[k], f = hp / WALLS.hp;
-      if (prev[k] !== undefined && hp < prev[k] - 1e-6) hits[k] = time;
+      // struck, not just wearing away: a drop faster than decay
+      if (prev[k] !== undefined && hp < prev[k] - WALLS.decay / 20) hits[k] = time;
       if (L.up[k] !== 1) {
         // down, or not yet up: a broken stub at each end and an open gap, so
         // it never reads as a wall that blocks; the gap's ring pulses while
@@ -83,7 +84,8 @@ export function drawWalls(d: WallDraw, time: number): void {
       // a dark edge, then the bar: thick when whole, thinner as it wears
       const width = 2.4 + 3.2 * f;
       r.beam(a.x, a.y, b.x, b.y, 12, 10, 18, 190, width + 2.2);
-      const mix = (v: number, t: number) => Math.round(v + (255 - v) * t);
+      // a hit brightens it a little; it never goes white, which read as a dead wall
+      const mix = (v: number, t: number) => Math.round(v + (255 - v) * t * 0.35);
       r.beam(a.x, a.y, b.x, b.y, mix(c[0], flash), mix(c[1], flash), mix(c[2], flash), Math.round(150 + 105 * f), width);
     }
     last.set(L.id, L.hp.slice());

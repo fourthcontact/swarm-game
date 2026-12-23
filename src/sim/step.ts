@@ -12,6 +12,7 @@ import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './wor
 import { queryRadius } from './spatial';
 import { updatePings } from './pings';
 import { updateGates } from './gates';
+import { updateWalls } from './walls';
 
 export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus, type KeySide } from './modes/keys';
 
@@ -56,6 +57,8 @@ export function step(w: World, commands: readonly Command[]): void {
   updateNests(w);
   resolveBarrages(w);
   updateBurns(w);
+  // Drawn walls (#534): holders, building and decay, and this step's segments, before anyone fights or moves.
+  if (w.walls) updateWalls(w);
   updateCombat(w);
   resolveDamage(w);
   updateOutriders(w);

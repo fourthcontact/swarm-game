@@ -295,6 +295,63 @@ export const ATTUNE = {
   /** levels the nest loses (never below 1) */
   levels: 1,
 };
+/**
+ * Drawn walls (#534), with Rules.walls on (off in every ruleset; the `?walls`
+ * dev flag and RULES='{"base":"tactical","walls":true}' turn it on). Shields
+ * drawn along a stroke stand on its posts. While a holder is in place it
+ * builds the two segments beside it, paying energy as they grow. A raised
+ * segment stops enemies (allies walk through) until its hit points run out.
+ * A segment with no holder at either end decays, so a wall outlasts its
+ * builders for a while but not for good. Every number is a proposal (#534).
+ * Mutable so probes and tests can set it.
+ */
+export const WALLS = {
+  /** px between posts: a Shield stands on each one that isn't joined to rock or another wall */
+  space: 30,
+  /** fewest and most Shields one stroke takes */
+  min: 2,
+  max: 16,
+  /** a segment's hit points: about three Shields' worth, so a held wall is stronger than its holders alone */
+  hp: 100,
+  /** hp a second a manned segment builds or repairs: about 11 s from nothing to full */
+  build: 9,
+  /** energy per hp built: a full segment costs 6, a ring of 10 Shields about 60 */
+  energy: 0.06,
+  /** a new segment blocks once it reaches this share of its hp, then until it falls to 0 */
+  raise: 0.3,
+  /** hp a second a segment loses with no holder in place at either end: 25 s from full */
+  decay: 4,
+  /** half thickness of the barrier, past a unit's radius */
+  thick: 3,
+  /** share of damage a holder in place takes from anything but Spears ("Spears pierce Shields") */
+  brace: 0.4,
+  /** damage to a segment, times the attacker's dps, by kind: Swarmer, Shield, Spear, Raider, Colossus. Spears break walls. */
+  vs: [1, 0.5, 3, 0.4, 4] as readonly number[],
+  /** a stroke's end this close to your own wall, rock or the map's edge joins it */
+  snap: 24,
+  /** an enemy stopped at a wall walks round when an open end is this close along it; farther, it breaks through */
+  detour: 90,
+  /** Blink: 'stop' lands short of an enemy wall; 'free' jumps it */
+  blink: 'stop' as 'stop' | 'free',
+  /**
+   * Shelter, the entrenched economy (#534): a nest of yours inside a closed
+   * ring of your own wall, every segment standing, spawns up to `gain` faster,
+   * building up over `ramp` seconds; a breach starts it over. `energy` adds
+   * that much energy a second per sheltered nest at full ramp.
+   */
+  shelter: { gain: 0.5, ramp: 30, energy: 0 },
+};
+
+/**
+ * Retype (#534), with Rules.retype on: attune (#461) for players in a normal
+ * match, with a changeover. The nest drops to `control`, so it stops spawning
+ * until it recovers (about 6 s at level 1, 3 s at level 2+); the energy and
+ * the level it costs are ATTUNE's. A proposal.
+ */
+export const RETYPE = {
+  control: 0.5,
+};
+
 /** The types a nest can be attuned to, in the card's order (#461). */
 export const ATTUNE_TYPES: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];
 

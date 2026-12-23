@@ -117,6 +117,9 @@ describe('rulesets (#520)', () => {
     expect(parseRules('rush')).toBeNull();
     expect(parseRules(null)).toBeNull();
     // a setup from before quick march (#526) plays without it
+    // playtest keys (#534): optional booleans, kept only when on
+    expect(parseRules({ ...ruleset('tactical'), walls: true, retype: false })).toEqual({ ...RULESETS.tactical, walls: true });
+    expect(parseRules({ ...ruleset('tactical'), walls: 1 })).toBeNull();
     const { quickMarch: __, ...old } = ruleset('tactical');
     expect(parseRules(old)).toEqual({ ...RULESETS.tactical, quickMarch: false });
   });

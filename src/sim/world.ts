@@ -7,6 +7,7 @@ import type { EventSpec } from './mapgen';
 import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
 import type { Gate } from './gates';
+import type { Wall } from './walls';
 import type { EchoState } from './echoes';
 import { rulesOf, type Rules } from './rules';
 
@@ -145,6 +146,11 @@ export type FxType =
   | 'warpTake'
   /** a dot came out of gate `nest`: where it landed (x, y), from the exit (x0, y0) */
   | 'warpLand'
+  /** Drawn walls (#534): faction `f` drew wall `nest` (its id) of `r` posts, centred at (x, y) */
+  | 'wall'
+  /** segment `r` of faction `f`'s wall `nest` was raised, or broken: its middle at (x, y) */
+  | 'wallUp'
+  | 'wallBreak'
   /** Echoes (#443): faction `f`'s Echo rises at (x, y) */
   | 'echoRise'
   /** faction `f`'s Echo voted for the drop spot (x, y) where a drop is coming in */
@@ -403,6 +409,10 @@ export class World {
    * group packs out from the point instead of stopping at its spread radius.
    */
   readonly settled = new Uint8Array(MAX_UNITS);
+  /** Drawn walls (#534): 1 while the unit holds a wall post in place (walls.ts) */
+  readonly wallHold = new Uint8Array(MAX_UNITS);
+  /** Drawn walls (#534): 1 when a wall stopped the unit last step and it should break through (walls.ts) */
+  readonly wallHit = new Uint8Array(MAX_UNITS);
   readonly owner = new Uint8Array(MAX_UNITS);
   readonly kind = new Uint8Array(MAX_UNITS);
   readonly alive = new Uint8Array(MAX_UNITS);
@@ -535,6 +545,17 @@ export class World {
   warpOn = false;
   /** gates winding up or open, in id order (gates.ts) */
   gates: Gate[] = [];
+  /**
+   * Drawn walls (#534, walls.ts): absent until the first is drawn, so other
+   * matches snapshot as before. `wallSeq` is the last id; `shelter` counts
+   * each nest's ticks inside a closed ring. `wallHeld` and `wallSegs` are
+   * rebuilt at every step's start, so snapshots skip them.
+   */
+  walls?: Wall[];
+  wallSeq?: number;
+  shelter?: number[];
+  wallHeld: number[] = [];
+  wallSegs: number[] = [];
   /** the next gate's id */
   gateSeq = 1;
   /** the tick each player may open a gate again */
@@ -655,6 +676,8 @@ export function spawnUnit(
   w.oy[i] = oy;
   w.arrive[i] = arrive;
   w.settled[i] = 0;
+  w.wallHold[i] = 0;
+  w.wallHit[i] = 0;
   w.march[i] = 0;
   w.laneX[i] = 0;
   w.owner[i] = owner;

@@ -22,7 +22,18 @@ export interface Rules {
   quickMarch: boolean;
   /** choose your start (#514, START_PICK): generated maps, and never in Hold the line */
   startPick: boolean;
+  /**
+   * Playtest rules (#534), off in every ruleset and absent unless on, so
+   * setups, saves and goldens without them are unchanged. `?walls` turns
+   * both on for Tactical. Drawn walls held by Shields, and shelter (WALLS).
+   */
+  walls?: boolean;
+  /** retype a nest by attune, with a changeover (RETYPE) */
+  retype?: boolean;
 }
+
+/** The playtest keys (#534): optional, and only ever present as true. */
+export const PLAYTEST_KEYS = ['walls', 'retype'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
@@ -47,7 +58,7 @@ export function rulesOf(rules: Rules | undefined): Rules {
   return { ...(rules ?? RULES_DEFAULT) };
 }
 
-/** The preset these rules are, or null for a mix (probes). */
+/** The preset these rules are, or null for a mix (probes). Playtest keys (#534) don't count: a label, not an identity. */
 export function rulesetName(r: Rules): RulesetName | null {
   return RULESET_NAMES.find((k) => RULE_KEYS.every((key) => RULESETS[k][key] === r[key])) ?? null;
 }
@@ -62,11 +73,20 @@ const LATER_KEYS: Partial<Rules> = { quickMarch: false };
 export function parseRules(o: unknown): Rules | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const r: Record<string, unknown> = { ...LATER_KEYS, ...(o as Record<string, unknown>) };
-  if (Object.keys(r).length !== RULE_KEYS.length) return null;
+  // Playtest keys (#534) may come along, each a boolean; kept only when on.
+  let extra = 0;
+  const play: Partial<Rules> = {};
+  for (const k of PLAYTEST_KEYS) {
+    if (!(k in r)) continue;
+    if (typeof r[k] !== 'boolean') return null;
+    extra++;
+    if (r[k]) play[k] = true;
+  }
+  if (Object.keys(r).length !== RULE_KEYS.length + extra) return null;
   const out = {} as Rules;
   for (const k of RULE_KEYS) {
     if (typeof r[k] !== 'boolean') return null;
     out[k] = r[k] as boolean;
   }
-  return out;
+  return { ...out, ...play };
 }

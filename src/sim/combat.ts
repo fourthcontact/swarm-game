@@ -1,4 +1,5 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS } from './constants';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS, WALLS } from './constants';
+import { hitWall } from './walls';
 import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
@@ -157,6 +158,11 @@ export function updateCombat(w: World): void {
         w.tgtUid[i] = t >= 0 ? w.uid[t] : 0;
       }
       if (t < 0) {
+        // Drawn walls (#534): stopped at an enemy wall with nobody to fight, break it.
+        if (w.wallHit[i] && w.wallSegs.length && hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1))) {
+          w.engaged[i] = 1;
+          continue;
+        }
         // Garrisons and the Bloom only defend: they don't siege.
         if (w.kind[i] === Kind.Lancer && siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) siege(w, i);
         continue;
@@ -181,6 +187,8 @@ export function updateCombat(w: World): void {
       if (w.called[i] > w.tick) mult *= 1 + km.call;
       // Spear range payoff (#467): weaker up close, so holding Spears back pays.
       if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
+      // Drawn walls (#534): a Shield holding a wall braces against all but Spears.
+      if (w.wallHold[t] && k !== Kind.Lancer) mult *= WALLS.brace;
       const dmg = st.dps * km.dps * mult * DT;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.

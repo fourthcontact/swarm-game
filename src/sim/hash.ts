@@ -89,5 +89,13 @@ export function worldHash(w: World): number {
       mix(w.via[i]);
     }
   }
+  // Drawn walls (#534): only once one is drawn, so other matches hash as before.
+  if (w.walls) {
+    for (const L of w.walls) {
+      mix(L.id);
+      for (const q of L.posts) mix(q.uid);
+      for (const hp of L.hp) mix(Math.round(hp * 64));
+    }
+  }
   return h >>> 0;
 }

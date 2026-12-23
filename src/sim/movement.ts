@@ -1,6 +1,10 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
+import { wallBlock } from './walls';
+
+/** wallBlock's output, reused (#534) */
+const blockOut = [0, 0, 0];
 import { maxHp, pushFx, removeUnit, UNIT_FEEDING, UNIT_RETREAT, WILD_HEART, type Nest, type World } from './world';
 
 const MAX_SEP_SCAN = 22;
@@ -300,6 +304,25 @@ export function updateMovement(w: World): void {
     if (tr.hasWalls && tr.collide(nx, ny, st.size * 0.5)) {
       nx = tr.ox;
       ny = tr.oy;
+    }
+    // Drawn walls (#534): holders stand fast; enemies can't cross a standing segment.
+    if (w.wallHold[i]) {
+      nx = x;
+      ny = y;
+      w.vx[i] = w.vy[i] = 0;
+    } else if (w.wallSegs.length) {
+      wallBlock(w, i, x, y, nx, ny, blockOut);
+      if (blockOut[2]) {
+        nx = blockOut[0];
+        ny = blockOut[1];
+        if (!(tr.hasWalls && tr.collide(nx, ny, st.size * 0.5))) {
+          w.vx[i] *= 0.5;
+          w.vy[i] *= 0.5;
+        } else {
+          nx = x;
+          ny = y;
+        }
+      }
     }
     w.x[i] = nx;
     w.y[i] = ny;

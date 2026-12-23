@@ -1,7 +1,7 @@
 import { DIFFICULTY_NAMES, PERSONALITIES, validDifficulty } from '../../sim/ai/bot/config';
 import type { Command } from '../../sim/commands';
 import { FACTION_UNIT_CAP, NEUTRAL } from '../../sim/constants';
-import { QUANTUM } from '../../sim/sanitize';
+import { QUANTUM, WALL_POINTS } from '../../sim/sanitize';
 import {
   MAX_BUILD, MAX_CTRL_PER_TURN, MAX_ENTRIES_PER_TURN, MAX_LOBBY, MAX_NAME, MAX_REASON, MAX_SEATS, MAX_HANDOFF, MAX_SETUP, MAX_SNAP_PARTS, MAX_TOKEN, MAX_TURNS_PER_MSG,
   SEAT_STATES, SNAP_CHUNK, type Ctrl, type Entry, type LatRow, type Msg, type MsgKind, type SeatInfo, type Turn,
@@ -25,7 +25,7 @@ import { Bad, Reader, Writer } from './bytes';
 
 // ---- commands ---------------------------------------------------------------
 
-const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start'] as const;
+const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start', 'wall'] as const;
 const CMD_INDEX = new Map<string, number>(CMD_TYPES.map((t, i) => [t, i]));
 
 function coord(w: Writer, v: number): void {
@@ -135,6 +135,12 @@ function writeCmd(w: Writer, c: Command): void {
     case 'start':
       w.uv(c.type);
       return;
+    case 'wall':
+      ids(w, c.units, FACTION_UNIT_CAP);
+      if (c.pts.length % 2 || c.pts.length > WALL_POINTS * 2) throw new Error('codec: bad wall stroke');
+      w.uv(c.pts.length / 2);
+      for (const v of c.pts) coord(w, v);
+      return;
     case 'resign':
   }
 }
@@ -205,6 +211,13 @@ function readCmd(r: Reader, p: number): Command {
     }
     case 'start':
       return { t, p, type: r.uv() };
+    case 'wall': {
+      const units = readIds(r, FACTION_UNIT_CAP);
+      const n = r.upTo(WALL_POINTS);
+      const pts: number[] = [];
+      for (let k = 0; k < n * 2; k++) pts.push(readCoord(r));
+      return { t, p, units, pts };
+    }
     default:
       throw new Bad();
   }

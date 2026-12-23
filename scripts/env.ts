@@ -21,7 +21,7 @@ if (process.env.RULES) {
   Object.assign(RULES_DEFAULT, RULESETS[base], set);
 }
 /** The probe ruleset, for headers: its preset name, or the rules as JSON. */
-export const RULES_NAME = rulesetName(RULES_DEFAULT) ?? JSON.stringify(RULES_DEFAULT);
+export const RULES_NAME = (RULES_DEFAULT.walls || RULES_DEFAULT.retype ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
 
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));

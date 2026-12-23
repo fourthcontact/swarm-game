@@ -6,7 +6,7 @@ import { groupPrice, isOwn, slotsCost, type GroupPower } from '../../powerPrice'
 import { shieldedHeart } from '../../modes/heart';
 import { queryRadius } from '../../spatial';
 import { inArmy, type Nest, type World } from '../../world';
-import { DODGE_REACT, NOVA_RESERVE } from './config';
+import { BLINK_BOT, DODGE_REACT, NOVA_RESERVE } from './config';
 import { scratch } from './context';
 import type { Bot } from './index';
 
@@ -71,22 +71,42 @@ export function supportAttack(b: Bot, w: World, group: number[], target: Nest): 
     b.issue(w, { t: 'lockdown', p: me, nest: target.id });
     return;
   }
-  if (group.length >= 8 && spendable(b, w, slotsCost(w, me, 'blink', group) + 15) && hasPower(w, me, 'blink')) {
+  if (group.length < 8 || !hasPower(w, me, 'blink')) return;
+  const jump = blinkGroup(w, group, target);
+  if (jump.length >= 8 && spendable(b, w, slotsCost(w, me, 'blink', jump) + 15)) {
     let cx = 0, cy = 0;
-    for (const s of group) {
+    for (const s of jump) {
       cx += w.x[s];
       cy += w.y[s];
     }
-    cx /= group.length;
-    cy /= group.length;
+    cx /= jump.length;
+    cy /= jump.length;
     // Only worth it for long walks (walls make walks longer, and Blink jumps
     // them); land short of the nest, not on its turret.
     const d = Math.sqrt((target.x - cx) ** 2 + (target.y - cy) ** 2);
     if (w.terrain.pathDist(cx, cy, target.x, target.y, w.tick) > POWER.blinkRange + 120 && d > 110) {
       const k = Math.min(POWER.blinkRange, d - 50) / d;
-      b.issue(w, { t: 'blink', p: me, units: group.map((s) => w.uid[s]), x: cx + (target.x - cx) * k, y: cy + (target.y - cy) * k });
+      b.issue(w, { t: 'blink', p: me, units: jump.map((s) => w.uid[s]), x: cx + (target.x - cx) * k, y: cy + (target.y - cy) * k });
     }
   }
+}
+
+/**
+ * The dots of an attack that Blink together: the biggest knot of them, leaving
+ * out those already at the target. An attack is drawn from all over the map,
+ * and jumping all of it threw far-off dots away from the nest they stood on.
+ */
+export function blinkGroup(w: World, group: readonly number[], target: Nest): number[] {
+  const far = group.filter((s) => (w.x[s] - target.x) ** 2 + (w.y[s] - target.y) ** 2 > BLINK_BOT.close ** 2);
+  const r2 = BLINK_BOT.knot ** 2;
+  let best = -1, most = 0;
+  for (const s of far) {
+    let n = 0;
+    for (const o of far) if ((w.x[s] - w.x[o]) ** 2 + (w.y[s] - w.y[o]) ** 2 <= r2) n++;
+    // ties go to the lower slot
+    if (n > most || (n === most && s < best)) (most = n), (best = s);
+  }
+  return far.filter((s) => (w.x[s] - w.x[best]) ** 2 + (w.y[s] - w.y[best]) ** 2 <= r2);
 }
 
 /** 4) Powers at the biggest fight. */

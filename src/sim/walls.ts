@@ -28,6 +28,7 @@
 //
 // All of it runs only with Rules.walls on; with it off nothing here is reached
 // and no state is created, so such matches hash as before.
+import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from './wallRoute';
 import { DT, ENERGY, Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
@@ -84,7 +85,7 @@ export interface WallPlan {
  * them): per segment SEG numbers: ax, ay, bx, by, owner, wall index, segment,
  * then the ends of its run of standing segments: rax, ray, raOpen, rbx, rby, rbOpen.
  */
-export const SEG = 13;
+export { SEG };
 
 const hyp = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
@@ -487,6 +488,7 @@ export function updateWalls(w: World): void {
     }
   }
   walls.forEach((L, wi) => pushSegs(w, L, wi));
+  wallRoutesStale(w);
   if (WALLS.shelter.gain > 0 || WALLS.shelter.energy > 0) shelter(w);
 }
 
@@ -671,7 +673,6 @@ export function shelterMult(w: World, n: Nest): number {
   return w.shelter ? 1 + WALLS.shelter.gain * shelterRamp(w, n) : 1;
 }
 
-const isFoe = (w: World, me: number, p: number): boolean => p !== me && (me === NEUTRAL || w.hostile(me, p));
 
 /**
  * Movement: keep unit i (moving from x0,y0 to x1,y1) on its side of every
@@ -730,8 +731,9 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
  * target or its order point: the first hostile segment the line there crosses,
  * if that is in reach. A unit a wall stopped last step (wallHit) strikes the
  * nearest segment in reach even off that line. True if it struck one.
+ * `march`: (tx, ty) is its order point, not a target.
  */
-export function hitWall(w: World, i: number, dps: number, tx: number, ty: number): boolean {
+export function hitWall(w: World, i: number, dps: number, tx: number, ty: number, march = false): boolean {
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
@@ -748,6 +750,8 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
     const u = ((ax - x) * sy - (ay - y) * sx) / den, v = ((ax - x) * ry - (ay - y) * rx) / den;
     if (u >= 0 && u <= bu && v >= 0 && v <= 1) (bu = u), (best = k), (px = x + rx * u), (py = y + ry * u);
   }
+  // On the march the route decides: a wall it leads round is left alone.
+  if (march && best >= 0 && firstWall(w, me, x, y, tx, ty) < 0) best = -1;
   if (best < 0 && w.wallHit[i]) {
     let bd = reach * reach;
     for (let k = 0; k < segs.length; k += SEG) {
@@ -823,4 +827,4 @@ export function holdersOf(w: World, p: number): number {
   return c;
 }
 
-PLAYTEST.walls = { updateWalls, wallOrder, wallBlock, hitWall, blinkStop, keepHolders, shelterMult };
+PLAYTEST.walls = { updateWalls, wallOrder, wallBlock, hitWall, blinkStop, keepHolders, shelterMult, steer: wallSteer, walkDist: wallWalkDist };

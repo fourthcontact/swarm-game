@@ -160,7 +160,7 @@ export function updateCombat(w: World): void {
       }
       if (t < 0) {
         // Drawn walls (#534): nobody to fight and an enemy wall in the way to its order point: break it.
-        if (w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.ox[i], w.oy[i])) {
+        if (w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.ox[i], w.oy[i], true)) {
           w.engaged[i] = 1;
           continue;
         }

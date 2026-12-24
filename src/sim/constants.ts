@@ -344,6 +344,11 @@ export const WALLS = {
   vs: [1, 0.5, 2, 0.4, 4] as readonly number[],
   /** a stroke's end this close to your own wall, rock or the map's edge joins it */
   snap: 24,
+  /**
+   * what crossing a hostile standing segment costs a route, in px of walking: a unit goes round
+   * a wall when that is shorter than this, and through it (breaking it) when it is not
+   */
+  route: 320,
   /** an enemy stopped at a wall walks round when an open end is this close along it; farther, it breaks through */
   detour: 90,
   /** Blink: 'stop' lands short of an enemy wall; 'free' jumps it */

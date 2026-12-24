@@ -258,6 +258,11 @@ export class Terrain {
     return this.flows.field(target, tick);
   }
 
+  /** A field with extra per-tile costs (drawn walls, #534); not cached here. */
+  fieldWith(target: number, extra: Uint16Array): FlowField {
+    return this.flows.build(target, extra);
+  }
+
   /**
    * Direction to walk from (x, y) toward (tx, ty), blended over the four
    * nearest tiles for smooth turns. Returns false to mean "go straight";

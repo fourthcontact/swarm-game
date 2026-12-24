@@ -14,10 +14,13 @@ export interface WallsSim {
   updateWalls(w: World): void;
   wallOrder(w: World, p: number, slots: number[], pts: number[]): 'locked' | 'units' | 'target' | null;
   wallBlock(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
-  hitWall(w: World, i: number, dps: number, tx: number, ty: number): boolean;
+  hitWall(w: World, i: number, dps: number, tx: number, ty: number, march?: boolean): boolean;
   blinkStop(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
   keepHolders(w: World, slots: number[]): number[];
   shelterMult(w: World, n: Nest): number;
+  /** Terrain.steer and walkDist for a unit of `me`, with hostile walls priced in */
+  steer(w: World, me: number, x: number, y: number, tx: number, ty: number): boolean;
+  walkDist(w: World, me: number, x: number, y: number, tx: number, ty: number): number;
 }
 
 export interface WallsBot {

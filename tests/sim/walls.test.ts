@@ -97,6 +97,7 @@ describe('drawn walls', () => {
       WALLS.decay = 0;
       // no walking round: this is about breaking through
       WALLS.detour = 0;
+      WALLS.route = 1;
       for (const s of holders) removeUnit(w, s);
       runTicks(w, 2);
       // a worn wall, so four attackers can bring it down in the time
@@ -104,13 +105,13 @@ describe('drawn walls', () => {
       for (let k = 0; k < 4; k++) spawnUnit(w, 0, kind, 470, 292 + k * 5, 620, 292 + k * 5, 10);
       let t = 0;
       runTicks(w, 900, { each: (ww) => (t++, ww.walls![0].up[2] !== 1) });
-      Object.assign(WALLS, { decay: saved.decay, detour: saved.detour });
+      Object.assign(WALLS, { decay: saved.decay, detour: saved.detour, route: saved.route });
       return t;
     };
     expect(time(Kind.Lancer)).toBeLessThan(time(Kind.Dot) / 2);
   });
 
-  it('units fire on a wall in their way: Spears from range, and before the units behind it', () => {
+  it('units fire on a wall in the way of their target: Spears from range, and before the units behind it', () => {
     const { w } = walled();
     w.factions[1].energy = 0;
     const L = w.walls![0];
@@ -124,17 +125,12 @@ describe('drawn walls', () => {
     expect(Math.min(...L.hp)).toBeLessThan(before - 5);
     expect(w.hp[behind]).toBe(10);
     expect(w.wallShots.length).toBeGreaterThan(0);
-    // with an order past the wall and nobody to fight, they fire on it from where it comes into range
-    removeUnit(w, behind);
-    const far = spawnUnit(w, 0, Kind.Lancer, 300, 330, 700, 330, 4);
-    const hp0 = L.hp.reduce((a, b) => a + b, 0);
-    runTicks(w, 12 * 30, { each: (ww) => void (ww.factions[1].energy = 0) });
-    expect(w.x[far]).toBeLessThan(500);
-    expect(L.hp.reduce((a, b) => a + b, 0)).toBeLessThan(hp0 - 50);
   });
 
   it('a segment is not built up while under fire, only WALLS.calm after the last strike', () => {
     const { w } = walled();
+    // no walking round (a route through costs nothing): the Spear is to break through
+    WALLS.route = 1;
     const L = w.walls![0];
     L.hp.fill(300);
     const spear = spawnUnit(w, 0, Kind.Lancer, 470, 300, 700, 300, 4);
@@ -148,6 +144,7 @@ describe('drawn walls', () => {
     expect(L.hp[k]).toBe(low);
     runTicks(w, 60, { each: (ww) => void (ww.factions[1].energy = 100) });
     expect(L.hp[k]).toBeGreaterThan(low);
+    WALLS.route = saved.route;
     // a segment nobody struck was built all along
     expect(L.hp[0]).toBeGreaterThan(500);
   });

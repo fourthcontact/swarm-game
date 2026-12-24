@@ -90,6 +90,10 @@ export function updateMovement(w: World): void {
   const n = w.n;
   const W = w.width, H = w.height;
   const tr = w.terrain;
+  // Drawn walls (#534): with any standing, routes price in the walls hostile to the unit's owner.
+  const routed = w.wallSegs.length ? wallsSim() : null;
+  const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean =>
+    routed ? routed.steer(w, w.owner[i], x, y, tx, ty) : tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
   for (let i = 0; i < n; i++) {
     // The Bloom's heart is rooted (modes/heart.ts).
     if (!w.alive[i] || w.wild[i] === WILD_HEART) continue;
@@ -148,7 +152,7 @@ export function updateMovement(w: World): void {
           }
           continue;
         }
-        if (tr.hasPaths && d > nest.r && tr.steer(x, y, nest.x, nest.y, w.tick)) {
+        if (d > nest.r && steer(i, x, y, nest.x, nest.y)) {
           desX = tr.ox * spd * 1.3;
           desY = tr.oy * spd * 1.3;
         } else {
@@ -165,7 +169,7 @@ export function updateMovement(w: World): void {
       const dx = refuge.x - x, dy = refuge.y - y;
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d > refuge.r * 0.5) {
-        if (tr.hasPaths && tr.steer(x, y, refuge.x, refuge.y, w.tick)) {
+        if (steer(i, x, y, refuge.x, refuge.y)) {
           desX = tr.ox * spd;
           desY = tr.oy * spd;
         } else {
@@ -181,7 +185,7 @@ export function updateMovement(w: World): void {
       const stop = Math.min(ar, SETTLE_IN);
       // Only where it can matter: past the steering, chase and slow-down radii the line already decides.
       const near = line > SETTLE_IN && line <= Math.max(ar + 8, ar * 1.6 + 8, stop + 12);
-      const d = tr.hasWalls && near ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
+      const d = !near ? line : routed ? routed.walkDist(w, w.owner[i], x, y, w.ox[i], w.oy[i]) : tr.hasWalls ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
       const walled = d > line + 1;
       // A big group's arrive radius is how far it spreads, not where each unit stops (#481): inside it
       // a unit keeps closing in until it reaches the middle or meets the group packed ahead of it.
@@ -192,7 +196,7 @@ export function updateMovement(w: World): void {
       if (d > stop) {
         const f = Math.min(1, (d - stop) / 12);
         // Route around walls and bad ground; straight when nothing is in the way.
-        if (tr.hasPaths && (d > ar + 8 || walled) && tr.steer(x, y, w.ox[i], w.oy[i], w.tick)) {
+        if ((d > ar + 8 || walled) && steer(i, x, y, w.ox[i], w.oy[i])) {
           desX = tr.ox * go * f;
           desY = tr.oy * go * f;
         } else {

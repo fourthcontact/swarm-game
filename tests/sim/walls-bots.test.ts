@@ -32,18 +32,21 @@ describe('bots and drawn walls', () => {
     expect(L!.posts.every((q) => (q.x - home.x) ** 2 + (q.y - home.y) ** 2 > home.r * home.r)).toBe(true);
   });
 
-  it('counts a wall that stands in the way of a target, though it is not beside the nest', () => {
+  it('counts a wall its route must cross, though it is not beside the nest; not one it can walk round', () => {
     const { w, far } = field();
-    const other = nest(w, 1, 1000, 700, { spawnAcc: -1e9 });
-    // p1 holds a line across the straight road from p0's home to `far`, well away from both nests
+    // a short line across the straight road from p0's home to `far`: the route goes round it
     const s = [];
     for (let k = 0; k < 6; k++) s.push(spawnUnit(w, 1, Kind.Tank, 650, 325 + k * 30, 650, 325 + k * 30, 10));
     expect(applyCommand(w, { t: 'wall', p: 1, units: s.map((i) => w.uid[i]), pts: [650, 325, 650, 505] })).toBeNull();
     runTicks(w, 20 * 30);
-    const d = wallDefence(w, 0)!;
-    expect(d[far.id]).toBeGreaterThan(10);
-    // the road to the other nest runs clear of it
-    expect(d[other.id]).toBe(0);
+    expect(wallDefence(w, 0)![far.id]).toBe(0);
+    // the same line carried to both edges of the map: now there is no way round
+    const t = [];
+    for (let k = 0; k < 21; k++) t.push(spawnUnit(w, 1, Kind.Tank, 650, k < 11 ? 15 + k * 30 : 520 + (k - 11) * 30, 650, k < 11 ? 15 + k * 30 : 520 + (k - 11) * 30, 10));
+    expect(applyCommand(w, { t: 'wall', p: 1, units: t.slice(0, 11).map((i) => w.uid[i]), pts: [650, 0, 650, 325] })).toBeNull();
+    expect(applyCommand(w, { t: 'wall', p: 1, units: t.slice(11).map((i) => w.uid[i]), pts: [650, 505, 650, 800] })).toBeNull();
+    runTicks(w, 20 * 30);
+    expect(wallDefence(w, 0)![far.id]).toBeGreaterThan(10);
   });
 
   it('counts a rival wall as defence, less with Spears; aims at a closed ring\'s weakest segment', () => {

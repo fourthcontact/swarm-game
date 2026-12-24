@@ -20,7 +20,7 @@ export interface WallsSim {
   /** hash the walls and guards */
   mix(w: World, mix: (v: number) => void): void;
   wallBlock(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
-  hitWall(w: World, i: number, dps: number, tx: number, ty: number, march?: boolean): number;
+  hitWall(w: World, i: number, tx: number, ty: number, march?: boolean): number;
   blinkStop(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
   keepHolders(w: World, slots: number[]): number[];
   shelterMult(w: World, n: Nest): number;

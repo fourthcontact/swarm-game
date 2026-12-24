@@ -13,7 +13,8 @@
 // so the same Shields never hold two walls.
 //
 // Guards: the `guard` order (a move order given on your own wall) posts units
-// in rows behind that wall, Spears in front. In place they hold instead of chasing, and any kind reaches
+// in two rows behind that wall, Spears in front (more units line up behind
+// them, unposted). In place they hold instead of chasing, and any kind reaches
 // WALLS.guard.reach. Any other order takes them off; so does the wall's end.
 //
 // Joins: a stroke's end within WALLS.snap of your own wall, rock or the map's
@@ -35,7 +36,7 @@
 // All of it runs only with Rules.walls on; with it off nothing here is reached
 // and no state is created, so such matches hash as before.
 import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from './wallRoute';
-import { DT, ENERGY, Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from './constants';
+import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
 import { PLAYTEST } from './playtest';
@@ -854,7 +855,7 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
  * (see below): the caller drops the target.
  * `march`: (tx, ty) is its order point, not a target.
  */
-export function hitWall(w: World, i: number, dps: number, tx: number, ty: number, march = false): number {
+export function hitWall(w: World, i: number, tx: number, ty: number, march = false): number {
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
@@ -898,6 +899,8 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
   if (best < 0) return 0;
   w.wallShots.push(i, px, py);
   const L = w.walls![segs[best + 5]], seg = segs[best + 6];
+  // its damage a second, as against a unit: its kind's, its faction's mods, Surge
+  const dps = st.dps * w.factions[me].mods.kind[w.kind[i]].dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1);
   const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
   L.hit[seg] = w.tick;
   L.hp[seg] = Math.max(0, L.hp[seg] - hit);
@@ -930,7 +933,8 @@ export function blastWalls(w: World, by: number, x: number, y: number, r: number
 
 /**
  * The `guard` order: p's units in `slots` (not wall holders) take posts in rows behind the
- * wall of p's nearest (x, y), spread along it, Spears in front. Behind is the inside of a
+ * wall of p's nearest (x, y), spread along it, Spears in front. The first two rows are guards;
+ * any more units line up behind them, under an ordinary move. Behind is the inside of a
  * ring, else the side p's nearest nest is on.
  */
 export function guardOrder(w: World, p: number, slots: number[], x: number, y: number): 'locked' | 'units' | 'target' | null {
@@ -1000,28 +1004,33 @@ export function guardOrder(w: World, p: number, slots: number[], x: number, y: n
       }
       const s = mine.splice(bi, 1)[0];
       man(w, s, x, y);
-      for (let i = 0; i < list.length; i += 4) if (list[i] === w.uid[s]) list.splice(i, 4), (i -= 4);
-      list.push(w.uid[s], x, y, L.id);
+      for (let i = 0; i < list.length; i += GUARD) if (list[i] === w.uid[s]) list.splice(i, GUARD), (i -= GUARD);
+      // Only the first two rows are guards. The rest line up behind them as ordinary units: they
+      // couldn't reach past the wall from there, and stay free to chase or take another order.
+      if (row < 2) list.push(w.uid[s], x, y, L.id, row);
     }
   }
   return null;
 }
 
+/** numbers per guard in World.guards: uid, post x, post y, wall id, row (0: at the wall) */
+const GUARD = 5;
+
 /** a guard this near its post is in place */
 const POSTED = 14;
 
-/** Each step: drop guards that got another order, died or lost their wall, and mark those in place (wallGuard). */
+/** Each step: drop guards that got another order, died or lost their wall, and mark those in place (wallGuard: 1 + its row). */
 function updateGuards(w: World): void {
   const g = w.guards;
   if (!g?.length) return;
   const ids = new Set<number>();
   for (const L of w.walls!) ids.add(L.id);
   let keep = 0;
-  for (let k = 0; k < g.length; k += 4) {
+  for (let k = 0; k < g.length; k += GUARD) {
     const s = w.uidToSlot.get(g[k]);
     if (s === undefined || !w.alive[s] || !inArmy(w, s) || w.wallHold[s] || w.ox[s] !== g[k + 1] || w.oy[s] !== g[k + 2] || !ids.has(g[k + 3])) continue;
-    if ((w.x[s] - g[k + 1]) ** 2 + (w.y[s] - g[k + 2]) ** 2 < POSTED * POSTED) w.wallGuard[s] = 1;
-    for (let j = 0; j < 4; j++) g[keep++] = g[k + j];
+    if ((w.x[s] - g[k + 1]) ** 2 + (w.y[s] - g[k + 2]) ** 2 < POSTED * POSTED) w.wallGuard[s] = 1 + g[k + 4];
+    for (let j = 0; j < GUARD; j++) g[keep++] = g[k + j];
   }
   g.length = keep;
 }

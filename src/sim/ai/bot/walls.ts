@@ -112,7 +112,7 @@ function guardUp(b: Bot, w: World, t: ThinkCtx): void {
     // its guards stay
     const posted: number[] = [];
     const g = w.guards ?? [];
-    for (let k = 0; k < g.length; k += 4) {
+    for (let k = 0; k < g.length; k += 5) {
       const s = g[k + 3] === L.id ? w.uidToSlot.get(g[k]) : undefined;
       if (s !== undefined && w.alive[s] && w.owner[s] === me) (posted.push(s), used.add(s));
     }

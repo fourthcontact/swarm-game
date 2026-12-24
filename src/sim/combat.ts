@@ -161,7 +161,7 @@ export function updateCombat(w: World): void {
       }
       if (t < 0) {
         // Drawn walls (#534): nobody to fight and an enemy wall in the way to its order point: break it.
-        if (w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.ox[i], w.oy[i], true)) {
+        if (w.wallSegs.length && wallsSim().hitWall(w, i, w.ox[i], w.oy[i], true)) {
           w.engaged[i] = 1;
           continue;
         }
@@ -174,7 +174,7 @@ export function updateCombat(w: World): void {
     }
 
     // Drawn walls (#534): an enemy wall between a unit and its target takes the fire.
-    const hw = w.wallSegs.length ? wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.x[t], w.y[t]) : 0;
+    const hw = w.wallSegs.length ? wallsSim().hitWall(w, i, w.x[t], w.y[t]) : 0;
     if (hw) {
       // 2: only passing, so it lets the target behind the wall go
       if (hw === 1) w.engaged[i] = 1;

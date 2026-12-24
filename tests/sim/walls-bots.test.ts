@@ -52,7 +52,7 @@ describe('bots and drawn walls', () => {
     const dots = [0, 1, 2, 3].map((k) => spawnUnit(w, 0, Kind.Dot, 290 + k * 6, 410, 290 + k * 6, 410, 6));
     runTicks(w, 6 * 30, { each: (ww) => spears.every((s) => ww.wallGuard[s] === 1) });
     for (const s of spears) expect(w.wallGuard[s]).toBe(1);
-    expect(w.guards!.length / 4).toBeGreaterThanOrEqual(4);
+    expect(w.guards!.length / 5).toBeGreaterThanOrEqual(4);
     void idle;
     void dots;
   });

@@ -411,7 +411,7 @@ export class World {
   readonly settled = new Uint8Array(MAX_UNITS);
   /** Drawn walls (#534): 1 while the unit holds a wall post in place (walls.ts) */
   readonly wallHold = new Uint8Array(MAX_UNITS);
-  /** Drawn walls (#534): 1 while the unit stands at its guard post behind a wall (walls.ts) */
+  /** Drawn walls (#534): while the unit stands at its guard post behind a wall, 1 in the front row and 2 in the second (walls.ts) */
   readonly wallGuard = new Uint8Array(MAX_UNITS);
   /** Drawn walls (#534): 1 when a wall stopped the unit last step and it should break through (walls.ts) */
   readonly wallHit = new Uint8Array(MAX_UNITS);
@@ -558,7 +558,7 @@ export class World {
   shelter?: number[];
   /** wear a Shield took with it off a standing segment: [uid, hit points, tick last struck, ...]; its next segment starts from that */
   worn?: number[];
-  /** units posted behind a wall by the `guard` order: [uid, post x, post y, wall id, ...]; absent until the first */
+  /** units posted behind a wall by the `guard` order: [uid, post x, post y, wall id, row, ...]; absent until the first */
   guards?: number[];
   wallHeld: number[] = [];
   wallSegs: number[] = [];

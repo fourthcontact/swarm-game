@@ -274,7 +274,29 @@ describe('drawn walls', () => {
     applyCommand(w, { t: 'move', p: 1, units: [w.uid[dots[0]]], x: 800, y: 300, nest: -1 });
     runTicks(w, 2);
     expect(w.wallGuard[dots[0]]).toBe(0);
-    expect(w.guards!.length).toBe(1 * 4);
+    expect(w.guards!.length).toBe(1 * 5);
+  });
+
+  it('only the first two rows behind a wall are guards; more units line up behind them, unposted', () => {
+    const { w } = walled();
+    // the wall is 150 px long: 16 to a row
+    const dots: number[] = [];
+    for (let k = 0; k < 44; k++) dots.push(spawnUnit(w, 1, Kind.Dot, 560 + (k % 6) * 7, 270 + Math.floor(k / 6) * 7, 560, 300, 4));
+    expect(applyCommand(w, { t: 'guard', p: 1, units: dots.map((s) => w.uid[s]), x: 500, y: 300 })).toBeNull();
+    expect(w.guards!.length / 5).toBe(32);
+    runTicks(w, 8 * 30);
+    const row = (v: number) => dots.filter((s) => w.wallGuard[s] === v).length;
+    expect(row(1)).toBeGreaterThanOrEqual(14);
+    expect(row(2)).toBeGreaterThanOrEqual(12);
+    expect(row(1) + row(2)).toBeLessThanOrEqual(32);
+    // the other 12 went behind the wall too, as a third row, but hold no post
+    const rest = dots.filter((s) => !w.guards!.includes(w.uid[s]));
+    expect(rest.length).toBe(12);
+    for (const s of rest) {
+      expect(w.wallGuard[s]).toBe(0);
+      expect(w.x[s]).toBeGreaterThan(500 + WALLS.guard.back + WALLS.guard.row);
+      expect(w.x[s]).toBeLessThan(560);
+    }
   });
 
   it('guards need a wall of their own, and go free when it is gone', () => {

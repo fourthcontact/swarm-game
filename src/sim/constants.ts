@@ -345,6 +345,11 @@ export const WALLS = {
   /** a stroke's end this close to your own wall, rock or the map's edge joins it */
   snap: 24,
   /**
+   * a wall keeps this far outside every nest's edge: a stroke drawn closer is pushed out to it, so
+   * a ring takes a dozen Shields or more and can't be a tiny loop on the nest itself
+   */
+  clear: 30,
+  /**
    * what crossing a hostile standing segment costs a route, in px of walking: a unit goes round
    * a wall when that is shorter than this, and through it (breaking it) when it is not
    */

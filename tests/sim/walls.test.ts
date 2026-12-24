@@ -177,6 +177,23 @@ describe('drawn walls', () => {
     expect(w.y[s]).toBeGreaterThan(450);
   });
 
+  it('a tiny loop drawn on a nest is pushed out to a ring that keeps clear of it', () => {
+    const w = walledArena();
+    const n = nest(w, 1, 500, 300, { spawnAcc: -1e9 });
+    const pts: number[] = [];
+    for (let k = 0; k <= 12; k++) pts.push(n.x + 10 * Math.cos((k / 12) * 2 * Math.PI), n.y + 10 * Math.sin((k / 12) * 2 * Math.PI));
+    // four Shields would have closed the tiny loop; the real ring is longer than they can hold
+    const few = planWall(w, 1, pts, 4)!;
+    expect(few.closed).toBe(false);
+    const plan = planWall(w, 1, pts, 30)!;
+    expect(plan.closed).toBe(true);
+    expect(plan.need).toBeGreaterThanOrEqual(11);
+    for (const q of plan.posts) expect(Math.hypot(q.x - n.x, q.y - n.y)).toBeGreaterThan(n.r + WALLS.clear - 1);
+    // and a straight stroke across the nest bends round it
+    const line = planWall(w, 1, [400, 300, 450, 300, 500, 300, 550, 300, 600, 300], 30)!;
+    for (const q of line.posts) expect(Math.hypot(q.x - n.x, q.y - n.y)).toBeGreaterThan(n.r + WALLS.clear - 1);
+  });
+
   it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
     const { w, holders } = walled();
     for (const s of holders) removeUnit(w, s);
@@ -447,7 +464,7 @@ describe('drawn walls', () => {
     const setup = { ...botMatch(31, 4), rules: { ...ruleset('tactical'), walls: true, retype: true } };
     const play = () => {
       const w = createWorld(setup);
-      runTicks(w, 4 * 60 * 30);
+      runTicks(w, 7 * 60 * 30);
       return w;
     };
     const a = play(), b = play();

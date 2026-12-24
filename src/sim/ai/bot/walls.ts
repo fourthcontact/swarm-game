@@ -26,7 +26,7 @@ function walled(w: World, p: number, n: Nest): boolean {
 
 /** A ring stroke round n for `count` Shields, as the player's ring tap makes it. */
 function ring(n: Nest, count: number): number[] {
-  const r = Math.max(n.r + 26, Math.min(130, (Math.min(count, WALL_BOT.max) * WALLS.space) / TAU));
+  const r = Math.max(n.r + WALLS.clear + 1, Math.min(130, (Math.min(count, WALL_BOT.max) * WALLS.space) / TAU));
   const pts: number[] = [];
   for (let k = 0; k <= 16; k++) pts.push(n.x + r * dcos((k / 16) * TAU), n.y + r * dsin((k / 16) * TAU));
   return pts;
@@ -51,7 +51,8 @@ export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   const shields: number[] = [];
   const r2 = WALL_BOT.reach * WALL_BOT.reach;
   for (const s of idle) if (!used.has(s) && w.kind[s] === Kind.Tank && !w.wallHold[s] && (w.x[s] - pick.x) ** 2 + (w.y[s] - pick.y) ** 2 <= r2) shields.push(s);
-  if (shields.length < WALL_BOT.min) return;
+  // enough to close the smallest ring that keeps clear of the nest: an arc defends nothing
+  if (shields.length < Math.max(WALL_BOT.min, Math.ceil((TAU * (pick.r + WALLS.clear + 1)) / WALLS.space))) return;
   shields.sort((a, c) => (w.x[a] - pick!.x) ** 2 + (w.y[a] - pick!.y) ** 2 - ((w.x[c] - pick!.x) ** 2 + (w.y[c] - pick!.y) ** 2) || a - c);
   const take = shields.slice(0, WALL_BOT.max);
   for (const s of take) used.add(s);

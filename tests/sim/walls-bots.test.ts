@@ -21,7 +21,7 @@ function field() {
 describe('bots and drawn walls', () => {
   it('a bot rings a threatened nest with idle Shields', () => {
     const { w, home } = field();
-    for (let k = 0; k < 10; k++) spawnUnit(w, 0, Kind.Tank, 260 + (k % 5) * 16, 360 + Math.floor(k / 5) * 80, 260 + (k % 5) * 16, 360 + Math.floor(k / 5) * 80, 10);
+    for (let k = 0; k < 14; k++) spawnUnit(w, 0, Kind.Tank, 260 + (k % 7) * 16, 360 + Math.floor(k / 7) * 80, 260 + (k % 7) * 16, 360 + Math.floor(k / 7) * 80, 10);
     // a party of p1's coming at it
     for (let k = 0; k < 8; k++) spawnUnit(w, 1, Kind.Dot, 400 + k * 4, 400, 300, 400, 10);
     w.bots = [new Bot(0, { difficulty: 2, personality: 'turtler' }, 3)];
@@ -52,9 +52,9 @@ describe('bots and drawn walls', () => {
   it('counts a rival wall as defence, less with Spears; aims at a closed ring\'s weakest segment', () => {
     const { w, far } = field();
     const s = [];
-    for (let k = 0; k < 10; k++) s.push(spawnUnit(w, 1, Kind.Tank, 1000 + 60 * Math.cos(k), 400 + 60 * Math.sin(k), 1000 + 60 * Math.cos(k), 400 + 60 * Math.sin(k), 10));
+    for (let k = 0; k < 14; k++) s.push(spawnUnit(w, 1, Kind.Tank, 1000 + 70 * Math.cos(k), 400 + 70 * Math.sin(k), 1000 + 70 * Math.cos(k), 400 + 70 * Math.sin(k), 10));
     const pts: number[] = [];
-    for (let k = 0; k <= 16; k++) pts.push(1000 + 60 * Math.cos((k / 16) * 2 * Math.PI), 400 + 60 * Math.sin((k / 16) * 2 * Math.PI));
+    for (let k = 0; k <= 16; k++) pts.push(1000 + 70 * Math.cos((k / 16) * 2 * Math.PI), 400 + 70 * Math.sin((k / 16) * 2 * Math.PI));
     expect(applyCommand(w, { t: 'wall', p: 1, units: s.map((i) => w.uid[i]), pts })).toBeNull();
     runTicks(w, 20 * 30);
     for (let k = 0; k < 5; k++) spawnUnit(w, 0, Kind.Dot, 100, 100 + k * 10, 100, 100 + k * 10, 10);

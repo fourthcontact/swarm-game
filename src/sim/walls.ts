@@ -30,7 +30,7 @@
 // and no state is created, so such matches hash as before.
 import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from './wallRoute';
 import { DT, ENERGY, Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from './constants';
-import { clamp } from './mathx';
+import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
 import { PLAYTEST } from './playtest';
 
@@ -182,12 +182,48 @@ export function strokeCloses(P: number[]): boolean {
 export function planWall(w: World, p: number, pts: number[], shields: number): WallPlan | null {
   const avail = shields;
   if (avail < WALLS.min || pts.length < 4) return null;
-  let P = pts.slice();
+  let P: number[] = [pts[0], pts[1]];
+  // a point every 8 px at most, so no chord between two far points cuts a nest's corner
+  for (let k = 2; k < pts.length; k += 2) {
+    const ax = pts[k - 2], ay = pts[k - 1], n = Math.ceil(hyp(pts[k] - ax, pts[k + 1] - ay) / 8);
+    for (let j = 1; j <= n; j++) P.push(ax + ((pts[k] - ax) * j) / n, ay + ((pts[k + 1] - ay) * j) / n);
+  }
+  // Keep off the nests (#534): a stretch of the stroke inside a nest's keep-out goes round its
+  // edge instead, the shorter way from where it came in to where it left. A stroke that starts
+  // or ends inside is pushed straight out.
+  for (const n of w.nests) {
+    const r = n.r + WALLS.clear;
+    const inside = (k: number): boolean => hyp(P[k] - n.x, P[k + 1] - n.y) < r;
+    const Q: number[] = [];
+    for (let k = 0; k < P.length; k += 2) {
+      if (!inside(k)) {
+        Q.push(P[k], P[k + 1]);
+        continue;
+      }
+      let e = k;
+      while (e + 2 < P.length && inside(e + 2)) e += 2;
+      if (k > 0 && e + 2 < P.length) {
+        const a0 = datan2(P[k - 1] - n.y, P[k - 2] - n.x);
+        let da = datan2(P[e + 3] - n.y, P[e + 2] - n.x) - a0;
+        if (da > Math.PI) da -= 2 * Math.PI;
+        if (da <= -Math.PI) da += 2 * Math.PI;
+        const steps = Math.max(1, Math.ceil((Math.abs(da) * r) / 8));
+        for (let j = 0; j <= steps; j++) Q.push(n.x + r * dcos(a0 + (da * j) / steps), n.y + r * dsin(a0 + (da * j) / steps));
+      } else {
+        for (let q = k; q <= e; q += 2) {
+          const dx = P[q] - n.x, dy = P[q + 1] - n.y, d = hyp(dx, dy);
+          Q.push(n.x + (d > 0 ? dx / d : 1) * r, n.y + (d > 0 ? dy / d : 0) * r);
+        }
+      }
+      k = e;
+    }
+    P = Q;
+  }
   let len = length(P);
   if (len < WALLS.space * 0.5) return null;
   const posts: WallPlan['posts'] = [];
   let cut = false;
-  const closed = strokeCloses(P);
+  let closed = strokeCloses(P);
   if (closed) {
     P.push(P[0], P[1]);
     len = length(P);
@@ -202,7 +238,13 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     // A loop longer than its Shields can hold shrinks round its middle.
     const sc = Math.min(1, (n * WALLS.space) / len);
     for (const [x, y] of raw) posts.push({ x: clamp(cx + (x - cx) * sc, 4, w.width - 4), y: clamp(cy + (y - cy) * sc, 4, w.height - 4), anchor: 0 });
-  } else {
+    // Shrunk onto a nest: too few Shields for a ring that keeps clear of it. They hold an arc of it instead.
+    if (sc < 1 && w.nests.some((n) => posts.some((q) => hyp(q.x - n.x, q.y - n.y) < n.r + WALLS.clear - 1))) {
+      posts.length = 0;
+      closed = false;
+    }
+  }
+  if (!closed) {
     const a = joinAt(w, p, P[0], P[1]);
     const z = P.length - 2;
     const b = joinAt(w, p, P[z], P[z + 1]);

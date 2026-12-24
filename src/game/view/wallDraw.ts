@@ -11,6 +11,8 @@
  * Drawing disarms after one stroke, so an ordinary box drag never draws.
  * A move order given on one of your walls (right-click, or a tap) posts the
  * selected units behind it as guards; the wall under the cursor lights up.
+ * A double click or double tap on one of your walls selects its Shields, and
+ * only them: then a move lifts the wall, and K draws it somewhere else.
  * Joining needs no gesture: a stroke that ends at your wall, rock or the
  * map's edge pins there (the preview shows a diamond).
  */
@@ -27,8 +29,8 @@ export interface WallHost {
   order(cmd: Command): boolean;
   /** world position under the cursor, or null */
   readonly cursor: [number, number] | null;
-  /** the selected dots' uids */
-  selected(): Iterable<number>;
+  /** the selected dots' uids: the selection's own set */
+  selected(): Set<number>;
   /** orders are off (watching, rejoining, a bot holds the seat, the match is over) */
   readonly idle: boolean;
 }
@@ -60,10 +62,7 @@ export class WallDraw {
     this.stroke = null;
   }
 
-  begin(wx: number, wy: number): void {
-    this.stroke = [wx, wy];
-  }
-
+  /** Add a point to the stroke; the first one starts it. */
   extend(wx: number, wy: number): void {
     art.value?.extend(this, wx, wy);
   }
@@ -73,14 +72,17 @@ export class WallDraw {
     return !!art.value?.finish(this);
   }
 
-  /** A click or tap while armed: on one of your nests, ring it; anywhere else, disarm. */
+  /** A click or tap: while armed, ring the nest if it is yours, else disarm. True if armed, so it took the click. */
   ring(n: Nest | null): boolean {
     return !!art.value?.ring(this, n);
   }
 
-  /** A move order at (wx, wy): on one of your walls, the selected units guard it instead. True if it took the order. */
-  guardAt(wx: number, wy: number): boolean {
-    return !!art.value?.sendGuard(this, wx, wy);
+  /**
+   * A move order at (wx, wy): on one of your walls, the selected units guard it instead.
+   * `pick`: a double click or tap there instead: select that wall's Shields. True if it took it.
+   */
+  guardAt(wx: number, wy: number, pick = false): boolean {
+    return !!art.value?.sendGuard(this, wx, wy, pick);
   }
 
   /** Every wall, and the stroke being drawn, once the art has loaded. */

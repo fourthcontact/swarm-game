@@ -105,9 +105,9 @@ export function drawWalls(d: WallDraw, time: number): void {
     const i = shots[k], c = MATCH_RGB[w.owner[i]] ?? WHITE;
     if (w.alive[i]) r.beam(w.x[i], w.y[i], shots[k + 1], shots[k + 2], c[0], c[1], c[2], 150, 1.1);
   }
-  // a move order here would post the selection as guards: the wall under the cursor lights up
+  // your wall under the cursor lights up: a move order there posts the selection as guards, a double click selects it
   const cur = d.h.cursor;
-  const lit = cur && !d.armed && !d.stroke && !d.h.idle && guardUnits(d).length ? wallAt(d, cur[0], cur[1]) : null;
+  const lit = cur && !d.armed && !d.stroke && !d.h.idle ? wallAt(d, cur[0], cur[1]) : null;
   if (lit) {
     const n = lit.posts.length;
     for (let k = 0; k < segCount(lit); k++) {
@@ -235,9 +235,19 @@ function wallAt(d: WallDraw, wx: number, wy: number): Wall | null {
 }
 
 /** A move order at (wx, wy): on your wall, with units that could guard it, send them to guard. True if it went. */
-export function sendGuard(d: WallDraw, wx: number, wy: number): boolean {
-  if (d.h.idle || !wallAt(d, wx, wy)) return false;
+export function sendGuard(d: WallDraw, wx: number, wy: number, pick = false): boolean {
+  const L = d.on && !d.h.idle ? wallAt(d, wx, wy) : null;
+  if (!L) return false;
   const units = guardUnits(d);
+  if (pick) {
+    // A double click or tap on your wall: its Shields, and only them, so the wall can be lifted or
+    // drawn again.
+    const sel = d.h.selected();
+    sel.clear();
+    for (const u of L.uid) if (u) sel.add(u);
+    d.s.sfx.click();
+    return true;
+  }
   if (!units.length || !d.h.order({ t: 'guard', p: d.h.human, units, x: wx, y: wy })) return false;
   d.s.rings.add({ x: wx, y: wy, r0: 22, r1: 4, dur: 0.4, c: MATCH_RGB[d.h.human] ?? WHITE, thick: 2 });
   d.s.sfx.order();
@@ -261,8 +271,9 @@ export function toggle(d: WallDraw): void {
 
 export function extend(d: WallDraw, wx: number, wy: number): void {
   const st = d.stroke;
+  if (!st) d.stroke = [wx, wy];
   // a point every few px is plenty: the sim fits posts to the stroke anyway
-  if (st && Math.hypot(wx - st[st.length - 2], wy - st[st.length - 1]) >= 4) st.push(wx, wy);
+  else if (Math.hypot(wx - st[st.length - 2], wy - st[st.length - 1]) >= 4) st.push(wx, wy);
 }
 
 export function finish(d: WallDraw): boolean {
@@ -272,6 +283,8 @@ export function finish(d: WallDraw): boolean {
 }
 
 export function ring(d: WallDraw, n: Nest | null): boolean {
+  if (!d.armed) return false;
   d.cancel();
-  return !!n && n.owner === d.h.human && sendWall(d, ringStroke(n, freeShields(d).length));
+  if (n && n.owner === d.h.human) sendWall(d, ringStroke(n, freeShields(d).length));
+  return true;
 }

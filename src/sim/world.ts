@@ -556,6 +556,8 @@ export class World {
   walls?: Wall[];
   wallSeq?: number;
   shelter?: number[];
+  /** wear a Shield took with it off a standing segment: [uid, hit points, tick last struck, ...]; its next segment starts from that */
+  worn?: number[];
   /** units posted behind a wall by the `guard` order: [uid, post x, post y, wall id, ...]; absent until the first */
   guards?: number[];
   wallHeld: number[] = [];

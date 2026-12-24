@@ -341,6 +341,31 @@ describe('drawn walls', () => {
     for (const hp of w.walls![0].hp) expect(hp).toBe(40);
   });
 
+  it('lifting a worn wall and drawing it again is no free repair: its Shields bring the wear with them', () => {
+    const { w, holders } = walled();
+    const L0 = w.walls![0];
+    L0.hp.fill(40);
+    L0.hit.fill(w.tick);
+    w.factions[1].energy = 100;
+    // step the holders aside (the wall falls), then draw the same wall again
+    applyCommand(w, { t: 'move', p: 1, units: holders.map((s) => w.uid[s]), x: 520, y: 300, nest: -1 });
+    runTicks(w, 3);
+    expect(w.walls!.length).toBe(0);
+    expect(applyCommand(w, { t: 'wall', p: 1, units: holders.map((s) => w.uid[s]), pts: [500, 225, 500, 375] })).toBeNull();
+    runTicks(w, 3 * 30, { each: (ww) => ww.walls![0].up.every((u) => u === 1) });
+    const L = w.walls![0];
+    expect(L.up.every((u) => u === 1)).toBe(true);
+    // not the free half: what it had, and still inside the no-repair time of its last strike
+    for (const hp of L.hp) expect(hp).toBe(40);
+    expect(w.worn!.length).toBe(0);
+    // a Shield with no such past still starts a segment at the free half
+    const fresh = [0, 1].map((k) => spawnUnit(w, 1, Kind.Tank, 700, 290 + k * 20, 700, 290 + k * 20, 10));
+    w.factions[1].energy = 0;
+    expect(applyCommand(w, { t: 'wall', p: 1, units: fresh.map((s) => w.uid[s]), pts: [700, 270, 700, 330] })).toBeNull();
+    runTicks(w, 2 * 30, { each: (ww) => void (ww.factions[1].energy = 0) });
+    expect(w.walls![1].hp.every((hp) => hp === WALLS.hp * WALLS.raise)).toBe(true);
+  });
+
   it('joins: a stroke ending at your wall or the map edge is pinned there and needs no Shield', () => {
     const { w } = walled();
     // from the wall's side out toward the right: the start joins it

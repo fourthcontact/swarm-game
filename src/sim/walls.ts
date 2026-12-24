@@ -471,6 +471,19 @@ function refill(w: World, L: Wall, taken: Set<number>): number {
   return manned;
 }
 
+/** Where uid u's entry starts in the worn list, or -1. */
+function wornAt(o: number[], u: number): number {
+  for (let k = 0; k < o.length; k += 3) if (o[k] === u) return k;
+  return -1;
+}
+
+/** Shield u left a standing segment with `hp` left, last struck at tick `hit`. */
+function wear(w: World, u: number, hp: number, hit: number): void {
+  const o = (w.worn ??= []), at = wornAt(o, u);
+  if (at >= 0) o.splice(at, 3);
+  o.push(u, hp, hit);
+}
+
 /** Is the Shield with uid `u` standing in its place in a wall this step? */
 function held(w: World, u: number): boolean {
   if (!u) return false;
@@ -492,6 +505,9 @@ export function updateWalls(w: World): void {
   const walls = w.walls;
   if (!walls) return;
   if (w.guards) w.wallGuard.fill(0, 0, w.n);
+  // the dead carry no wear
+  const worn = w.worn;
+  if (worn) for (let k = worn.length - 3; k >= 0; k -= 3) if (w.uidToSlot.get(worn[k]) === undefined) worn.splice(k, 3);
   /** Shields still assigned, per wall */
   const lives: number[] = [];
   /** uids with a place on some wall, so no wall takes another's Shield */
@@ -513,6 +529,8 @@ export function updateWalls(w: World): void {
       const s = w.uidToSlot.get(L.uid[k]);
       const [x, y] = standAt(L, k);
       if (gone || s === undefined || !w.alive[s] || w.owner[s] !== L.p || !inArmy(w, s) || w.ox[s] !== x || w.oy[s] !== y) {
+        // A Shield that walks off a standing segment takes its wear along (below).
+        if (!gone && s !== undefined && w.alive[s] && L.up[k] === 1) wear(w, L.uid[k], L.hp[k], L.hit[k]);
         L.uid[k] = 0;
         continue;
       }
@@ -542,7 +560,17 @@ export function updateWalls(w: World): void {
         // and for no energy. The wall you see is a wall that blocks (#534).
         // (one whose Shield came from another segment keeps what that had left: wallOrder)
         L.up[k] = 1;
-        if (L.hp[k] <= 0) L.hp[k] = max * WALLS.raise;
+        if (L.hp[k] <= 0) {
+          L.hp[k] = max * WALLS.raise;
+          // No free repair by lifting a worn wall and drawing it again (#534): a Shield that left a
+          // segment below the free start raises its next one from what that had, last strike and all.
+          const o = w.worn, at = o ? wornAt(o, L.uid[k]) : -1;
+          if (at >= 0) {
+            L.hp[k] = Math.max(1, Math.min(L.hp[k], o![at + 1]));
+            L.hit[k] = o![at + 2];
+            o!.splice(at, 3);
+          }
+        }
         pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
       } else if (manned && L.hp[k] > 0 && L.hp[k] < max && (!L.hit[k] || w.tick - L.hit[k] >= WALLS.calm * TICK_HZ)) {
         // then the Shield builds it up, paying energy: not under fire, or repair
@@ -1057,6 +1085,7 @@ function mixWalls(w: World, mix: (v: number) => void): void {
     for (const u of L.spare) mix(u);
   }
   if (w.guards) for (const v of w.guards) mix(Math.round(v * 64));
+  if (w.worn) for (const v of w.worn) mix(Math.round(v * 64));
 }
 
 PLAYTEST.walls = { updateWalls, mix: mixWalls, wallOrder, guardOrder, blast: blastWalls, wallBlock, hitWall, blinkStop, keepHolders, shelterMult, steer: wallSteer, walkDist: wallWalkDist };

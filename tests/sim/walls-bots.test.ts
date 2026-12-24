@@ -72,4 +72,32 @@ describe('bots and drawn walls', () => {
     L.up[2] = 0;
     expect(wallAim(w, 0, far)).toBeNull();
   });
+
+  it('a bot draws a line across the mouth of a threatened nest, rock to rock', () => {
+    // two chambers joined by one tunnel 56 px wide (as tests/sim/chokes.test.ts)
+    const w = arena(11, 1000, 600, {
+      walls: [], fields: [], crystals: [],
+      cave: { zone: null, carves: [{ x1: 200, y1: 300, x2: 200, y2: 300, r: 100 }, { x1: 290, y1: 300, x2: 710, y2: 300, r: 28 }, { x1: 800, y1: 300, x2: 800, y2: 300, r: 100 }] },
+    });
+    w.rules.walls = true;
+    for (const f of w.factions) f.energy = 100;
+    nest(w, 0, 200, 300, { spawnAcc: -1e9, level: 2 });
+    nest(w, 1, 800, 300, { spawnAcc: -1e9 });
+    // four Shields: far too few for a ring, enough for the mouth
+    for (let k = 0; k < 4; k++) spawnUnit(w, 0, Kind.Tank, 170 + k * 14, 340, 170 + k * 14, 340, 10);
+    for (let k = 0; k < 6; k++) spawnUnit(w, 1, Kind.Dot, 240 + k * 4, 300, 200, 300, 10);
+    w.bots = [new Bot(0, { difficulty: 2, personality: 'turtler' }, 3)];
+    runTicks(w, 200, { each: (ww) => !!ww.walls?.length });
+    const L = w.walls?.[0];
+    expect(L?.p).toBe(0);
+    expect(L!.closed).toBe(false);
+    expect(L!.posts[0].anchor).toBe(1);
+    expect(L!.posts[L!.posts.length - 1].anchor).toBe(1);
+    // it lies across the tunnel, near where the chamber opens into it
+    for (const q of L!.posts) expect(q.x).toBeGreaterThan(260);
+    for (const q of L!.posts) expect(q.x).toBeLessThan(360);
+    runTicks(w, 12 * 30);
+    // and seals it: every segment stands or is rock
+    expect(w.walls![0].up.every((u, k) => u === 1 || w.walls![0].rock[k] === 1)).toBe(true);
+  });
 });

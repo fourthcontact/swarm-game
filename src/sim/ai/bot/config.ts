@@ -205,6 +205,10 @@ export const WALL_BOT = {
   min: 6,
   /** most Shields a bot puts in one ring (players have no cap) */
   max: 16,
+  /** a line across a nest's mouth: how far past the rock each end is drawn, spare Shields sent with it, and how far it counts enemies */
+  mouthPad: 24,
+  mouthSpare: 1,
+  mouthWatch: 160,
   reach: 360,
   /** energy kept for the wall to build */
   energy: 30,

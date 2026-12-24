@@ -9,11 +9,13 @@
 import { firstWall } from '../../wallRoute';
 import { Kind, NEUTRAL, WALLS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
-import { segCount, type Wall } from '../../walls';
+import { planWall, segCount, type Wall } from '../../walls';
+import { queryRadius } from '../../spatial';
+import { nestMouths, type Mouth } from '../chokes';
 import type { Nest, World } from '../../world';
 import { WALL_BOT } from './config';
 import { PLAYTEST } from '../../playtest';
-import type { ThinkCtx } from './context';
+import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
 
 const near = (L: Wall, n: Nest, r: number): boolean => L.posts.some((q) => (q.x - n.x) ** 2 + (q.y - n.y) ** 2 <= r * r);
@@ -32,7 +34,55 @@ function ring(n: Nest, count: number): number[] {
   return pts;
 }
 
-/** Ring one nest this think, if there's a reason and the Shields to do it. Before `defend`, so it keeps its Shields. */
+/** n's mouths that p has no wall across yet, clear of the nest's keep-out. */
+function openMouths(w: World, p: number, n: Nest): Mouth[] {
+  if (!w.terrain.hasWalls) return [];
+  return nestMouths(w)[n.id].filter((m) => {
+    if ((m.x - n.x) ** 2 + (m.y - n.y) ** 2 < (n.r + WALLS.clear + 12) ** 2) return false;
+    for (const L of w.walls ?? []) if (L.p === p && L.posts.some((q) => (q.x - m.x) ** 2 + (q.y - m.y) ** 2 <= (m.width / 2 + 20) ** 2)) return false;
+    return true;
+  });
+}
+
+/**
+ * A line across one of the nest's mouths (#534): rock holds both ends, so a few
+ * Shields seal the way in. The mouth with the most enemies by it first. True
+ * if the bot drew one.
+ */
+function chokeLine(b: Bot, w: World, t: ThinkCtx, n: Nest): boolean {
+  const { me, idle, used } = t;
+  let pick: Mouth | null = null, most = -1;
+  for (const m of openMouths(w, me, n)) {
+    let foes = 0;
+    queryRadius(w, m.x, m.y, WALL_BOT.mouthWatch, scratch);
+    for (const s of scratch) if (w.hostile(me, w.owner[s])) foes++;
+    if (foes > most) (most = foes), (pick = m);
+  }
+  if (!pick) return false;
+  // across the way in: square to the line from the guard post out to the gap
+  let dx = pick.x - pick.gx, dy = pick.y - pick.gy;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1) return false;
+  (dx /= d), (dy /= d);
+  const half = pick.width / 2 + WALL_BOT.mouthPad;
+  const pts = [pick.x + dy * half, pick.y - dx * half, pick.x - dy * half, pick.y + dx * half];
+  const plan = planWall(w, me, pts, 99);
+  // both ends must reach rock, or it is only a fence in the open
+  if (!plan || plan.cut || plan.posts[0].anchor !== 1 || plan.posts[plan.posts.length - 1].anchor !== 1) return false;
+  const need = Math.max(WALLS.min, plan.need);
+  const shields: number[] = [];
+  const r2 = WALL_BOT.reach * WALL_BOT.reach;
+  const at = pick;
+  for (const s of idle) if (!used.has(s) && w.kind[s] === Kind.Tank && !w.wallHold[s] && (w.x[s] - at.x) ** 2 + (w.y[s] - at.y) ** 2 <= r2) shields.push(s);
+  if (shields.length < need) return false;
+  shields.sort((a, c) => (w.x[a] - at.x) ** 2 + (w.y[a] - at.y) ** 2 - ((w.x[c] - at.x) ** 2 + (w.y[c] - at.y) ** 2) || a - c);
+  const take = shields.slice(0, need + WALL_BOT.mouthSpare);
+  for (const s of take) used.add(s);
+  b.issue(w, { t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts });
+  return true;
+}
+
+/** Wall one nest this think, if there's a reason and the Shields to do it: a line across a mouth first, else a ring. Before `defend`, so it keeps its Shields. */
 export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.rules.walls) return;
   const { me, mine, hostile, idle, used } = t;
@@ -43,11 +93,13 @@ export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
     const threat = hostile[n.id];
     // threatened first; a quiet upgraded nest only on the calm roll
     const score = threat > 0 ? 10 + threat : n.level >= 2 ? 1 : 0;
-    if (score <= best || walled(w, me, n)) continue;
+    if (score <= best || (walled(w, me, n) && !openMouths(w, me, n).length)) continue;
     pick = n;
     best = score;
   }
   if (!pick || roll >= b.d.upgradeSkill * (best >= 10 ? WALL_BOT.chance : WALL_BOT.calm)) return;
+  if (chokeLine(b, w, t, pick)) return;
+  if (walled(w, me, pick)) return;
   const shields: number[] = [];
   const r2 = WALL_BOT.reach * WALL_BOT.reach;
   for (const s of idle) if (!used.has(s) && w.kind[s] === Kind.Tank && !w.wallHold[s] && (w.x[s] - pick.x) ** 2 + (w.y[s] - pick.y) ** 2 <= r2) shields.push(s);

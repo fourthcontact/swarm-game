@@ -145,4 +145,4 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
   return best;
 }
 
-PLAYTEST.bot = { wallUp, wallDefence, spearsFirst, wallAim };
+PLAYTEST.bot = { wallUp, wallDefence, spearsFirst, wallAim, walled: (w, me, fx, fy, tx, ty) => firstWall(w, me, fx, fy, tx, ty) >= 0 };

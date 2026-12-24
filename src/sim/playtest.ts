@@ -14,7 +14,7 @@ export interface WallsSim {
   updateWalls(w: World): void;
   wallOrder(w: World, p: number, slots: number[], pts: number[]): 'locked' | 'units' | 'target' | null;
   wallBlock(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
-  hitWall(w: World, i: number, dps: number, tx: number, ty: number, march?: boolean): boolean;
+  hitWall(w: World, i: number, dps: number, tx: number, ty: number, march?: boolean): number;
   blinkStop(w: World, i: number, x0: number, y0: number, x1: number, y1: number, out: number[]): void;
   keepHolders(w: World, slots: number[]): number[];
   shelterMult(w: World, n: Nest): number;
@@ -28,6 +28,8 @@ export interface WallsBot {
   wallDefence(w: World, me: number): Float64Array | null;
   spearsFirst(w: World, t: ThinkCtx, n: Nest, count: number): number[];
   wallAim(w: World, me: number, n: Nest): [number, number] | null;
+  /** me's route between the two points crosses an enemy wall */
+  walled(w: World, me: number, fx: number, fy: number, tx: number, ty: number): boolean;
 }
 
 export const PLAYTEST: { walls: WallsSim | null; bot: WallsBot | null } = { walls: null, bot: null };

@@ -164,6 +164,19 @@ describe('drawn walls', () => {
     }
   });
 
+  it('a unit only passing leaves a wall alone, though it sees a target behind it', () => {
+    const { w } = walled();
+    const L = w.walls![0];
+    spawnUnit(w, 1, Kind.Dot, 520, 300, 520, 300, 4);
+    // on its way down the near side of the wall, to a point the wall is not in the way of
+    const s = spawnUnit(w, 0, Kind.Lancer, 470, 240, 470, 560, 4);
+    let struck = 0;
+    runTicks(w, 8 * 30, { each: (ww) => void (struck += ww.wallShots.length) });
+    expect(struck).toBe(0);
+    expect(Math.min(...L.hp)).toBe(WALLS.hp);
+    expect(w.y[s]).toBeGreaterThan(450);
+  });
+
   it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
     const { w, holders } = walled();
     for (const s of holders) removeUnit(w, s);

@@ -88,6 +88,8 @@ export interface WallPlan {
 export { SEG };
 
 const hyp = (x: number, y: number): number => Math.sqrt(x * x + y * y);
+/** a unit farther than this past its arrive radius from its order point is on its way, not stationed */
+const PASS = 60;
 
 /** Number of segments of a wall. */
 export const segCount = (L: { posts: unknown[]; closed: boolean }): number => (L.closed ? L.posts.length : L.posts.length - 1);
@@ -730,17 +732,20 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
  * Combat: unit i strikes an enemy wall that is in its way to (tx, ty), its
  * target or its order point: the first hostile segment the line there crosses,
  * if that is in reach. A unit a wall stopped last step (wallHit) strikes the
- * nearest segment in reach even off that line. True if it struck one.
+ * nearest segment in reach even off that line. 1 if it struck one, 0 if not;
+ * 2 when a wall stands between it and its target and it is only passing
+ * (see below): the caller drops the target.
  * `march`: (tx, ty) is its order point, not a target.
  */
-export function hitWall(w: World, i: number, dps: number, tx: number, ty: number, march = false): boolean {
+export function hitWall(w: World, i: number, dps: number, tx: number, ty: number, march = false): number {
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
   const reach = st.range + st.size * 0.5 + WALLS.thick + 2;
   const x = w.x[i], y = w.y[i];
   const rx = tx - x, ry = ty - y, len = hyp(rx, ry);
-  let best = -1, bu = len > 0 ? Math.min(1, reach / len) : 0, px = 0, py = 0;
+  const near = len > 0 ? Math.min(1, reach / len) : 0;
+  let best = -1, bu = near, px = 0, py = 0, between = false;
   // the first crossing on the way, within reach
   for (let k = 0; k < segs.length && len > 0; k += SEG) {
     if (!isFoe(w, me, segs[k + 4])) continue;
@@ -748,7 +753,16 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
     const den = rx * sy - ry * sx;
     if (Math.abs(den) < 1e-9) continue;
     const u = ((ax - x) * sy - (ay - y) * sx) / den, v = ((ax - x) * ry - (ay - y) * rx) / den;
-    if (u >= 0 && u <= bu && v >= 0 && v <= 1) (bu = u), (best = k), (px = x + rx * u), (py = y + ry * u);
+    if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+    between = true;
+    if (u <= bu) (bu = u), (best = k), (px = x + rx * u), (py = y + ry * u);
+  }
+  // A unit on its way somewhere else doesn't pick a fight with a wall over a
+  // target behind it: bots' squads and defenders heading home wore walls down
+  // in passing (#534). It fights a wall its own route crosses, or one it stands by.
+  if (!march && between && !w.wallHit[i]) {
+    const ox = w.ox[i], oy = w.oy[i];
+    if ((ox - x) ** 2 + (oy - y) ** 2 > (w.arrive[i] + PASS) ** 2 && firstWall(w, me, x, y, ox, oy) < 0) return 2;
   }
   // On the march the route decides: a wall it leads round is left alone.
   if (march && best >= 0 && firstWall(w, me, x, y, tx, ty) < 0) best = -1;
@@ -764,7 +778,7 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
       if (d < bd) (bd = d), (best = k), (px = qx), (py = qy);
     }
   }
-  if (best < 0) return false;
+  if (best < 0) return 0;
   w.wallShots.push(i, px, py);
   const L = w.walls![segs[best + 5]], seg = segs[best + 6];
   const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
@@ -776,7 +790,7 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
     w.lastHit[i] = L.p;
   }
   if (L.hp[seg] <= 0 && L.up[seg] === 1) breakSeg(w, L, seg, me);
-  return true;
+  return 1;
 }
 
 /** Blink with WALLS.blink 'stop': a jump from (x0,y0) to (x1,y1) ends WALLS.blinkBack short of the first hostile standing segment it crosses. */

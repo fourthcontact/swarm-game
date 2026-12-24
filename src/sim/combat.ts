@@ -173,8 +173,11 @@ export function updateCombat(w: World): void {
     }
 
     // Drawn walls (#534): an enemy wall between a unit and its target takes the fire.
-    if (w.wallSegs.length && wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.x[t], w.y[t])) {
-      w.engaged[i] = 1;
+    const hw = w.wallSegs.length ? wallsSim().hitWall(w, i, st.dps * km.dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1), w.x[t], w.y[t]) : 0;
+    if (hw) {
+      // 2: only passing, so it lets the target behind the wall go
+      if (hw === 1) w.engaged[i] = 1;
+      else w.tgt[i] = -1;
       continue;
     }
     if (d2 <= range * range) {

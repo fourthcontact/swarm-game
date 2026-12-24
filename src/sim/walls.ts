@@ -12,8 +12,8 @@
 // owner's nearby) raises it again. A segment whose Shield leaves falls at once,
 // so the same Shields never hold two walls.
 //
-// Guards: the `guard` order posts units in rows behind the nearest wall of
-// their owner's. In place they hold instead of chasing, and reach farther
+// Guards: the `guard` order (a move order given on your own wall) posts units
+// in rows behind that wall, Spears in front. In place they hold instead of chasing, and reach farther
 // (WALLS.guard). Any other order takes them off; so does the wall's end.
 //
 // Joins: a stroke's end within WALLS.snap of your own wall, rock or the map's
@@ -902,23 +902,23 @@ export function blastWalls(w: World, by: number, x: number, y: number, r: number
 
 /**
  * The `guard` order: p's units in `slots` (not wall holders) take posts in rows behind the
- * nearest of p's walls, spread along it, the short-ranged in front. Behind is the inside of a
+ * wall of p's nearest (x, y), spread along it, Spears in front. Behind is the inside of a
  * ring, else the side p's nearest nest is on.
  */
-export function guardOrder(w: World, p: number, slots: number[]): 'locked' | 'units' | 'target' | null {
+export function guardOrder(w: World, p: number, slots: number[], x: number, y: number): 'locked' | 'units' | 'target' | null {
   if (!wallsOn(w)) return 'locked';
   const units = slots.filter((s) => inArmy(w, s) && !w.wallHold[s]);
   if (!units.length) return 'units';
   let cx = 0, cy = 0;
   for (const s of units) (cx += w.x[s]), (cy += w.y[s]);
   (cx /= units.length), (cy /= units.length);
-  // the wall with the nearest stand point; ties go to the older wall
+  // the wall with the stand point nearest (x, y); ties go to the older wall
   let wall: Wall | null = null, bd = Infinity;
   for (const L of w.walls ?? []) {
     if (L.p !== p) continue;
     for (let k = 0; k < L.hp.length; k++) {
       if (L.rock[k]) continue;
-      const d = (L.stand[k * 2] - cx) ** 2 + (L.stand[k * 2 + 1] - cy) ** 2;
+      const d = (L.stand[k * 2] - x) ** 2 + (L.stand[k * 2 + 1] - y) ** 2;
       if (d < bd) (bd = d), (wall = L);
     }
   }
@@ -952,8 +952,9 @@ export function guardOrder(w: World, p: number, slots: number[]): 'locked' | 'un
   if (!segs.length) return 'target';
   const G = WALLS.guard;
   const perRow = Math.max(1, Math.floor(len / G.gap));
-  // short reach in front; ties by slot
-  const free = units.slice().sort((a, b) => UNIT_STATS[w.kind[a]].range - UNIT_STATS[w.kind[b]].range || a - b);
+  // Spears in front: they reach farthest past the wall. Then the rest, by slot.
+  const spear = (s: number): number => (w.kind[s] === Kind.Lancer ? 0 : 1);
+  const free = units.slice().sort((a, b) => spear(a) - spear(b) || a - b);
   const list = (w.guards ??= []);
   for (let row = 0; free.length; row++) {
     const mine = free.splice(0, perRow);

@@ -35,7 +35,7 @@ const CMDS: Command[] = [
   { t: 'echo', p: 2, x: 812.5, y: 0.0625 },
   { t: 'attune', p: 2, nest: 300, type: 3 },
   { t: 'wall', p: 2, units: [3, 9, 40], pts: [10, 20.5, 300.0625, 41, 512, 900] },
-  { t: 'guard', p: 2, units: [3, 9, 40] },
+  { t: 'guard', p: 2, units: [3, 9, 40], x: 500, y: 300.5 },
   { t: 'start', p: 2, type: 3 },
 ];
 

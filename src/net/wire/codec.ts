@@ -86,7 +86,6 @@ function writeCmd(w: Writer, c: Command): void {
     case 'lockdown':
       w.uv(c.nest);
       return;
-    case 'guard':
     case 'surge':
     case 'nova':
     case 'fortify':
@@ -96,6 +95,7 @@ function writeCmd(w: Writer, c: Command): void {
       coord(w, c.x);
       coord(w, c.y);
       return;
+    case 'guard':
     case 'blink':
       ids(w, c.units, FACTION_UNIT_CAP);
       coord(w, c.x);
@@ -167,7 +167,6 @@ function readCmd(r: Reader, p: number): Command {
     case 'upgrade':
     case 'lockdown':
       return { t, p, nest: r.uv() };
-    case 'guard':
     case 'surge':
     case 'nova':
     case 'fortify':
@@ -176,6 +175,7 @@ function readCmd(r: Reader, p: number): Command {
       const x = readCoord(r), y = readCoord(r);
       return { t, p, x, y };
     }
+    case 'guard':
     case 'blink': {
       const units = readIds(r, FACTION_UNIT_CAP);
       const x = readCoord(r), y = readCoord(r);

@@ -252,7 +252,7 @@ describe('drawn walls', () => {
     const spears = [0, 1, 2, 3].map((k) => spawnUnit(w, 1, Kind.Lancer, 430, 280 + k * 10, 430, 280 + k * 10, 4));
     const dots = [0, 1].map((k) => spawnUnit(w, 1, Kind.Dot, 430, 330 + k * 10, 430, 330 + k * 10, 4));
     const all = [...spears, ...dots];
-    expect(applyCommand(w, { t: 'guard', p: 1, units: all.map((s) => w.uid[s]) })).toBeNull();
+    expect(applyCommand(w, { t: 'guard', p: 1, units: all.map((s) => w.uid[s]), x: 500, y: 300 })).toBeNull();
     runTicks(w, 6 * 30);
     for (const s of all) {
       expect(w.x[s]).toBeGreaterThan(500);
@@ -261,6 +261,8 @@ describe('drawn walls', () => {
       expect(w.y[s]).toBeLessThan(380);
       expect(w.wallGuard[s]).toBe(1);
     }
+    // Spears take the front row, the rest line up behind them
+    expect(Math.max(...spears.map((s) => w.x[s]))).toBeLessThan(Math.min(...dots.map((s) => w.x[s])) + 6);
     // an enemy past a Spear's own range but inside a guard's: they shoot it, and none leaves its post
     const far = 500 + WALLS.guard.back - 70;
     const foe = spawnUnit(w, 0, Kind.Tank, far, 300, far, 300, 4);
@@ -277,10 +279,10 @@ describe('drawn walls', () => {
   it('guards need a wall of their own, and go free when it is gone', () => {
     const w = walledArena();
     const d = spawnUnit(w, 1, Kind.Dot, 430, 300, 430, 300, 4);
-    expect(applyCommand(w, { t: 'guard', p: 1, units: [w.uid[d]] })).toBe('target');
+    expect(applyCommand(w, { t: 'guard', p: 1, units: [w.uid[d]], x: 500, y: 300 })).toBe('target');
     const { w: w2, holders } = walled();
     const g = spawnUnit(w2, 1, Kind.Dot, 530, 300, 530, 300, 4);
-    expect(applyCommand(w2, { t: 'guard', p: 1, units: [w2.uid[g]] })).toBeNull();
+    expect(applyCommand(w2, { t: 'guard', p: 1, units: [w2.uid[g]], x: 500, y: 300 })).toBeNull();
     runTicks(w2, 3 * 30);
     expect(w2.wallGuard[g]).toBe(1);
     applyCommand(w2, { t: 'move', p: 1, units: holders.map((s) => w2.uid[s]), x: 900, y: 300, nest: -1 });
@@ -595,7 +597,7 @@ describe('drawn walls', () => {
     const s = [0, 1, 2, 3].map((k) => spawnUnit(w, 0, Kind.Tank, w.x[mine[0]] + k * 20, w.y[mine[0]], w.x[mine[0]] + k * 20, w.y[mine[0]], 10));
     const x = w.x[mine[0]], y = w.y[mine[0]];
     expect(applyCommand(w, { t: 'wall', p: 0, units: s.map((i) => w.uid[i]), pts: [x - 40, y + 40, x + 40, y + 40] })).toBeNull();
-    expect(applyCommand(w, { t: 'guard', p: 0, units: mine.slice(0, 6).map((i) => w.uid[i]) })).toBeNull();
+    expect(applyCommand(w, { t: 'guard', p: 0, units: mine.slice(0, 6).map((i) => w.uid[i]), x, y: y + 40 })).toBeNull();
     runTicks(w, 90);
     expect(w.guards!.length).toBeGreaterThan(0);
     const copy = restoreWorld(setup, snapshotWorld(w));

@@ -38,7 +38,7 @@ function trial(name: string, att: Mix, def: { sh: number; sp?: number }, ring: b
   let guard = ring && GUARD;
   for (let t = 0; t < BUILD * TICK_HZ; t++) {
     // once the wall is up: the `guard` order needs a wall to stand behind
-    if (guard && t === 60) (guard = false), applyCommand(w, { t: 'guard', p: 1, units: d.filter((s) => w.kind[s] !== Kind.Tank).map((s) => w.uid[s]) });
+    if (guard && t === 60) (guard = false), applyCommand(w, { t: 'guard', p: 1, units: d.filter((s) => w.kind[s] !== Kind.Tank).map((s) => w.uid[s]), x: 800, y: 400 });
     step(w, []);
     w.fx = [];
     w.deaths = [];

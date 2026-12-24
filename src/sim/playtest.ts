@@ -13,8 +13,8 @@ import type { Bot } from './ai/bot';
 export interface WallsSim {
   updateWalls(w: World): void;
   wallOrder(w: World, p: number, slots: number[], pts: number[]): 'locked' | 'units' | 'target' | null;
-  /** the `guard` order: post units behind p's nearest wall */
-  guardOrder(w: World, p: number, slots: number[]): 'locked' | 'units' | 'target' | null;
+  /** the `guard` order: post units behind p's wall nearest (x, y) */
+  guardOrder(w: World, p: number, slots: number[], x: number, y: number): 'locked' | 'units' | 'target' | null;
   /** a power's blast on the segments hostile to `by` within r of (x, y) */
   blast(w: World, by: number, x: number, y: number, r: number, dmg: number, fall: number): void;
   /** hash the walls and guards */

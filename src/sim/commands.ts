@@ -35,8 +35,8 @@ export type Command =
   | { t: 'attune'; p: number; nest: number; type: number }
   /** Drawn walls (#534): p's selected Shields hold a wall along the stroke `pts` [x, y, x, y, ...] (walls.ts) */
   | { t: 'wall'; p: number; units: number[]; pts: number[] }
-  /** Drawn walls (#534): p's selected units take guard posts behind p's nearest wall (walls.ts) */
-  | { t: 'guard'; p: number; units: number[] }
+  /** Drawn walls (#534): p's selected units take guard posts behind p's wall nearest (x, y) (walls.ts) */
+  | { t: 'guard'; p: number; units: number[]; x: number; y: number }
   /** tutorial missions only (endless worlds): bring the next wild swarm forward to `secs` from now */
   | { t: 'summon'; p: number; secs: number }
   /** Hold the line (#67): take boon `k` of the current offer */
@@ -573,7 +573,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     case 'guard': {
       if (!w.rules.walls) return 'locked';
       const slots = resolve(w, c.p, c.units);
-      return c.t === 'wall' ? wallsSim().wallOrder(w, c.p, slots, c.pts) : wallsSim().guardOrder(w, c.p, slots);
+      return c.t === 'wall' ? wallsSim().wallOrder(w, c.p, slots, c.pts) : wallsSim().guardOrder(w, c.p, slots, c.x, c.y);
     }
     case 'resign':
       resign(w, c.p);

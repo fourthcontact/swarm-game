@@ -434,9 +434,7 @@ export class InputController {
   private wallClick(wx: number, wy: number): boolean {
     const g = this.game!;
     if (!g.walls.armed) return false;
-    const n = g.nestAt(wx, wy);
-    if (n && n.owner === g.human) g.walls.ring(n);
-    else g.walls.cancel();
+    g.walls.ring(g.nestAt(wx, wy));
     return true;
   }
 
@@ -662,6 +660,9 @@ export class InputController {
       // drawn walls (#534): K arms drawing, as the Wall button does
       case 'k':
         if (!e.repeat && g.walls.on) g.walls.toggle();
+        break;
+      case 'j':
+        if (!e.repeat && g.walls.on) g.walls.guard();
         break;
       // rally points back to their nests (#532)
       case 'l':

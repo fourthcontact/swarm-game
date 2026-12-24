@@ -7,6 +7,7 @@
  * - a broken segment is a gap, with a burst where it went;
  * - posts: a held post is a small square, an empty one a hollow ring, a
  *   join (rock, edge or another wall) a diamond;
+ * - a guard at its post stands on a small open ring;
  * - a sheltered nest wears a slow ring that fills as its shelter builds;
  * - while drawing: the posts the stroke will get, diamonds where it joins,
  *   and amber when it is too long for the Shields (it will be cut).
@@ -69,8 +70,7 @@ export function drawWalls(d: WallDraw, time: number): void {
       if (L.rock[k]) continue;
       const a = L.posts[k], b = L.posts[(k + 1) % n];
       const hp = L.hp[k], f = hp / WALLS.hp;
-      // struck, not just wearing away: a drop faster than decay
-      if (prev[k] !== undefined && hp < prev[k] - WALLS.decay / 20) hits[k] = time;
+      if (prev[k] !== undefined && hp < prev[k]) hits[k] = time;
       if (L.up[k] !== 1) {
         // down, or not yet up: a broken stub at each end and an open gap, so
         // it never reads as a wall that blocks; the gap's ring pulses while
@@ -102,6 +102,15 @@ export function drawWalls(d: WallDraw, time: number): void {
   for (let k = 0; k < shots.length; k += 3) {
     const i = shots[k], c = MATCH_RGB[w.owner[i]] ?? WHITE;
     if (w.alive[i]) r.beam(w.x[i], w.y[i], shots[k + 1], shots[k + 2], c[0], c[1], c[2], 150, 1.1);
+  }
+  // your guards in place: a small open ring under each
+  const g = w.guards;
+  if (g) {
+    const c = MATCH_RGB[d.h.human] ?? WHITE;
+    for (let k = 0; k < g.length; k += 4) {
+      const s = w.uidToSlot.get(g[k]);
+      if (s !== undefined && w.wallGuard[s] && w.owner[s] === d.h.human) r.shape(true, w.x[s], w.y[s], 6, 0, 1, 0, 0.18, c, 150);
+    }
   }
   // Shelter: a slow ring on each sheltered nest, filling as it builds up.
   if (w.shelter) {
@@ -178,4 +187,54 @@ export function sendWall(d: WallDraw, pts: number[]): boolean {
   const ok = d.h.order({ t: 'wall', p: d.h.human, units, pts });
   if (ok) d.s.sfx.order();
   return ok;
+}
+
+/** The selected units that could guard a wall: any of yours not holding one, once you have a wall. */
+export function guardUnits(d: WallDraw): number[] {
+  const w = d.h.world, out: number[] = [];
+  if (!w.walls?.some((L) => L.p === d.h.human)) return out;
+  for (const u of d.h.selected()) {
+    const s = w.uidToSlot.get(u);
+    if (s !== undefined && w.alive[s] && w.owner[s] === d.h.human && !w.wallHold[s]) out.push(u);
+  }
+  return out;
+}
+
+/** Send the guard order for the selection. True if it went. */
+export function sendGuard(d: WallDraw): boolean {
+  const units = guardUnits(d);
+  const ok = units.length > 0 && !d.h.idle && d.h.order({ t: 'guard', p: d.h.human, units });
+  if (ok) d.s.sfx.order();
+  else d.s.sfx.fail();
+  return ok;
+}
+
+// The rest of WallDraw's gestures live here, out of the main chunk (#197).
+
+/** Enough Shields selected to draw a wall now. */
+export const canDraw = (d: WallDraw): boolean => d.on && !d.h.idle && freeShields(d).length >= WALLS.min;
+
+/** The Wall button: arm, or disarm. */
+export function toggle(d: WallDraw): void {
+  if (d.armed) return d.cancel();
+  if (!canDraw(d)) return void d.s.sfx.fail();
+  d.armed = true;
+  d.s.sfx.click();
+}
+
+export function extend(d: WallDraw, wx: number, wy: number): void {
+  const st = d.stroke;
+  // a point every few px is plenty: the sim fits posts to the stroke anyway
+  if (st && Math.hypot(wx - st[st.length - 2], wy - st[st.length - 1]) >= 4) st.push(wx, wy);
+}
+
+export function finish(d: WallDraw): boolean {
+  const st = d.stroke;
+  d.cancel();
+  return !!st && st.length >= 4 && sendWall(d, thinStroke(st, 10));
+}
+
+export function ring(d: WallDraw, n: Nest | null): boolean {
+  d.cancel();
+  return !!n && n.owner === d.h.human && sendWall(d, ringStroke(n, freeShields(d).length));
 }

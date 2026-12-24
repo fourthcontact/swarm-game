@@ -9,11 +9,11 @@
  * drag draws a wall, and a click or tap on one of your nests rings it. A
  * click or tap anywhere else, the button again, K again or Esc cancels.
  * Drawing disarms after one stroke, so an ordinary box drag never draws.
+ * J or the Guard button posts the selected units behind your nearest wall.
  * Joining needs no gesture: a stroke that ends at your wall, rock or the
  * map's edge pins there (the preview shows a diamond).
  */
 import { Lazy } from '../../app/lazy';
-import { WALLS } from '../../sim/constants';
 import type { Command } from '../../sim/commands';
 import type { FxEvent, Nest, World } from '../../sim/world';
 import type { Services } from './index';
@@ -54,15 +54,12 @@ export class WallDraw {
 
   /** Enough Shields selected to draw a wall now. */
   canDraw(): boolean {
-    return this.on && !this.h.idle && this.shields().length >= WALLS.min;
+    return !!art.value?.canDraw(this);
   }
 
   /** The Wall button: arm, or disarm. */
   toggle(): void {
-    if (this.armed) return this.cancel();
-    if (!this.canDraw()) return void this.s.sfx.fail();
-    this.armed = true;
-    this.s.sfx.click();
+    art.value?.toggle(this);
   }
 
   cancel(): void {
@@ -75,28 +72,22 @@ export class WallDraw {
   }
 
   extend(wx: number, wy: number): void {
-    const st = this.stroke;
-    if (!st) return;
-    // a point every few px is plenty: the sim fits posts to the stroke anyway
-    if (Math.hypot(wx - st[st.length - 2], wy - st[st.length - 1]) >= 4) st.push(wx, wy);
+    art.value?.extend(this, wx, wy);
   }
 
   /** Let go: send the wall, or nothing if the stroke was too short. True if an order went. */
   finish(): boolean {
-    const st = this.stroke;
-    this.stroke = null;
-    this.armed = false;
-    if (!st || st.length < 4) return false;
-    const a = art.value;
-    return !!a && a.sendWall(this, a.thinStroke(st, 10));
+    return !!art.value?.finish(this);
   }
 
-  /** A click or tap on nest n while armed: ring it. */
-  ring(n: Nest): boolean {
-    this.armed = false;
-    this.stroke = null;
-    const a = art.value;
-    return !!a && a.sendWall(this, a.ringStroke(n, this.shields().length));
+  /** A click or tap while armed: on one of your nests, ring it; anywhere else, disarm. */
+  ring(n: Nest | null): boolean {
+    return !!art.value?.ring(this, n);
+  }
+
+  /** The Guard button, or J: the selection takes posts behind your nearest wall. */
+  guard(): void {
+    art.value?.sendGuard(this);
   }
 
   /** Every wall, and the stroke being drawn, once the art has loaded. */

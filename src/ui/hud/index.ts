@@ -6,6 +6,7 @@ import { ATTUNE, type GroupPower, type NestPower, UNIT_STATS, NEUTRAL, POWER, TI
 import { readKey, writeKey } from '../../common/storage';
 import { setDisabled, setHtml, setStyle, setText, setTitle } from '../common/patch';
 import type { AttuneStrip } from './attune';
+import type { WallButton } from './wallButton';
 import { formatTime } from '../common/format';
 import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
@@ -127,6 +128,9 @@ export class Hud {
   private readonly cards: SelectionCards;
   /** Attune (#461): the nest-type buttons for a selected nest; loaded only while attune is on, so the parked feature stays out of the main chunk */
   private attune: AttuneStrip | null = null;
+  /** Playtest rules (#534): the Wall button, and the attune strip under retype, loaded once a match has them */
+  private wallBtn: WallButton | null = null;
+  private playLoad = { walls: false, attune: false };
   private tip: HTMLDivElement;
   private aimHint: HTMLDivElement;
   private bottom: HTMLDivElement;
@@ -232,7 +236,6 @@ export class Hud {
     root.appendChild(this.el);
     const q = <T extends HTMLElement>(s: string) => this.el.querySelector(s) as T;
     this.cards = new SelectionCards(this.el, () => this.game);
-    if (ATTUNE.on) void import('./attune').then(({ AttuneStrip }) => (this.attune = new AttuneStrip(q('.actions'), () => this.game)));
     this.bar = q('.strength');
     this.chips = q('.chips');
     this.teamBanner = q('.team-banner');
@@ -524,6 +527,19 @@ export class Hud {
     setStyle(t, 'opacity', String(you.level));
   }
 
+  /** Load the attune strip (attune or retype on, #461, #534) and the Wall button (walls on) the first time a match needs them. */
+  private playtest(g: GameView): void {
+    const L = this.playLoad;
+    if (!L.attune && (ATTUNE.on || g.world.rules.retype)) {
+      L.attune = true;
+      void import('./attune').then(({ AttuneStrip }) => (this.attune = new AttuneStrip(this.actionsEl, () => this.game)));
+    }
+    if (!L.walls && g.world.rules.walls) {
+      L.walls = true;
+      void import('./wallButton').then(({ WallButton }) => (this.wallBtn = new WallButton(this.actionsEl, () => this.game)));
+    }
+  }
+
   update(g: GameView, dt: number): void {
     this.game = g;
     this.siege.update(g);
@@ -758,7 +774,9 @@ export class Hud {
     setDisabled(this.btn.clear, g.selection.empty);
 
     this.cards.update(g, mobile, layout.team, this.names);
+    this.playtest(g);
     this.attune?.update(g);
+    this.wallBtn?.update(g);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
   }

@@ -1,4 +1,5 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
+import { wallsFlag } from '../../game/playtest';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
@@ -55,9 +56,17 @@ function withFormation(touch: boolean, on: boolean): string {
     : html.replace('<dt>Q / E</dt>', `${FORMATION_KEY}\n    <dt>Q / E</dt>`);
 }
 
+/** The `?walls` playtest (#534): drawing walls and retyping nests, left button or touch only. */
+const WALLS_KEYS = `<dt>K</dt><dd>Walls (playtest): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`;
+const WALLS_TAP = `<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`;
+
 /** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does. */
 export function controlsHtml(formation = FORMATION.on): string {
-  return withFormation(isMobile(), formation);
+  const touch = isMobile();
+  const html = withFormation(touch, formation);
+  return wallsFlag() ? html.replace('</dl>', `  ${touch ? WALLS_TAP : WALLS_KEYS}\n  </dl>`) : html;
 }
 
 const secs = (ticks: number) => Math.round(ticks / TICK_HZ);

@@ -17,6 +17,7 @@ import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
 import { attack } from './targeting';
 import { guardGates, warpDefend } from './warp';
+import { wallsBot } from '../../playtest';
 
 export {
   BEGINNER,
@@ -131,6 +132,8 @@ export class Bot {
     const t = assess(this, w);
     // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
     if (w.warpOn) guardGates(this, w, t);
+    // Drawn walls (#534), only where they're on: ring a threatened nest before defend takes the Shields.
+    if (w.rules.walls) wallsBot().wallUp(this, w, t);
     defend(this, w, t);
     if (w.warpOn) warpDefend(this, w, t);
     // Staged attacks: push once gathered; until then their dots stay out of other plans.

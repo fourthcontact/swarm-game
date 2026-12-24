@@ -10,6 +10,7 @@ import { hashString } from '../sim/rng';
 import { NEUTRAL, OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
 import { RULESET_NAMES, ruleset, type RulesetName } from '../sim/rules';
+import { playtestRules } from './playtest';
 import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { readJson, writeJson } from '../common/storage';
 
@@ -124,7 +125,7 @@ export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
     caves: p.caves,
     layout: p.layout,
     events: p.events,
-    rules: ruleset(p.rules),
+    rules: playtestRules(ruleset(p.rules)),
     players: [
       { faction: p.color, team: 0, human: true },
       ...bots.map((b, i) => ({

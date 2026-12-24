@@ -1,4 +1,5 @@
 import type { World } from './world';
+import { wallsSim } from './playtest';
 
 /**
  * Checksum of the main simulation state, for tests and recordings (which
@@ -89,5 +90,7 @@ export function worldHash(w: World): number {
       mix(w.via[i]);
     }
   }
+  // Drawn walls (#534): only once one is drawn, so other matches hash as before.
+  if (w.walls) wallsSim().mix(w, mix);
   return h >>> 0;
 }

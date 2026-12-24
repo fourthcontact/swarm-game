@@ -24,6 +24,7 @@ import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
+import { wallsSim } from './playtest';
 
 const scratch: number[] = [];
 const counts = new Float64Array(NUM_FACTIONS);
@@ -346,7 +347,8 @@ function spawn(w: World, n: Nest): void {
   const k = nestCount[n.owner];
   const exp = BALANCE.nestExponent + (1 - BALANCE.nestExponent) * L;
   const wide = k > 1 ? dpow(k, exp - 1) : 1;
-  n.spawnAcc += DT * LEVEL_SPAWN_MULT[n.level] * NEST_SPAWN_MULT[n.type] * f.prodMult * f.mods.spawnRate * wide * upkeep;
+  // Shelter (#534): a nest inside its owner's closed wall spawns faster; 1 with walls off.
+  n.spawnAcc += DT * LEVEL_SPAWN_MULT[n.level] * NEST_SPAWN_MULT[n.type] * f.prodMult * f.mods.spawnRate * wide * upkeep * (w.shelter ? wallsSim().shelterMult(w, n) : 1);
   const interval = UNIT_STATS[kind].interval;
   if (n.spawnAcc < interval) return;
   n.spawnAcc -= interval;
@@ -381,7 +383,8 @@ function turretFire(w: World, n: Nest, range: number, k: number, dps: number): v
   queryRadius(w, n.x, n.y, range, scratch);
   const walls = w.terrain.hasWalls && w.terrain.wallsNear(n.x - range, n.y - range, n.x + range, n.y + range);
   for (const s of scratch) {
-    if (!w.hostile(w.owner[s], n.owner)) continue;
+    // (a wall's Shield can't be hurt, #534: a turret that picked it wasted its fire)
+    if (!w.hostile(w.owner[s], n.owner) || w.wallHold[s] === 2) continue;
     const d = (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2;
     if (walls && d < bestD[k - 1] && !w.terrain.los(n.x, n.y, w.x[s], w.y[s])) continue;
     // insertion into the k nearest

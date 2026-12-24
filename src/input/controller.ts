@@ -1,6 +1,7 @@
 import { DoubleTap, looseKey } from './loose';
 import { keyWheelOpens, PingWheel, rightHoldOpens } from './pingwheel';
 import { snapNest } from './snap';
+import { drawsWall } from './wallGesture';
 import type { GameView } from '../game/view';
 import type { Camera } from '../render/camera';
 import type { Renderer } from '../render/renderer';
@@ -183,6 +184,11 @@ export class InputController {
     if (e.pointerType === 'touch') {
       if (this.touches().length === 2) {
         this.endBox(false);
+        // a wall being drawn (#534) is dropped like the box: lifting the first finger must not send it
+        if (this.wallPtr >= 0) {
+          this.wallPtr = -1;
+          this.game.walls.cancel();
+        }
         // a second finger: a pinch, not a ping (the pinch handles both fingers from here)
         if (this.endPing(false)) this.swallow = -1;
         this.startPinch();
@@ -196,7 +202,8 @@ export class InputController {
     }
     if (e.button === 2) {
       // Right-click cancels a pending aim instead of ordering.
-      if (this.game.warp.active) this.game.warp.cancel();
+      if (this.game.walls.armed) this.game.walls.cancel();
+      else if (this.game.warp.active) this.game.warp.cancel();
       else if (this.game.aim) this.game.aim = null;
       else {
         const [wx, wy] = this.world(x, y);
@@ -271,11 +278,29 @@ export class InputController {
       this.camera.pan(dx, dy);
       return;
     }
+    // Drawn walls (#534): a stroke under way, or a left drag (one finger) once K or the Wall button armed drawing.
+    // Only an armed drag draws: an ordinary box drag never starts a wall, and the right button plays no part.
+    if (this.wallPtr === p.id) {
+      this.game.walls.extend(...this.world(x, y));
+      return;
+    }
+    if (p.moved && drawsWall(this.game.walls.armed, this.boxing, p.type, p.button, ts.length)) return this.startWall(p);
     const isSelectDrag = (p.type === 'mouse' && p.button === 0) || p.type === 'touch' || p.type === 'pen';
     if (isSelectDrag && p.moved) {
       this.boxing = true;
       this.drawBox(p);
     }
+  }
+
+  /** id of the pointer drawing a wall (#534), or -1 */
+  private wallPtr = -1;
+
+  private startWall(p: Ptr): void {
+    this.wallPtr = p.id;
+    this.endBox(false);
+    if (this.pinger?.id === p.id) this.pinger = null;
+    // (the drag's next point follows with the next move)
+    this.game!.walls.extend(...this.world(p.sx, p.sy));
   }
 
   private drawBox(p: Ptr): void {
@@ -323,6 +348,12 @@ export class InputController {
       return;
     }
     if (pg && pg.id === p.id) this.pinger = null;
+    if (this.wallPtr === p.id) {
+      this.wallPtr = -1;
+      this.rightHold = null;
+      this.game.walls.finish();
+      return;
+    }
 
     if (p.type === 'touch') {
       if (this.touches().length > 0) {
@@ -355,14 +386,14 @@ export class InputController {
     const [wx, wy] = this.world(p.x, p.y);
     // Warp (#407): the click places a gate end
     if (this.game.warp.click(wx, wy, p.x, p.y)) return;
+    if (this.wallClick(wx, wy)) return;
     if (this.game.aim) {
       this.game.castAt(this.game.aim, wx, wy);
       return;
     }
-    const now = performance.now();
-    const dbl = now - this.lastClick.t < 320 && Math.hypot(p.x - this.lastClick.x, p.y - this.lastClick.y) < 20;
-    this.lastClick = { t: now, x: p.x, y: p.y };
-    if (dbl) {
+    if (this.dbl(p.x, p.y)) {
+      // Double-click your wall (#534): its Shields.
+      if (this.game.walls.guardAt(wx, wy, true)) return;
       // Double-click a unit: all of that type on screen. Empty ground: everything.
       const kind = this.game.kindAt(wx, wy, this.pickRadius());
       if (kind >= 0) this.game.selectKindOnScreen(kind);
@@ -372,6 +403,17 @@ export class InputController {
     this.game.selectAt(wx, wy, this.pickRadius(), additive);
   }
 
+  /** the last tap came with a selection, so it was an order */
+  private tapOrder = false;
+
+  /** Is this click or tap the second of a double one? */
+  private dbl(x: number, y: number): boolean {
+    const now = performance.now(), l = this.lastClick;
+    const dbl = now - l.t < 320 && Math.hypot(x - l.x, y - l.y) < 20;
+    this.lastClick = { t: now, x, y };
+    return dbl;
+  }
+
   /** Touch tap: order if something is selected, else try to select. */
   private tap(sx: number, sy: number): void {
     const g = this.game!;
@@ -379,6 +421,11 @@ export class InputController {
     // A tap near a nest lands on it (#115): 24 px past its rim on screen, at any zoom.
     const near = snapNest(g.world.nests, wx, wy, (24 * this.renderer.dpr) / this.camera.zoom);
     if (g.warp.click(wx, wy, sx, sy)) return;
+    if (this.wallClick(near ? near.x : wx, near ? near.y : wy)) return;
+    // Double-tap your wall (#534): its Shields. Not when the first tap gave an order (it sent guards there).
+    const sel = this.dbl(sx, sy) && !this.tapOrder;
+    this.tapOrder = !g.selection.empty;
+    if (sel && g.walls.guardAt(wx, wy, true)) return;
     if (g.aim) {
       // Ground powers aim where you tapped; Lockdown wants a nest.
       if (g.aim === 'lockdown' && near) g.castAt(g.aim, near.x, near.y);
@@ -394,6 +441,11 @@ export class InputController {
       if (near && !g.spectating && !g.hasOwnUnitsNear(wx, wy, r)) g.selectAt(near.x, near.y, r, false);
       else g.selectAt(wx, wy, r, false);
     }
+  }
+
+  /** A click or tap while the Wall button is armed (#534): on your nest, ring it; elsewhere, disarm. True if it took it. */
+  private wallClick(wx: number, wy: number): boolean {
+    return this.game!.walls.ring(this.game!.nestAt(wx, wy));
   }
 
   /**
@@ -461,6 +513,10 @@ export class InputController {
 
   private cancel(e: PointerEvent): void {
     if (this.pinger?.id === e.pointerId) this.endPing(false);
+    if (this.wallPtr === e.pointerId) {
+      this.wallPtr = -1;
+      this.game?.walls.cancel();
+    }
     if (this.swallow === e.pointerId) this.swallow = -1;
     this.ptrs.delete(e.pointerId);
     this.endBox(false);
@@ -483,7 +539,8 @@ export class InputController {
       if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld()) return;
       // an emote picked while watching (#453)
       if (this.game.watch?.disarm()) return;
-      if (this.game.warp.active) this.game.warp.cancel();
+      if (this.game.walls.armed) this.game.walls.cancel();
+      else if (this.game.warp.active) this.game.warp.cancel();
       else if (this.game.aim) this.game.aim = null;
       else this.onPause();
       return;
@@ -610,6 +667,10 @@ export class InputController {
         this.lastGroupT = performance.now();
         break;
       }
+      // drawn walls (#534): K arms drawing, as the Wall button does
+      case 'k':
+        if (!e.repeat) g.walls.toggle();
+        break;
       // rally points back to their nests (#532)
       case 'l':
         if (!e.repeat) g.rallyHome();
@@ -684,7 +745,8 @@ export class InputController {
       }
       const n = this.game.nestAt(wx, wy);
       this.game.hoverNest = n ? n.id : -1;
-      this.canvas.style.cursor = n ? 'pointer' : 'crosshair';
+      // armed to draw a wall (#534): a cell cursor, so the next drag reads as drawing, not a box
+      this.canvas.style.cursor = this.game.walls.armed ? 'cell' : n ? 'pointer' : 'crosshair';
     }
   }
 
@@ -695,6 +757,7 @@ export class InputController {
     this.swallow = -1;
     this.rightHold = null;
     this.stopPaint();
+    this.wallPtr = -1;
     this.ptrs.clear();
     this.keys.clear();
     this.codes.clear();

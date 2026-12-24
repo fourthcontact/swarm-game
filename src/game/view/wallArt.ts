@@ -7,7 +7,7 @@
  * - a broken segment is a gap, with a burst where it went;
  * - posts: a held post is a small square, an empty one a hollow ring, a
  *   join (rock, edge or another wall) a diamond;
- * - a guard at its post stands on a small open ring;
+ * - a front-row guard at its post stands on a small open ring;
  * - a sheltered nest wears a slow ring that fills as its shelter builds;
  * - while drawing: the posts the stroke will get, diamonds where it joins,
  *   and amber when it is too long for the Shields (it will be cut).
@@ -116,13 +116,13 @@ export function drawWalls(d: WallDraw, time: number): void {
       r.beam(a.x, a.y, b.x, b.y, 255, 255, 255, 90, 5);
     }
   }
-  // your guards in place: a small open ring under each
+  // your guards in place: a small open ring under each of the front row
   const g = w.guards;
   if (g) {
     const c = MATCH_RGB[d.h.human] ?? WHITE;
-    for (let k = 0; k < g.length; k += 4) {
+    for (let k = 0; k < g.length; k += 5) {
       const s = w.uidToSlot.get(g[k]);
-      if (s !== undefined && w.wallGuard[s] && w.owner[s] === d.h.human) r.shape(true, w.x[s], w.y[s], 6, 0, 1, 0, 0.18, c, 150);
+      if (s !== undefined && w.wallGuard[s] === 1 && w.owner[s] === d.h.human) r.shape(true, w.x[s], w.y[s], 6, 0, 1, 0, 0.18, c, 150);
     }
   }
   // Shelter: a slow ring on each sheltered nest, filling as it builds up.

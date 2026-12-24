@@ -1,10 +1,11 @@
 import { siegeVictory } from './modes/siege';
 import { VICTORY_EVERY, keyVictory, teamFace } from './modes/keys';
-import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, escalation, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
+import { BALANCE, DOMINATION, DT, ENERGY, POWER, TERRAIN, VARIANTS, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
 import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateOutriders } from './outriders';
+import { escalationOf, escalationStart } from './pace';
 import { updateNests } from './nests';
 import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
@@ -73,12 +74,12 @@ export function step(w: World, commands: readonly Command[]): void {
     const fa = w.factions[f];
     if (!fa.active || fa.eliminated) continue;
     const behind = 1 - w.unitCount[f] / leader;
-    const rate = ENERGY.passive * (1 + BALANCE.underdogEnergy * behind * (1 - escalation(w.tick)));
+    const rate = ENERGY.passive * (1 + BALANCE.underdogEnergy * behind * (1 - escalationOf(w)));
     fa.energy = Math.min(ENERGY.max, fa.energy + rate * fa.mods.energyRate * DT);
   }
 
   if (w.tick % TICK_HZ === 0) sampleHistory(w);
-  if (w.tick === ESCALATION.start) pushFx(w, 'escalation', 0, 0, -1);
+  if (w.tick === escalationStart(w)) pushFx(w, 'escalation', 0, 0, -1);
   if (w.tick % VICTORY_EVERY === 0) checkVictory(w);
 }
 

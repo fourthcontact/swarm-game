@@ -8,6 +8,7 @@ import type { Bot } from './ai/bot';
 import type { Ping } from './pings';
 import type { Gate } from './gates';
 import type { EchoState } from './echoes';
+import { endingShare } from './pace';
 import { rulesOf, type Rules } from './rules';
 
 export interface Nest {
@@ -599,7 +600,7 @@ export class World {
 
   /** the share of nests `team` must hold to dominate */
   domShareOf(team: number): number {
-    return (team >= 0 && this.domShares[team]) || this.domShare;
+    return endingShare(this, (team >= 0 && this.domShares[team]) || this.domShare);
   }
 
   /** how many nests `team` must hold to dominate */

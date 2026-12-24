@@ -3,7 +3,6 @@ import {
   BASTION,
   CAPITAL,
   bastionTurret,
-  escalation,
   DT,
   ENERGY,
   FACTION_UNIT_CAP,
@@ -22,6 +21,7 @@ import {
 } from './constants';
 import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
+import { captureMult, escalationOf } from './pace';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
 
@@ -48,7 +48,7 @@ export function supplyCap(w: World, f: number): number {
     nests++;
     levels += n.level - 1;
   }
-  const cap = capFor(nests, levels, escalation(w.tick)) + nests * (w.factions[f]?.mods.supplyPerNest ?? 0);
+  const cap = capFor(nests, levels, escalationOf(w)) + nests * (w.factions[f]?.mods.supplyPerNest ?? 0);
   const hard = w.factions[f]?.unitCap ?? 0;
   return hard > 0 ? Math.min(cap, hard) : cap;
 }
@@ -74,7 +74,7 @@ export function updateNests(w: World): void {
     nestCount[n.owner]++;
     levelCount[n.owner] += n.level - 1;
   }
-  const L = escalation(w.tick);
+  const L = escalationOf(w);
   for (let f = 0; f < NUM_FACTIONS; f++) {
     capOf[f] = capFor(nestCount[f], levelCount[f], L) + nestCount[f] * (w.factions[f]?.mods.supplyPerNest ?? 0);
     const hard = w.factions[f]?.unitCap ?? 0;
@@ -130,7 +130,7 @@ function applyArmor(w: World, n: Nest): void {
   const bastion = n.type === NestType.Bastion;
   const r = bastion ? bastionRange(w, n) : n.r + BALANCE.homeRadius;
   // Home turf fades fully during escalation; capitals keep half their armor.
-  const L = escalation(w.tick);
+  const L = escalationOf(w);
   const home = 1 - (1 - BALANCE.homeArmor) * (1 - L);
   const cap = 1 - (1 - CAPITAL.armor) * (1 - 0.5 * L);
   const k = Math.min(bastion ? BASTION.aura : home, n.capital ? cap : 1);
@@ -191,7 +191,7 @@ function updateControl(w: World, n: Nest): void {
   // the Bloom's waves do tear down a player's nests, though never take them.
   if (leadA === NEUTRAL && n.owner !== NEUTRAL && (!w.siege || n.owner < 0)) return;
 
-  const rate = captureRate(totalA, n.level) * w.factions[leadA].mods.captureRate;
+  const rate = captureRate(totalA, n.level) * captureMult(w) * w.factions[leadA].mods.captureRate;
   if (n.owner >= 0 && teamA === ownerTeam) {
     if (n.lockedUntil <= w.tick && !sieged(w, n)) n.control = Math.min(1, n.control + rate * (n.level >= 2 ? LEVEL.recovery : 1));
     return;
@@ -336,7 +336,7 @@ function spawn(w: World, n: Nest): void {
   const cap = capOf[n.owner];
   if (w.unitCount[n.owner] >= Math.min(FACTION_UNIT_CAP, cap)) return;
   const f = w.factions[n.owner];
-  const L = escalation(w.tick);
+  const L = escalationOf(w);
   // Upkeep: the closer to the cap, the slower the nests (big armies cost more
   // to feed). Fades with escalation like the other comeback rules.
   const fill = w.unitCount[n.owner] / cap;

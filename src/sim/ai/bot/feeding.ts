@@ -1,6 +1,7 @@
 // Feeding nests (#344): repairing a damaged nest once the threat is gone, and
 // levelling up a safe one while the match is young enough for it to pay back.
-import { ESCALATION, MAX_LEVEL, NestType, UPGRADE_COST, UPGRADE_PICK_RADIUS } from '../../constants';
+import { MAX_LEVEL, NestType, UPGRADE_COST, UPGRADE_PICK_RADIUS } from '../../constants';
+import { escalationRamp, escalationStart } from '../../pace';
 import { feedNeed } from '../../commands';
 import type { Nest, World } from '../../world';
 import { UPGRADE_BOT } from './config';
@@ -31,7 +32,7 @@ export function feed(b: Bot, w: World, t: ThinkCtx): void {
       b.issue(w, { t: 'upgrade', p: me, nest: n.id });
     }
   }
-  const young = w.tick < ESCALATION.start + ESCALATION.ramp * UPGRADE_BOT.lateRamp;
+  const young = w.tick < escalationStart(w) + escalationRamp(w) * UPGRADE_BOT.lateRamp;
   if (!threatened && young && mine.length > 0 && b.rng.next() < b.d.upgradeSkill * b.p.upgrade * 0.5) {
     let pick: Nest | null = null, pickScore = 0;
     for (const n of mine) {

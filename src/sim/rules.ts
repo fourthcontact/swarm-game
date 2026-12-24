@@ -23,7 +23,12 @@ export interface Rules {
   quickMarch: boolean;
   /** choose your start (#514, START_PICK): generated maps, and never in Hold the line */
   startPick: boolean;
+  /** the slower pace (PACE in pace.ts), a playtest key: off in every ruleset and absent unless on */
+  pace?: boolean;
 }
+
+/** The playtest keys: optional, and only ever present as true. */
+export const PLAYTEST_KEYS = ['pace'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
@@ -64,11 +69,19 @@ const LATER_KEYS: Partial<Rules> = { quickMarch: false };
 export function parseRules(o: unknown): Rules | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const r: Record<string, unknown> = { ...LATER_KEYS, ...(o as Record<string, unknown>) };
-  if (Object.keys(r).length !== RULE_KEYS.length) return null;
+  let extra = 0;
+  const play: Partial<Rules> = {};
+  for (const k of PLAYTEST_KEYS) {
+    if (!(k in r)) continue;
+    if (typeof r[k] !== 'boolean') return null;
+    extra++;
+    if (r[k]) play[k] = true;
+  }
+  if (Object.keys(r).length !== RULE_KEYS.length + extra) return null;
   const out = {} as Rules;
   for (const k of RULE_KEYS) {
     if (typeof r[k] !== 'boolean') return null;
     out[k] = r[k] as boolean;
   }
-  return out;
+  return { ...out, ...play };
 }

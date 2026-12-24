@@ -42,6 +42,8 @@ export interface BotState {
   staged: Staged[];
   seen: number[];
   flags?: FlagMemo;
+  /** the slower pace: no new attack on a player before this tick (absent while 0) */
+  rest?: number;
 }
 
 /**
@@ -65,6 +67,8 @@ export class Bot {
   staged: Staged[] = [];
   /** Barrages already reacted to (by landing tick and spot). */
   seen = new Set<number>();
+  /** The slower pace: no new attack on a player before this tick. */
+  restUntil = 0;
   /** Flags answered and sent (#403). */
   flags: FlagMemo = newFlagMemo();
   /** Gates opened by reason (WARP_WHY), for probes (#407): never read by the bot, so not part of its state. */
@@ -88,6 +92,7 @@ export class Bot {
       staged: this.staged.map((s) => ({ ...s, uids: s.uids.slice() })),
       seen: [...this.seen],
       flags: copyFlagMemo(this.flags),
+      ...(this.restUntil ? { rest: this.restUntil } : {}),
     };
   }
 
@@ -98,6 +103,7 @@ export class Bot {
     this.staged = s.staged.map((st) => ({ ...st, uids: st.uids.slice() }));
     this.seen = new Set(s.seen);
     this.flags = s.flags ? copyFlagMemo(s.flags) : newFlagMemo();
+    this.restUntil = s.rest ?? 0;
   }
 
   /** Roll for choke play. Certain odds draw nothing, so bots that never roll keep their rng stream. */

@@ -1,4 +1,4 @@
-import { escalation } from '../sim/constants';
+import { escalationOf } from '../sim/pace';
 import type { World } from '../sim/world';
 import { Ambience } from './ambience';
 import { Music, type MusicMode, type SchedulerStats } from './music';
@@ -268,7 +268,7 @@ export class AudioEngine {
       if (human >= 0) {
         for (const n of w.nests) if (n.owner === human && n.contested) danger = 1;
       }
-      escal = escalation(w.tick);
+      escal = escalationOf(w);
       for (let t = 0; t < w.domTicks.length; t++) if (w.domTicks[t] > 0) dom = 1;
     }
     const k = 1 - Math.exp(-dt * 3);

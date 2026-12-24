@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildNetSetup, HostLobby, parseLobby, roomRules, type StartInfo } from '../../src/net/lobby';
 import { RULESETS } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';
@@ -80,6 +80,12 @@ describe('the setup a guest gets from its host (#317)', () => {
     expect(s.rules).toEqual(RULESETS.tactical);
     expect(roundTrip(s)).toEqual(s);
     expect(createWorld(roundTrip(s)!).rules).toEqual(RULESETS.tactical);
+    // a host on `?pace` sends the slower pace along, and a guest without the flag plays it
+    vi.stubGlobal('location', { search: '?pace' });
+    const slow = buildNetSetup(h.lobby.state);
+    vi.unstubAllGlobals();
+    expect(slow.rules).toEqual({ ...RULESETS.tactical, pace: true });
+    expect(createWorld(roundTrip(slow)!).rules).toEqual(slow.rules);
     // back to Rush, the state leaves it out
     h.lobby.setRules('rush');
     expect(h.lobby.state.rules).toBeUndefined();

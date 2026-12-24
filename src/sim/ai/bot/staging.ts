@@ -18,6 +18,8 @@ export interface Staged {
   x: number;
   y: number;
   until: number;
+  /** the slower pace: ticks it stands there once gathered, so it's seen; 0 while it does. Absent: it goes as soon as it has gathered */
+  hold?: number;
 }
 
 /** The mouth of a threatened nest its attackers are coming through, if they're still out at it. */
@@ -96,7 +98,12 @@ export function advanceStaged(b: Bot, w: World, used: Set<number>): void {
     if ((target.owner >= 0 && w.teamOf[target.owner] === w.teamOf[me]) || slots.length < st.size * CHOKE_BOT.minLeft) continue;
     let near = 0;
     for (const s of slots) if ((w.x[s] - st.x) ** 2 + (w.y[s] - st.y) ** 2 <= CHOKE_BOT.gatherRadius ** 2) near++;
-    if (near >= slots.length * CHOKE_BOT.gather || w.tick >= st.until) {
+    const gathered = near >= slots.length * CHOKE_BOT.gather;
+    if (st.hold && gathered) {
+      st.until = Math.min(st.until, w.tick + st.hold);
+      st.hold = 0;
+    }
+    if ((st.hold === undefined && gathered) || w.tick >= st.until) {
       b.issue(w, { t: 'move', p: me, units: slots.map((s) => w.uid[s]), x: target.x, y: target.y, nest: target.id });
       for (const s of slots) used.add(s);
       if (b.d.powers) supportAttack(b, w, slots, target);

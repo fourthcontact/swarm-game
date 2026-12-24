@@ -1,8 +1,9 @@
 // Picking and launching an attack (#344): how the rivals stand, then every
 // nest scored by value / defense / distance, and the best one we can afford
 // attacked, staged outside a mouth where that pays.
-import { Kind, NEUTRAL, NestType, escalation } from '../../constants';
+import { Kind, NEUTRAL, NestType, TICK_HZ } from '../../constants';
 import { dropsOnTake, supplyCap } from '../../nests';
+import { PACE, escalationOf } from '../../pace';
 import { queryRadius } from '../../spatial';
 import { orderX, orderY, type Nest, type World } from '../../world';
 import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, LEVEL_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
@@ -11,6 +12,7 @@ import { keyPush } from './domination';
 import { dangerWeigh, flagValue } from './flags';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
+import { gatherSpot, holdsOff, openingEnd, startRest } from './pace';
 import { supportAttack } from './powers';
 import { stageFor } from './staging';
 import { warpFor } from './warp';
@@ -116,7 +118,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     const vsMe = w.unitCount[leader] / Math.max(1, w.unitCount[me]);
     const k = Math.min((share - RUNAWAY.share) / 0.25, (vsMe - RUNAWAY.vsMe) / 1.5, 1);
     // Late game: stop propping up the pack so someone can close it out.
-    if (k > 0) leaderBonus = 1 + 0.9 * k * (1 - escalation(w.tick));
+    if (k > 0) leaderBonus = 1 + 0.9 * k * (1 - escalationOf(w));
   }
 
   // Finish off stragglers: a rival down to one nest and a tiny army is a
@@ -125,7 +127,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   const nestCount = new Int32Array(NEUTRAL + 1);
   for (const n of w.nests) if (n.owner >= 0 && n.owner < NEUTRAL) nestCount[n.owner]++;
   // Escalation widens what counts as a straggler, so endgames consolidate.
-  const L = escalation(w.tick);
+  const L = escalationOf(w);
   const straggler = (f: number) =>
     nestCount[f] <= 1 + 2 * L && myUnits >= 30 && w.unitCount[f] < myUnits * (0.3 + 0.3 * L);
 
@@ -155,7 +157,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   }
 
   // Opening: everyone builds an economy first; personalities show after.
-  const opening = w.tick < OPENING.ticks;
+  const opening = w.tick < openingEnd(w, me);
   t.opening = opening;
 
   // Counter-picking: value the nest type that beats what rivals are fielding
@@ -208,6 +210,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       const mineD = (n.x - hx) ** 2 + (n.y - hy) ** 2;
       if (rivalHomes.some((r) => (n.x - r.x) ** 2 + (n.y - r.y) ** 2 < mineD)) continue;
     }
+    if (holdsOff(b, w, n)) continue;
     const def = hostile[n.id];
     let value = n.type === NestType.Bastion ? 0.95 * b.p.bastion : n.type === NestType.Hive ? 1 : 1.1;
     // A warlord in its stronghold stays near its walls instead of racing for the map.
@@ -283,7 +286,15 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
     const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
-    if (stage) {
+    startRest(b, w, best);
+    // The slower pace: a big attack gathers in the open first, where its target can see it coming.
+    const spot = stage ? null : gatherSpot(w, group, best);
+    if (spot) {
+      if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);
+      const uids = group.map((s) => w.uid[s]);
+      b.issue(w, { t: 'move', p: me, units: uids, x: spot[0], y: spot[1], nest: -1 });
+      b.staged.push({ uids, size: uids.length, target: best.id, x: spot[0], y: spot[1], until: w.tick + PACE.bot.gather.most * TICK_HZ, hold: PACE.bot.gather.secs * TICK_HZ });
+    } else if (stage) {
       const uids = group.map((s) => w.uid[s]);
       b.issue(w, { t: 'move', p: me, units: uids, x: stage.sx, y: stage.sy, nest: -1 });
       b.staged.push({ uids, size: uids.length, target: best.id, x: stage.sx, y: stage.sy, until: w.tick + CHOKE_BOT.stageTicks });

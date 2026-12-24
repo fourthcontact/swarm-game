@@ -1,6 +1,6 @@
 # Doctrine: attunement, unit jobs and type powers (#461, #468, #469)
 
-A design note for three linked issues from the strategy review (#456, `docs/reviews/2026-12-strategy-diversity.md`). It was drafted from four views: a ladder player, a casual trackpad and phone player, a strategist, and a sim and bot engineer. Where they disagreed, the choice and the reason are given. #469 (own-kind prices) and #468 (Spear siege) are built with their numbers in. #461 (attune and doctrine) is built and off; see "What the probes found" at the end. Every number is a starting point that needs probe results and an OK.
+A design note for three linked issues from the strategy review (#456, `docs/reviews/2026-12-strategy-diversity.md`). It was drafted from four views: a ladder player, a casual trackpad and phone player, a strategist, and a sim and bot engineer. Where they disagreed, the choice and the reason are given. #469 (own-kind prices) is built with its numbers in. #468 (Spear siege) is built with its numbers in, but both rulesets have it off for now (`Rules.siege` in `src/sim/rules.ts`): it was mostly annoying in play. #461 (attune and doctrine) is built and off; see "What the probes found" at the end. Every number is a starting point that needs probe results and an OK.
 
 ## The idea
 
@@ -72,7 +72,7 @@ Since #467, the review's best mix (Shield/Spear) no longer wins. Swarmers and Sh
 
 ## 3. Jobs (#468)
 
-**Spears siege.** Today any defender on a nest freezes its control (`updateControl`, "fighting on the nest freezes control"), so a held nest can't be taken until its defenders are dead. New rule: a Spear with no enemy unit in range shoots an enemy-held nest within its range of the ring. Each hit drains control, scaled like `captureRate` by level. This works even while the nest is contested.
+**Spears siege** (off in both rulesets for now). Today any defender on a nest freezes its control (`updateControl`, "fighting on the nest freezes control"), so a held nest can't be taken until its defenders are dead. New rule: a Spear with no enemy unit in range shoots an enemy-held nest within its range of the ring. Each hit drains control, scaled like `captureRate` by level. This works even while the nest is contested.
 - Starting point: 10 Spears drain a level-1 nest in about 11 s and a level-2 nest in about 16 s.
 - Spears only drain. They never capture.
 - Capitals take half.

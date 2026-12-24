@@ -37,7 +37,8 @@ const CONFIG: Record<string, Config> = {
   noform: { rules: { base: 'tactical', formation: false } },
   nopos: { rules: { base: 'tactical', positioning: false } },
   noelbow: { rules: { base: 'tactical', elbow: false } },
-  nosiege: { rules: { base: 'tactical', siege: false } },
+  // Tactical with Spear siege (#468), which it had until it was turned off
+  siege: { rules: { base: 'tactical', siege: true } },
 };
 const FORM0 = { ...FORMATION };
 const rulesFor = (c: Config): Rules => {

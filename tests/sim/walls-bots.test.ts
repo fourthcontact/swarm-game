@@ -33,6 +33,30 @@ describe('bots and drawn walls', () => {
     expect(L!.posts.every((q) => (q.x - home.x) ** 2 + (q.y - home.y) ** 2 > home.r * home.r)).toBe(true);
   });
 
+  it('a bot posts idle units behind its wall while enemies are at it, Spears first; none with nobody there', () => {
+    const { w, home } = field();
+    const sh: number[] = [];
+    for (let k = 0; k < 14; k++) sh.push(spawnUnit(w, 0, Kind.Tank, 260 + (k % 7) * 16, 360 + Math.floor(k / 7) * 80, 260 + (k % 7) * 16, 360 + Math.floor(k / 7) * 80, 10));
+    const pts: number[] = [];
+    for (let k = 0; k <= 16; k++) pts.push(home.x + 62 * Math.cos((k / 16) * 2 * Math.PI), home.y + 62 * Math.sin((k / 16) * 2 * Math.PI));
+    expect(applyCommand(w, { t: 'wall', p: 0, units: sh.map((i) => w.uid[i]), pts })).toBeNull();
+    w.bots = [new Bot(0, { difficulty: 2, personality: 'turtler' }, 3)];
+    // quiet: the wall goes up and nobody is posted
+    const idle = [0, 1].map((k) => spawnUnit(w, 0, Kind.Dot, 290 + k * 6, 420, 290 + k * 6, 420, 6));
+    runTicks(w, 8 * 30);
+    expect(w.walls![0].up.every((u) => u === 1)).toBe(true);
+    expect(w.guards?.length ?? 0).toBe(0);
+    // a party of p1's at the wall: idle units inside go to guard posts, the Spears among them
+    for (let k = 0; k < 8; k++) spawnUnit(w, 1, Kind.Dot, 400 + k * 4, 400, 400 + k * 4, 400, 10);
+    const spears = [0, 1, 2, 3].map((k) => spawnUnit(w, 0, Kind.Lancer, 290 + k * 6, 400, 290 + k * 6, 400, 6));
+    const dots = [0, 1, 2, 3].map((k) => spawnUnit(w, 0, Kind.Dot, 290 + k * 6, 410, 290 + k * 6, 410, 6));
+    runTicks(w, 6 * 30, { each: (ww) => spears.every((s) => ww.wallGuard[s] === 1) });
+    for (const s of spears) expect(w.wallGuard[s]).toBe(1);
+    expect(w.guards!.length / 4).toBeGreaterThanOrEqual(4);
+    void idle;
+    void dots;
+  });
+
   it('counts a wall its route must cross, though it is not beside the nest; not one it can walk round', () => {
     const { w, far } = field();
     // a short line across the straight road from p0's home to `far`: the route goes round it

@@ -2,12 +2,13 @@
 // and no rng is drawn, without it):
 // - wallUp: ring a threatened nest with idle Shields nearby; now and then
 //   ring a quiet upgraded nest for shelter;
+// - guardUp: post idle units behind a wall of its own that enemies are at;
 // - wallDefence: a standing enemy wall near a nest counts as defence, less
 //   so for a bot with many Spears;
 // - spearsFirst and wallAim: an attack on a walled nest takes Spears first,
 //   and goes for the weakest segment of a closed ring.
 import { firstWall } from '../../wallRoute';
-import { Kind, NEUTRAL, WALLS } from '../../constants';
+import { Kind, NEUTRAL, TICK_HZ, WALLS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
 import { planWall, segCount, type Wall } from '../../walls';
 import { queryRadius } from '../../spatial';
@@ -82,9 +83,57 @@ function chokeLine(b: Bot, w: World, t: ThinkCtx, n: Nest): boolean {
   return true;
 }
 
+/**
+ * Guards (#534): a wall of the bot's with enemies at it, or struck lately, gets idle units from
+ * nearby posted behind it, Spears first. With spikes gone a wall alone only delays; guards make it
+ * cost the attacker. The guards of a wall still under threat are kept out of this think's other
+ * orders; once it is quiet they are idle units like any other, and the next order frees them.
+ */
+function guardUp(b: Bot, w: World, t: ThinkCtx): void {
+  const { me, idle, used } = t;
+  for (const L of w.walls ?? []) {
+    if (L.p !== me) continue;
+    let cx = 0, cy = 0, segs = 0, sx = 0, sy = 0, struck = 0;
+    for (let k = 0; k < L.hp.length; k++) {
+      if (L.rock[k] || !(L.up[k] === 1 && L.hp[k] > 0)) continue;
+      if (!segs) (sx = L.stand[k * 2]), (sy = L.stand[k * 2 + 1]);
+      (cx += L.stand[k * 2]), (cy += L.stand[k * 2 + 1]);
+      segs++;
+      if (L.hit[k] > struck) struck = L.hit[k];
+    }
+    if (!segs) continue;
+    (cx /= segs), (cy /= segs);
+    let ext = 0;
+    for (const q of L.posts) ext = Math.max(ext, (q.x - cx) ** 2 + (q.y - cy) ** 2);
+    let foes = 0;
+    queryRadius(w, cx, cy, Math.sqrt(ext) + WALL_BOT.guardWatch, scratch);
+    for (const s of scratch) if (w.hostile(me, w.owner[s]) && !w.wild[s]) foes++;
+    if (!foes && !(struck && w.tick - struck < WALL_BOT.guardHit * TICK_HZ)) continue;
+    // its guards stay
+    const posted: number[] = [];
+    const g = w.guards ?? [];
+    for (let k = 0; k < g.length; k += 4) {
+      const s = g[k + 3] === L.id ? w.uidToSlot.get(g[k]) : undefined;
+      if (s !== undefined && w.alive[s] && w.owner[s] === me) (posted.push(s), used.add(s));
+    }
+    const want = Math.min(segs * WALL_BOT.guardPer, Math.max(foes, 4)) - posted.length;
+    if (want <= 0) continue;
+    const r2 = WALL_BOT.reach * WALL_BOT.reach;
+    const cand = idle.filter((s) => !used.has(s) && w.kind[s] !== Kind.Tank && !w.wallHold[s] && (w.x[s] - cx) ** 2 + (w.y[s] - cy) ** 2 <= r2);
+    if (!cand.length || b.rng.next() >= b.d.upgradeSkill * WALL_BOT.guard) continue;
+    const spear = (s: number): number => (w.kind[s] === Kind.Lancer ? 0 : 1);
+    cand.sort((a, c) => spear(a) - spear(c) || (w.x[a] - cx) ** 2 + (w.y[a] - cy) ** 2 - ((w.x[c] - cx) ** 2 + (w.y[c] - cy) ** 2) || a - c);
+    const take = cand.slice(0, want);
+    for (const s of take) used.add(s);
+    // with those already there, so the posts are shared out afresh and none doubles up
+    b.issue(w, { t: 'guard', p: me, units: [...posted, ...take].map((s) => w.uid[s]), x: sx, y: sy });
+  }
+}
+
 /** Wall one nest this think, if there's a reason and the Shields to do it: a line across a mouth first, else a ring. Before `defend`, so it keeps its Shields. */
 export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.rules.walls) return;
+  guardUp(b, w, t);
   const { me, mine, hostile, idle, used } = t;
   if (w.factions[me].energy < WALL_BOT.energy) return;
   const roll = b.rng.next();

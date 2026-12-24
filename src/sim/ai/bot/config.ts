@@ -222,6 +222,16 @@ export const WALL_BOT = {
   spearCut: 0.7,
   /** Spears taken first into an attack on a walled nest, as a share of the group */
   spears: 0.4,
+  /**
+   * Guards: with enemies within `guardWatch` px of one of its walls, or the wall struck in the last
+   * `guardHit` seconds, a bot posts idle units near it behind it with the `guard` order: chance `guard`
+   * per think, times upgradeSkill; one for each enemy there, at most `guardPer` a segment; Spears first.
+   * They stay while the threat does, then are free for other orders.
+   */
+  guard: 0.6,
+  guardWatch: 160,
+  guardHit: 5,
+  guardPer: 2,
   /** retype under Rules.retype: chance per think, times upgradeSkill (ATTUNE_BOT's policy otherwise) */
   retype: 0.15,
 };

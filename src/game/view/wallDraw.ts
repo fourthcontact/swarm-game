@@ -50,7 +50,7 @@ export class WallDraw {
     return !!this.h.world.rules.walls;
   }
 
-  /** The Wall button: arm, or disarm. */
+  /** The Wall button or K: arm, or disarm. With walls off the art does nothing. */
   toggle(): void {
     art.value?.toggle(this);
   }
@@ -85,7 +85,7 @@ export class WallDraw {
 
   /** Every wall, and the stroke being drawn, once the art has loaded. */
   draw(time: number): void {
-    if (this.on) art.value?.drawWalls(this, time);
+    art.value?.drawWalls(this, time);
   }
 
   /** The `wall*` fx (cosmetic). */

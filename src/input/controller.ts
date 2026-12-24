@@ -659,7 +659,7 @@ export class InputController {
       }
       // drawn walls (#534): K arms drawing, as the Wall button does
       case 'k':
-        if (!e.repeat && g.walls.on) g.walls.toggle();
+        if (!e.repeat) g.walls.toggle();
         break;
       // rally points back to their nests (#532)
       case 'l':

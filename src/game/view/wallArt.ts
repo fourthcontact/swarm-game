@@ -58,6 +58,7 @@ const hitAt = new Map<number, number[]>();
 
 /** `time` is the app clock, in seconds. */
 export function drawWalls(d: WallDraw, time: number): void {
+  if (!d.on) return;
   const w = d.h.world, r = d.s.renderer;
   const seen = new Set<number>();
   for (const L of w.walls ?? []) {
@@ -250,6 +251,8 @@ export const canDraw = (d: WallDraw): boolean => d.on && !d.h.idle && freeShield
 
 /** The Wall button: arm, or disarm. */
 export function toggle(d: WallDraw): void {
+  // (this chunk stays loaded after a walls match: K in a later match without walls does nothing)
+  if (!d.on) return;
   if (d.armed) return d.cancel();
   if (!canDraw(d)) return void d.s.sfx.fail();
   d.armed = true;

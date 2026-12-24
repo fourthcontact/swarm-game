@@ -164,7 +164,7 @@ export function howToPlay(onBack: () => void): HTMLDivElement {
             <ul class="nests">
               <li><i class="n-hex"></i><b>Hive</b> Swarmers: stronger in packs</li>
               <li><i class="n-sq"></i><b>Forge</b> Shields: draw enemy fire · power <b>Fortify</b></li>
-              <li><i class="n-dia"></i><b>Spire</b> Spears: long range, splash, break enemy nests · power <b>Barrage</b></li>
+              <li><i class="n-dia"></i><b>Spire</b> Spears: long range, splash · power <b>Barrage</b></li>
               <li><i class="n-tri"></i><b>Den</b> Raiders: capture 3× faster · power <b>Blink</b></li>
               <li><i class="n-oct"></i><b>Bastion</b> turret, shields allies · power <b>Lockdown</b></li>
             </ul>

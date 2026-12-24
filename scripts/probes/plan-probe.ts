@@ -24,7 +24,7 @@
 // FFAPLANS (default: the named plans, every 0.5 to 10 s and hesitate 5 to 40),
 // MIX='blob,split,raid,raid3;{"every":1},blob,{"every":4},{"every":10}' (lineups of four, split by ;).
 // A plan is a name below or JSON knobs, e.g. PLANS='{"raid":0.25}'.
-// The `siege` plan (#468) stands the blob's Spears off at an enemy nest's ring; it differs from blob only with SPEAR_SIEGE.drain on.
+// The `siege` plan (#468) stands the blob's Spears off at an enemy nest's ring; it differs from blob only with SPEAR_SIEGE.drain on. The rulesets have siege off, so ask for it: RULES='{"base":"tactical","siege":true}'.
 // PRESET=recorded puts every proxy here, the blob included, on that preset (src/proxy/proxy.ts PROXY_PRESETS),
 // with each plan's knobs on top.
 // Games run on WORKERS threads (default 8, games.ts). 40 games is about ±15%; use 200 for a baseline.

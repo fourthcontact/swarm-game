@@ -10,7 +10,7 @@ import { el } from './dom';
 export const RULESET_LABEL: Record<RulesetName, string> = { rush: 'Rush', tactical: 'Tactical' };
 export const RULESET_TITLE: Record<RulesetName, string> = {
   rush: 'Fast: blobs charge in, Raiders peel off to raid',
-  tactical: 'Slower: formations, Spear siege, counters and a start pick',
+  tactical: 'Slower: formations, counters and a start pick',
 };
 
 /** A blob with speed lines; a Shield row ahead, Swarmers, a Spear row behind. 30 × 16, in the button's colour. */

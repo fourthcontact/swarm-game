@@ -5,7 +5,8 @@
  * where probes can still tune them; this only says which rules are on.
  *
  * Rush is main's game plus outriders and own-kind power prices, which are
- * always on. Tactical turns everything on.
+ * always on. Tactical turns everything on but Spear siege, which is off in both
+ * for now (#468); a setup can still name it.
  */
 export interface Rules {
   /** positioning (#467): the counter lean and Spear close damage (POSITIONING) */
@@ -41,17 +42,18 @@ export const RULE_KEYS: readonly (keyof Rules)[] = ['positioning', 'formation', 
 
 export const RULESETS: Readonly<Record<RulesetName, Readonly<Rules>>> = {
   rush: { positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false },
-  tactical: { positioning: true, formation: true, siege: true, elbow: true, outriders: true, quickMarch: true, startPick: true },
+  tactical: { positioning: true, formation: true, siege: false, elbow: true, outriders: true, quickMarch: true, startPick: true },
 };
 
 /**
  * The rules of a setup that names none: what the sim ran before rulesets, so
  * tests, goldens and old replays keep their outcomes. That is Tactical
  * without the start picker, which a setup had to ask for (#514), and without
- * quick march, which came later (#526). The app always names its rules. Probes set this with the RULES env option
+ * quick march, which came later (#526), but with Spear siege, which Tactical
+ * has since dropped (#468). The app always names its rules. Probes set this with the RULES env option
  * (scripts/env.ts); nothing else should change it.
  */
-export const RULES_DEFAULT: Rules = { ...RULESETS.tactical, startPick: false, quickMarch: false };
+export const RULES_DEFAULT: Rules = { ...RULESETS.tactical, siege: true, startPick: false, quickMarch: false };
 
 /** A setup's rules: its own, else RULES_DEFAULT. A fresh copy. */
 export function rulesOf(rules: Rules | undefined): Rules {

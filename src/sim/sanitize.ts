@@ -32,6 +32,8 @@ export function limitsOf(w: CommandLimits): CommandLimits {
 export const SUMMON_SECS = { min: 1, max: 600 } as const;
 /** Nest types a `start` or `attune` may name. */
 const NEST_TYPES = NEST_NAMES.length;
+/** Points in a wall's stroke (#534): the UI thins a drawn stroke to this many. */
+export const WALL_POINTS = 32;
 /** Boon offers hold three choices. */
 const BOON_CHOICES = 3;
 
@@ -75,6 +77,18 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       const move: Command = { t: 'move', p, units: u, x: at.x, y: at.y, nest: nestOk(w, r.nest) ? r.nest : -1 };
       return r.loose === true ? { ...move, loose: true } : move;
     }
+    case 'wall': {
+      // Drawn walls (#534): a stroke of 2 to WALL_POINTS points, each on the map.
+      const u = units();
+      if (!u || !Array.isArray(r.pts) || r.pts.length < 4 || r.pts.length > WALL_POINTS * 2 || r.pts.length % 2) return null;
+      const pts: number[] = [];
+      for (let k = 0; k < r.pts.length; k += 2) {
+        const a = point(w, r.pts[k], r.pts[k + 1]);
+        if (!a) return null;
+        pts.push(a.x, a.y);
+      }
+      return { t: 'wall', p, units: u, pts };
+    }
     case 'rally': {
       const nests = idList(r.nests, w.nests.length), at = point(w, r.x, r.y);
       if (!nests || !at || !nests.every((id) => nestOk(w, id))) return null;
@@ -96,9 +110,10 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       const at = point(w, r.x, r.y);
       return at ? { t: 'barrage', p, x: at.x, y: at.y } : null;
     }
+    case 'guard':
     case 'blink': {
       const u = units(), at = point(w, r.x, r.y);
-      return u && at ? { t: 'blink', p, units: u, x: at.x, y: at.y } : null;
+      return u && at ? { t: r.t, p, units: u, x: at.x, y: at.y } : null;
     }
     case 'summon':
       if (!w.endless || !isNum(r.secs)) return null;
@@ -161,5 +176,6 @@ export function normalizeCommand(c: Command): Command {
   if ('tx' in c && (snap(c.tx) !== c.tx || snap(c.ty) !== c.ty)) out = { ...out, tx: snap(c.tx), ty: snap(c.ty) } as Command;
   if ('units' in c && !canonical(c.units)) out = { ...out, units: sortedIds(c.units) } as Command;
   if ('nests' in c && !canonical(c.nests)) out = { ...out, nests: sortedIds(c.nests) } as Command;
+  if ('pts' in c && c.pts.some((v) => snap(v) !== v)) out = { ...out, pts: c.pts.map(snap) } as Command;
   return out;
 }

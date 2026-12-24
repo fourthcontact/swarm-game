@@ -8,6 +8,7 @@
 // Rows are VARS times EVERY (the proxy decides every that many seconds, 2,6) or, in plans mode, VARS times PLANS:
 //   VARS='{"today":null,"pace":{},"noRest":{"bot":{"rest":0}}}'   null plays Tactical as it is; an object plays
 //   Tactical with the slower pace and those PACE knobs (src/sim/pace.ts) changed. Default: today and pace.
+//   EXTRA='{"walls":true,"retype":true}' adds rules to every row (here drawn walls, #534)
 //   EVERY=2,6  PLANS=raid,outriders,split,split3  CAP=40 (minutes)  WORKERS=8  JSON=out.json (every game's numbers)
 // Map options are the shared ones: TERRAIN, CAVES, EVENTS, LAYOUT (scripts/env.ts).
 // 64 games is about ±12 points on a win rate, 160 about ±8.
@@ -16,7 +17,7 @@ import { CAVES, EVENTS, LAYOUT, TERRAIN, mergeKnobs } from '../env';
 import { writeFileSync } from 'node:fs';
 import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
-import { ruleset } from '../../src/sim/rules';
+import { ruleset, type Rules } from '../../src/sim/rules';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { queryRadius } from '../../src/sim/spatial';
 import { step } from '../../src/sim/step';
@@ -32,6 +33,7 @@ const SIZE = (process.argv[4] ?? 'medium') as MatchSetup['size'];
 const LEVEL = Number(process.argv[5] ?? 2);
 const VARS = JSON.parse(process.env.VARS ?? '{"today":null,"pace":{}}') as Record<string, object | null>;
 const EVERY = (process.env.EVERY ?? '2,6').split(',').map(Number);
+const EXTRA = JSON.parse(process.env.EXTRA ?? '{}') as Partial<Rules>;
 const CAP = Number(process.env.CAP ?? 40) * 60 * TICK_HZ;
 const PLAN: Record<string, Partial<ProxyKnobs>> = { blob: {}, split: { split: 0.5 }, split3: { split: 0.33 }, raid: { raid: 0.2 }, raid3: { raid: 0.33 }, outriders: { raidKind: true } };
 const PLANS = (process.env.PLANS ?? 'raid,outriders,split').split(',');
@@ -86,7 +88,7 @@ function playOne(j: Job): Game {
     MODE === 'plans' || (i === seat && MODE !== 'bots')
       ? { faction: i, team, human: true }
       : { faction: i, team, human: false, bot: { difficulty: LEVEL, personality: PERSONALITIES[(i + round) % 4] } });
-  const rules = { ...ruleset('tactical'), startPick: false, ...(knobs ? { pace: true } : {}) };
+  const rules = { ...ruleset('tactical'), startPick: false, ...EXTRA, ...(knobs ? { pace: true } : {}) };
   const seed = 8100 + round * 7;
   const w = createWorld(applyMode({ seed, size: SIZE, terrain: TERRAIN, caves: CAVES, events: EVENTS, layout: LAYOUT, rules, players }, MODE === 'dom' ? 'domination' : 'conquest'));
   const base = preset(process.env.PRESET ?? 'default');
@@ -171,7 +173,7 @@ if (mainThread) {
   const med = (xs: number[]) => median(xs.filter((x) => x >= 0));
   const pct = (xs: boolean[]) => f((100 * xs.filter(Boolean).length) / Math.max(1, xs.length));
   const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
-  console.log(`${MODE}, ${SIZE}, bots ${LEVEL}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}; ${N} games a row. Times are match seconds, medians.`);
+  console.log(`${MODE}, ${SIZE}, bots ${LEVEL}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}${process.env.EXTRA ? `, extra rules ${process.env.EXTRA}` : ''}; ${N} games a row. Times are match seconds, medians.`);
   console.log('| row | win % | min | p90 | >25m % | >30m % | cap % | neutrals gone | first enemies | first loss | warning | falls | nests held (all) | held (mine) | mine >50 s % | trouble 1+ % | 2+ % | army avg | army 60/120/300 | field army | flips/min |');
   console.log(`|${'---|'.repeat(21)}`);
   for (let at = 0; at < games.length; at += N) {

@@ -1,9 +1,8 @@
 // Picking and launching an attack (#344): how the rivals stand, then every
 // nest scored by value / defense / distance, and the best one we can afford
 // attacked, staged outside a mouth where that pays.
-import { Kind, NEUTRAL, NestType, TICK_HZ } from '../../constants';
+import { Kind, NEUTRAL, NestType } from '../../constants';
 import { dropsOnTake, supplyCap } from '../../nests';
-import { PACE, escalationOf } from '../../pace';
 import { queryRadius } from '../../spatial';
 import { orderX, orderY, type Nest, type World } from '../../world';
 import { CHOKE_BOT, CITADEL_BOT, CROWD, DOM_BOT, KEY_BOT, LEVEL_BOT, OPENING, RUNAWAY, SUPPLY_BOT } from './config';
@@ -12,10 +11,10 @@ import { keyPush } from './domination';
 import { dangerWeigh, flagValue } from './flags';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
-import { gatherSpot, holdsOff, openingEnd, startRest } from './pace';
 import { supportAttack } from './powers';
 import { stageFor } from './staging';
 import { warpFor } from './warp';
+import { wallsBot, escalationOf, paceOf } from '../../playtest';
 
 let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
@@ -156,8 +155,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     }
   }
 
+  const pace = paceOf(w);
   // Opening: everyone builds an economy first; personalities show after.
-  const opening = w.tick < openingEnd(w, me);
+  const opening = w.tick < (pace?.openingEnd(w, me) ?? OPENING.ticks);
   t.opening = opening;
 
   // Counter-picking: value the nest type that beats what rivals are fielding
@@ -210,7 +210,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       const mineD = (n.x - hx) ** 2 + (n.y - hy) ** 2;
       if (rivalHomes.some((r) => (n.x - r.x) ** 2 + (n.y - r.y) ** 2 < mineD)) continue;
     }
-    if (holdsOff(b, w, n)) continue;
+    if (pace?.holdsOff(b, w, n)) continue;
     const def = hostile[n.id];
     let value = n.type === NestType.Bastion ? 0.95 * b.p.bastion : n.type === NestType.Hive ? 1 : 1.1;
     // A warlord in its stronghold stays near its walls instead of racing for the map.
@@ -282,18 +282,20 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   }
   if (best && available >= bestNeed) {
     b.focus = best.id;
-    const group = take(best.x, best.y, Math.min(available, bestNeed * b.d.push + 8), 1e9);
+    const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
+    const count = Math.min(available, bestNeed * b.d.push + 8);
+    // Drawn walls (#534): Spears first into a walled nest; a closed ring is hit at its weakest segment.
+    const walled = w.walls?.length && walls && walls[best.id] > 0;
+    const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];
+    const group = pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
+    const aim = walled ? wallsBot().wallAim(w, me, best) : null;
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
     const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
-    startRest(b, w, best);
+    pace?.startRest(b, w, best);
     // The slower pace: a big attack gathers in the open first, where its target can see it coming.
-    const spot = stage ? null : gatherSpot(w, group, best);
-    if (spot) {
-      if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);
-      const uids = group.map((s) => w.uid[s]);
-      b.issue(w, { t: 'move', p: me, units: uids, x: spot[0], y: spot[1], nest: -1 });
-      b.staged.push({ uids, size: uids.length, target: best.id, x: spot[0], y: spot[1], until: w.tick + PACE.bot.gather.most * TICK_HZ, hold: PACE.bot.gather.secs * TICK_HZ });
+    if (!stage && pace?.gather(b, w, t, group, best)) {
+      // staging.ts sends it in
     } else if (stage) {
       const uids = group.map((s) => w.uid[s]);
       b.issue(w, { t: 'move', p: me, units: uids, x: stage.sx, y: stage.sy, nest: -1 });
@@ -301,7 +303,8 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     } else {
       // a long walk to a target the team holds a nest beside: a gate first, and the order routes through it (#407)
       if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);
-      send(group, best);
+      if (aim && group.length) b.issue(w, { t: 'move', p: me, units: group.map((s) => w.uid[s]), x: aim[0], y: aim[1], nest: -1 });
+      else send(group, best);
       if (b.d.powers && group.length > 0) supportAttack(b, w, group, best);
     }
   }

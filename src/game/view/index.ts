@@ -39,6 +39,7 @@ import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates
 import { startPickSpot, type StartPickSpot } from './startPick';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
+import { WallDraw } from './wallDraw';
 import { gateAt } from '../../sim/gates';
 import * as sel from './selection';
 
@@ -170,6 +171,8 @@ export class GameView {
   readonly pings: PingMarks;
   /** Warp's aim and feedback (#407) */
   readonly warp: WarpAim;
+  /** Drawn walls (#534): drawing them, and their art where they're on */
+  readonly walls: WallDraw;
   /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
   alerts: AlertMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
@@ -232,6 +235,14 @@ export class GameView {
       selected: () => [...this.selection.units],
       get idle() { return view.spectating || view.session.syncing || view.session.seatBot || !!view.result; },
     });
+    this.walls = new WallDraw(s, {
+      get world() { return view.world; },
+      get cursor() { return view.cursor; },
+      human: this.human,
+      order: (cmd) => this.order(cmd),
+      selected: () => this.selection.units,
+      get idle() { return view.spectating || view.session.syncing || view.session.seatBot || !!view.result; },
+    });
     // Networked, orders take a moment to run: show them on their way (#161).
     if (this.session.net) {
       this.session.onEffect = (id) => void this.pending.take(id);
@@ -277,6 +288,7 @@ export class GameView {
     this.session.update(dt);
     this.pending.expire(this.now);
     for (const e of this.world.fx) if (e.type.startsWith('warp')) this.warp.feedback(e);
+    else if (e.type.startsWith('wall')) this.walls.feedback(e);
     this.feedback.drain(this.world, this.human, this.warlord?.faction, this.bloom, this.now);
     this.bloom.update(this.world, dt, time);
     const heard = this.pings.update(this.world, this.human, this.canAnswer);
@@ -531,6 +543,7 @@ export class GameView {
       drawPending(renderer, this.world, this.pending.values(), po);
     }
     this.aimMarks.draw(this, time);
+    this.walls.draw(time);
     this.warp.draw(this.cursor, time, o.alpha, o.allies);
     this.aimMarks.drawBlinkFlash(time);
     this.allyFlash.draw(this.s.renderer, this.world, time);
@@ -840,6 +853,8 @@ export class GameView {
     if (this.echoAt(wx, wy)) return true;
     const sel = this.selection;
     if (sel.empty) return false;
+    // onto your own wall (#534): the units guard it
+    if (this.walls.guardAt(wx, wy)) return true;
     // onto a gate's ring (#407): the ring, not the nest beside it, unless the click is on the nest's body;
     // near a ring on screen snaps onto it, so it's easy to hit zoomed out (#452)
     const near = this.nestAt(wx, wy);

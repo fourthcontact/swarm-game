@@ -1,6 +1,7 @@
 // Map objectives (#344): units holding a crystal or a drop, squads sent for
 // crystals, supply drops and a weakened Colossus, and a warlord's citadel guard.
 import { EVENTS, MAP_GATE, NEUTRAL, UNIT_STATS } from '../../constants';
+import { wallsBot } from '../../playtest';
 import { queryRadius } from '../../spatial';
 import { WILD_COLOSSUS, type World } from '../../world';
 import { CITADEL_BOT, CRYSTAL, EVENT_BOT, OPENING, WARP_BOT } from './config';
@@ -82,6 +83,8 @@ export function takeObjective(b: Bot, w: World, t: ThinkCtx): void {
       const o = objectives[k];
       const d = w.terrain.pathDist(hx, hy, o.x, o.y, w.tick);
       if (d > o.trip) continue;
+      // Not through an enemy wall (#534): a squad sized for a crystal only feeds the wall.
+      if (w.walls?.length && wallsBot().walled(w, me, o.x, o.y, hx, hy)) continue;
       queryRadius(w, o.x, o.y, o.r + 60, scratch);
       let h = 0, f = 0;
       for (const s of scratch) {

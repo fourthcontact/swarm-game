@@ -1,4 +1,4 @@
-import { escalationOf } from '../sim/pace';
+import { escalationOf } from '../sim/playtest';
 import type { World } from '../sim/world';
 import { Ambience } from './ambience';
 import { Music, type MusicMode, type SchedulerStats } from './music';

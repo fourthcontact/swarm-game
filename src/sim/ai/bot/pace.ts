@@ -1,18 +1,19 @@
 // Bots at the slower pace (the `pace` rule, numbers in sim/pace.ts): who may be
 // attacked yet, and where an attack gathers in the open before it goes in.
 import { NEUTRAL, TICK_HZ } from '../../constants';
-import { PACE, restTicks } from '../../pace';
+import { PACE, paceSim, restTicks } from '../../pace';
+import { PLAYTEST } from '../../playtest';
 import type { Nest, World } from '../../world';
-import { OPENING } from './config';
+import type { ThinkCtx } from './context';
 import type { Bot } from './index';
+import { warpFor } from './warp';
 
 const isRival = (n: Nest): boolean => n.owner >= 0 && n.owner !== NEUTRAL;
 
-/** The tick bot `f`'s opening ends. At the slower pace each bot has its own, by the match's seed. */
+/** The tick bot `f`'s opening ends: each bot has its own, by the match's seed. */
 export function openingEnd(w: World, f: number): number {
-  if (!w.rules.pace) return OPENING.ticks;
   const o = PACE.bot.opening;
-  const at = (Math.imul(w.seed ^ Math.imul(f + 1, 0x9e3779b1), 0x5bd1e995) >>> 0) / 2 ** 32;
+  const at = (Math.imul(w.seed ^ Math.imul(f + 1, 0x9e3779b1), 0x5bd1e995) >>> 0) / 4294967296;
   return w.opening + Math.round((o.secs + o.spread * at) * TICK_HZ);
 }
 
@@ -22,7 +23,7 @@ export function openingEnd(w: World, f: number): number {
  * game: its countdown is shorter than a rest.
  */
 export function holdsOff(b: Bot, w: World, n: Nest): boolean {
-  if (!w.rules.pace || !isRival(n) || w.domTicks[w.teamOf[n.owner]] > 0) return false;
+  if (!isRival(n) || w.domTicks[w.teamOf[n.owner]] > 0) return false;
   if (w.tick < openingEnd(w, b.faction)) return true;
   return w.tick < b.restUntil && !ahead(b, w, n.owner);
 }
@@ -37,15 +38,15 @@ function ahead(b: Bot, w: World, f: number): boolean {
   return theirs > mine * PACE.bot.lead;
 }
 
-/** An attack on `n` was launched: at the slower pace, one on a rival starts the bot's rest. */
+/** An attack on `n` was launched: one on a rival starts the bot's rest. */
 export function startRest(b: Bot, w: World, n: Nest): void {
-  if (w.rules.pace && isRival(n)) b.restUntil = w.tick + restTicks(w);
+  if (isRival(n)) b.restUntil = w.tick + restTicks(w);
 }
 
 /** Where `group` gathers in the open before attacking `n`, on its way there; null to go straight in. */
 export function gatherSpot(w: World, group: number[], n: Nest): [number, number] | null {
   const g = PACE.bot.gather;
-  if (!w.rules.pace || !isRival(n) || g.min <= 0 || group.length < g.min) return null;
+  if (!isRival(n) || g.min <= 0 || group.length < g.min) return null;
   let cx = 0, cy = 0;
   for (const s of group) {
     cx += w.x[s];
@@ -61,3 +62,16 @@ export function gatherSpot(w: World, group: number[], n: Nest): [number, number]
   if (w.terrain.hasWalls && (w.terrain.clearance(x, y) < 30 || !w.terrain.los(x, y, n.x, n.y))) return null;
   return [x, y];
 }
+
+/** Send `group` to its gathering spot, where its target can see it coming; staging.ts sends it in. */
+function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolean {
+  const spot = gatherSpot(w, group, n);
+  if (!spot) return false;
+  if (w.warpOn) warpFor(b, w, t, 'attack', group, n.x, n.y);
+  const uids = group.map((s) => w.uid[s]), g = PACE.bot.gather;
+  b.issue(w, { t: 'move', p: b.faction, units: uids, x: spot[0], y: spot[1], nest: -1 });
+  b.staged.push({ uids, size: uids.length, target: n.id, x: spot[0], y: spot[1], until: w.tick + g.most * TICK_HZ, hold: g.secs * TICK_HZ });
+  return true;
+}
+
+PLAYTEST.pace = { ...paceSim, openingEnd, holdsOff, startRest, gather };

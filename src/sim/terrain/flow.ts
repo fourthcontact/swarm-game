@@ -13,9 +13,9 @@ const INV_SQRT2 = 0.7071067811865476;
 const DIR_X = NX.map((v, k) => (k < 4 ? v : v * INV_SQRT2));
 const DIR_Y = NY.map((v, k) => (k < 4 ? v : v * INV_SQRT2));
 /** dir code: head straight at the target */
-const STRAIGHT = 8;
+export const STRAIGHT = 8;
 const NONE = 255;
-const UNREACHED = 0x7fffffff;
+export const UNREACHED = 0x7fffffff;
 
 export interface FlowField {
   target: number;
@@ -64,7 +64,11 @@ export class FlowFields {
     for (let k = 0; k < all.length / 4; k++) this.cache.delete(all[k].target);
   }
 
-  private build(target: number): FlowField {
+  /**
+   * One field. `extra` (drawn walls, #534) adds a cost, in tenths of a tile,
+   * for stepping off each tile; such a field is the caller's to cache.
+   */
+  build(target: number, extra?: Uint16Array): FlowField {
     const { cols, rows, flags } = this.t;
     const n = cols * rows;
     const dist = new Int32Array(n).fill(UNREACHED);
@@ -117,7 +121,9 @@ export class FlowFields {
         if (flags[v] & T_BLOCK) continue;
         // No corner cutting past walls.
         if (k >= 4 && (flags[uy * cols + x] & T_BLOCK || flags[y * cols + ux] & T_BLOCK)) continue;
-        const nd = d0 + cost(flags, v, k >= 4);
+        let nd = d0 + cost(flags, v, k >= 4);
+        // a diagonal step can't slip between two wall tiles
+        if (extra) nd += k < 4 ? extra[v] : Math.max(extra[v], extra[uy * cols + x], extra[y * cols + ux]);
         if (nd < dist[v]) {
           dist[v] = nd;
           // v steps back toward u: the opposite of offset k.
@@ -137,7 +143,7 @@ export class FlowFields {
     const sx = seed % cols, sy = (seed / cols) | 0;
     const FIELD = T_NEBULA | T_RIFT;
     let clear: Uint8Array | null = null;
-    if (this.t.hasFields) {
+    if (this.t.hasFields || extra) {
       clear = new Uint8Array(n);
       const ring = (t: number) => Math.max(Math.abs((t % cols) - sx), Math.abs(((t / cols) | 0) - sy));
       const start = new Int32Array(Math.max(cols, rows) + 2);
@@ -148,7 +154,7 @@ export class FlowFields {
       clear[seed] = 1;
       for (let k = 0; k < n; k++) {
         const t = order[k];
-        if (t === seed || flags[t] & FIELD) continue;
+        if (t === seed || flags[t] & FIELD || (extra && extra[t])) continue;
         const tx = t % cols, ty = (t / cols) | 0;
         const ax = Math.abs(sx - tx), ay = Math.abs(sy - ty), gx = Math.sign(sx - tx), gy = Math.sign(sy - ty);
         const diag = t + gy * cols + gx, on = ax > ay ? t + gx : ay > ax ? t + gy * cols : diag;
@@ -176,7 +182,11 @@ function nearestFreeIn(t: Terrain, f: FlowField, k: number): number {
  * otherwise the unit vector is in (t.ox, t.oy).
  */
 export function steer(t: Terrain, x: number, y: number, tx: number, ty: number, tick: number): boolean {
-  const f = t.field(t.tileOf(tx, ty), tick);
+  return steerIn(t, t.field(t.tileOf(tx, ty), tick), x, y, tx, ty);
+}
+
+/** steer() on a given field. */
+export function steerIn(t: Terrain, f: FlowField, x: number, y: number, tx: number, ty: number): boolean {
   const fx = x / TILE - 0.5, fy = y / TILE - 0.5;
   let x0 = Math.floor(fx), y0 = Math.floor(fy);
   const ax = fx - x0, ay = fy - y0;

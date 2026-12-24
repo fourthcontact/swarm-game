@@ -61,6 +61,13 @@ const PLAN: Record<string, Partial<ProxyKnobs>> = {
   outriders: { raidKind: true },
   // Spears stand off and siege enemy nests while the rest go on (#468).
   siege: { siege: true },
+  // Drawn walls (#534), with RULES='{"base":"tactical","walls":true,"retype":true}': a ring of 10 Shields
+  // round the rear nest from 60 s; two; rings only where enemies are; a turtle ringing up to six nests from 30 s.
+  wallRear: { walls: 1 },
+  wallRear2: { walls: 2 },
+  wallThreat: { walls: 2, wallAt: 'threat', wallFrom: 0 },
+  wallRaid: { walls: 1, raid: 0.2 },
+  wallTurtle: { walls: 6, wallSize: 8, wallFrom: 30, wallAt: 'all' },
 };
 const fail = (m: string): never => {
   throw new Error(m);

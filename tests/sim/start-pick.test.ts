@@ -4,7 +4,7 @@ import { generateMap } from '../../src/sim/mapgen';
 import { step } from '../../src/sim/step';
 import { applyCommand } from '../../src/sim/commands';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
-import { Kind, NEST_RADIUS, NestType, OPENING_TICKS, START_PICK, TICK_HZ } from '../../src/sim/constants';
+import { Kind, NEST_RADIUS, NestType, OPENING_TICKS, START_PICK, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
 import { startNest } from '../../src/sim/starts';
 import { ruleset } from '../../src/sim/rules';
 import { botMatch } from '../helpers';
@@ -49,6 +49,24 @@ describe('start pick', () => {
     expect(kinds()[Kind.Tank]).toBe(0);
     run(w, OPENING_TICKS + 20 * TICK_HZ);
     expect(kinds()[Kind.Tank]).toBeGreaterThan(0);
+  });
+
+  it('with the retype rule (#534), a pick also turns the starting dots into the picked kind', () => {
+    const w = createWorld({ ...match(4, true), rules: { ...ruleset('tactical'), retype: true } });
+    const kinds = () => {
+      const c = [0, 0, 0, 0, 0];
+      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0) c[w.kind[i]]++;
+      return c;
+    };
+    const army = kinds()[Kind.Dot];
+    expect(army).toBeGreaterThan(0);
+    expect(applyCommand(w, { t: 'start', p: 0, type: NestType.Forge })).toBeNull();
+    expect(kinds()[Kind.Tank]).toBe(army);
+    expect(kinds()[Kind.Dot]).toBe(0);
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0) expect(w.hp[i]).toBe(UNIT_STATS[Kind.Tank].hp);
+    // a change of mind converts them again
+    expect(applyCommand(w, { t: 'start', p: 0, type: NestType.Swift })).toBeNull();
+    expect(kinds()[Kind.Swift]).toBe(army);
   });
 
   it('you can change your mind in the window, not after it; Spire and locked types are refused', () => {

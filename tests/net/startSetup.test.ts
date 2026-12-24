@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import '../../src/sim/playtestLoad';
 import { buildNetSetup, HostLobby, parseLobby, roomRules, type StartInfo } from '../../src/net/lobby';
 import { RULESETS } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';

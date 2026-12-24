@@ -1,5 +1,5 @@
 import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS } from './constants';
-import { escalationOf } from './pace';
+import { escalationOf } from './playtest';
 import { groupArrive } from './commands';
 import { echoDrop } from './echoes';
 import type { EventSpec } from './mapgen';

@@ -4,7 +4,8 @@
 // rest between strikes, and late in the match all of that gives way so it ends.
 // Walking, damage and spawning stay as they are. Every number is here (PACE env
 // option in probes) and is a proposal until the owner has played it.
-import { ESCALATION, TICK_HZ, escalation } from './constants';
+// Reached through playtest.ts, and loaded with the other playtest rules' code.
+import { TICK_HZ } from './constants';
 import type { World } from './world';
 
 export const PACE = {
@@ -37,28 +38,14 @@ function ending(w: World): number {
   return Math.max(0, Math.min(1, (w.tick / TICK_HZ - e.start) / e.ramp));
 }
 
-/** Multiplies every change standing dots make to a nest's control. */
-export function captureMult(w: World): number {
-  return w.rules.pace ? 1 - (1 - PACE.capture) * (1 - ending(w)) : 1;
-}
-
-/** 0 before escalation, rising to 1 once it is complete, on this match's schedule. */
-export function escalationOf(w: World): number {
-  if (!w.rules.pace) return escalation(w.tick);
-  return Math.max(0, Math.min(1, (w.tick - escalationStart(w)) / escalationRamp(w)));
-}
-
-/** The tick escalation starts, and how many it takes, on this match's schedule. */
-export const escalationStart = (w: World): number => (w.rules.pace ? PACE.escalation.start * TICK_HZ : ESCALATION.start);
-export const escalationRamp = (w: World): number => (w.rules.pace ? PACE.escalation.ramp * TICK_HZ : ESCALATION.ramp);
-
-/** The share of nests that wins, from the match's own `share`. */
-export function endingShare(w: World, share: number): number {
-  if (!w.rules.pace || w.keys.length) return share;
-  return Math.max(Math.min(share, PACE.ending.least), share - PACE.ending.share * ending(w));
-}
-
 /** How long a bot rests after launching an attack on a rival now, in ticks. */
-export function restTicks(w: World): number {
-  return w.rules.pace ? Math.round(PACE.bot.rest * TICK_HZ * (1 - ending(w))) : 0;
-}
+export const restTicks = (w: World): number => Math.round(PACE.bot.rest * TICK_HZ * (1 - ending(w)));
+
+/** The sim's side of the hooks in playtest.ts; ai/bot/pace.ts adds the bots' and registers them. */
+export const paceSim = {
+  capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
+  escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
+  escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,
+  // Domination is won on key nests, on its own clock.
+  winShare: (w: World, share: number) => (w.keys.length ? share : Math.max(Math.min(share, PACE.ending.least), share - PACE.ending.share * ending(w))),
+};

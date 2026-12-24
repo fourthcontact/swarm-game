@@ -4,7 +4,7 @@
 import { ATTUNE, ATTUNE_TYPES, DOCTRINE, Kind, NEUTRAL, NestType } from '../../constants';
 import { attuneBlock, doctrineOf } from '../../doctrine';
 import type { Nest, World } from '../../world';
-import { ATTUNE_BOT } from './config';
+import { ATTUNE_BOT, WALL_BOT } from './config';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
 
@@ -22,10 +22,12 @@ export function typeValue(w: World, me: number, type: number, share: (k: number)
 }
 
 export function attune(b: Bot, w: World, t: ThinkCtx): void {
-  if (!ATTUNE.on || t.opening || t.threatened) return;
+  // Retype (#534): the playtest rule opens attune with its own chance.
+  const retype = !ATTUNE.on && !!w.rules.retype;
+  if ((!ATTUNE.on && !retype) || t.opening || t.threatened) return;
   const { me, mine, hostile, myTeam } = t;
   if (w.factions[me].energy < ATTUNE.cost + ATTUNE_BOT.spare) return;
-  if (b.rng.next() >= b.d.upgradeSkill * ATTUNE_BOT.chance) return;
+  if (b.rng.next() >= b.d.upgradeSkill * (retype ? WALL_BOT.retype : ATTUNE_BOT.chance)) return;
 
   // What rivals field, as in targeting's counter-picking: all of them, or the nearest one.
   const only = ATTUNE_BOT.nearest ? nearestRival(w, t) : -1;

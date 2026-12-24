@@ -32,14 +32,22 @@ const SKIP = new Set([
   'uidToSlot', // rebuilt from uid + alive
   'bots', // saved as {faction, cfg, state} below
   'beams', 'beamCount', 'deaths', 'fx', // render output
+  'wallShots', // drawn walls (#534): render output
 ]);
+
+/**
+ * Drawn walls (#534): derived each step by updateWalls, but commands and bots
+ * read them before that on the next step, so a restored world needs them as
+ * they stood. Saved only when not empty, so matches without walls snapshot as before.
+ */
+const WHEN_SET = new Set(['wallHeld', 'wallSegs']);
 
 /**
  * Unit arrays saved only once something in them is non-zero. Formation moves
  * (#505), elbow room (#511) and outriders (#513) can be off: a match without them snapshots, and so hashes,
  * exactly as before they existed. Restore leaves an absent one all zero.
  */
-const SPARSE = new Set(['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY', 'thenAr', 'crowd', 'outNest', 'outX', 'outY', 'outAr']);
+const SPARSE = new Set(['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY', 'thenAr', 'crowd', 'outNest', 'outX', 'outY', 'outAr', 'wallHold', 'wallHit', 'wallGuard']);
 
 /** Every byte zero (so -0 counts as data: restore must give back the same bits). */
 function allZero(a: SnapArray): boolean {
@@ -104,6 +112,7 @@ export function snapshotWorld(w: World): WorldSnap {
   for (const key of Object.keys(w)) {
     if (SKIP.has(key)) continue;
     const v = src[key];
+    if (WHEN_SET.has(key) && (v as unknown[]).length === 0) continue;
     if (ArrayBuffer.isView(v)) {
       const a = v as SnapArray;
       const saved = (a.length === MAX_UNITS ? a.slice(0, w.n) : a.slice()) as SnapArray;

@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newRun } from '../../src/campaign/run';
 import { nodeSetup } from '../../src/campaign/battle';
 import { buildSetup, loadPrefs } from '../../src/game/matchSetup';
-import { paceRules } from '../../src/game/paceFlag';
+import { paceRules } from '../../src/game/playtest';
 import { TUTORIAL_RULES } from '../../src/game/tutorial/maps';
 import { Bot } from '../../src/sim/ai/bot';
 import { gatherSpot, holdsOff, openingEnd, startRest } from '../../src/sim/ai/bot/pace';
-import { OPENING } from '../../src/sim/ai/bot/config';
-import { ESCALATION, Kind, NEUTRAL, TICK_HZ, escalation } from '../../src/sim/constants';
-import { PACE, captureMult, endingShare, escalationOf, escalationStart, restTicks } from '../../src/sim/pace';
+import { Kind, NEUTRAL, TICK_HZ, escalation } from '../../src/sim/constants';
+import { PACE } from '../../src/sim/pace';
+import { escalationOf, paceOf } from '../../src/sim/playtest';
+import '../../src/sim/playtestLoad';
 import { RULES_DEFAULT, RULESETS, parseRules, ruleset, type Rules } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
@@ -48,10 +49,8 @@ describe('the slower pace', () => {
     const w = field(TACTICAL);
     for (const secs of [0, 100, 400, 1200, 3000]) {
       at(w, secs);
-      expect([captureMult(w), escalationOf(w), endingShare(w, 0.7), restTicks(w)]).toEqual([1, escalation(w.tick), 0.7, 0]);
+      expect([paceOf(w), escalationOf(w), w.domShareOf(0)]).toEqual([null, escalation(w.tick), w.domShare]);
     }
-    expect(escalationStart(w)).toBe(ESCALATION.start);
-    expect(openingEnd(w, 1)).toBe(OPENING.ticks);
   });
 
   it('?pace turns it on for Tactical skirmishes only: not Rush, Hold the line or the campaign', () => {
@@ -65,6 +64,23 @@ describe('the slower pace', () => {
     vi.stubGlobal('location', { search: '' });
     expect(rules({ rules: 'tactical' })).toEqual(RULESETS.tactical);
     expect(paceRules(ruleset('rush'), true)).toEqual(RULESETS.rush);
+  });
+
+  it('works with ?walls and without it, each flag bringing only its own rules', () => {
+    const at = (search: string) => {
+      vi.stubGlobal('location', { search });
+      return buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules;
+    };
+    expect(at('?pace&walls')).toEqual({ ...TACTICAL, walls: true, retype: true, pace: true });
+    expect(at('?walls')).toEqual({ ...TACTICAL, walls: true, retype: true });
+    expect(at('?pace')).toEqual(SLOW);
+    const both = { ...botMatch(5), rules: { ...SLOW, walls: true, retype: true } };
+    const play = () => {
+      const w = createWorld(both);
+      runTicks(w, 300 * TICK_HZ);
+      return fullHash(w);
+    };
+    expect(play()).toBe(play());
   });
 
   it('comes through the wire and saves as an optional boolean, kept only when on', () => {
@@ -116,6 +132,10 @@ describe('the slower pace', () => {
     expect(holdsOff(b, w, theirs)).toBe(false);
     startRest(b, w, theirs);
     expect(holdsOff(b, w, theirs)).toBe(true);
+    // nor one that is ahead
+    const extra = nest(w, 1, 900, 300);
+    expect(holdsOff(b, w, theirs)).toBe(false);
+    extra.owner = NEUTRAL;
     w.domTicks[1] = 1;
     expect(holdsOff(b, w, theirs)).toBe(false);
     w.domTicks[1] = 0;

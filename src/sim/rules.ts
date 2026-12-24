@@ -23,12 +23,20 @@ export interface Rules {
   quickMarch: boolean;
   /** choose your start (#514, START_PICK): generated maps, and never in Hold the line */
   startPick: boolean;
-  /** the slower pace (PACE in pace.ts), a playtest key: off in every ruleset and absent unless on */
+  /**
+   * Playtest rules (#534), off in every ruleset and absent unless on, so
+   * setups, saves and goldens without them are unchanged. `?walls` turns
+   * both on for Tactical. Drawn walls held by Shields, and shelter (WALLS).
+   */
+  walls?: boolean;
+  /** retype a nest by attune, with a changeover (RETYPE) */
+  retype?: boolean;
+  /** the slower pace (PACE in pace.ts), also a playtest key: `?pace`, for Tactical */
   pace?: boolean;
 }
 
-/** The playtest keys: optional, and only ever present as true. */
-export const PLAYTEST_KEYS = ['pace'] as const;
+/** The playtest keys (#534): optional, and only ever present as true. */
+export const PLAYTEST_KEYS = ['walls', 'retype', 'pace'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
@@ -54,7 +62,7 @@ export function rulesOf(rules: Rules | undefined): Rules {
   return { ...(rules ?? RULES_DEFAULT) };
 }
 
-/** The preset these rules are, or null for a mix (probes). */
+/** The preset these rules are, or null for a mix (probes). Playtest keys (#534) don't count: a label, not an identity. */
 export function rulesetName(r: Rules): RulesetName | null {
   return RULESET_NAMES.find((k) => RULE_KEYS.every((key) => RULESETS[k][key] === r[key])) ?? null;
 }
@@ -69,6 +77,7 @@ const LATER_KEYS: Partial<Rules> = { quickMarch: false };
 export function parseRules(o: unknown): Rules | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const r: Record<string, unknown> = { ...LATER_KEYS, ...(o as Record<string, unknown>) };
+  // Playtest keys (#534) may come along, each a boolean; kept only when on.
   let extra = 0;
   const play: Partial<Rules> = {};
   for (const k of PLAYTEST_KEYS) {

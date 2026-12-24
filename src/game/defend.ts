@@ -31,7 +31,8 @@ export const DEFEND = {
 
 /** Is unit i idle: alive, not fighting, feeding or queued at a gate, and at its order point? As the bots see it (ai/bot/assess.ts). */
 export function isIdle(w: World, i: number): boolean {
-  if (!w.alive[i] || w.state[i] === UNIT_FEEDING || w.engaged[i] || w.via[i]) return false;
+  // a Shield holding a wall (#534) stays on it
+  if (!w.alive[i] || w.state[i] === UNIT_FEEDING || w.engaged[i] || w.via[i] || w.wallHold[i]) return false;
   const dx = w.ox[i] - w.x[i], dy = w.oy[i] - w.y[i];
   return dx * dx + dy * dy <= (w.arrive[i] * 1.8 + 6) ** 2;
 }

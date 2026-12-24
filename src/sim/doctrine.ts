@@ -3,7 +3,7 @@
 // faction only so a tie can keep the doctrine already held. It never touches
 // FactionMods: those come from the match setup, and a snapshot or replay
 // restores from them.
-import { ATTUNE, ATTUNE_TYPES, DOCTRINE, Kind, NEUTRAL, NestType } from './constants';
+import { ATTUNE, ATTUNE_TYPES, DOCTRINE, Kind, NEUTRAL, NestType, RETYPE } from './constants';
 import { pushFx, type Nest, type World } from './world';
 
 /** The types that make a doctrine, and the kind each one's strain is for. */
@@ -62,7 +62,8 @@ export function arsonOf(w: World, f: number, own: number): number {
  * it can (energy aside: the command pays). The UI and bots ask this too.
  */
 export function attuneBlock(w: World, p: number, n: Nest | undefined, type: number): 'locked' | 'target' | 'needless' | null {
-  if (!ATTUNE.on) return 'locked';
+  // Retype (#534): the playtest rule turns attune on for its match.
+  if (!ATTUNE.on && !w.rules.retype) return 'locked';
   if (!n || n.owner !== p) return 'target';
   // The capital keeps everyone some Swarmers; a Bastion's Lockdown stays tied to its place on the map.
   if (n.capital || n.type === NestType.Bastion || !ATTUNE_TYPES.includes(type)) return 'target';
@@ -77,7 +78,8 @@ export function attuneBlock(w: World, p: number, n: Nest | undefined, type: numb
 export function attuneNest(w: World, n: Nest, type: number, p: number): void {
   const prev = n.type;
   n.type = type;
-  n.control = ATTUNE.control;
+  // Retype (#534): a changeover, so the nest stops spawning a few seconds.
+  n.control = w.rules.retype ? RETYPE.control : ATTUNE.control;
   n.controller = p;
   n.spawnAcc = 0;
   n.feedProgress = 0;

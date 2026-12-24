@@ -1,11 +1,10 @@
 import { siegeVictory } from './modes/siege';
 import { VICTORY_EVERY, keyVictory, teamFace } from './modes/keys';
-import { BALANCE, DOMINATION, DT, ENERGY, POWER, TERRAIN, VARIANTS, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
+import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
 import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateOutriders } from './outriders';
-import { escalationOf, escalationStart } from './pace';
 import { updateNests } from './nests';
 import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
@@ -13,6 +12,7 @@ import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './wor
 import { queryRadius } from './spatial';
 import { updatePings } from './pings';
 import { updateGates } from './gates';
+import { escalationOf, paceOf, wallsSim } from './playtest';
 
 export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus, type KeySide } from './modes/keys';
 
@@ -57,6 +57,8 @@ export function step(w: World, commands: readonly Command[]): void {
   updateNests(w);
   resolveBarrages(w);
   updateBurns(w);
+  // Drawn walls (#534): holders, building and decay, and this step's segments, before anyone fights or moves.
+  if (w.walls) wallsSim().updateWalls(w);
   updateCombat(w);
   resolveDamage(w);
   updateOutriders(w);
@@ -79,7 +81,7 @@ export function step(w: World, commands: readonly Command[]): void {
   }
 
   if (w.tick % TICK_HZ === 0) sampleHistory(w);
-  if (w.tick === escalationStart(w)) pushFx(w, 'escalation', 0, 0, -1);
+  if (w.tick === (paceOf(w)?.escalationAt(0) ?? ESCALATION.start)) pushFx(w, 'escalation', 0, 0, -1);
   if (w.tick % VICTORY_EVERY === 0) checkVictory(w);
 }
 
@@ -156,7 +158,8 @@ function resolveBarrages(w: World): void {
     // budget is spent: a small group still dies, a big packed blob loses its core.
     hits.length = 0;
     for (const j of blast) {
-      if (!w.hostile(w.owner[j], b.owner)) continue;
+      // (a wall's Shields can't be hurt, #534: they don't soak the budget; their segments are hit below)
+      if (!w.hostile(w.owner[j], b.owner) || w.wallHold[j] === 2) continue;
       hits.push({ j, d: Math.sqrt((w.x[j] - b.x) ** 2 + (w.y[j] - b.y) ** 2) });
     }
     hits.sort((p, q) => p.d - q.d || p.j - q.j);
@@ -173,6 +176,7 @@ function resolveBarrages(w: World): void {
       w.lastHit[j] = b.owner;
       budget -= dmg;
     }
+    if (w.walls?.length) wallsSim().blast(w, b.owner, b.x, b.y, b.r, POWER.barrageDamage * (b.budget ?? 1), 0.4);
     pushFx(w, 'barrageHit', b.x, b.y, b.owner, b.r);
     if (fm.scorch) w.burns.push({ x: b.x, y: b.y, r: b.r, owner: b.owner, until: w.tick + VARIANTS.scorch.ticks });
   }
@@ -184,6 +188,7 @@ function updateBurns(w: World): void {
   if (w.burns.length === 0) return;
   w.burns = w.burns.filter((b) => b.until > w.tick);
   for (const b of w.burns) {
+    if (w.walls?.length) wallsSim().blast(w, b.owner, b.x, b.y, b.r, VARIANTS.scorch.dps * DT, 0);
     queryRadius(w, b.x, b.y, b.r, blast);
     for (const j of blast) {
       if (!w.hostile(w.owner[j], b.owner)) continue;

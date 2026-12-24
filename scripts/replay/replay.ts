@@ -2,6 +2,8 @@
 // Usage: npx vite-node scripts/replay/replay.ts swarm-recordings-2026-10-25.json [...]
 // Replays only reproduce on the build that recorded them; others are reported, not failed.
 // Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+// walls matches (#534) need the walls code
+import '../../src/sim/playtestLoad';
 import { mapJobs } from '../probes/threads';
 import { replay } from '../../src/game/replay/replay';
 import { TICK_HZ } from '../../src/sim/constants';

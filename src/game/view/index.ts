@@ -237,6 +237,7 @@ export class GameView {
     });
     this.walls = new WallDraw(s, {
       get world() { return view.world; },
+      get cursor() { return view.cursor; },
       human: this.human,
       order: (cmd) => this.order(cmd),
       selected: () => this.selection.units,
@@ -852,6 +853,8 @@ export class GameView {
     if (this.echoAt(wx, wy)) return true;
     const sel = this.selection;
     if (sel.empty) return false;
+    // onto your own wall (#534): the units guard it
+    if (this.walls.guardAt(wx, wy)) return true;
     // onto a gate's ring (#407): the ring, not the nest beside it, unless the click is on the nest's body;
     // near a ring on screen snaps onto it, so it's easy to hit zoomed out (#452)
     const near = this.nestAt(wx, wy);

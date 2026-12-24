@@ -18,6 +18,7 @@ import { Kind, WALLS } from '../../sim/constants';
 import { planWall, segCount, shelterRamp } from '../../sim/walls';
 import { WALL_POINTS } from '../../sim/sanitize';
 import type { FxEvent, Nest } from '../../sim/world';
+import type { Wall } from '../../sim/walls';
 import type { WallDraw } from './wallDraw';
 
 /** Thin a stroke to points at least `gap` apart, then to WALL_POINTS at most, keeping both ends. */
@@ -103,6 +104,17 @@ export function drawWalls(d: WallDraw, time: number): void {
     const i = shots[k], c = MATCH_RGB[w.owner[i]] ?? WHITE;
     if (w.alive[i]) r.beam(w.x[i], w.y[i], shots[k + 1], shots[k + 2], c[0], c[1], c[2], 150, 1.1);
   }
+  // a move order here would post the selection as guards: the wall under the cursor lights up
+  const cur = d.h.cursor;
+  const lit = cur && !d.armed && !d.stroke && !d.h.idle && guardUnits(d).length ? wallAt(d, cur[0], cur[1]) : null;
+  if (lit) {
+    const n = lit.posts.length;
+    for (let k = 0; k < segCount(lit); k++) {
+      if (lit.rock[k]) continue;
+      const a = lit.posts[k], b = lit.posts[(k + 1) % n];
+      r.beam(a.x, a.y, b.x, b.y, 255, 255, 255, 90, 5);
+    }
+  }
   // your guards in place: a small open ring under each
   const g = w.guards;
   if (g) {
@@ -132,7 +144,7 @@ function drawPreview(d: WallDraw): void {
   const w = d.h.world, r = d.s.renderer;
   const c = MATCH_RGB[d.h.human] ?? WHITE;
   for (let k = 2; k < st.length; k += 2) r.beam(st[k - 2], st[k - 1], st[k], st[k + 1], 255, 255, 255, 50, 1.2);
-  const plan = planWall(w, d.h.human, st, d.shields().length);
+  const plan = planWall(w, d.h.human, st, freeShields(d).length);
   if (!plan) return;
   const col = plan.cut ? AMBER : c;
   const n = plan.posts.length, m = segCount(plan);
@@ -189,10 +201,9 @@ export function sendWall(d: WallDraw, pts: number[]): boolean {
   return ok;
 }
 
-/** The selected units that could guard a wall: any of yours not holding one, once you have a wall. */
-export function guardUnits(d: WallDraw): number[] {
+/** The selected units that could guard a wall: any of yours not holding one. */
+function guardUnits(d: WallDraw): number[] {
   const w = d.h.world, out: number[] = [];
-  if (!w.walls?.some((L) => L.p === d.h.human)) return out;
   for (const u of d.h.selected()) {
     const s = w.uidToSlot.get(u);
     if (s !== undefined && w.alive[s] && w.owner[s] === d.h.human && !w.wallHold[s]) out.push(u);
@@ -200,13 +211,36 @@ export function guardUnits(d: WallDraw): number[] {
   return out;
 }
 
-/** Send the guard order for the selection. True if it went. */
-export function sendGuard(d: WallDraw): boolean {
+/**
+ * Your wall under (wx, wy), or null. The order snaps to a wall within 10 px on screen with a
+ * mouse and 24 px on touch, at any zoom: tight, so a move just past your wall stays a move.
+ */
+function wallAt(d: WallDraw, wx: number, wy: number): Wall | null {
+  const r = ((document.body.classList.contains('mobile') ? 24 : 10) * d.s.renderer.dpr) / d.s.camera.zoom + WALLS.thick;
+  let best: Wall | null = null, bd = r * r;
+  for (const L of d.h.world.walls ?? []) {
+    if (L.p !== d.h.human) continue;
+    const n = L.posts.length;
+    for (let k = 0; k < segCount(L); k++) {
+      if (L.rock[k]) continue;
+      const a = L.posts[k], b = L.posts[(k + 1) % n];
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((wx - a.x) * dx + (wy - a.y) * dy) / l2)) : 0;
+      const q = (a.x + dx * t - wx) ** 2 + (a.y + dy * t - wy) ** 2;
+      if (q < bd) (bd = q), (best = L);
+    }
+  }
+  return best;
+}
+
+/** A move order at (wx, wy): on your wall, with units that could guard it, send them to guard. True if it went. */
+export function sendGuard(d: WallDraw, wx: number, wy: number): boolean {
+  if (d.h.idle || !wallAt(d, wx, wy)) return false;
   const units = guardUnits(d);
-  const ok = units.length > 0 && !d.h.idle && d.h.order({ t: 'guard', p: d.h.human, units });
-  if (ok) d.s.sfx.order();
-  else d.s.sfx.fail();
-  return ok;
+  if (!units.length || !d.h.order({ t: 'guard', p: d.h.human, units, x: wx, y: wy })) return false;
+  d.s.rings.add({ x: wx, y: wy, r0: 22, r1: 4, dur: 0.4, c: MATCH_RGB[d.h.human] ?? WHITE, thick: 2 });
+  d.s.sfx.order();
+  return true;
 }
 
 // The rest of WallDraw's gestures live here, out of the main chunk (#197).

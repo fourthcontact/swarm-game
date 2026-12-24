@@ -661,9 +661,6 @@ export class InputController {
       case 'k':
         if (!e.repeat && g.walls.on) g.walls.toggle();
         break;
-      case 'j':
-        if (!e.repeat && g.walls.on) g.walls.guard();
-        break;
       // rally points back to their nests (#532)
       case 'l':
         if (!e.repeat) g.rallyHome();

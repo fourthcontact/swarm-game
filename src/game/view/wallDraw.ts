@@ -9,7 +9,8 @@
  * drag draws a wall, and a click or tap on one of your nests rings it. A
  * click or tap anywhere else, the button again, K again or Esc cancels.
  * Drawing disarms after one stroke, so an ordinary box drag never draws.
- * J or the Guard button posts the selected units behind your nearest wall.
+ * A move order given on one of your walls (right-click, or a tap) posts the
+ * selected units behind it as guards; the wall under the cursor lights up.
  * Joining needs no gesture: a stroke that ends at your wall, rock or the
  * map's edge pins there (the preview shows a diamond).
  */
@@ -24,6 +25,8 @@ export interface WallHost {
   readonly human: number;
   /** issue an order (false: not sent) */
   order(cmd: Command): boolean;
+  /** world position under the cursor, or null */
+  readonly cursor: [number, number] | null;
   /** the selected dots' uids */
   selected(): Iterable<number>;
   /** orders are off (watching, rejoining, a bot holds the seat, the match is over) */
@@ -45,16 +48,6 @@ export class WallDraw {
   /** Walls are on in this match. */
   get on(): boolean {
     return !!this.h.world.rules.walls;
-  }
-
-  /** The selected Shields that could hold a wall (none until the art has loaded). */
-  shields(): number[] {
-    return art.value?.freeShields(this) ?? [];
-  }
-
-  /** Enough Shields selected to draw a wall now. */
-  canDraw(): boolean {
-    return !!art.value?.canDraw(this);
   }
 
   /** The Wall button: arm, or disarm. */
@@ -85,9 +78,9 @@ export class WallDraw {
     return !!art.value?.ring(this, n);
   }
 
-  /** The Guard button, or J: the selection takes posts behind your nearest wall. */
-  guard(): void {
-    art.value?.sendGuard(this);
+  /** A move order at (wx, wy): on one of your walls, the selected units guard it instead. True if it took the order. */
+  guardAt(wx: number, wy: number): boolean {
+    return !!art.value?.sendGuard(this, wx, wy);
   }
 
   /** Every wall, and the stroke being drawn, once the art has loaded. */

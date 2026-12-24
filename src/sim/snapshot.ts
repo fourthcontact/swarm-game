@@ -47,7 +47,7 @@ const WHEN_SET = new Set(['wallHeld', 'wallSegs']);
  * (#505), elbow room (#511) and outriders (#513) can be off: a match without them snapshots, and so hashes,
  * exactly as before they existed. Restore leaves an absent one all zero.
  */
-const SPARSE = new Set(['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY', 'thenAr', 'crowd', 'outNest', 'outX', 'outY', 'outAr', 'wallHold', 'wallHit']);
+const SPARSE = new Set(['march', 'marchEnd', 'laneX', 'laneY', 'formX', 'formY', 'faceX', 'faceY', 'thenAr', 'crowd', 'outNest', 'outX', 'outY', 'outAr', 'wallHold', 'wallHit', 'wallGuard']);
 
 /** Every byte zero (so -0 counts as data: restore must give back the same bits). */
 function allZero(a: SnapArray): boolean {

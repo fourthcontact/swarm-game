@@ -25,7 +25,7 @@ import { Bad, Reader, Writer } from './bytes';
 
 // ---- commands ---------------------------------------------------------------
 
-const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start', 'wall'] as const;
+const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start', 'wall', 'guard'] as const;
 const CMD_INDEX = new Map<string, number>(CMD_TYPES.map((t, i) => [t, i]));
 
 function coord(w: Writer, v: number): void {
@@ -86,6 +86,7 @@ function writeCmd(w: Writer, c: Command): void {
     case 'lockdown':
       w.uv(c.nest);
       return;
+    case 'guard':
     case 'surge':
     case 'nova':
     case 'fortify':
@@ -166,6 +167,7 @@ function readCmd(r: Reader, p: number): Command {
     case 'upgrade':
     case 'lockdown':
       return { t, p, nest: r.uv() };
+    case 'guard':
     case 'surge':
     case 'nova':
     case 'fortify':

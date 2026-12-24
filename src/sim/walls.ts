@@ -9,7 +9,12 @@
 // can't be struck and doesn't fight. When the segment's hit points run out it
 // breaks and its Shield dies with it. A Shield that takes the empty place
 // (WALLS.refill: a spare of the order first, then any idle Shield of the
-// owner's nearby) raises it again. A segment whose Shield left decays.
+// owner's nearby) raises it again. A segment whose Shield leaves falls at once,
+// so the same Shields never hold two walls.
+//
+// Guards: the `guard` order posts units in rows behind the nearest wall of
+// their owner's. In place they hold instead of chasing, and reach farther
+// (WALLS.guard). Any other order takes them off; so does the wall's end.
 //
 // Joins: a stroke's end within WALLS.snap of your own wall, rock or the map's
 // edge is pinned there, so walls chain into each other and into terrain. A
@@ -20,7 +25,8 @@
 //
 // Breaking: enemies stopped at a wall walk round an open end within
 // WALLS.detour; farther from one, or at a closed ring, they hit the segment
-// (WALLS.vs: Spears hit hardest). Blink lands short of an enemy wall.
+// (WALLS.vs: Spears hit hardest). Blink lands short of an enemy wall. Nova,
+// Barrage and Scorch hit the segments in their radius (WALLS.power).
 //
 // Shelter (the entrenched economy): a nest enclosed by its owner's standing
 // walls spawns faster (WALLS.shelter). Joined walls, rock and the map's edge
@@ -214,6 +220,9 @@ function holdOf(w: World, posts: WallPlan['posts'], closed: boolean): { rock: nu
   return { rock, stand, need };
 }
 
+/** How far from nest n's middle p's walls keep: farther from an enemy's nest, so it can't be jailed (#534). */
+const keepOut = (w: World, p: number, n: Nest): number => n.r + (n.owner >= 0 && n.owner < NEUTRAL && isFoe(w, p, n.owner) ? WALLS.clearFoe : WALLS.clear);
+
 /**
  * Plan p's wall along stroke `pts` with up to `shields` Shields. The UI's
  * preview and the sim both use this, so what is drawn is what is built.
@@ -232,7 +241,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
   // edge instead, the shorter way from where it came in to where it left. A stroke that starts
   // or ends inside is pushed straight out.
   for (const n of w.nests) {
-    const r = n.r + WALLS.clear;
+    const r = keepOut(w, p, n);
     const inside = (k: number): boolean => hyp(P[k] - n.x, P[k + 1] - n.y) < r;
     const Q: number[] = [];
     for (let k = 0; k < P.length; k += 2) {
@@ -279,7 +288,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     const sc = Math.min(1, (n * WALLS.space) / len);
     for (const [x, y] of raw) posts.push({ x: clamp(cx + (x - cx) * sc, 4, w.width - 4), y: clamp(cy + (y - cy) * sc, 4, w.height - 4), anchor: 0 });
     // Shrunk onto a nest: too few Shields for a ring that keeps clear of it. They hold an arc of it instead.
-    if (sc < 1 && w.nests.some((n) => posts.some((q) => hyp(q.x - n.x, q.y - n.y) < n.r + WALLS.clear - 1))) {
+    if (sc < 1 && w.nests.some((n) => posts.some((q) => hyp(q.x - n.x, q.y - n.y) < keepOut(w, p, n) - 1))) {
       posts.length = 0;
       closed = false;
     }
@@ -471,7 +480,7 @@ function held(w: World, u: number): boolean {
 
 /**
  * Each step, before combat: drop Shields that left or died, mark those in
- * place, fill empty segments, raise, build and decay segments, rebuild the
+ * place, fill empty segments, raise and build segments, drop those whose Shield left, rebuild the
  * live segments, and count sheltered nests.
  */
 export function updateWalls(w: World): void {
@@ -482,6 +491,7 @@ export function updateWalls(w: World): void {
   w.wallShots.length = 0;
   const walls = w.walls;
   if (!walls) return;
+  if (w.guards) w.wallGuard.fill(0, 0, w.n);
   /** Shields still assigned, per wall */
   const lives: number[] = [];
   /** uids with a place on some wall, so no wall takes another's Shield */
@@ -543,7 +553,11 @@ export function updateWalls(w: World): void {
           f.energy -= add * WALLS.energy;
         }
         L.hp[k] += add;
-      } else if (!manned && L.hp[k] > 0) L.hp[k] = gone ? 0 : Math.max(0, L.hp[k] - WALLS.decay * DT);
+      } else if (!manned && L.hp[k] > 0 && (L.up[k] === 1 || !L.uid[k])) {
+        // Its Shield left: it falls at once. A wall that stood on for a while let the same
+        // Shields hold two walls, the old one and the one they went to raise (#534).
+        L.hp[k] = L.up[k] = 0;
+      }
       if (L.up[k] === 1 && L.hp[k] <= 0) breakSeg(w, L, k, -1);
       if (L.hp[k] > 0) standing++;
     }
@@ -561,6 +575,7 @@ export function updateWalls(w: World): void {
     }
   }
   walls.forEach((L, wi) => pushSegs(w, L, wi));
+  updateGuards(w);
   wallRoutesStale(w);
   if (WALLS.shelter.gain > 0 || WALLS.shelter.energy > 0) shelter(w);
 }
@@ -858,13 +873,128 @@ export function hitWall(w: World, i: number, dps: number, tx: number, ty: number
   const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
   L.hit[seg] = w.tick;
   L.hp[seg] = Math.max(0, L.hp[seg] - hit);
-  // Spiked: all but Spears take some of it back, so only Spears break walls cheaply.
-  if (w.kind[i] !== Kind.Lancer && WALLS.thorns > 0) {
-    w.dmg[i] += dps * WALLS.thorns * DT;
-    w.lastHit[i] = L.p;
-  }
   if (L.hp[seg] <= 0 && L.up[seg] === 1) breakSeg(w, L, seg, me);
   return 1;
+}
+
+/**
+ * A power's blast (#534): every standing segment hostile to `by` within r of (x, y) takes
+ * dmg * WALLS.power, less `fall` of it at the rim. Segments were immune to powers, and their
+ * Shields soaked a Barrage's budget.
+ */
+export function blastWalls(w: World, by: number, x: number, y: number, r: number, dmg: number, fall: number): void {
+  for (const L of w.walls ?? []) {
+    if (!isFoe(w, by, L.p)) continue;
+    const n = L.posts.length;
+    for (let k = 0; k < L.hp.length; k++) {
+      if (!stands(L, k)) continue;
+      const a = L.posts[k], b = L.posts[(k + 1) % n];
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? clamp(((x - a.x) * dx + (y - a.y) * dy) / l2, 0, 1) : 0;
+      const d = hyp(a.x + dx * t - x, a.y + dy * t - y);
+      if (d > r) continue;
+      L.hit[k] = w.tick;
+      L.hp[k] = Math.max(0, L.hp[k] - dmg * WALLS.power * (1 - (fall * d) / r));
+      if (L.hp[k] <= 0) breakSeg(w, L, k, by);
+    }
+  }
+}
+
+/**
+ * The `guard` order: p's units in `slots` (not wall holders) take posts in rows behind the
+ * nearest of p's walls, spread along it, the short-ranged in front. Behind is the inside of a
+ * ring, else the side p's nearest nest is on.
+ */
+export function guardOrder(w: World, p: number, slots: number[]): 'locked' | 'units' | 'target' | null {
+  if (!wallsOn(w)) return 'locked';
+  const units = slots.filter((s) => inArmy(w, s) && !w.wallHold[s]);
+  if (!units.length) return 'units';
+  let cx = 0, cy = 0;
+  for (const s of units) (cx += w.x[s]), (cy += w.y[s]);
+  (cx /= units.length), (cy /= units.length);
+  // the wall with the nearest stand point; ties go to the older wall
+  let wall: Wall | null = null, bd = Infinity;
+  for (const L of w.walls ?? []) {
+    if (L.p !== p) continue;
+    for (let k = 0; k < L.hp.length; k++) {
+      if (L.rock[k]) continue;
+      const d = (L.stand[k * 2] - cx) ** 2 + (L.stand[k * 2 + 1] - cy) ** 2;
+      if (d < bd) (bd = d), (wall = L);
+    }
+  }
+  if (!wall) return 'target';
+  const L = wall, n = L.posts.length;
+  let rx = 0, ry = 0;
+  for (const q of L.posts) (rx += q.x), (ry += q.y);
+  (rx /= n), (ry /= n);
+  if (!L.closed) {
+    let nd = Infinity, at: Nest | null = null;
+    for (const nest of w.nests) {
+      const d = (nest.x - rx) ** 2 + (nest.y - ry) ** 2;
+      if (nest.owner === p && d < nd) (nd = d), (at = nest);
+    }
+    if (at) (rx = at.x), (ry = at.y);
+    else (rx = cx), (ry = cy);
+  }
+  // the segments to stand behind: ax, ay, unit dir, inward normal, length
+  const segs: number[] = [];
+  let len = 0;
+  for (let k = 0; k < L.hp.length; k++) {
+    if (L.rock[k]) continue;
+    const a = L.posts[k], b = L.posts[(k + 1) % n];
+    const l = hyp(b.x - a.x, b.y - a.y);
+    if (l < 1e-6) continue;
+    const ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+    const side = (rx - (a.x + b.x) / 2) * -uy + (ry - (a.y + b.y) / 2) * ux >= 0 ? 1 : -1;
+    segs.push(a.x, a.y, ux, uy, -uy * side, ux * side, l);
+    len += l;
+  }
+  if (!segs.length) return 'target';
+  const G = WALLS.guard;
+  const perRow = Math.max(1, Math.floor(len / G.gap));
+  // short reach in front; ties by slot
+  const free = units.slice().sort((a, b) => UNIT_STATS[w.kind[a]].range - UNIT_STATS[w.kind[b]].range || a - b);
+  const list = (w.guards ??= []);
+  for (let row = 0; free.length; row++) {
+    const mine = free.splice(0, perRow);
+    const count = mine.length, back = G.back + row * G.row;
+    for (let j = 0; j < count; j++) {
+      let t = (len * (j + 0.5)) / count, k = 0;
+      while (k + 7 < segs.length && t > segs[k + 6]) (t -= segs[k + 6]), (k += 7);
+      const x = clamp(segs[k] + segs[k + 2] * t + segs[k + 4] * back, 4, w.width - 4);
+      const y = clamp(segs[k + 1] + segs[k + 3] * t + segs[k + 5] * back, 4, w.height - 4);
+      // the nearest of this row's units takes the post, so few cross
+      let bi = 0, nd = Infinity;
+      for (let i = 0; i < mine.length; i++) {
+        const d = (w.x[mine[i]] - x) ** 2 + (w.y[mine[i]] - y) ** 2;
+        if (d < nd) (nd = d), (bi = i);
+      }
+      const s = mine.splice(bi, 1)[0];
+      man(w, s, x, y);
+      for (let i = 0; i < list.length; i += 4) if (list[i] === w.uid[s]) list.splice(i, 4), (i -= 4);
+      list.push(w.uid[s], x, y, L.id);
+    }
+  }
+  return null;
+}
+
+/** a guard this near its post is in place */
+const POSTED = 14;
+
+/** Each step: drop guards that got another order, died or lost their wall, and mark those in place (wallGuard). */
+function updateGuards(w: World): void {
+  const g = w.guards;
+  if (!g?.length) return;
+  const ids = new Set<number>();
+  for (const L of w.walls!) ids.add(L.id);
+  let keep = 0;
+  for (let k = 0; k < g.length; k += 4) {
+    const s = w.uidToSlot.get(g[k]);
+    if (s === undefined || !w.alive[s] || !inArmy(w, s) || w.wallHold[s] || w.ox[s] !== g[k + 1] || w.oy[s] !== g[k + 2] || !ids.has(g[k + 3])) continue;
+    if ((w.x[s] - g[k + 1]) ** 2 + (w.y[s] - g[k + 2]) ** 2 < POSTED * POSTED) w.wallGuard[s] = 1;
+    for (let j = 0; j < 4; j++) g[keep++] = g[k + j];
+  }
+  g.length = keep;
 }
 
 /** Blink with WALLS.blink 'stop': a jump from (x0,y0) to (x1,y1) ends WALLS.blinkBack short of the first hostile standing segment it crosses. */
@@ -915,4 +1045,17 @@ export function holdersOf(w: World, p: number): number {
   return c;
 }
 
-PLAYTEST.walls = { updateWalls, wallOrder, wallBlock, hitWall, blinkStop, keepHolders, shelterMult, steer: wallSteer, walkDist: wallWalkDist };
+/** The walls' and guards' part of the state hash (hash.ts). */
+function mixWalls(w: World, mix: (v: number) => void): void {
+  for (const L of w.walls!) {
+    mix(L.id);
+    for (const u of L.uid) mix(u);
+    for (const hp of L.hp) mix(Math.round(hp * 64));
+    for (const up of L.up) mix(up);
+    for (const t of L.hit) mix(t);
+    for (const u of L.spare) mix(u);
+  }
+  if (w.guards) for (const v of w.guards) mix(Math.round(v * 64));
+}
+
+PLAYTEST.walls = { updateWalls, mix: mixWalls, wallOrder, guardOrder, blast: blastWalls, wallBlock, hitWall, blinkStop, keepHolders, shelterMult, steer: wallSteer, walkDist: wallWalkDist };

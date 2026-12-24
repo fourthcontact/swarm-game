@@ -301,8 +301,8 @@ export const ATTUNE = {
  * is cut into segments and one Shield stands in the middle of each. While it
  * is in place its segment stands, and it builds it up for energy. A standing
  * segment stops enemies (allies walk through) until its hit points run out,
- * and its Shield dies with it. A segment whose Shield left decays, so a wall
- * outlasts its builders for a while but not for good. Every number is a proposal (#534).
+ * and its Shield dies with it. A segment whose Shield leaves falls at once.
+ * Every number is a proposal (#534).
  * Mutable so probes and tests can set it.
  */
 export const WALLS = {
@@ -331,15 +331,8 @@ export const WALLS = {
   raise: 0.5,
   /** an empty segment takes a Shield within this many px: a spare of the same order first, then any idle Shield of the owner's */
   refill: 260,
-  /** hp a second a segment loses with no Shield in place: 25 s from full */
-  decay: 24,
   /** half thickness of the barrier, past a unit's radius */
   thick: 3,
-  /**
-   * damage an attacker other than a Spear takes back when it hits a segment, times its own dps.
-   * 0.4, down from 1 with the tougher segments (#534): at 1 a ring killed most of a 150-dot blob by itself.
-   */
-  thorns: 0.4,
   /** damage to a segment, times the attacker's dps, by kind: Swarmer, Shield, Spear, Raider, Colossus. Spears break walls. */
   vs: [1, 0.5, 2, 0.4, 4] as readonly number[],
   /** a stroke's end this close to your own wall, rock or the map's edge joins it */
@@ -349,6 +342,21 @@ export const WALLS = {
    * a ring takes a dozen Shields or more and can't be a tiny loop on the nest itself
    */
   clear: 30,
+  /**
+   * and this far outside an enemy's nest: past its turret's reach (96 at most), and a ring that
+   * wide takes 28 Shields or more, so a nest can't be jailed cheaply (20 Shields at 30 px jailed a Hive)
+   */
+  clearFoe: 110,
+  /**
+   * powers hit segments too: Nova, Barrage and Scorch do this many times their damage to a unit,
+   * to each enemy segment in their radius. At 10 a Nova takes 110 to 220 off a segment, a Barrage 120 to 200.
+   */
+  power: 10,
+  /**
+   * Guards: units posted behind a wall with the `guard` order stand `back` px behind it, `gap` apart,
+   * in rows `row` apart. In place they hold their post instead of chasing, and reach `range` times as far.
+   */
+  guard: { back: 10, gap: 9, row: 8, range: 1.5 },
   /**
    * what crossing a hostile standing segment costs a route, in px of walking: a unit goes round
    * a wall when that is shorter than this, and through it (breaking it) when it is not

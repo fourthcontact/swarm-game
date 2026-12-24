@@ -1,4 +1,5 @@
 import type { World } from './world';
+import { wallsSim } from './playtest';
 
 /**
  * Checksum of the main simulation state, for tests and recordings (which
@@ -90,15 +91,6 @@ export function worldHash(w: World): number {
     }
   }
   // Drawn walls (#534): only once one is drawn, so other matches hash as before.
-  if (w.walls) {
-    for (const L of w.walls) {
-      mix(L.id);
-      for (const u of L.uid) mix(u);
-      for (const hp of L.hp) mix(Math.round(hp * 64));
-      for (const up of L.up) mix(up);
-      for (const t of L.hit) mix(t);
-      for (const u of L.spare) mix(u);
-    }
-  }
+  if (w.walls) wallsSim().mix(w, mix);
   return h >>> 0;
 }

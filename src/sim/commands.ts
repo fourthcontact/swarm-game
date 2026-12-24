@@ -35,6 +35,8 @@ export type Command =
   | { t: 'attune'; p: number; nest: number; type: number }
   /** Drawn walls (#534): p's selected Shields hold a wall along the stroke `pts` [x, y, x, y, ...] (walls.ts) */
   | { t: 'wall'; p: number; units: number[]; pts: number[] }
+  /** Drawn walls (#534): p's selected units take guard posts behind p's nearest wall (walls.ts) */
+  | { t: 'guard'; p: number; units: number[] }
   /** tutorial missions only (endless worlds): bring the next wild swarm forward to `secs` from now */
   | { t: 'summon'; p: number; secs: number }
   /** Hold the line (#67): take boon `k` of the current offer */
@@ -470,6 +472,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
         w.vx[j] += (dx / d) * knock;
         w.vy[j] += (dy / d) * knock;
       }
+      // Drawn walls (#534): the blast hits segments too.
+      if (w.walls?.length) wallsSim().blast(w, c.p, cx, cy, R, POWER.novaDamage * f.mods.novaDamage * (f.mods.implode ? VARIANTS.implode.damage : 1), 0.5);
       pushFx(w, 'nova', cx, cy, c.p, R);
       return null;
     }
@@ -565,11 +569,11 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       attuneNest(w, n, c.type, c.p);
       return null;
     }
-    case 'wall': {
+    case 'wall':
+    case 'guard': {
       if (!w.rules.walls) return 'locked';
       const slots = resolve(w, c.p, c.units);
-      if (!slots.length) return 'units';
-      return wallsSim().wallOrder(w, c.p, slots, c.pts);
+      return c.t === 'wall' ? wallsSim().wallOrder(w, c.p, slots, c.pts) : wallsSim().guardOrder(w, c.p, slots);
     }
     case 'resign':
       resign(w, c.p);

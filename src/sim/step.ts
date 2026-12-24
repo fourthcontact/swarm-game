@@ -158,7 +158,8 @@ function resolveBarrages(w: World): void {
     // budget is spent: a small group still dies, a big packed blob loses its core.
     hits.length = 0;
     for (const j of blast) {
-      if (!w.hostile(w.owner[j], b.owner)) continue;
+      // (a wall's Shields can't be hurt, #534: they don't soak the budget; their segments are hit below)
+      if (!w.hostile(w.owner[j], b.owner) || w.wallHold[j] === 2) continue;
       hits.push({ j, d: Math.sqrt((w.x[j] - b.x) ** 2 + (w.y[j] - b.y) ** 2) });
     }
     hits.sort((p, q) => p.d - q.d || p.j - q.j);
@@ -175,6 +176,7 @@ function resolveBarrages(w: World): void {
       w.lastHit[j] = b.owner;
       budget -= dmg;
     }
+    if (w.walls?.length) wallsSim().blast(w, b.owner, b.x, b.y, b.r, POWER.barrageDamage * (b.budget ?? 1), 0.4);
     pushFx(w, 'barrageHit', b.x, b.y, b.owner, b.r);
     if (fm.scorch) w.burns.push({ x: b.x, y: b.y, r: b.r, owner: b.owner, until: w.tick + VARIANTS.scorch.ticks });
   }
@@ -186,6 +188,7 @@ function updateBurns(w: World): void {
   if (w.burns.length === 0) return;
   w.burns = w.burns.filter((b) => b.until > w.tick);
   for (const b of w.burns) {
+    if (w.walls?.length) wallsSim().blast(w, b.owner, b.x, b.y, b.r, VARIANTS.scorch.dps * DT, 0);
     queryRadius(w, b.x, b.y, b.r, blast);
     for (const j of blast) {
       if (!w.hostile(w.owner[j], b.owner)) continue;

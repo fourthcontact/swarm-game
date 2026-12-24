@@ -411,6 +411,8 @@ export class World {
   readonly settled = new Uint8Array(MAX_UNITS);
   /** Drawn walls (#534): 1 while the unit holds a wall post in place (walls.ts) */
   readonly wallHold = new Uint8Array(MAX_UNITS);
+  /** Drawn walls (#534): 1 while the unit stands at its guard post behind a wall (walls.ts) */
+  readonly wallGuard = new Uint8Array(MAX_UNITS);
   /** Drawn walls (#534): 1 when a wall stopped the unit last step and it should break through (walls.ts) */
   readonly wallHit = new Uint8Array(MAX_UNITS);
   readonly owner = new Uint8Array(MAX_UNITS);
@@ -554,6 +556,8 @@ export class World {
   walls?: Wall[];
   wallSeq?: number;
   shelter?: number[];
+  /** units posted behind a wall by the `guard` order: [uid, post x, post y, wall id, ...]; absent until the first */
+  guards?: number[];
   wallHeld: number[] = [];
   wallSegs: number[] = [];
   /** this step's strikes on walls, for the art: [attacker slot, x, y, ...]; never hashed */
@@ -679,6 +683,7 @@ export function spawnUnit(
   w.arrive[i] = arrive;
   w.settled[i] = 0;
   w.wallHold[i] = 0;
+  w.wallGuard[i] = 0;
   w.wallHit[i] = 0;
   w.march[i] = 0;
   w.laneX[i] = 0;

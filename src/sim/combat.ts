@@ -129,7 +129,8 @@ export function updateCombat(w: World): void {
     if (w.outNest[i] && !onOutNest(w, i)) continue;
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
-    const range = st.range * km.range;
+    // Drawn walls (#534): a guard at its post reaches farther.
+    const range = st.range * km.range * (w.wallGuard[i] ? WALLS.guard.range : 1);
     const aggro = range + AGGRO_EXTRA;
 
     // Targets stay valid a little past notice range, so a unit can keep

@@ -214,7 +214,7 @@ export function updateMovement(w: World): void {
         // Units in range mostly stand and fight, with a slight push forward.
         desX *= 0.12;
         desY *= 0.12;
-      } else if (t >= 0 && w.alive[t] && w.uid[t] === w.tgtUid[i] && d <= ar * 1.6 + 8) {
+      } else if (t >= 0 && !w.wallGuard[i] && w.alive[t] && w.uid[t] === w.tgtUid[i] && d <= ar * 1.6 + 8) {
         // Idle and an enemy is near: close in, within a leash of the order point.
         // Units holding a nest only chase what steps into the ring.
         const lx = w.x[t] - w.ox[i], ly = w.y[t] - w.oy[i];

@@ -76,36 +76,38 @@ describe('drawn walls', () => {
     expect(crossed).toBe(false);
   });
 
-  it('a segment whose Shield is gone stands a while, decaying; with every Shield gone the wall goes', () => {
+  it('a segment whose Shield leaves falls at once, so Shields sent to a new wall leave no old one standing', () => {
     const { w, holders } = walled();
     const L = w.walls![0];
     const k = L.uid.indexOf(w.uid[holders[2]]);
-    removeUnit(w, holders[2]);
+    applyCommand(w, { t: 'move', p: 1, units: [w.uid[holders[2]]], x: 900, y: 300, nest: -1 });
     runTicks(w, 2);
     expect(L.uid[k]).toBe(0);
-    expect(L.up[k]).toBe(1);
-    expect(L.hp[k]).toBeLessThan(WALLS.hp);
-    for (const s of holders) removeUnit(w, s);
-    runTicks(w, Math.ceil((WALLS.hp / WALLS.decay) * 30) + 30);
-    expect(w.walls!.length).toBe(0);
+    expect(L.up[k]).toBe(0);
+    expect(L.up.filter((u) => u === 1).length).toBe(4);
+    // the rest go to hold a new wall: the old one is gone, not blocking for a while longer
+    const rest = holders.filter((s) => s !== holders[2]);
+    expect(applyCommand(w, { t: 'wall', p: 1, units: rest.map((s) => w.uid[s]), pts: [700, 240, 700, 360] })).toBeNull();
+    runTicks(w, 2);
+    expect(w.walls!.length).toBe(1);
+    expect(w.walls![0].posts[0].x).toBe(700);
+    expect(w.wallSegs.length).toBe(0);
   });
 
   it('Spears break a segment faster than Swarmers do', () => {
     const time = (kind: number): number => {
       const { w, holders } = walled();
-      // Holders gone, decay off: only the attackers bring it down.
-      WALLS.decay = 0;
       // no walking round: this is about breaking through
       WALLS.detour = 0;
       WALLS.route = 1;
-      for (const s of holders) removeUnit(w, s);
-      runTicks(w, 2);
+      void holders;
       // a worn wall, so four attackers can bring it down in the time
       w.walls![0].hp.fill(100);
+      w.factions[1].energy = 0;
       for (let k = 0; k < 4; k++) spawnUnit(w, 0, kind, 470, 292 + k * 5, 620, 292 + k * 5, 10);
       let t = 0;
       runTicks(w, 900, { each: (ww) => (t++, ww.walls![0].up[2] !== 1) });
-      Object.assign(WALLS, { decay: saved.decay, detour: saved.detour, route: saved.route });
+      Object.assign(WALLS, { detour: saved.detour, route: saved.route });
       return t;
     };
     expect(time(Kind.Lancer)).toBeLessThan(time(Kind.Dot) / 2);
@@ -194,15 +196,97 @@ describe('drawn walls', () => {
     for (const q of line.posts) expect(Math.hypot(q.x - n.x, q.y - n.y)).toBeGreaterThan(n.r + WALLS.clear - 1);
   });
 
-  it('is spiked: a Swarmer hitting it takes damage back, a Spear does not', () => {
-    const { w, holders } = walled();
-    for (const s of holders) removeUnit(w, s);
+  it('has no spikes: a unit striking a wall takes nothing back', () => {
+    const { w } = walled();
     WALLS.detour = 0;
+    WALLS.route = 1;
     const sw = spawnUnit(w, 0, Kind.Dot, 470, 300, 620, 300, 4);
-    const sp = spawnUnit(w, 0, Kind.Lancer, 470, 320, 620, 320, 4);
+    const before = Math.min(...w.walls![0].hp);
     runTicks(w, 3 * 30);
-    expect(w.alive[sw] ? w.hp[sw] : 0).toBeLessThan(10);
-    expect(w.hp[sp]).toBe(8);
+    expect(Math.min(...w.walls![0].hp)).toBeLessThan(before);
+    expect(w.hp[sw]).toBe(10);
+  });
+
+  it("keeps well clear of an enemy's nest, so it can't be jailed with a small ring", () => {
+    const w = walledArena();
+    const foe = nest(w, 0, 500, 300, { spawnAcc: -1e9 });
+    const pts: number[] = [];
+    for (let k = 0; k <= 16; k++) pts.push(foe.x + 60 * Math.cos((k / 16) * 2 * Math.PI), foe.y + 60 * Math.sin((k / 16) * 2 * Math.PI));
+    // 20 Shields ringed it at 60 px; now the ring they are asked for is too wide for them
+    expect(planWall(w, 1, pts, 20)!.closed).toBe(false);
+    const plan = planWall(w, 1, pts, 40)!;
+    expect(plan.need).toBeGreaterThanOrEqual(28);
+    for (const q of plan.posts) expect(Math.hypot(q.x - foe.x, q.y - foe.y)).toBeGreaterThan(foe.r + WALLS.clearFoe - 1);
+    // an unowned nest keeps only the short distance
+    foe.owner = NEUTRAL;
+    expect(planWall(w, 1, pts, 20)!.closed).toBe(true);
+  });
+
+  it('powers hit walls: a Nova and a Barrage wear down the segments in their radius, and may break them', () => {
+    const { w } = walled();
+    const L = w.walls![0];
+    for (const f of w.factions) f.energy = 300;
+    const dots = [0, 1, 2, 3, 4, 5].map((k) => spawnUnit(w, 0, Kind.Dot, 480, 290 + k * 4, 480, 290 + k * 4, 4));
+    expect(applyCommand(w, { t: 'nova', p: 0, units: dots.map((s) => w.uid[s]) })).toBeNull();
+    const worn = Math.min(...L.hp);
+    expect(worn).toBeLessThanOrEqual(WALLS.hp - 110);
+    // a Barrage: the wall's Shields are not hurt and take none of its budget, the segments do
+    nest(w, 0, 420, 300, { type: NestType.Spire, spawnAcc: -1e9 });
+    const pal = spawnUnit(w, 1, Kind.Dot, 508, 300, 508, 300, 4);
+    expect(applyCommand(w, { t: 'barrage', p: 0, x: 500, y: 300 })).toBeNull();
+    runTicks(w, 5 * 30, { each: (ww) => void (ww.factions[1].energy = 0) });
+    expect(Math.min(...L.hp)).toBeLessThan(worn - 100);
+    expect(w.alive[pal]).toBe(0);
+    // and a worn segment breaks under one
+    L.hp.fill(50);
+    L.up.fill(1);
+    w.factions[0].energy = 300;
+    expect(applyCommand(w, { t: 'barrage', p: 0, x: 500, y: 300 })).toBeNull();
+    runTicks(w, 5 * 30, { each: (ww) => void (ww.factions[1].energy = 0) });
+    expect(L.up.some((u) => u === 0)).toBe(true);
+  });
+
+  it('guards take posts behind the wall, on the side of their nest, hold there and reach farther', () => {
+    const { w } = walled();
+    // p1's nest is to the east (940, 40): behind the wall at x=500 is x > 500
+    const spears = [0, 1, 2, 3].map((k) => spawnUnit(w, 1, Kind.Lancer, 430, 280 + k * 10, 430, 280 + k * 10, 4));
+    const dots = [0, 1].map((k) => spawnUnit(w, 1, Kind.Dot, 430, 330 + k * 10, 430, 330 + k * 10, 4));
+    const all = [...spears, ...dots];
+    expect(applyCommand(w, { t: 'guard', p: 1, units: all.map((s) => w.uid[s]) })).toBeNull();
+    runTicks(w, 6 * 30);
+    for (const s of all) {
+      expect(w.x[s]).toBeGreaterThan(500);
+      expect(w.x[s]).toBeLessThan(500 + WALLS.guard.back + 14);
+      expect(w.y[s]).toBeGreaterThan(220);
+      expect(w.y[s]).toBeLessThan(380);
+      expect(w.wallGuard[s]).toBe(1);
+    }
+    // an enemy past a Spear's own range but inside a guard's: they shoot it, and none leaves its post
+    const far = 500 + WALLS.guard.back - 70;
+    const foe = spawnUnit(w, 0, Kind.Tank, far, 300, far, 300, 4);
+    runTicks(w, 3 * 30);
+    expect(w.alive[foe] ? w.hp[foe] : 0).toBeLessThan(34);
+    for (const s of all) expect(w.x[s]).toBeGreaterThan(500);
+    // a move takes them off guard
+    applyCommand(w, { t: 'move', p: 1, units: [w.uid[dots[0]]], x: 800, y: 300, nest: -1 });
+    runTicks(w, 2);
+    expect(w.wallGuard[dots[0]]).toBe(0);
+    expect(w.guards!.length).toBe(5 * 4);
+  });
+
+  it('guards need a wall of their own, and go free when it is gone', () => {
+    const w = walledArena();
+    const d = spawnUnit(w, 1, Kind.Dot, 430, 300, 430, 300, 4);
+    expect(applyCommand(w, { t: 'guard', p: 1, units: [w.uid[d]] })).toBe('target');
+    const { w: w2, holders } = walled();
+    const g = spawnUnit(w2, 1, Kind.Dot, 530, 300, 530, 300, 4);
+    expect(applyCommand(w2, { t: 'guard', p: 1, units: [w2.uid[g]] })).toBeNull();
+    runTicks(w2, 3 * 30);
+    expect(w2.wallGuard[g]).toBe(1);
+    applyCommand(w2, { t: 'move', p: 1, units: holders.map((s) => w2.uid[s]), x: 900, y: 300, nest: -1 });
+    runTicks(w2, 3);
+    expect(w2.wallGuard[g]).toBe(0);
+    expect(w2.guards!.length).toBe(0);
   });
 
   it('Blink stops short of an enemy wall', () => {
@@ -224,7 +308,7 @@ describe('drawn walls', () => {
     expect(w.x[other]).toBeGreaterThan(600);
     applyCommand(w, { t: 'move', p: 1, units: holders.map((s) => w.uid[s]), x: 900, y: 300, nest: -1 });
     runTicks(w, 5);
-    expect(w.walls![0].uid.every((u) => u === 0)).toBe(true);
+    expect(w.walls!.length).toBe(0);
   });
 
   it('a wall drawn from a box that caught an old wall\'s holders uses only the fresh Shields', () => {
@@ -511,7 +595,9 @@ describe('drawn walls', () => {
     const s = [0, 1, 2, 3].map((k) => spawnUnit(w, 0, Kind.Tank, w.x[mine[0]] + k * 20, w.y[mine[0]], w.x[mine[0]] + k * 20, w.y[mine[0]], 10));
     const x = w.x[mine[0]], y = w.y[mine[0]];
     expect(applyCommand(w, { t: 'wall', p: 0, units: s.map((i) => w.uid[i]), pts: [x - 40, y + 40, x + 40, y + 40] })).toBeNull();
+    expect(applyCommand(w, { t: 'guard', p: 0, units: mine.slice(0, 6).map((i) => w.uid[i]) })).toBeNull();
     runTicks(w, 90);
+    expect(w.guards!.length).toBeGreaterThan(0);
     const copy = restoreWorld(setup, snapshotWorld(w));
     expect(fullHash(copy)).toBe(fullHash(w));
     // commands and bots read these before the next step rebuilds them, so they come back as they stood

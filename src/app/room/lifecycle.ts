@@ -26,6 +26,8 @@ import type { LobbyView } from '../../ui/lobby';
 import { endNetSpec, leaveConfirm } from '../../ui/lobby/roomExit';
 import { endButtons, endScreen } from '../../ui/menu';
 import { loadPrefs, randomSeed } from '../../game/matchSetup';
+import { loadPlaytest } from '../../game/playtest';
+import { PLAYTEST } from '../../sim/playtest';
 import { lagLink } from '../dev/lag';
 import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
@@ -477,6 +479,8 @@ export class RoomLifecycle {
   private resumeSaved(): void {
     const r = this.room, mp = this.mp, save = r?.save;
     if (!r?.router || !mp || !save || !(r.lobby instanceof mp.GuestLobby)) return;
+    // Drawn walls (#534): a saved walls match needs their code before its world is built.
+    if (save.setup.rules?.walls && !PLAYTEST.bot) return void loadPlaytest().then(() => this.resumeSaved());
     // a host turned up meanwhile (another player picked it up): theirs it is, we rejoin it
     if (r.lobby.host) return;
     if (!mp.canResume(save, `${r.id}.${r.secret}`)) return this.cantResume(r.id);
@@ -616,6 +620,9 @@ export class RoomLifecycle {
     const r = this.room;
     const mp = this.mp;
     if (!r?.router || r.host || !mp) return;
+    // Drawn walls (#534): the host's rules come with the setup, and a guest without `?walls` has
+    // no walls code yet. Load it first: the session builds its world before startGame could.
+    if (s.setup.rules?.walls && !PLAYTEST.bot) return void loadPlaytest().then(() => this.guestGo(s), () => r.view.status('The host sent a match this version can’t play.', true));
     // back after a reload (#164): the match is under way, a snapshot of it is on its way
     const resume = s.tick > 0;
     try {

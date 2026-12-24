@@ -184,6 +184,11 @@ export class InputController {
     if (e.pointerType === 'touch') {
       if (this.touches().length === 2) {
         this.endBox(false);
+        // a wall being drawn (#534) is dropped like the box: lifting the first finger must not send it
+        if (this.wallPtr >= 0) {
+          this.wallPtr = -1;
+          this.game.walls.cancel();
+        }
         // a second finger: a pinch, not a ping (the pinch handles both fingers from here)
         if (this.endPing(false)) this.swallow = -1;
         this.startPinch();

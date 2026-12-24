@@ -246,7 +246,7 @@ describe('drawn walls', () => {
     expect(L.up.some((u) => u === 0)).toBe(true);
   });
 
-  it('guards take posts behind the wall, on the side of their nest, hold there and reach farther', () => {
+  it('guards take posts behind the wall, on the side of their nest, hold there and reach 80 px whatever their kind', () => {
     const { w } = walled();
     // p1's nest is to the east (940, 40): behind the wall at x=500 is x > 500
     const spears = [0, 1, 2, 3].map((k) => spawnUnit(w, 1, Kind.Lancer, 430, 280 + k * 10, 430, 280 + k * 10, 4));
@@ -263,17 +263,18 @@ describe('drawn walls', () => {
     }
     // Spears take the front row, the rest line up behind them
     expect(Math.max(...spears.map((s) => w.x[s]))).toBeLessThan(Math.min(...dots.map((s) => w.x[s])) + 6);
-    // an enemy past a Spear's own range but inside a guard's: they shoot it, and none leaves its post
+    // an enemy past any of their own ranges but inside a guard's reach: Swarmers shoot it too, and none leaves its post
+    for (const sp of spears) removeUnit(w, sp);
     const far = 500 + WALLS.guard.back - 70;
     const foe = spawnUnit(w, 0, Kind.Tank, far, 300, far, 300, 4);
     runTicks(w, 3 * 30);
     expect(w.alive[foe] ? w.hp[foe] : 0).toBeLessThan(34);
-    for (const s of all) expect(w.x[s]).toBeGreaterThan(500);
+    for (const s of dots) expect(w.x[s]).toBeGreaterThan(500);
     // a move takes them off guard
     applyCommand(w, { t: 'move', p: 1, units: [w.uid[dots[0]]], x: 800, y: 300, nest: -1 });
     runTicks(w, 2);
     expect(w.wallGuard[dots[0]]).toBe(0);
-    expect(w.guards!.length).toBe(5 * 4);
+    expect(w.guards!.length).toBe(1 * 4);
   });
 
   it('guards need a wall of their own, and go free when it is gone', () => {

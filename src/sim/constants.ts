@@ -354,9 +354,12 @@ export const WALLS = {
   power: 10,
   /**
    * Guards: units posted behind a wall with the `guard` order stand `back` px behind it, `gap` apart,
-   * in rows `row` apart. In place they hold their post instead of chasing, and reach `range` times as far.
+   * in rows `row` apart. In place they hold their post instead of chasing, and any kind reaches `reach` px
+   * (farther if its own range is). 80 covers a Spear striking the wall from its full range (about 59 px out)
+   * from the first two rows. It was 1.5 times the unit's range: in a recorded game the guards were Raiders
+   * and Shields, reached 27 to 30 px, and under one in ten was firing (#534).
    */
-  guard: { back: 10, gap: 9, row: 8, range: 1.5 },
+  guard: { back: 10, gap: 9, row: 8, reach: 80 },
   /**
    * what crossing a hostile standing segment costs a route, in px of walking: a unit goes round
    * a wall when that is shorter than this, and through it (breaking it) when it is not

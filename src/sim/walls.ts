@@ -13,8 +13,8 @@
 // so the same Shields never hold two walls.
 //
 // Guards: the `guard` order (a move order given on your own wall) posts units
-// in rows behind that wall, Spears in front. In place they hold instead of chasing, and reach farther
-// (WALLS.guard). Any other order takes them off; so does the wall's end.
+// in rows behind that wall, Spears in front. In place they hold instead of chasing, and any kind reaches
+// WALLS.guard.reach. Any other order takes them off; so does the wall's end.
 //
 // Joins: a stroke's end within WALLS.snap of your own wall, rock or the map's
 // edge is pinned there, so walls chain into each other and into terrain. A

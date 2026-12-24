@@ -13,7 +13,7 @@
  */
 import { WHITE, type RGB } from '../../content/factions';
 import { MATCH_RGB } from '../../render/palette';
-import { WALLS } from '../../sim/constants';
+import { Kind, WALLS } from '../../sim/constants';
 import { planWall, segCount, shelterRamp } from '../../sim/walls';
 import { WALL_POINTS } from '../../sim/sanitize';
 import type { FxEvent, Nest } from '../../sim/world';
@@ -154,4 +154,28 @@ export function wallFeedback(d: WallDraw, e: FxEvent): void {
       sfx.barrageHit(e.x, e.y, mine);
       break;
   }
+}
+
+/**
+ * The selected Shields that could hold a wall. Like the sim's wall order: a
+ * box that caught an old wall's holders and fresh Shields leaves the holders
+ * on their wall.
+ */
+export function freeShields(d: WallDraw): number[] {
+  const w = d.h.world, all: number[] = [];
+  for (const u of d.h.selected()) {
+    const s = w.uidToSlot.get(u);
+    if (s !== undefined && w.alive[s] && w.owner[s] === d.h.human && w.kind[s] === Kind.Tank) all.push(s);
+  }
+  const free = all.filter((s) => !w.wallHold[s]);
+  return free.length && free.length < all.length ? free : all;
+}
+
+/** Send the wall order for a stroke. True if it went. */
+export function sendWall(d: WallDraw, pts: number[]): boolean {
+  const units = freeShields(d).map((s) => d.h.world.uid[s]);
+  if (units.length < WALLS.min) return false;
+  const ok = d.h.order({ t: 'wall', p: d.h.human, units, pts });
+  if (ok) d.s.sfx.order();
+  return ok;
 }

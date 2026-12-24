@@ -13,7 +13,7 @@
  * map's edge pins there (the preview shows a diamond).
  */
 import { Lazy } from '../../app/lazy';
-import { Kind, WALLS } from '../../sim/constants';
+import { WALLS } from '../../sim/constants';
 import type { Command } from '../../sim/commands';
 import type { FxEvent, Nest, World } from '../../sim/world';
 import type { Services } from './index';
@@ -47,19 +47,9 @@ export class WallDraw {
     return !!this.h.world.rules.walls;
   }
 
-  /**
-   * The selected Shields that could hold a wall. Like the sim's wall order: a
-   * box that caught an old wall's holders and fresh Shields leaves the
-   * holders on their wall.
-   */
+  /** The selected Shields that could hold a wall (none until the art has loaded). */
   shields(): number[] {
-    const w = this.h.world, all: number[] = [];
-    for (const u of this.h.selected()) {
-      const s = w.uidToSlot.get(u);
-      if (s !== undefined && w.alive[s] && w.owner[s] === this.h.human && w.kind[s] === Kind.Tank) all.push(s);
-    }
-    const free = all.filter((s) => !w.wallHold[s]);
-    return free.length && free.length < all.length ? free : all;
+    return art.value?.freeShields(this) ?? [];
   }
 
   /** Enough Shields selected to draw a wall now. */
@@ -98,7 +88,7 @@ export class WallDraw {
     this.armed = false;
     if (!st || st.length < 4) return false;
     const a = art.value;
-    return !!a && this.send(a.thinStroke(st, 10));
+    return !!a && a.sendWall(this, a.thinStroke(st, 10));
   }
 
   /** A click or tap on nest n while armed: ring it. */
@@ -106,15 +96,7 @@ export class WallDraw {
     this.armed = false;
     this.stroke = null;
     const a = art.value;
-    return !!a && this.send(a.ringStroke(n, this.shields().length));
-  }
-
-  private send(pts: number[]): boolean {
-    const units = this.shields().map((s) => this.h.world.uid[s]);
-    if (units.length < WALLS.min) return false;
-    const ok = this.h.order({ t: 'wall', p: this.h.human, units, pts });
-    if (ok) this.s.sfx.order();
-    return ok;
+    return !!a && a.sendWall(this, a.ringStroke(n, this.shields().length));
   }
 
   /** Every wall, and the stroke being drawn, once the art has loaded. */

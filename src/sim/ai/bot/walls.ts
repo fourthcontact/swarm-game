@@ -187,7 +187,8 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
     if (gap) return null;
     const m = segCount(L);
     for (let k = 0; k < m; k++) {
-      if (L.hp[k] >= low) continue;
+      // rock stands in for this one: nothing there to break
+      if (L.rock[k] || L.hp[k] >= low) continue;
       const a = L.posts[k], c = L.posts[(k + 1) % L.posts.length];
       const mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
       const dx = mx - n.x, dy = my - n.y, d = Math.sqrt(dx * dx + dy * dy) || 1;

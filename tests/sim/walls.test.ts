@@ -241,6 +241,19 @@ describe('drawn walls', () => {
     for (const u of used) expect(fresh.map((s) => w.uid[s])).toContain(u);
   });
 
+  it('a wall redrawn with its own holders is the same wall: no second copy, no fresh hit points', () => {
+    const { w, holders } = walled();
+    for (const L of w.walls!) L.hp.fill(40);
+    for (let n = 0; n < 3; n++) {
+      w.factions[1].energy = 0;
+      expect(applyCommand(w, { t: 'wall', p: 1, units: holders.map((s) => w.uid[s]), pts: [500, 225, 500, 375] })).toBeNull();
+      runTicks(w, 2, { each: (ww) => void (ww.factions[1].energy = 0) });
+    }
+    expect(w.walls!.length).toBe(1);
+    expect(w.walls![0].up.every((u) => u === 1)).toBe(true);
+    for (const hp of w.walls![0].hp) expect(hp).toBe(40);
+  });
+
   it('joins: a stroke ending at your wall or the map edge is pinned there and needs no Shield', () => {
     const { w } = walled();
     // from the wall's side out toward the right: the start joins it
@@ -292,6 +305,23 @@ describe('drawn walls', () => {
     for (let k = 0; k <= n; k++) pts.push(cx + r * Math.cos(from + ((to - from) * k) / n), cy + r * Math.sin(from + ((to - from) * k) / n));
     return pts;
   };
+
+  it('segments in rock take no Shield, so a stroke through rock is not cut for want of them', () => {
+    // two chambers with rock between (as tests/sim/walls-bots.test.ts)
+    const w = arena(11, 1000, 600, {
+      walls: [], fields: [], crystals: [],
+      cave: { zone: null, carves: [{ x1: 200, y1: 300, x2: 200, y2: 300, r: 100 }, { x1: 290, y1: 300, x2: 710, y2: 300, r: 28 }, { x1: 800, y1: 300, x2: 800, y2: 300, r: 100 }] },
+    });
+    w.rules.walls = true;
+    const all = planWall(w, 0, [180, 350, 820, 350], 99)!;
+    expect(all.rock.some((r) => r === 1)).toBe(true);
+    expect(all.need).toBeLessThan(all.posts.length - 1);
+    const plan = planWall(w, 0, [180, 350, 820, 350], all.need)!;
+    expect(plan.cut).toBe(false);
+    expect(plan.need).toBe(all.need);
+    // one Shield short, and it is cut round its middle (here rock, so there is no wall at all)
+    expect(planWall(w, 0, [180, 350, 820, 350], all.need - 1)?.cut ?? true).toBe(true);
+  });
 
   it('a stroke takes as many Shields as its length needs: no cap', () => {
     const w = walledArena();
@@ -484,6 +514,10 @@ describe('drawn walls', () => {
     runTicks(w, 90);
     const copy = restoreWorld(setup, snapshotWorld(w));
     expect(fullHash(copy)).toBe(fullHash(w));
+    // commands and bots read these before the next step rebuilds them, so they come back as they stood
+    expect(w.wallSegs.length).toBeGreaterThan(0);
+    expect(copy.wallSegs).toEqual(w.wallSegs);
+    expect(copy.wallHeld).toEqual(w.wallHeld);
     runTicks(w, 120);
     runTicks(copy, 120);
     expect(fullHash(copy)).toBe(fullHash(w));

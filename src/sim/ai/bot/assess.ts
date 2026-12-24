@@ -22,7 +22,8 @@ export function assess(b: Bot, w: World): ThinkCtx {
     if (!w.alive[i] || w.owner[i] !== me) continue;
     total++;
     // Dots queued at a gate (#407) sit by their order point, but aren't idle: they're on their way.
-    if (w.state[i] === UNIT_FEEDING || w.engaged[i] || w.via[i]) continue;
+    // A Shield holding a wall (#534) stays on it: not idle, or defend and attack lift the wall.
+    if (w.state[i] === UNIT_FEEDING || w.engaged[i] || w.via[i] || w.wallHold[i]) continue;
     const dx = w.ox[i] - w.x[i], dy = w.oy[i] - w.y[i];
     if (dx * dx + dy * dy <= (w.arrive[i] * 1.8 + 6) ** 2) idle.push(i);
   }

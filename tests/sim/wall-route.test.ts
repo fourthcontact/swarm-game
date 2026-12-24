@@ -74,4 +74,22 @@ describe('routing round drawn walls', () => {
     expect(us.filter((i) => w.alive[i] && w.x[i] < 505).length).toBe(0);
     expect(L.up.filter((u) => u === 1).length).toBe(19);
   });
+
+  it('a unit ordered beside thin rock arrives, with an enemy wall elsewhere on the map', () => {
+    // a rock wall one tile thick, through the middle tile of the order point's route block
+    const w = arena(5, 1000, 600, { walls: [{ x1: 488, y1: 100, x2: 488, y2: 500, r: 8 }], fields: [], crystals: [] });
+    w.rules.walls = true;
+    for (const f of w.factions) f.energy = 100;
+    nest(w, 0, 60, 560, { spawnAcc: -1e9 });
+    nest(w, 1, 940, 40, { spawnAcc: -1e9 });
+    const h = [0, 1, 2].map((k) => spawnUnit(w, 1, Kind.Tank, 850 + k * 20, 60, 850 + k * 20, 60, 10));
+    expect(applyCommand(w, { t: 'wall', p: 1, units: h.map((i) => w.uid[i]), pts: [840, 80, 900, 80] })).toBeNull();
+    runTicks(w, 60);
+    expect(w.wallSegs.length).toBeGreaterThan(0);
+    const u = spawnUnit(w, 0, Kind.Dot, 700, 300, 700, 300, 4);
+    applyCommand(w, { t: 'move', p: 0, units: [w.uid[u]], x: 508, y: 300, nest: -1 });
+    runTicks(w, 10 * 30);
+    // it was routed to the far side of the rock and stuck at the rock's end
+    expect(Math.hypot(w.x[u] - 508, w.y[u] - 300)).toBeLessThan(16);
+  });
 });

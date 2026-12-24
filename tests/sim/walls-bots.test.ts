@@ -2,6 +2,7 @@
 // count enemy walls as defence, less so when they field Spears.
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
+import { assess } from '../../src/sim/ai/bot/assess';
 import { wallAim, wallDefence } from '../../src/sim/ai/bot/walls';
 import { Kind } from '../../src/sim/constants';
 import { applyCommand } from '../../src/sim/commands';
@@ -67,6 +68,15 @@ describe('bots and drawn walls', () => {
     const aim = wallAim(w, 0, far)!;
     const a = L.posts[2], b = L.posts[3];
     expect(Math.hypot(aim[0] - (a.x + b.x) / 2, aim[1] - (a.y + b.y) / 2)).toBeCloseTo(24, 0);
+    // a segment rock stands in for has no hit points, and is nothing to aim at
+    L.rock[7] = 1;
+    L.hp[7] = 0;
+    L.up[7] = 0;
+    expect(wallAim(w, 0, far)).toEqual(aim);
+    // the Shields in the wall are not idle army to its owner's bot
+    const idle = assess(new Bot(1, { difficulty: 2, personality: 'turtler' }, 3), w).idle;
+    expect(w.wallHeld.length).toBeGreaterThan(0);
+    for (const i of w.wallHeld) expect(idle).not.toContain(i);
     // with a gap, go for the nest
     L.hp[2] = 0;
     L.up[2] = 0;

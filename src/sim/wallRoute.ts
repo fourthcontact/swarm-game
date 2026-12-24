@@ -10,7 +10,7 @@
 // a peer that rebuilds one gets the same field as a peer that kept it.
 import { NEUTRAL, WALLS } from './constants';
 import { type FlowField, STRAIGHT, steerIn, UNREACHED } from './terrain/flow';
-import { TILE } from './terrain/tiles';
+import { TILE, T_BLOCK } from './terrain/tiles';
 import type { World } from './world';
 
 /** numbers per live segment in World.wallSegs (walls.ts says which) */
@@ -34,8 +34,8 @@ const NY = [0, 0, 1, -1, 1, 1, -1, -1];
 interface Route {
   /** the hostile segments these were built for: ax, ay, bx, by, wall index each */
   key: number[];
-  /** key is known to match w.wallSegs as they stand */
-  fresh: boolean;
+  /** the tick key was last checked against w.wallSegs: once a tick is enough, and a world restored to another tick is checked again */
+  seen: number;
   /** tile costs, and the wall index + 1 on each costed tile; null with no hostile wall */
   cost: Uint16Array | null;
   at: Int16Array | null;
@@ -47,7 +47,7 @@ const routes = new WeakMap<World, (Route | undefined)[]>();
 /** updateWalls rebuilt w.wallSegs: every player's routes are checked against them on next use. */
 export function wallRoutesStale(w: World): void {
   const all = routes.get(w);
-  if (all) for (const r of all) if (r) r.fresh = false;
+  if (all) for (const r of all) if (r) r.seen = -1;
 }
 
 /** `me`'s routes, rebuilt when the walls hostile to it have changed. */
@@ -55,12 +55,12 @@ function routeOf(w: World, me: number): Route {
   let all = routes.get(w);
   if (!all) routes.set(w, (all = []));
   const old = all[me];
-  if (old?.fresh) return old;
+  if (old?.seen === w.tick) return old;
   const segs = w.wallSegs, tr = w.terrain;
   const key: number[] = [];
   for (let k = 0; k < segs.length; k += SEG) if (isFoe(w, me, segs[k + 4])) key.push(segs[k], segs[k + 1], segs[k + 2], segs[k + 3], segs[k + 5]);
   if (old && old.key.length === key.length && old.key.every((v, j) => v === key[j])) {
-    old.fresh = true;
+    old.seen = w.tick;
     return old;
   }
   const c = Math.min(65535, Math.max(1, Math.round((WALLS.route / TILE) * 10)));
@@ -76,14 +76,23 @@ function routeOf(w: World, me: number): Route {
       at[t] = key[j + 4] + 1;
     }
   }
-  return (all[me] = { key, fresh: true, cost, at, fields: new Map() });
+  return (all[me] = { key, seen: w.tick, cost, at, fields: new Map() });
 }
 
-/** The middle tile of the block (tx, ty) is in. */
+/**
+ * The tile a route to (tx, ty) aims at: the middle of its block. Where rock
+ * lies between that middle and the point's own tile, the point's tile instead:
+ * a middle in rock, or across a thin rock wall from the point, sent units to
+ * the wrong side of the rock and back, and they stuck at its end (#534).
+ */
 function blockOf(w: World, tx: number, ty: number): number {
   const tr = w.terrain, t = tr.tileOf(tx, ty);
-  const bx = Math.min(tr.cols - 1, (((t % tr.cols) / BLOCK) | 0) * BLOCK + (BLOCK >> 1));
-  const by = Math.min(tr.rows - 1, ((((t / tr.cols) | 0) / BLOCK) | 0) * BLOCK + (BLOCK >> 1));
+  const cx = t % tr.cols, cy = (t / tr.cols) | 0;
+  const bx = Math.min(tr.cols - 1, ((cx / BLOCK) | 0) * BLOCK + (BLOCK >> 1));
+  const by = Math.min(tr.rows - 1, ((cy / BLOCK) | 0) * BLOCK + (BLOCK >> 1));
+  for (let y = Math.min(cy, by); y <= Math.max(cy, by); y++) {
+    for (let x = Math.min(cx, bx); x <= Math.max(cx, bx); x++) if (tr.flags[y * tr.cols + x] & T_BLOCK) return t;
+  }
   return by * tr.cols + bx;
 }
 

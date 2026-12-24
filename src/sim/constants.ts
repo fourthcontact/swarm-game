@@ -297,12 +297,12 @@ export const ATTUNE = {
 };
 /**
  * Drawn walls (#534), with Rules.walls on (off in every ruleset; the `?walls`
- * dev flag and RULES='{"base":"tactical","walls":true}' turn it on). Shields
- * drawn along a stroke stand on its posts. While a holder is in place it
- * builds the two segments beside it, paying energy as they grow. A raised
- * segment stops enemies (allies walk through) until its hit points run out.
- * A segment with no holder at either end decays, so a wall outlasts its
- * builders for a while but not for good. Every number is a proposal (#534).
+ * dev flag and RULES='{"base":"tactical","walls":true}' turn it on). A stroke
+ * is cut into segments and one Shield stands in the middle of each. While it
+ * is in place its segment stands, and it builds it up for energy. A standing
+ * segment stops enemies (allies walk through) until its hit points run out,
+ * and its Shield dies with it. A segment whose Shield left decays, so a wall
+ * outlasts its builders for a while but not for good. Every number is a proposal (#534).
  * Mutable so probes and tests can set it.
  */
 export const WALLS = {
@@ -321,7 +321,7 @@ export const WALLS = {
   calm: 4,
   /**
    * energy per hp built past the free start (WALLS.raise): finishing a segment costs 3,
-   * a ring of 10 Shields 30, a wall of 50 about 150. The Shields standing in it are most of the price.
+   * a ring of 12 Shields 36, a wall of 50 about 150. The Shields standing in it are most of the price.
    */
   energy: 0.01,
   /**

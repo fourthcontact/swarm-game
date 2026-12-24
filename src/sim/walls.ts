@@ -175,6 +175,46 @@ export function strokeCloses(P: number[]): boolean {
 }
 
 /**
+ * Rock stands in for the wall where the stroke crosses it (#534): a post in
+ * rock is a join (its anchor is set here), a segment with both ends in rock
+ * needs no Shield, and a segment that runs into rock is held from the middle
+ * of its clear part. Per segment: rock (1: no Shield) and where its Shield
+ * stands; `need` is the Shields it takes.
+ */
+function holdOf(w: World, posts: WallPlan['posts'], closed: boolean): { rock: number[]; stand: number[]; need: number } {
+  const tr = w.terrain;
+  const room = UNIT_STATS[Kind.Tank].size * 0.5 + 1.5;
+  const clear = (x: number, y: number): boolean => !tr.hasWalls || tr.clearance(x, y) >= room;
+  const inRock = posts.map((q) => !clear(q.x, q.y));
+  posts.forEach((q, k) => {
+    if (inRock[k] && !q.anchor) q.anchor = 1;
+  });
+  const segs = closed ? posts.length : posts.length - 1;
+  const rock: number[] = [], stand: number[] = [];
+  let need = 0;
+  for (let k = 0; k < segs; k++) {
+    const j = (k + 1) % posts.length, a = posts[k], b = posts[j];
+    let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ok = clear(x, y);
+    if (inRock[k] !== inRock[j]) {
+      // from the clear end, the farthest point still clear; stand halfway to it
+      const f = inRock[k] ? b : a, t = inRock[k] ? a : b;
+      let far = 0;
+      for (let i = 1; i <= 8; i++) {
+        if (!clear(f.x + ((t.x - f.x) * i) / 8, f.y + ((t.y - f.y) * i) / 8)) break;
+        far = i / 8;
+      }
+      x = f.x + (t.x - f.x) * far * 0.5;
+      y = f.y + (t.y - f.y) * far * 0.5;
+      ok = clear(x, y);
+    }
+    rock.push(ok ? 0 : 1);
+    stand.push(x, y);
+    if (ok) need++;
+  }
+  return { rock, stand, need };
+}
+
+/**
  * Plan p's wall along stroke `pts` with up to `shields` Shields. The UI's
  * preview and the sim both use this, so what is drawn is what is built.
  * Null when there aren't enough Shields or the stroke is too short.
@@ -252,14 +292,15 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     if (b) (P[z] = b.x), (P[z + 1] = b.y);
     len = length(P);
     const m = Math.max(1, Math.ceil(len / WALLS.space - 1e-9));
-    if (m <= avail) {
-      for (let k = 0; k <= m; k++) {
-        const [x, y] = at(P, (len * k) / m);
-        posts.push({ x, y, anchor: k === 0 && a ? a.anchor : k === m && b ? b.anchor : 0 });
-      }
-    } else {
+    for (let k = 0; k <= m; k++) {
+      const [x, y] = at(P, (len * k) / m);
+      posts.push({ x, y, anchor: k === 0 && a ? a.anchor : k === m && b ? b.anchor : 0 });
+    }
+    // Segments in rock take no Shield, so they don't count against the Shields there are.
+    if (m > avail && holdOf(w, posts, false).need > avail) {
       // Too long for the Shields: cut round its middle, joins dropped.
       cut = true;
+      posts.length = 0;
       const want = avail * WALLS.space, t0 = (len - want) / 2;
       for (let k = 0; k <= avail; k++) {
         const [x, y] = at(P, t0 + (want * k) / avail);
@@ -267,36 +308,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
       }
     }
   }
-  // Rock stands in for the wall where the stroke crosses it (#534): a post in
-  // rock is a join, a segment with both ends in rock needs no Shield, and a
-  // segment that runs into rock is held from the middle of its clear part.
-  const tr = w.terrain;
-  const room = UNIT_STATS[Kind.Tank].size * 0.5 + 1.5;
-  const clear = (x: number, y: number): boolean => !tr.hasWalls || tr.clearance(x, y) >= room;
-  const inRock = posts.map((q) => !clear(q.x, q.y));
-  posts.forEach((q, k) => {
-    if (inRock[k] && !q.anchor) q.anchor = 1;
-  });
-  const segs = closed ? posts.length : posts.length - 1;
-  const rock: number[] = [], stand: number[] = [];
-  let need = 0;
-  for (let k = 0; k < segs; k++) {
-    const j = (k + 1) % posts.length, a = posts[k], b = posts[j];
-    let x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ok = clear(x, y);
-    if (inRock[k] !== inRock[j]) {
-      // from the clear end, the farthest point still clear; stand halfway to it
-      const f = inRock[k] ? b : a, t = inRock[k] ? a : b;
-      let far = 0;
-      for (let i = 1; i <= 8; i++) if (clear(f.x + ((t.x - f.x) * i) / 8, f.y + ((t.y - f.y) * i) / 8)) far = i / 8;
-        else break;
-      x = f.x + (t.x - f.x) * far * 0.5;
-      y = f.y + (t.y - f.y) * far * 0.5;
-      ok = clear(x, y);
-    }
-    rock.push(ok ? 0 : 1);
-    stand.push(x, y);
-    if (ok) need++;
-  }
+  const { rock, stand, need } = holdOf(w, posts, closed);
   if (!need) return null;
   return { posts, closed, need, cut, rock, stand, cost: need * WALLS.hp * (1 - WALLS.raise) * WALLS.energy };
 }
@@ -358,10 +370,26 @@ export function wallOrder(w: World, p: number, slots: number[], pts: number[]): 
     man(w, s, x, y);
     w.wallHold[s] = 0;
   }
+  // A Shield has one place. Taken off a segment it holds, it brings that segment's hit points and
+  // last strike along, and the old segment goes: redrawing a wall with its own holders stacked a
+  // fresh copy on it each time, every one held by the same Shields (#534).
+  const hp = new Array<number>(m).fill(0), hit = new Array<number>(m).fill(0);
+  for (let k = 0; k < m; k++) {
+    if (!uid[k]) continue;
+    for (const L of w.walls ?? []) {
+      const j = L.uid.indexOf(uid[k]);
+      if (j < 0) continue;
+      L.uid[j] = 0;
+      if (L.up[j] !== 1) continue;
+      hp[k] = L.hp[j];
+      hit[k] = L.hit[j];
+      L.hp[j] = L.up[j] = 0;
+    }
+  }
   const id = (w.wallSeq = (w.wallSeq ?? 0) + 1);
   // The Shields left over stand by: one near a segment whose Shield dies takes its place.
   const spare = free.filter((s) => !w.wallHold[s]).map((s) => w.uid[s]);
-  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp: new Array<number>(m).fill(0), up: new Array<number>(m).fill(0), uid, hit: new Array<number>(m).fill(0), rock: plan.rock, stand: plan.stand, spare });
+  (w.walls ??= []).push({ id, p, posts, closed: plan.closed, hp, up: new Array<number>(m).fill(0), uid, hit, rock: plan.rock, stand: plan.stand, spare });
   let mx = 0, my = 0;
   for (const q of posts) (mx += q.x), (my += q.y);
   pushFx(w, 'wall', mx / posts.length, my / posts.length, p, posts.length, id);
@@ -502,8 +530,9 @@ export function updateWalls(w: World): void {
       if (manned && !L.up[k]) {
         // Its Shield is in place: it stands, at WALLS.raise of its hit points
         // and for no energy. The wall you see is a wall that blocks (#534).
+        // (one whose Shield came from another segment keeps what that had left: wallOrder)
         L.up[k] = 1;
-        L.hp[k] = max * WALLS.raise;
+        if (L.hp[k] <= 0) L.hp[k] = max * WALLS.raise;
         pushFx(w, 'wallUp', (a.x + b.x) / 2, (a.y + b.y) / 2, L.p, k, L.id);
       } else if (manned && L.hp[k] > 0 && L.hp[k] < max && (!L.hit[k] || w.tick - L.hit[k] >= WALLS.calm * TICK_HZ)) {
         // then the Shield builds it up, paying energy: not under fire, or repair

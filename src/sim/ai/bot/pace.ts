@@ -23,7 +23,18 @@ export function openingEnd(w: World, f: number): number {
  */
 export function holdsOff(b: Bot, w: World, n: Nest): boolean {
   if (!w.rules.pace || !isRival(n) || w.domTicks[w.teamOf[n.owner]] > 0) return false;
-  return w.tick < Math.max(openingEnd(w, b.faction), b.restUntil);
+  if (w.tick < openingEnd(w, b.faction)) return true;
+  return w.tick < b.restUntil && !ahead(b, w, n.owner);
+}
+
+/** Rests are for rivals level with the bot or behind it. Resting from the one ahead let it run away with the match on Large maps. */
+function ahead(b: Bot, w: World, f: number): boolean {
+  let mine = 0, theirs = 0;
+  for (const n of w.nests) {
+    if (n.owner === b.faction) mine++;
+    else if (n.owner === f) theirs++;
+  }
+  return theirs > mine * PACE.bot.lead;
 }
 
 /** An attack on `n` was launched: at the slower pace, one on a rival starts the bot's rest. */

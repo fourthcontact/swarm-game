@@ -23,7 +23,9 @@ export const PACE = {
     /** bots leave rivals' nests alone this long after GO (s), plus up to `spread` by bot, so they don't all come at once */
     opening: { secs: 180, spread: 60 },
     /** after launching an attack on a rival's nest, a bot starts no other for this long (s) */
-    rest: 45,
+    rest: 30,
+    /** ...except on a rival holding more than this many times its own nests: whoever is ahead gets no rest */
+    lead: 1,
     /** an attack of `min` dots or more first gathers `out` px outside the nest's ring and stands there `secs`; `most` s after the order it goes anyway */
     gather: { min: 12, out: 190, secs: 8, most: 30 },
   },

@@ -1,7 +1,8 @@
 // Scenario (#534): one level-1 nest, its defenders standing on it (none) or
 // holding a ring of drawn wall round it (ring, given `BUILD` s to build first),
 // against parties and a blob walking at it from about 380 px.
-// Usage: npx vite-node scripts/scen/walls-scen.ts   (WALLS='{...}' to tune, BUILD=15 seconds)
+// Usage: npx vite-node scripts/scen/walls-scen.ts   (WALLS='{...}' to tune, BUILD=15 seconds,
+//   SH=10 Shields, GUARD=1 to post the Spears inside as guards with the `guard` order)
 import '../env';
 import { Kind, TICK_HZ, WALLS } from '../../src/sim/constants';
 import { step } from '../../src/sim/step';
@@ -11,6 +12,8 @@ import { arena, nest } from '../../tests/helpers';
 
 type Mix = { sw?: number; sh?: number; sp?: number; ra?: number };
 const BUILD = Number(process.env.BUILD ?? 15);
+const SH = Number(process.env.SH ?? 10);
+const GUARD = !!process.env.GUARD;
 
 function trial(name: string, att: Mix, def: { sh: number; sp?: number }, ring: boolean): string {
   const w = arena(3, 1200, 800);
@@ -32,7 +35,14 @@ function trial(name: string, att: Mix, def: { sh: number; sp?: number }, ring: b
     const why = applyCommand(w, { t: 'wall', p: 1, units: d.filter((s) => w.kind[s] === Kind.Tank).map((s) => w.uid[s]), pts });
     if (why) return `${name}: wall rejected ${why}`;
   }
-  for (let t = 0; t < BUILD * TICK_HZ; t++) (step(w, []), (w.fx = []), (w.deaths = []));
+  let guard = ring && GUARD;
+  for (let t = 0; t < BUILD * TICK_HZ; t++) {
+    // once the wall is up: the `guard` order needs a wall to stand behind
+    if (guard && t === 60) (guard = false), applyCommand(w, { t: 'guard', p: 1, units: d.filter((s) => w.kind[s] !== Kind.Tank).map((s) => w.uid[s]) });
+    step(w, []);
+    w.fx = [];
+    w.deaths = [];
+  }
   const a0 = w.unitCount[1];
   k = 0;
   const putA = (kind: number, c: number) => {
@@ -60,7 +70,7 @@ function trial(name: string, att: Mix, def: { sh: number; sp?: number }, ring: b
   return `${name.padEnd(30)} ${ring ? 'ring' : 'none'}  first break ${f(broke)}  nest fell ${f(fell)}  attackers left ${w.unitCount[0]}/${A0}  defenders ${w.unitCount[1]}/${a0}  energy ${w.factions[1].energy.toFixed(0)}`;
 }
 
-for (const def of [{ sh: 10 }, { sh: 10, sp: 8 }]) {
+for (const def of [{ sh: SH }, { sh: SH, sp: 8 }]) {
   console.log(`\n--- ${def.sh} Shields${def.sp ? ` + ${def.sp} Spears inside` : ''}, ${BUILD} s to build`);
   for (const [name, att] of [
     ['20 Raiders', { ra: 20 }],

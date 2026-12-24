@@ -191,7 +191,7 @@ Each node turns into a `MatchSetup` (`src/sim/setup.ts`) plus an objective. Obje
   - **Probe:** `scripts/siege-probe.ts`, with `IDLE=1` to give no orders at all. Over 10 seeds, doing nothing holds 0 and the proxy holds 6. Tune by playtest (#68).
 - **Difficulty** rises with the distance travelled: bot difficulty, rival count, production (`PlayerSetup.prod`) and Bloom pressure.
 - **Ruleset** (#520): a run picks Rush or Tactical in the starter pick, next to its difficulty, and every battle of the run plays it (`runRules`, `battleRules` in `src/campaign/run/types.ts`).
-  - Tactical is the default. The difficulties were tuned with it (#519).
+  - Tactical is the default. The difficulties were tuned with it (#519), when it still had Spear siege (#468).
   - Campaign battles never have the start picker: the run's broods decide the starting army.
   - The run stores its ruleset (`RunState.rules`). A run saved before rulesets has none and plays Tactical, as it was played.
   - Rush difficulty isn't calibrated yet: its runs use Tactical's numbers.

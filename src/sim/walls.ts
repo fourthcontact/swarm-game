@@ -716,7 +716,10 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
       if (!segs[k + 9 + e * 3]) continue;
       const te = (segs[k + 7 + e * 3] - ax) * ux + (segs[k + 8 + e * 3] - ay) * uy;
       const d = Math.abs(te - t1);
-      if (d < best) (best = d), (dir = Math.sign(te - t1) || (e ? 1 : -1));
+      // Which way the end lies from the segment's middle, not from the unit: a unit just past
+      // the end, on the segment's cap, keeps going round it. Measured from the unit it turned
+      // back at the corner and stuck there, in the mouth of a gap (#534).
+      if (d < best) (best = d), (dir = te > L / 2 ? 1 : -1);
     }
     // A unit that is fighting stays put; one that isn't walks round a near end.
     if (best > WALLS.detour) hit = 1;

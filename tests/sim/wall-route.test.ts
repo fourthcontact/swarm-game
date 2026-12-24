@@ -60,4 +60,18 @@ describe('routing round drawn walls', () => {
     expect(firstWall(w, 0, 300, 60, 700, 60)).toBe(0);
     expect(firstWall(w, 0, 300, 500, 700, 500)).toBe(-1);
   });
+
+  it('a crowd goes through a one-segment gap and nobody sticks at its corners', () => {
+    const w = field(0, 600);
+    const L = w.walls![0];
+    // open segment 10 (y 300 to 330): broken, its Shield dead, nobody to refill it
+    L.hp[10] = 0;
+    runTicks(w, 2);
+    expect(L.up[10]).toBe(0);
+    const us = [];
+    for (let k = 0; k < 120; k++) us.push(spawnUnit(w, 0, Kind.Dot, 250 + (k % 10) * 9, 200 + Math.floor(k / 10) * 9, 750, 315, 30));
+    runTicks(w, 25 * 30, { each: (ww) => void (ww.factions[1].energy = 0) });
+    expect(us.filter((i) => w.alive[i] && w.x[i] < 505).length).toBe(0);
+    expect(L.up.filter((u) => u === 1).length).toBe(19);
+  });
 });

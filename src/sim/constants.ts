@@ -131,6 +131,7 @@ export const OUTRIDERS = {
  * after GO, by the `start` command. Bots pick one of `types` at random at GO.
  * Spire is left out: a Spire start won 46% of four-way bot matches, because of
  * Spear siege (#468); see docs/reviews/2026-12-unit-hierarchy.md section 11.
+ * Siege is off in both rulesets now; Spire stays out until it's measured again.
  */
 export const START_PICK = {
   /** the types a start may become, in the picker's order */
@@ -149,6 +150,7 @@ export const START_PICK = {
  * while the nest is contested, and its hits on a unit standing on one drain
  * that nest too. Drain only: Spears never capture. 0.04: 10 Spears standing
  * off break a level-1 nest in about 11 s. Mutable so probes and tests can set it.
+ * Both rulesets have it off for now (Rules.siege).
  */
 export const SPEAR_SIEGE = {
   /** control one Spear drains a second from a level-1 nest; higher levels hold out longer, as in captureRate */

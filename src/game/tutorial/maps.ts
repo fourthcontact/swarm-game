@@ -65,8 +65,8 @@ export const brisk = (setup: MatchSetup): MatchSetup => ({
 });
 
 /**
- * The tutorial's rules (#520): Tactical, as it played before rulesets, without
- * the start picker (its maps are hand-made; the last mission's 1v1 never had one).
+ * The tutorial's rules (#520): Tactical, without the start
+ * picker (its maps are hand-made; the last mission's 1v1 never had one).
  */
 export const TUTORIAL_RULES: Readonly<Rules> = { ...ruleset('tactical'), startPick: false };
 

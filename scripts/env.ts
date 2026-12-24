@@ -11,7 +11,7 @@ export const CAVES = (process.env.CAVES ?? 'off') as CaveLevel;
 /** map layout (#38), e.g. LAYOUT=clusters; default: picked by the seed */
 export const LAYOUT = (process.env.LAYOUT ?? 'random') as MapLayout | 'random';
 
-// Rulesets (#520): the rules of every probe match whose setup names none (the default is Tactical).
+// Rulesets (#520): the rules of every probe match whose setup names none (the default is RULES_DEFAULT: Tactical before quick march, with Spear siege on).
 // RULES=rush or RULES=tactical, or a preset with changes: RULES='{"base":"rush","elbow":true}'.
 // The knob overrides below (POSITIONING, FORMATION, …) still set each rule's numbers; an "on":false there turns it off in either ruleset.
 if (process.env.RULES) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/sim/commands';
-import { Kind, OPENING_TICKS } from '../../src/sim/constants';
-import { RULES_DEFAULT, RULESETS, parseRules, ruleset, rulesetName, type Rules } from '../../src/sim/rules';
+import { Kind, OPENING_TICKS, TICK_HZ } from '../../src/sim/constants';
+import { RULES_DEFAULT, RULESET_NAMES, RULESETS, parseRules, ruleset, rulesetName, type Rules } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { step } from '../../src/sim/step';
@@ -21,10 +21,12 @@ function field(rules: Rules, width = 800, height = 600): World {
 }
 
 describe('rulesets (#520)', () => {
-  it('Rush is outriders only; Tactical is everything; a setup without rules plays as before', () => {
+  it('Rush is outriders only; Tactical is everything but Spear siege (#468); a setup without rules plays as before', () => {
     expect(RULESETS.rush).toEqual({ positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false });
-    expect(Object.values(RULESETS.tactical).every(Boolean)).toBe(true);
-    expect(RULES_DEFAULT).toEqual({ ...RULESETS.tactical, startPick: false, quickMarch: false });
+    const { siege, ...rest } = RULESETS.tactical;
+    expect(siege).toBe(false);
+    expect(Object.values(rest).every(Boolean)).toBe(true);
+    expect(RULES_DEFAULT).toEqual({ ...RULESETS.tactical, siege: true, startPick: false, quickMarch: false });
     expect(rulesetName(ruleset('rush'))).toBe('rush');
     expect(rulesetName(RULES_DEFAULT)).toBeNull();
   });
@@ -66,16 +68,34 @@ describe('rulesets (#520)', () => {
     expect(most(ruleset('tactical')).top).toBeLessThanOrEqual(6);
   });
 
-  it('Spear siege: Rush Spears leave an enemy nest alone; Tactical Spears drain it', () => {
-    const control = (rules: Rules) => {
+  // Off in both rulesets for now (#468), but still a rule a setup can name: old replays do.
+  it('Spear siege: Spears in range leave an enemy nest alone in Rush and Tactical, and drain it only when the rules say so', () => {
+    // `held`: with a defender on the ring to shoot, whose hits siege would count against the nest too
+    const control = (rules: Rules, held: boolean) => {
       const w = field(rules);
       const n = nest(w, 1, 400, 300, { spawnAcc: -1e9 });
       for (let j = 0; j < 8; j++) put(w, 0, Kind.Lancer, 330, 270 + j * 7);
+      const t = held ? put(w, 1, Kind.Tank, 400, 300) : -1;
+      if (held) w.hp[t] = 1e6;
       runTicks(w, 30);
+      if (held) expect(w.hp[t]).toBeLessThan(1e6);
       return n.control;
     };
-    expect(control(ruleset('rush'))).toBe(1);
-    expect(control(ruleset('tactical'))).toBeLessThan(1);
+    for (const held of [false, true]) {
+      for (const name of RULESET_NAMES) expect(control(ruleset(name), held)).toBe(1);
+      expect(control({ ...ruleset('tactical'), siege: true }, held)).toBeLessThan(1);
+    }
+  });
+
+  it('Spears still take an enemy nest by standing on it, in Rush and Tactical', () => {
+    for (const name of RULESET_NAMES) {
+      const w = field(ruleset(name));
+      const n = nest(w, 1, 400, 300, { spawnAcc: -1e9 });
+      nest(w, 1, 60, 60, { spawnAcc: -1e9 }); // keeps faction 1 in the match once the first falls
+      for (let j = 0; j < 8; j++) put(w, 0, Kind.Lancer, 400, 285 + j * 4);
+      runTicks(w, 60 * TICK_HZ, { each: () => n.owner === 0 });
+      expect(n.owner).toBe(0);
+    }
   });
 
   it('formation moves: Rush sends a mixed group in a plain move; Tactical marches it in rows', () => {

@@ -578,7 +578,8 @@ describe('drawn walls', () => {
   });
 
   it('a bot match with walls plays the same twice, and bots draw walls', () => {
-    const setup = { ...botMatch(31, 4), rules: { ...ruleset('tactical'), walls: true, retype: true } };
+    // Seed 36, re-pinned from 31: with Spear siege off in Tactical (#468) no bot draws a wall in seed 31's first 7 minutes.
+    const setup = { ...botMatch(36, 4), rules: { ...ruleset('tactical'), walls: true, retype: true } };
     const play = () => {
       const w = createWorld(setup);
       runTicks(w, 7 * 60 * 30);

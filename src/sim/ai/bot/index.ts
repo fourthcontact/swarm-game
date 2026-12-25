@@ -13,6 +13,7 @@ import { attune } from './attune';
 import { feed } from './feeding';
 import { answerFlags, copyFlagMemo, heedDanger, newFlagMemo, sendFlags, type FlagMemo } from './flags';
 import { guardCitadel, keepHolders, takeObjective } from './objectives';
+import type { AllIn } from './allIn';
 import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
 import { attack } from './targeting';
@@ -45,6 +46,8 @@ export interface BotState {
   flags?: FlagMemo;
   /** the slower pace: no new attack on a player before this tick (absent while 0) */
   rest?: number;
+  /** its all-in, while one is under way (#534) */
+  allIn?: AllIn;
 }
 
 /**
@@ -70,6 +73,8 @@ export class Bot {
   seen = new Set<number>();
   /** The slower pace: no new attack on a player before this tick. */
   restUntil = 0;
+  /** Its all-in, while one is under way (#534). */
+  allIn: AllIn | null = null;
   /** Flags answered and sent (#403). */
   flags: FlagMemo = newFlagMemo();
   /** Gates opened by reason (WARP_WHY), for probes (#407): never read by the bot, so not part of its state. */
@@ -94,6 +99,7 @@ export class Bot {
       seen: [...this.seen],
       flags: copyFlagMemo(this.flags),
       ...(this.restUntil ? { rest: this.restUntil } : {}),
+      ...(this.allIn ? { allIn: { ...this.allIn, uids: this.allIn.uids.slice() } } : {}),
     };
   }
 
@@ -105,6 +111,7 @@ export class Bot {
     this.seen = new Set(s.seen);
     this.flags = s.flags ? copyFlagMemo(s.flags) : newFlagMemo();
     this.restUntil = s.rest ?? 0;
+    this.allIn = s.allIn ? { ...s.allIn, uids: s.allIn.uids.slice() } : null;
   }
 
   /** Roll for choke play. Certain odds draw nothing, so bots that never roll keep their rng stream. */
@@ -138,6 +145,8 @@ export class Bot {
     const t = assess(this, w);
     // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
     if (w.warpOn) guardGates(this, w, t);
+    // An all-in under way keeps its dots from every step below.
+    if (w.rules.walls) wallsBot().allIn(this, w, t);
     // Drawn walls (#534), only where they're on: ring a threatened nest before defend takes the Shields.
     if (w.rules.walls) wallsBot().wallUp(this, w, t);
     defend(this, w, t);

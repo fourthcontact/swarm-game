@@ -32,6 +32,7 @@ export interface WallsSim {
 }
 
 export interface WallsBot {
+  allIn(b: Bot, w: World, t: ThinkCtx): void;
   wallUp(b: Bot, w: World, t: ThinkCtx): void;
   wallDefence(w: World, me: number): Float64Array | null;
   spearsFirst(w: World, t: ThinkCtx, n: Nest, count: number): number[];

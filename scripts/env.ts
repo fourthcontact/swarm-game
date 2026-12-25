@@ -1,7 +1,7 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
 import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, RETYPE, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS, WALLS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { ALL_IN, ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import '../src/sim/playtestLoad';
 import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import { PACE } from '../src/sim/pace';
@@ -90,6 +90,8 @@ if (process.env.ATTUNE_BOT) Object.assign(ATTUNE_BOT, JSON.parse(process.env.ATT
 // WALLS='{"hp":100,"shelter":{"gain":0.25,"ramp":30,"energy":0}}' (shelter replaces the whole object), RETYPE='{"control":0.5}', WALL_BOT='{"chance":0.5}'
 if (process.env.WALLS) Object.assign(WALLS, JSON.parse(process.env.WALLS));
 if (process.env.RETYPE) Object.assign(RETYPE, JSON.parse(process.env.RETYPE));
+// The bots' late all-in, only with walls on, e.g. ALL_IN='{"every":0}' (off)
+if (process.env.ALL_IN) Object.assign(ALL_IN, JSON.parse(process.env.ALL_IN));
 if (process.env.WALL_BOT) Object.assign(WALL_BOT, JSON.parse(process.env.WALL_BOT));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));

@@ -744,12 +744,15 @@ export const TERRAIN = {
   riftDeep: 8,
   riftDeepCost: 6,
   /**
-   * Flow fields kept before the least used are dropped. 96 thrashed on a
-   * 12-player Giant map (#389): its bots walk to ~150 targets at once, and
-   * rebuilding them took a tick from 1 ms to 10. Which fields stay never
-   * changes the sim, only its speed; the cost is memory (~150 KB a field on Giant).
+   * Flow fields (terrain/fields.ts): the pages of 8x8 tiles kept for all targets together, 256 bytes
+   * each (at most 65,535), and the most targets kept. Past either, the least recently used quarter goes.
+   * A unit needs the one to four pages it stands on each tick, so the pages must outnumber those.
+   * None of these change the sim, only its speed and memory.
    */
-  maxFields: 192,
+  flowPages: 32768,
+  maxFields: 10000,
+  /** how far past the asker's own way a search goes, in tenths of a tile: a unit shoved about stays on known tiles */
+  flowSlack: 40,
   /** Nebula: movement speed multiplier */
   nebulaSlow: 0.55,
   /**

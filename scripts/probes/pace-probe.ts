@@ -83,7 +83,8 @@ function playOne(j: Job): Game {
   const knobs = VARS[j.v];
   if (knobs) mergeKnobs(PACE, knobs);
   const teams = TEAMS[MODE], n = teams.length;
-  const seat = MODE === 'bots' ? 0 : j.g % n, round = Math.floor(j.g / n);
+  // With only bots every seat is the same match, so each game gets a map of its own.
+  const seat = MODE === 'bots' ? 0 : j.g % n, round = MODE === 'bots' ? j.g : Math.floor(j.g / n);
   const players: MatchSetup['players'] = teams.map((team, i) =>
     MODE === 'plans' || (i === seat && MODE !== 'bots')
       ? { faction: i, team, human: true }

@@ -748,8 +748,11 @@ export const TERRAIN = {
    * 12-player Giant map (#389): its bots walk to ~150 targets at once, and
    * rebuilding them took a tick from 1 ms to 10. Which fields stay never
    * changes the sim, only its speed; the cost is memory (~150 KB a field on Giant).
+   * 192 thrashed with drawn walls (#534): late on a rock map, units head for
+   * 200+ targets at once, and a second of play took up to 17 s. 1024 is a
+   * stopgap so those matches can be played, until the walls routing asks for fewer.
    */
-  maxFields: 192,
+  maxFields: 1024,
   /** Nebula: movement speed multiplier */
   nebulaSlow: 0.55,
   /**

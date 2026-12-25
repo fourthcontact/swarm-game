@@ -258,3 +258,15 @@ describe('mapgen connectivity mask (#314)', () => {
     expect(cut).toBeLessThan(agree);
   });
 });
+
+describe('the flow field cache', () => {
+  // Late in a rock match with drawn walls (#534) units head for this many targets at once.
+  it('keeps every field when 900 targets are in use, so no tick rebuilds them', () => {
+    const t = walled().terrain;
+    const targets = Array.from({ length: t.cols * t.rows }, (_, k) => k).filter((k) => !(t.flags[k] & T_BLOCK)).slice(0, 900);
+    expect(targets.length).toBe(900);
+    const first = targets.map((k) => t.field(k, 1));
+    // by identity: an evicted field would come back as a new object
+    expect(targets.every((k, i) => t.field(k, 2) === first[i])).toBe(true);
+  });
+});

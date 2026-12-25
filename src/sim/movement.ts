@@ -195,8 +195,10 @@ export function updateMovement(w: World): void {
       const go = marchSpeed(w, i, spd, d, ar, SETTLE_IN);
       if (d > stop) {
         const f = Math.min(1, (d - stop) / 12);
-        // Route around walls and bad ground; straight when nothing is in the way.
-        if ((d > ar + 8 || walled) && steer(i, x, y, w.ox[i], w.oy[i])) {
+        // Route around walls and bad ground; straight when nothing is in the way. A Shield rooted in a
+        // drawn wall goes nowhere, whatever its order says: most stop 8 to 10 px short of their place,
+        // and asked for the way there every tick (#534).
+        if ((d > ar + 8 || walled) && !w.wallHold[i] && steer(i, x, y, w.ox[i], w.oy[i])) {
           desX = tr.ox * go * f;
           desY = tr.oy * go * f;
         } else {

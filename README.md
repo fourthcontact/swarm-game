@@ -413,7 +413,7 @@ src/campaign/ the procedural campaign's rules, pure and seeded (docs/campaign.md
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)
-tests/        vitest suites, all headless, in folders named for the src/ area they test (sim/, net/, campaign/, ui/, …; tools/ for scripts/); helpers.ts, rig.ts, storage.ts and fixtures/ are shared
+tests/        vitest suites, all headless, in folders named for the src/ area they test (sim/, net/, campaign/, ui/, …; tools/ for scripts/; build/ for the production build); helpers.ts, rig.ts, storage.ts and fixtures/ are shared
 ```
 
 **Why deterministic:** the same seed and command log always produce the same match, and `tests/sim/sim.test.ts` checks this. That gives us:

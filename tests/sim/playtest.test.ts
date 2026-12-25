@@ -2,13 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/sim/setup';
 import { ruleset } from '../../src/sim/rules';
-import { PLAYTEST } from '../../src/sim/playtest';
+import { playtestLoaded } from '../../src/sim/playtest';
 import { playtestRules } from '../../src/game/playtest';
 import { botMatch } from '../helpers';
 
 describe('playtest rules (#534)', () => {
   it('a match with walls on needs their code; without walls it never loads', () => {
-    expect(PLAYTEST.walls).toBeNull();
+    expect(playtestLoaded()).toBe(false);
     expect(() => createWorld({ ...botMatch(3, 2), rules: { ...ruleset('tactical'), walls: true } })).toThrow(/walls/);
     expect(() => createWorld({ ...botMatch(3, 2), rules: ruleset('tactical') })).not.toThrow();
   });

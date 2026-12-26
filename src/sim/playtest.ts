@@ -38,14 +38,30 @@ export interface WallsBot {
   walled(w: World, me: number, fx: number, fy: number, tx: number, ty: number): boolean;
 }
 
-export const PLAYTEST: { walls: WallsSim | null; bot: WallsBot | null } = { walls: null, bot: null };
+// Plain `let`s set through functions, not fields of a const object. With
+// `const P = { walls: null }` filled in by the lazy chunk, Rollup took every
+// call through it for a call on null that changes nothing. It then dropped the
+// code in movement.ts that reads wallBlock's output array, so in production
+// builds enemies walked through walls (tests/build/prodSim.test.ts).
+let sim: WallsSim | null = null;
+let bot: WallsBot | null = null;
+
+export function registerWalls(code: WallsSim): void {
+  sim = code;
+}
+export function registerWallsBot(code: WallsBot): void {
+  bot = code;
+}
+
+/** Has the walls code loaded, sim and bot? */
+export const playtestLoaded = (): boolean => !!sim && !!bot;
 
 /** The walls code; only called with walls on, which createWorld checks it has. */
-export const wallsSim = (): WallsSim => PLAYTEST.walls!;
-export const wallsBot = (): WallsBot => PLAYTEST.bot!;
+export const wallsSim = (): WallsSim => sim!;
+export const wallsBot = (): WallsBot => bot!;
 
 /** Throws when a match with walls on would run without their code. */
 export function needPlaytest(rules: { walls?: boolean } | undefined): void {
-  if (rules?.walls && (!PLAYTEST.walls || !PLAYTEST.bot)) throw new Error('walls (#534): this match needs the walls code; open the game with ?walls');
+  if (rules?.walls && !playtestLoaded()) throw new Error('walls (#534): this match needs the walls code; open the game with ?walls');
 }
 

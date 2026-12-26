@@ -192,8 +192,10 @@ function updateControl(w: World, n: Nest): void {
   if (leadA === NEUTRAL && n.owner !== NEUTRAL && (!w.siege || n.owner < 0)) return;
 
   const rate = captureRate(totalA, n.level) * (paceOf(w)?.capture(w) ?? 1) * w.factions[leadA].mods.captureRate;
+  // The slower pace: standing on a nest never repairs it, or clears a rival's part claim, slower than leaving it alone does.
+  const tend = paceOf(w) ? Math.max(rate, DT * 0.08) : rate;
   if (n.owner >= 0 && teamA === ownerTeam) {
-    if (n.lockedUntil <= w.tick && !sieged(w, n)) n.control = Math.min(1, n.control + rate * (n.level >= 2 ? LEVEL.recovery : 1));
+    if (n.lockedUntil <= w.tick && !sieged(w, n)) n.control = Math.min(1, n.control + tend * (n.level >= 2 ? LEVEL.recovery : 1));
     return;
   }
 
@@ -205,7 +207,7 @@ function updateControl(w: World, n: Nest): void {
 
   // Unowned: someone else's partial control must drain first.
   if (n.controller >= 0 && w.teamOf[n.controller] !== teamA && n.control > 0) {
-    n.control -= rate;
+    n.control -= tend;
     if (n.control <= 0) {
       n.control = 0;
       n.controller = leadA;

@@ -1,11 +1,15 @@
 // Bots at the slower pace (the `pace` rule, numbers in sim/pace.ts): who may be
 // attacked yet, and where an attack gathers in the open before it goes in.
+import { groupArrive } from '../../commands';
 import { NEUTRAL, TICK_HZ } from '../../constants';
+import { TAU, dcos, dsin } from '../../mathx';
 import { PACE, paceSim, restTicks } from '../../pace';
 import { moveOf, registerPace } from '../../playtest';
+import { T_RIFT } from '../../terrain';
 import type { Nest, World } from '../../world';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
+import { isPlayer, playerMask } from './gentle';
 import { answerConcede, askedOf, concede } from './resign';
 import { warpFor } from './warp';
 
@@ -61,11 +65,22 @@ export function gatherSpot(w: World, group: number[], n: Nest): [number, number]
   const x = n.x + ((cx - n.x) / d) * out, y = n.y + ((cy - n.y) / d) * out;
   // Only on open ground in sight of the nest; among rock, choke play stages the attack instead.
   if (w.terrain.hasWalls && (w.terrain.clearance(x, y) < 30 || !w.terrain.los(x, y, n.x, n.y))) return null;
-  return [x, y];
+  return dry(w, x, y, groupArrive(group.length)) ? [x, y] : null;
+}
+
+/** No rift within `r` px of (x, y): dots standing in one burn up in a few seconds (as mapgen/events.ts keeps swarms off them). */
+function dry(w: World, x: number, y: number, r: number): boolean {
+  const t = w.terrain;
+  if (!t.hasFields) return true;
+  if (t.flagsAt(x, y) & T_RIFT) return false;
+  for (const q of [r / 2, r]) for (let k = 0; k < 8; k++) if (t.flagsAt(x + dcos((k * TAU) / 8) * q, y + dsin((k * TAU) / 8) * q) & T_RIFT) return false;
+  return true;
 }
 
 /** Send `group` to its gathering spot, where its target can see it coming; staging.ts sends it in. */
 function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolean {
+  // A gentle bot (#117) has one short turn to reach a player: stopping on the way, it was called back every time.
+  if (b.d.gentle && isPlayer(playerMask(w), n.owner)) return false;
   const spot = gatherSpot(w, group, n);
   if (!spot) return false;
   if (w.warpOn) warpFor(b, w, t, 'attack', group, n.x, n.y);

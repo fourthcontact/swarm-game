@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
 import { answerConcede, askedOf, outlook } from '../../src/sim/ai/bot/resign';
 import { applyCommand } from '../../src/sim/commands';
@@ -18,6 +18,8 @@ import { botMatch, nest } from '../helpers';
 
 const R = PACE.bot.resign;
 const saved = { ...R };
+// The same rule on shorter clocks, so nobody steps through minutes of waiting (CI time).
+beforeEach(() => void Object.assign(R, { from: 20, hold: 8, ask: 12, again: 12 }));
 afterEach(() => void Object.assign(R, saved));
 
 /** One seat per team entry; `humans` are players' seats, the rest bots. Seat f holds nests[f] nests and dots[f] dots, too far apart to fight. */
@@ -68,7 +70,7 @@ describe('bots resign at the slower pace', () => {
     const w = match([0, 1], [0], [4, 1], [120, 4]);
     run(w, 200, (w) => !!askedOf(w, 0));
     expect(applyCommand(w, { t: 'concede', p: 0, team: 1, ok: false })).toBeNull();
-    expect(run(w, 400, (w) => !!askedOf(w, 0) || w.factions[1].eliminated)).toBeGreaterThanOrEqual(400);
+    expect(run(w, 60, (w) => !!askedOf(w, 0) || w.factions[1].eliminated)).toBeGreaterThanOrEqual(60);
   });
 
   it('a yes given before it recovered is asked for again', () => {
@@ -141,11 +143,25 @@ describe('bots resign at the slower pace', () => {
   it('only after a while, only far behind, and not without the pace', () => {
     const early = match([0, 1], [], [4, 1], [120, 4]);
     early.tick = 30;
-    expect(run(early, 1000, (w) => w.over)).toBeGreaterThan(R.from + R.hold - 5);
+    expect(run(early, 200, (w) => w.over)).toBeGreaterThan(R.from + R.hold - 5);
     for (const w of [match([0, 1], [], [4, 3], [120, 90]), match([0, 1], [], [4, 1], [120, 4], false)]) {
-      run(w, R.hold + 60);
+      run(w, R.hold + 20);
       expect([w.over, w.concedes]).toEqual([false, undefined]);
     }
+  });
+
+  it('counts its nests at the rate they really make dots: a Brutal bot makes more', () => {
+    const w = match([0, 1], [], [4, 3], [120, 4]);
+    const plain = outlook(w, 1), army = 4 / 120;
+    w.factions[1].prodMult = 1.5;
+    expect(outlook(w, 1)).toBeGreaterThan(plain);
+    // the army's share of it stays as it was
+    expect(outlook(w, 1)).toBeLessThan(plain * 1.5);
+    expect(plain).toBeGreaterThan(army);
+    const spawn = w.factions[1].mods.spawnRate;
+    w.factions[1].prodMult = 1;
+    w.factions[1].mods.spawnRate = spawn * 1.5;
+    expect(outlook(w, 1)).toBeGreaterThan(plain);
   });
 
   it('an answer nobody asked for does nothing, and a garbled one is dropped', () => {

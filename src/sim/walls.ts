@@ -39,7 +39,7 @@ import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from 
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
-import { fightOf, registerWalls } from './playtest';
+import { fightOf, moveOf, registerWalls } from './playtest';
 
 /** A wall post, where segments meet: free (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
 export interface WallPost {
@@ -838,7 +838,7 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
     }
     // A unit that is fighting stays put; one that isn't walks round a near end.
     if (best > WALLS.detour) hit = 1;
-    else if (!w.engaged[i]) t += dir * st.speed * DT;
+    else if (!w.engaged[i]) t += dir * st.speed * moveOf(w) * DT;
     out[0] = ax + ux * t + nx * side * th;
     out[1] = ay + uy * t + ny * side * th;
     out[2] = 1;

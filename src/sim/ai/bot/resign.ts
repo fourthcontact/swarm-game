@@ -23,8 +23,8 @@ export function strengths(w: World): Float64Array {
       const kind = NEST_KIND[n.type];
       if (kind >= 0) rate += (LEVEL_SPAWN_MULT[n.level] * NEST_SPAWN_MULT[n.type] * UNIT_STATS[kind].weight) / UNIT_STATS[kind].interval;
     }
-    // as nests.ts: many nests make a little less each
-    if (nests) out[w.teamOf[f]] += rate * dpow(nests, exp - 1) * secs;
+    // as nests.ts: many nests make a little less each, and a Brutal bot's make more
+    if (nests) out[w.teamOf[f]] += rate * w.factions[f].prodMult * w.factions[f].mods.spawnRate * dpow(nests, exp - 1) * secs;
   }
   return out;
 }

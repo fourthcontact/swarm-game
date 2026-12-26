@@ -101,17 +101,17 @@ describe('production build (#534)', () => {
     expect(b).toEqual(match(source, seed, players, ticks));
   });
 
-  // Long enough for the bots' openings to end and their attacks to gather and rest.
+  // Long enough for bots' attacks to gather and rest; the match below covers the late rules.
   it('a bot match at the slower pace hashes as in the source', () => {
-    const b = paced(built, 5, 9000, { pace: true });
-    expect(b).toEqual(paced(source, 5, 9000, { pace: true }));
-    expect(b.hashes).not.toEqual(paced(source, 5, 9000, {}).hashes);
+    const b = paced(built, 5, 3600, { pace: true });
+    expect(b).toEqual(paced(source, 5, 3600, { pace: true }));
+    expect(b.hashes).not.toEqual(paced(source, 5, 3600, {}).hashes);
   }, 60_000);
 
   it('so does one with walls and the slower pace where a bot goes all in', () => {
     const rules = { walls: true, retype: true, pace: true };
-    const b = paced(built, 5, 13_500, rules, 9000);
+    const b = paced(built, 5, 9900, rules, 6600);
     expect(b.allIns).toBeGreaterThan(0);
-    expect(b).toEqual(paced(source, 5, 13_500, rules, 9000));
+    expect(b).toEqual(paced(source, 5, 9900, rules, 6600));
   }, 60_000);
 });

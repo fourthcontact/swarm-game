@@ -288,7 +288,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     const walled = w.walls?.length && walls && walls[best.id] > 0;
     const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];
     const group = pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
-    const aim = walled ? wallsBot().wallAim(w, me, best) : null;
+    // Not at the slower pace: the bot rests once it has attacked, and nothing would send dots stopped
+    // outside the wall on in. Sent at the nest, they break the wall in their way and go through.
+    const aim = walled && !pace ? wallsBot().wallAim(w, me, best) : null;
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
     const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;

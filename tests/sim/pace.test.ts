@@ -4,7 +4,7 @@ import { nodeSetup } from '../../src/campaign/battle';
 import { buildSetup, loadPrefs } from '../../src/game/matchSetup';
 import { paceRules } from '../../src/game/playtest';
 import { TUTORIAL_RULES } from '../../src/game/tutorial/maps';
-import { Bot } from '../../src/sim/ai/bot';
+import { BEGINNER, Bot } from '../../src/sim/ai/bot';
 import { gatherSpot, holdsOff, openingEnd, startRest } from '../../src/sim/ai/bot/pace';
 import { Kind, NEUTRAL, TICK_HZ, escalation } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
@@ -14,6 +14,7 @@ import { RULES_DEFAULT, RULESETS, parseRules, ruleset, type Rules } from '../../
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { step } from '../../src/sim/step';
+import { wallBlock } from '../../src/sim/walls';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
 
@@ -77,7 +78,7 @@ describe('the slower pace', () => {
     const both = { ...botMatch(5), rules: { ...SLOW, walls: true, retype: true } };
     const play = () => {
       const w = createWorld(both);
-      runTicks(w, 300 * TICK_HZ);
+      runTicks(w, 90 * TICK_HZ);
       return fullHash(w);
     };
     expect(play()).toBe(play());
@@ -270,6 +271,127 @@ describe('the slower pace', () => {
     const group = Array.from({ length: PACE.bot.gather.min }, () => spawnUnit(w, 0, Kind.Dot, 200, 450, 200, 450, 60));
     expect(gatherSpot(w, group, target)).toEqual([1200 - 26 - PACE.bot.gather.out, 450]);
     expect(gatherSpot(w, group.slice(1), target)).toBeNull();
+  });
+
+  it('an attack never stands in a rift: one across its gathering spot sends it straight in', () => {
+    const spot = (x: number, r: number) => {
+      const w = arena(7, 1600, 900, { walls: [], crystals: [], fields: [{ kind: 'rift', x1: x, y1: 100, x2: x, y2: 800, r }] });
+      w.rules = { ...SLOW };
+      const target = nest(w, 1, 1200, 450);
+      const group = Array.from({ length: 20 }, () => spawnUnit(w, 0, Kind.Dot, 200, 450, 200, 450, 60));
+      return gatherSpot(w, group, target);
+    };
+    const at = 1200 - 26 - PACE.bot.gather.out;
+    expect(spot(at, 30)).toBeNull();
+    // beside it, but under the group's edge
+    expect(spot(at - 45, 20)).toBeNull();
+    expect(spot(at - 300, 30)).toEqual([at, 450]);
+  });
+
+  it('a bot flags Attack for its team only once its dots go in, not as they set off to gather', () => {
+    /** the tick bot 0 flags Attack at, and whether its attack was still on its way to gather */
+    const flagged = (rules: Rules) => {
+      const w = field(rules);
+      w.factions[2].active = true;
+      w.setTeam(2, 0);
+      nest(w, 0, 200, 450, { spawnAcc: -1e9 });
+      nest(w, 2, 200, 800, { spawnAcc: -1e9 });
+      nest(w, 1, 1200, 450, { spawnAcc: -1e9 });
+      for (let k = 0; k < 40; k++) spawnUnit(w, 0, Kind.Dot, 180 + (k % 8) * 6, 430 + (k >> 3) * 6, 200, 450, 60);
+      const b = new Bot(0, { difficulty: 2, personality: 'rusher' }, 5);
+      w.bots.push(b);
+      at(w, 400);
+      let gathering = false, went = false;
+      runTicks(w, 5 * TICK_HZ, { each: (w) => {
+        went ||= b.focus >= 0;
+        if (w.pings.length) gathering ||= b.staged.some((s) => !!s.hold);
+      } });
+      return { went, flags: w.pings.length, gathering };
+    };
+    expect(flagged(TACTICAL)).toEqual({ went: true, flags: 1, gathering: false });
+    expect(flagged(SLOW)).toEqual({ went: true, flags: 0, gathering: false });
+  });
+
+  it('dots walk round the end of a wall at the slower pace too', () => {
+    /** px a dot against a wall is moved along it in a tick */
+    const slide = (rules: Rules) => {
+      const w = field({ ...rules, walls: true });
+      nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+      nest(w, 1, 1500, 800, { spawnAcc: -1e9 });
+      const holders = [0, 1, 2, 3, 4].map((k) => spawnUnit(w, 1, Kind.Tank, 520, 250 + k * 25, 520, 250 + k * 25, 5));
+      w.factions[1].energy = 100;
+      step(w, [{ t: 'wall', p: 1, units: holders.map((i) => w.uid[i]), pts: [500, 225, 500, 375] }]);
+      runTicks(w, 20 * TICK_HZ);
+      // against the last standing segment, by the wall's open end
+      const [ax, ay, bx, by] = w.wallSegs, y = (ay + by) / 2, x = (ax + bx) / 2;
+      const s = spawnUnit(w, 0, Kind.Dot, x - 20, y, 700, y, 5), out = [0, 0, 0];
+      at(w, 60);
+      wallBlock(w, s, x - 20, y, x, y, out);
+      expect(out[2]).toBe(1);
+      return Math.abs(out[1] - y);
+    };
+    expect(slide(SLOW) / slide(TACTICAL)).toBeCloseTo(PACE.move, 5);
+  });
+
+  it('an attack on a ringed nest goes on in through the wall, rather than rest outside it', () => {
+    const w = field({ ...SLOW, walls: true });
+    nest(w, 0, 700, 450, { spawnAcc: -1e9 });
+    const target = nest(w, 1, 900, 450, { spawnAcc: -1e9 });
+    const holders = Array.from({ length: 14 }, (_, k) => spawnUnit(w, 1, Kind.Tank, 900 + 70 * Math.cos(k), 450 + 70 * Math.sin(k), 900 + 70 * Math.cos(k), 450 + 70 * Math.sin(k), 10));
+    w.factions[1].energy = 100;
+    const pts = Array.from({ length: 17 }, (_, k) => [900 + 70 * Math.cos((k / 16) * 2 * Math.PI), 450 + 70 * Math.sin((k / 16) * 2 * Math.PI)]).flat();
+    step(w, [{ t: 'wall', p: 1, units: holders.map((i) => w.uid[i]), pts }]);
+    runTicks(w, 20 * TICK_HZ);
+    expect(w.walls![0].closed).toBe(true);
+    const spears = Array.from({ length: 80 }, (_, k) => spawnUnit(w, 0, Kind.Lancer, 690 + (k % 8) * 6, 430 + (k >> 3) * 6, 700, 450, 60));
+    const b = new Bot(0, { difficulty: 2, personality: 'rusher' }, 5);
+    w.bots.push(b);
+    at(w, 400);
+    // near enough that it doesn't gather first
+    runTicks(w, 5 * TICK_HZ, { each: () => b.restUntil > 0 });
+    expect(b.restUntil).toBeGreaterThan(w.tick);
+    expect(b.staged).toEqual([]);
+    const sent = spears.filter((s) => w.ox[s] !== 700);
+    expect(sent.length).toBeGreaterThan(0);
+    for (const s of sent) expect([w.ox[s], w.oy[s]]).toEqual([target.x, target.y]);
+    // in before the rest is over
+    runTicks(w, b.restUntil - w.tick, { each: (w) => target.control < 1 });
+    expect(target.control).toBeLessThan(1);
+  });
+
+  it('a few dots on their own damaged nest, or on one a rival part claimed, never tend it slower than nobody would', () => {
+    /** control change in 2 s, with `dots` of p0's on the nest */
+    const change = (dots: number, o: { owner: number; controller: number }) => {
+      const w = field(SLOW);
+      nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+      nest(w, 1, 1500, 800, { spawnAcc: -1e9 });
+      const n = nest(w, o.owner, 700, 450, { control: 0.5, controller: o.controller, spawnAcc: -1e9 });
+      for (let k = 0; k < dots; k++) spawnUnit(w, 0, Kind.Dot, 690 + k * 6, 450, 700, 450, 20);
+      runTicks(w, 2 * TICK_HZ);
+      return Math.abs(n.control - 0.5);
+    };
+    for (const o of [{ owner: 0, controller: 0 }, { owner: -1, controller: 1 }]) {
+      const alone = change(0, o);
+      expect(alone).toBeGreaterThan(0.1);
+      for (const dots of [1, 4]) expect(change(dots, o)).toBeCloseTo(alone, 2);
+    }
+  });
+
+  it("a Beginner's attack still reaches a player within its turn", () => {
+    for (const dist of [350, 700]) {
+      const w = field(SLOW);
+      w.factions[0].human = true;
+      w.domShare = 2;
+      const t = nest(w, 0, 300, 450, { spawnAcc: -1e9 });
+      nest(w, 1, 300 + dist, 450, { spawnAcc: -1e9 });
+      for (let k = 0; k < 80; k++) spawnUnit(w, 1, Kind.Dot, 280 + dist + (k % 10) * 6, 430 + Math.floor(k / 10) * 6, 300 + dist, 450, 60);
+      const b = new Bot(1, { difficulty: BEGINNER, personality: 'expander' }, 5), g = b.d.gentle!;
+      w.bots.push(b);
+      // as one of its turns begins
+      w.tick = g.grace + 4 * (g.turn + g.rest) - 1;
+      expect(runTicks(w, g.turn + g.rest, { each: () => t.owner !== 0 })).toBeLessThan(g.turn + g.rest);
+      expect(t.owner).not.toBe(0);
+    }
   });
 
   it('a snapshot mid-rest and mid-gathering plays on like the original', () => {

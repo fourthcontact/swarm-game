@@ -8,6 +8,7 @@ import { BEGINNER, Bot } from '../../src/sim/ai/bot';
 import { allInTurn } from '../../src/sim/ai/bot/allIn';
 import { ALL_IN, WALL_BOT } from '../../src/sim/ai/bot/config';
 import '../../src/sim/playtestLoad';
+import { PING_KINDS } from '../../src/sim/pings';
 import { ruleset } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
@@ -89,6 +90,29 @@ describe('the all-in', () => {
       issue(w, c);
     };
     runTicks(w, 10 * TICK_HZ, { each: () => !b.allIn });
+  });
+
+  it("an ally's Attack flag turns none of it aside", () => {
+    const { w } = field();
+    w.factions[2].active = true;
+    w.factions[2].human = true;
+    w.setTeam(2, 0);
+    nest(w, 2, 300, 700, { spawnAcc: -1e9 });
+    // near the way to its target, but held too well to be one
+    const other = nest(w, 1, 800, 700, { spawnAcc: -1e9 });
+    for (let k = 0; k < 20; k++) spawnUnit(w, 1, Kind.Dot, 780 + (k % 5) * 8, 690 + Math.floor(k / 5) * 8, 800, 700, 20);
+    const b = new Bot(0, { difficulty: 3, personality: 'rusher' }, 3);
+    w.bots = [b];
+    toTurn(w, 0);
+    runTicks(w, 60 * TICK_HZ, { each: () => !!b.allIn && !b.allIn.muster });
+    const slots = b.allIn!.uids.map((u) => w.uidToSlot.get(u)!);
+    expect(b.allIn!.target).not.toBe(other.id);
+    runTicks(w, 3 * TICK_HZ);
+    expect(applyCommand(w, { t: 'ping', p: 2, k: PING_KINDS.indexOf('attack'), x: other.x, y: other.y, nest: other.id, unit: 0 })).toBeNull();
+    runTicks(w, TICK_HZ);
+    expect(b.allIn).not.toBeNull();
+    // orders spread a little round the nest
+    expect(slots.filter((s) => Math.hypot(w.ox[s] - other.x, w.oy[s] - other.y) < 150)).toEqual([]);
   });
 
   it('one bot at a time, and none without walls or with a gentle bot', () => {

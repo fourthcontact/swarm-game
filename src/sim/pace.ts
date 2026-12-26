@@ -20,7 +20,7 @@ export const PACE = {
    * dots, turrets, the Colossus and dots breaking walls deal this share of their usual damage a
    * second, so fights last 1 / `fight` as long. Powers (Nova, Barrage) and rifts hit as usual.
    */
-  fight: 0.8,
+  fight: 0.7,
   /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed */
   capture: 0.2,
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
@@ -42,6 +42,13 @@ export const PACE = {
     rest: 30,
     /** ...except on a rival holding more than this many times its own nests: whoever is ahead gets no rest */
     lead: 1,
+    /**
+     * A side of bots gives up once its strength (its army, and what its nests make in `ahead` s) has stayed
+     * under `share` of the strongest rival side's for `hold` s, from `from` s on (resign.ts). Players still
+     * standing against it are asked first: they have `ask` s to answer, and an unanswered bot asks again `again` s later.
+     * Of 1,384 sides this far behind in probe matches, 6 went on to win. `share: 0` turns it off.
+     */
+    resign: { share: 0.33, ahead: 60, hold: 60, from: 240, ask: 30, again: 90 },
     /** an attack of `min` dots or more first gathers `out` px outside the nest's ring and stands there `secs`; `most` s after the order it goes anyway */
     gather: { min: 12, out: 190, secs: 8, most: 30 },
   },

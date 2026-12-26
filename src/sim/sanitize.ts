@@ -122,6 +122,8 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       return isInt(r.k) && r.k >= 0 && r.k < BOON_CHOICES ? { t: 'boon', p, k: r.k } : null;
     case 'resign':
       return { t: 'resign', p };
+    case 'concede':
+      return isInt(r.team) && r.team >= 0 && r.team < NEUTRAL && typeof r.ok === 'boolean' ? { t: 'concede', p, team: r.team, ok: r.ok } : null;
     case 'ping': {
       const at = point(w, r.x, r.y);
       if (!at || !isInt(r.k) || r.k < 0 || r.k >= KIND_COUNT) return null;

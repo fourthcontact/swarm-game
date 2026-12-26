@@ -26,6 +26,8 @@ const CMDS: Command[] = [
   { t: 'summon', p: 2, secs: 12.345 },
   { t: 'boon', p: 2, k: 2 },
   { t: 'resign', p: 2 },
+  { t: 'concede', p: 2, team: 1, ok: true },
+  { t: 'concede', p: 2, team: 11, ok: false },
   { t: 'ping', p: 2, k: 0, x: 10.5, y: 20, nest: -1, unit: 0 },
   { t: 'ping', p: 2, k: 5, x: 0, y: 1500.25, nest: 3, unit: 0xffffffff },
   { t: 'ack', p: 2, id: 41, ok: true },

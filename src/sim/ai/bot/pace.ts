@@ -6,6 +6,7 @@ import { moveOf, registerPace } from '../../playtest';
 import type { Nest, World } from '../../world';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
+import { answerConcede, askedOf, concede } from './resign';
 import { warpFor } from './warp';
 
 const isRival = (n: Nest): boolean => n.owner >= 0 && n.owner !== NEUTRAL;
@@ -74,4 +75,4 @@ function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolea
   return true;
 }
 
-registerPace({ ...paceSim, openingEnd, holdsOff, startRest, gather });
+registerPace({ ...paceSim, openingEnd, holdsOff, startRest, gather, concede, answerConcede, askedOf });

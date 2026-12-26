@@ -10,6 +10,7 @@
 //   Tactical with the slower pace and those PACE knobs (src/sim/pace.ts) changed. Default: today and pace.
 //   EXTRA='{"walls":true,"retype":true}' adds rules to every row (here drawn walls, #534)
 //   EVERY=2,6  PLANS=raid,outriders,split,split3  CAP=40 (minutes)  WORKERS=8  JSON=out.json (every game's numbers)
+// Bots resign at the slower pace, and the proxy always lets them; {"bot":{"resign":{"share":0}}} turns that off.
 // Map options are the shared ones: TERRAIN, CAVES, EVENTS, LAYOUT (scripts/env.ts).
 // 64 games is about ±12 points on a win rate, 160 about ±8.
 import { mainThread, mapJobs } from './threads';
@@ -17,6 +18,7 @@ import { CAVES, EVENTS, LAYOUT, TERRAIN, mergeKnobs } from '../env';
 import { writeFileSync } from 'node:fs';
 import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
+import { paceOf } from '../../src/sim/playtest';
 import { ruleset, type Rules } from '../../src/sim/rules';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { queryRadius } from '../../src/sim/spatial';
@@ -106,7 +108,13 @@ function playOne(j: Job): Game {
   const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0, hit: -1, odds: -1 };
   let secs = 0, field = 0, fieldN = 0;
   while (!w.over && w.tick < CAP) {
-    step(w, proxies.flatMap((p) => p.think(w)));
+    const orders = proxies.flatMap((p) => p.think(w));
+    // The proxy lets bots resign when they ask.
+    if (w.concedes) for (const p of proxies) {
+      const c = paceOf(w)?.askedOf(w, p.f);
+      if (c) orders.push({ t: 'concede', p: p.f, team: c.team, ok: true });
+    }
+    step(w, orders);
     w.fx = [];
     w.deaths = [];
     if (w.tick % 6) continue;

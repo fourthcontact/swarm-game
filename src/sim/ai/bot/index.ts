@@ -18,7 +18,7 @@ import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
 import { attack } from './targeting';
 import { guardGates, warpDefend } from './warp';
-import { wallsBot } from '../../playtest';
+import { paceOf, wallsBot } from '../../playtest';
 
 export {
   BEGINNER,
@@ -142,6 +142,8 @@ export class Bot {
 
   /** One decision. The steps run in this order: each draws from the rng and issues commands in turn. */
   private think(w: World): void {
+    // The slower pace: a side with no way back gives up.
+    if (paceOf(w)?.concede(this, w)) return;
     const t = assess(this, w);
     // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
     if (w.warpOn) guardGates(this, w, t);

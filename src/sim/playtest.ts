@@ -8,7 +8,7 @@
 // playing differently from its peers.
 import { escalation } from './constants';
 import type { Command } from './commands';
-import type { Nest, World } from './world';
+import type { Concede, Nest, World } from './world';
 import type { ThinkCtx } from './ai/bot/context';
 import type { Bot } from './ai/bot';
 
@@ -61,6 +61,12 @@ export interface PaceSim {
   openingEnd(w: World, f: number): number;
   holdsOff(b: Bot, w: World, n: Nest): boolean;
   startRest(b: Bot, w: World, n: Nest): void;
+  /** a look at whether to give up; true once the bot has resigned */
+  concede(b: Bot, w: World): boolean;
+  /** p's answer to a side of bots asking to resign; false if nobody asked p */
+  answerConcede(w: World, p: number, team: number, ok: boolean): boolean;
+  /** the side p is being asked about and hasn't answered, or null */
+  askedOf(w: World, p: number): Concede | null;
   /** gather `group` in the open before it attacks n; false to go straight in */
   gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolean;
 }

@@ -304,18 +304,19 @@ function checkVictory(w: World): void {
 }
 
 /**
- * Resignation (#291): once someone has resigned and no human is left standing,
+ * Resignation (#291): once a human has resigned and no human is left standing,
  * the match ends. The winner is the live team with no resigned member that holds
  * the most nests, then the most dots, then the lowest id; nobody if none qualifies.
  * With one live team left, elimination decides as usual: that team wins even with a
  * resigned member, since the last human may have been beaten rather than resigned.
+ * A bot that resigned (the slower pace) counts as knocked out: the rest play on.
  */
 function resignVictory(w: World, aliveTeams: Set<number>): boolean {
   let resigned = false, standing = false;
   for (let f = 0; f < NEUTRAL; f++) {
     const fa = w.factions[f];
     if (!fa.active) continue;
-    if (fa.resigned) resigned = true;
+    if (fa.resigned && fa.human) resigned = true;
     if (fa.human && !fa.eliminated) standing = true;
   }
   if (!resigned || standing || aliveTeams.size <= 1) return false;
@@ -325,7 +326,7 @@ function resignVictory(w: World, aliveTeams: Set<number>): boolean {
     for (let f = 0; f < NEUTRAL; f++) {
       const fa = w.factions[f];
       if (!fa.active || fa.team !== t) continue;
-      if (fa.resigned) out = true;
+      if (fa.resigned && fa.human) out = true;
       dots += w.unitCount[f];
     }
     if (out) continue;

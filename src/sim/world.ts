@@ -378,6 +378,22 @@ export function historyEvery(sec: number): number {
  * by slot; dead slots are recycled through `free`. `uid` is a stable id used
  * by commands, since slots get reused.
  */
+/** A side of bots thinking of giving up (the `pace` rule, ai/bot/resign.ts). */
+export interface Concede {
+  team: number;
+  /** the tick it fell too far behind; 0 when it isn't */
+  since: number;
+  /** players are being asked until this tick; 0 when they aren't */
+  until: number;
+  /** it may ask again from this tick */
+  again: number;
+  /** who said yes, and who said no */
+  yes: number[];
+  no: number[];
+  /** its bots resign at their next think */
+  granted: boolean;
+}
+
 export class World {
   tick = 0;
   readonly seed: number;
@@ -555,6 +571,8 @@ export class World {
    * rebuilt at every step's start, so snapshots skip them.
    */
   walls?: Wall[];
+  /** the slower pace: sides of bots that see no way back, and the players' answers (ai/bot/resign.ts); absent until the first */
+  concedes?: Concede[];
   wallSeq?: number;
   shelter?: number[];
   /** wear a Shield took with it off a standing segment: [uid, hit points, tick last struck, ...]; its next segment starts from that */

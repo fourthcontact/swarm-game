@@ -2,7 +2,7 @@
 // attacked yet, and where an attack gathers in the open before it goes in.
 import { NEUTRAL, TICK_HZ } from '../../constants';
 import { PACE, paceSim, restTicks } from '../../pace';
-import { PLAYTEST } from '../../playtest';
+import { registerPace } from '../../playtest';
 import type { Nest, World } from '../../world';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
@@ -74,4 +74,4 @@ function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolea
   return true;
 }
 
-PLAYTEST.pace = { ...paceSim, openingEnd, holdsOff, startRest, gather };
+registerPace({ ...paceSim, openingEnd, holdsOff, startRest, gather });

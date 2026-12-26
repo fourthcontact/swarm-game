@@ -1,5 +1,6 @@
 import { CELL, TERRAIN } from '../constants';
-import { FlowFields, pathDist, steer, trace, walkDist, type FlowField } from './flow';
+import { FlowFields } from './fields';
+import { pathDist, steer, trace, walkDist, type FlowField } from './flow';
 import { capsuleDist, segSegDist2, type Capsule } from './geom';
 import { connected, cutOff, reachableFrom } from './reach';
 import { rockGrid, ROCK_RES, sampleRock, type RockGrid } from './rock';
@@ -12,14 +13,14 @@ import { nearestFreeTile, rasterCapsule, TILE, T_BLOCK, T_DEEP, T_NEBULA, T_RIFT
  * circle when both ends coincide), so collision is exact and cheap. Cave rock
  * is the complement of carved capsules, kept as a signed-distance grid.
  *
- * Pathing uses flow fields on a TILE grid: one Dijkstra from each
- * destination tile, cached and shared by every unit going there. A field is
- * a pure function of the terrain and its target, so building or evicting it
- * at any time never changes the simulation (lockstep-safe).
+ * Pathing uses flow fields on a TILE grid: the way to each destination tile,
+ * searched as far as its units need, kept and shared by all of them. A field
+ * is a pure function of the terrain and its target, so searching or dropping
+ * it at any time never changes the simulation (lockstep-safe).
  */
 // The parts (#345): geom.ts (capsule maths), spec.ts (TerrainSpec and its
-// pieces), tiles.ts (tile flags), rock.ts (cave rock grids), flow.ts (flow
-// fields and the walks on them), reach.ts (flood fills). The Terrain class
+// pieces), tiles.ts (tile flags), rock.ts (cave rock grids), fields.ts
+// (flow fields), flow.ts (the walks on them), reach.ts (flood fills). The Terrain class
 // here keeps collision, line of sight and tile lookups.
 export { capsuleDist, segDist2, type Capsule } from './geom';
 export { type FlowField } from './flow';
@@ -48,8 +49,8 @@ export class Terrain {
   private readonly cellStart: Int32Array;
   private readonly cellItems: Int32Array;
 
-  /** flow fields toward each target tile, built as asked for (flow.ts) */
-  private readonly flows = new FlowFields(this);
+  /** flow fields toward each target tile, searched as asked for (fields.ts) */
+  readonly flows: FlowFields;
 
   /** outputs of collide() and steer() */
   ox = 0;
@@ -62,6 +63,7 @@ export class Terrain {
     this.cols = Math.ceil(width / TILE);
     this.rows = Math.ceil(height / TILE);
     this.flags = new Uint8Array(this.cols * this.rows);
+    this.flows = new FlowFields(this);
     this.rock = spec.cave ? rockGrid(spec.cave, width, height) : null;
     this.hasWalls = spec.walls.length > 0 || !!this.rock;
     this.hasFields = spec.fields.length > 0;
@@ -253,14 +255,9 @@ export class Terrain {
     return nearestFreeTile(this.flags, this.cols, this.rows, t);
   }
 
-  /** The flow field toward tile `target`, built on first use. */
+  /** The flow field toward tile `target`, searched as its tiles are asked for. */
   field(target: number, tick: number): FlowField {
     return this.flows.field(target, tick);
-  }
-
-  /** A field with extra per-tile costs (drawn walls, #534); not cached here. */
-  fieldWith(target: number, extra: Uint16Array): FlowField {
-    return this.flows.build(target, extra);
   }
 
   /**

@@ -59,20 +59,40 @@ export interface PaceSim {
   gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolean;
 }
 
-export const PLAYTEST: { walls: WallsSim | null; bot: WallsBot | null; pace: PaceSim | null } = { walls: null, bot: null, pace: null };
+// Plain `let`s set through functions, not fields of a const object. With
+// `const P = { walls: null }` filled in by the lazy chunk, Rollup took every
+// call through it for a call on null that changes nothing. It then dropped the
+// code in movement.ts that reads wallBlock's output array, so in production
+// builds enemies walked through walls (tests/build/prodSim.test.ts).
+let sim: WallsSim | null = null;
+let bot: WallsBot | null = null;
+let pace: PaceSim | null = null;
+
+export function registerWalls(code: WallsSim): void {
+  sim = code;
+}
+export function registerWallsBot(code: WallsBot): void {
+  bot = code;
+}
+export function registerPace(code: PaceSim): void {
+  pace = code;
+}
+
+/** Has the playtest rules' code loaded? playtestLoad.ts brings all of it at once. */
+export const playtestLoaded = (): boolean => !!sim && !!bot && !!pace;
 
 /** The walls code; only called with walls on, which createWorld checks it has. */
-export const wallsSim = (): WallsSim => PLAYTEST.walls!;
-export const wallsBot = (): WallsBot => PLAYTEST.bot!;
+export const wallsSim = (): WallsSim => sim!;
+export const wallsBot = (): WallsBot => bot!;
 
 /** The slower pace's code in a match that plays it, else null: `paceOf(w)?.capture(w) ?? 1`. */
-export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? PLAYTEST.pace : null);
+export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null);
 
 /** Escalation on this match's schedule, 0..1. */
 export const escalationOf = (w: World): number => paceOf(w)?.escalation(w) ?? escalation(w.tick);
 
-/** Do these rules need playtest code that isn't loaded yet? playtestLoad.ts brings all of it at once. */
-export const lacksPlaytest = (rules: { walls?: boolean; pace?: boolean } | undefined): boolean => !!(rules?.walls || rules?.pace) && !PLAYTEST.pace;
+/** Do these rules need playtest code that isn't loaded yet? */
+export const lacksPlaytest = (rules: { walls?: boolean; pace?: boolean } | undefined): boolean => !!(rules?.walls || rules?.pace) && !playtestLoaded();
 
 /** Throws when a match with walls or the slower pace on would run without their code. */
 export function needPlaytest(rules: { walls?: boolean; pace?: boolean } | undefined): void {

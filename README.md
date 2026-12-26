@@ -164,6 +164,7 @@ ONLY=formation npx vite-node scripts/probes/mix-probe.ts 120 32  # formation mov
 npx vite-node scripts/probes/march-probe.ts                     # formation moves (#505) in 4-bot matches: unit-marches per 5 minutes (OFF=1: formations off; TERRAIN and CAVES apply)
 npx vite-node scripts/probes/marching-probe.ts all 100          # marching speed (#526): army crossing times on medium and giant, match length and first nests per config (rush, tactical, slowMarch, noform, …; CONFIGS, SIZE)
 npx vite-node scripts/probes/pace-probe.ts 64 ffa medium 2      # the slower pace (`?pace`) against today: when neutrals run out, first enemies and first loss, warning, how long nests are held, trouble in two places, army size, match length and its tail, for a proxy deciding every 2 and 6 s. Modes ffa, 1v1, 2v2, 3v3, dom, bots, plans; VARS='{"today":null,"rest30":{"bot":{"rest":30}}}' compares PACE changes, EXTRA='{"walls":true,"retype":true}' adds other rules
+npx vite-node scripts/probes/flow-probe.ts 0,2,16 medium 4 17    # what routing costs (#534): ms per match second, path searches a tick and flow-field memory, with drawn walls on and off (EXTRA, ONLY); the hash shows two builds play alike
 npx vite-node scripts/probes/dogpile-probe.ts 16 2              # FFA: share of bot attacks aimed at the proxy over time
 npx vite-node scripts/probes/flags-probe.ts 40 medium 2         # 2v2: a flagging stand-in + bot ally, ally answering flags vs not (#403); DANGER=1: the stand-in flags Danger too (#451)
 npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off on Large 3v3, Giant 6v6 and 4v4v4: gates by reason, riders, nests lost, length, wins by team (#407)
@@ -369,7 +370,7 @@ src/sim/      deterministic simulation — no DOM, no Math.random, no clock
   mapgen/       MapParams → MapSpec: rotationally symmetric nests + terrain from a seed (crowded.ts: what changes on a Giant map with 7+ starts, #482); the seed also picks the shape, density, form (ring, river, spiral, regions, islands, warrens...) and fill (scattered or noise rock); the camera turns the map to fit the screen; `?maps` previews them
                 index.ts (generateMap), params.ts (sizes, presets and their parsers, MapSpec), layout.ts (layouts, pickers, one placement attempt, key nests), terrain/ (index.ts: generateTerrain and the order of its parts; context.ts: the state and checks they share; crystals.ts, forms.ts (walls), fields.ts (routes, spacing), nebula.ts, rift.ts), caves.ts (chambers and tunnels), events.ts (event spots), frame.ts (the frame the parts share), grids/ (polar cell grids, noise and warrens rock, the islands' sea)
   terrain/      walls/fields as capsules + cave rock as a distance grid; tile flags, collision, line of sight, cached flow fields
-                index.ts (Terrain: collision, line of sight, tile lookups), geom.ts (capsule maths), spec.ts (TerrainSpec and its parts), tiles.ts (tile flags, rastering, nearest free tile), rock.ts (cave rock grids and their caches), flow.ts (flow fields: Dijkstra, steer, pathDist, trace), reach.ts (flood fills: reachableFrom, connected, cutOff, BlockMask)
+                index.ts (Terrain: collision, line of sight, tile lookups), geom.ts (capsule maths), spec.ts (TerrainSpec and its parts), tiles.ts (tile flags, rastering, nearest free tile), rock.ts (cave rock grids and their caches), fields.ts (flow fields: the searches and the bounded store), flow.ts (the walks on them: steer, pathDist, trace), reach.ts (flood fills: reachableFrom, connected, cutOff, BlockMask)
   events.ts     living-map director: wild swarms, supply drops, the Colossus, garrison regrowth
   mathx.ts      table-based deterministic sin/cos
   modes/        match modes: keys.ts (key nests and domination: win checks and the HUD readout), siege.ts (Hold the line), heart.ts (the Bloom's heart), fortify.ts (Stronghold fortresses)
@@ -415,7 +416,7 @@ src/campaign/ the procedural campaign's rules, pure and seeded (docs/campaign.md
 src/common/   code with no DOM or sim ties: storage.ts (localStorage that never throws; keys kept as they are)
 src/assets/   vendored font (Chakra Petch, OFL)
 scripts/      headless probes and map tools (run with vite-node)
-tests/        vitest suites, all headless, in folders named for the src/ area they test (sim/, net/, campaign/, ui/, …; tools/ for scripts/); helpers.ts, rig.ts, storage.ts and fixtures/ are shared
+tests/        vitest suites, all headless, in folders named for the src/ area they test (sim/, net/, campaign/, ui/, …; tools/ for scripts/; build/ for the production build); helpers.ts, rig.ts, storage.ts and fixtures/ are shared
 ```
 
 **Why deterministic:** the same seed and command log always produce the same match, and `tests/sim/sim.test.ts` checks this. That gives us:

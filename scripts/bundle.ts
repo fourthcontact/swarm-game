@@ -22,7 +22,7 @@ import { build, transformWithEsbuild, type Plugin } from 'vite';
 import type { OutputChunk } from 'rollup';
 
 /** Gzipped size limit of the entry chunk, in kB (1000 bytes, as Vite prints it). Raise it on purpose, not to make CI pass. */
-export const BUDGET_KB = 173;
+export const BUDGET_KB = 175;
 
 /**
  * Tools and dev-only code that must load on first use, never with the menu

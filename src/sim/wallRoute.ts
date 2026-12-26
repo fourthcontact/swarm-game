@@ -9,7 +9,7 @@
 // the snapshot: a field is a pure function of the terrain and the segments, so
 // a peer that rebuilds one gets the same field as a peer that kept it.
 import { NEUTRAL, WALLS } from './constants';
-import { type FlowField, STRAIGHT, steerIn, UNREACHED } from './terrain/flow';
+import { type FieldSet, type FlowField, STRAIGHT, steerIn, UNREACHED } from './terrain/flow';
 import { TILE, T_BLOCK } from './terrain/tiles';
 import type { World } from './world';
 
@@ -19,8 +19,6 @@ export const SEG = 13;
 /** Is p's wall hostile to a unit of `me`? Wild swarms are stopped by every wall. */
 export const isFoe = (w: World, me: number, p: number): boolean => p !== me && (me === NEUTRAL || w.hostile(me, p));
 
-/** most fields kept per player; the least recently used quarter goes first */
-const KEEP = 160;
 /**
  * Fields aim at the middle of a block of BLOCK x BLOCK tiles, not at each
  * order point: a group's units share one field, where one each would be a
@@ -39,7 +37,8 @@ interface Route {
   /** tile costs, and the wall index + 1 on each costed tile; null with no hostile wall */
   cost: Uint16Array | null;
   at: Int16Array | null;
-  fields: Map<number, FlowField>;
+  /** fields with `cost` as their extra, in the terrain's own store and its budget (terrain/fields.ts) */
+  set: FieldSet;
 }
 
 const routes = new WeakMap<World, (Route | undefined)[]>();
@@ -76,7 +75,9 @@ function routeOf(w: World, me: number): Route {
       at[t] = key[j + 4] + 1;
     }
   }
-  return (all[me] = { key, seen: w.tick, cost, at, fields: new Map() });
+  const set = old?.set ?? { extra: null, fields: new Map() };
+  tr.flows.recost(set, cost);
+  return (all[me] = { key, seen: w.tick, cost, at, set });
 }
 
 /**
@@ -96,20 +97,7 @@ function blockOf(w: World, tx: number, ty: number): number {
   return by * tr.cols + bx;
 }
 
-function fieldOf(w: World, r: Route, target: number): FlowField {
-  const m = r.fields;
-  let f = m.get(target);
-  if (!f) {
-    if (m.size >= KEEP) {
-      const all = [...m.values()].sort((a, b) => a.used - b.used || a.target - b.target);
-      for (let k = 0; k < all.length / 4; k++) m.delete(all[k].target);
-    }
-    f = w.terrain.fieldWith(target, r.cost!);
-    m.set(target, f);
-  }
-  f.used = w.tick;
-  return f;
-}
+const fieldOf = (w: World, r: Route, target: number): FlowField => w.terrain.flows.field(target, w.tick, r.set);
 
 /** Terrain.steer for a unit of `me`: false means go straight, else the way is in terrain.ox, oy. */
 export function wallSteer(w: World, me: number, x: number, y: number, tx: number, ty: number): boolean {
@@ -118,7 +106,7 @@ export function wallSteer(w: World, me: number, x: number, y: number, tx: number
     const b = blockOf(w, tx, ty);
     const f = fieldOf(w, r, b);
     // No wall on the way to the block: the terrain's own route to the exact point.
-    if (f.dir[tr.tileOf(x, y)] !== STRAIGHT) return steerIn(tr, f, x, y, ((b % tr.cols) + 0.5) * TILE, (((b / tr.cols) | 0) + 0.5) * TILE);
+    if (tr.flows.dir(f, tr.tileOf(x, y)) !== STRAIGHT) return steerIn(tr, f, x, y, ((b % tr.cols) + 0.5) * TILE, (((b / tr.cols) | 0) + 0.5) * TILE);
   }
   return tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
 }
@@ -130,8 +118,9 @@ export function wallWalkDist(w: World, me: number, x: number, y: number, tx: num
   if (!r.cost) return d;
   const f = fieldOf(w, r, blockOf(w, tx, ty));
   const k = tr.tileOf(x, y);
-  if (f.dir[k] === STRAIGHT || f.dist[k] === UNREACHED) return d;
-  return Math.max(d, (f.dist[k] / 10) * TILE);
+  const p = tr.flows.dist(f, k);
+  if (p === UNREACHED || tr.flows.dir(f, k) === STRAIGHT) return d;
+  return Math.max(d, (p / 10) * TILE);
 }
 
 /**
@@ -147,7 +136,7 @@ export function firstWall(w: World, me: number, fx: number, fy: number, tx: numb
   let k = tr.tileOf(fx, fy);
   for (let n = tr.cols * tr.rows; n > 0; n--) {
     if (at[k]) return at[k] - 1;
-    const d = f.dir[k];
+    const d = tr.flows.dir(f, k);
     // straight on from here: the line is clear of walls, or the field would not say so
     if (d >= 8) return -1;
     k += NY[d] * tr.cols + NX[d];

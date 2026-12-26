@@ -39,7 +39,7 @@ import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from 
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
-import { PLAYTEST } from './playtest';
+import { registerWalls } from './playtest';
 
 /** A wall post, where segments meet: free (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
 export interface WallPost {
@@ -1097,4 +1097,4 @@ function mixWalls(w: World, mix: (v: number) => void): void {
   if (w.worn) for (const v of w.worn) mix(Math.round(v * 64));
 }
 
-PLAYTEST.walls = { updateWalls, mix: mixWalls, wallOrder, guardOrder, blast: blastWalls, wallBlock, hitWall, blinkStop, keepHolders, shelterMult, steer: wallSteer, walkDist: wallWalkDist };
+registerWalls({ updateWalls, mix: mixWalls, wallOrder, guardOrder, blast: blastWalls, wallBlock, hitWall, blinkStop, keepHolders, shelterMult, steer: wallSteer, walkDist: wallWalkDist });

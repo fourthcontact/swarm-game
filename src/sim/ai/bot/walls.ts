@@ -16,7 +16,7 @@ import { nestMouths, type Mouth } from '../chokes';
 import type { Nest, World } from '../../world';
 import { allIn } from './allIn';
 import { WALL_BOT } from './config';
-import { PLAYTEST } from '../../playtest';
+import { registerWallsBot } from '../../playtest';
 import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
 
@@ -260,4 +260,4 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
   return best;
 }
 
-PLAYTEST.bot = { allIn, wallUp, wallDefence, spearsFirst, wallAim, walled: (w, me, fx, fy, tx, ty) => firstWall(w, me, fx, fy, tx, ty) >= 0 };
+registerWallsBot({ allIn, wallUp, wallDefence, spearsFirst, wallAim, walled: (w, me, fx, fy, tx, ty) => firstWall(w, me, fx, fy, tx, ty) >= 0 });

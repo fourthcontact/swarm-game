@@ -1,0 +1,393 @@
+/**
+ * Groups on screen (`?groups`, #456): a small label of fixed size under each
+ * of your groups, saying how many of each kind it holds, readable when the
+ * dots are not. Click it to select the group, click one shape for that kind,
+ * drag from it to send the group. It fades once you zoom in far enough to
+ * read the dots. Also draws the trouble glow (glow.ts).
+ *
+ * Labels take no pointer events: the input controller asks `press` first, as
+ * it does for flag badges (#439), so a right-click, the wheel or a pinch over
+ * one still reaches the map. Client only: it selects and sends through the
+ * view, as ordinary `move`s.
+ */
+import './groups.css';
+import { snapNest } from '../../input/snap';
+import type { Selection } from '../../input/selection';
+import type { Camera } from '../../render/camera';
+import { MATCH_HEX, MATCH_RGB } from '../../render/palette';
+import type { Renderer } from '../../render/renderer';
+import type { World } from '../../sim/world';
+import { isMobile } from '../../ui/common/mobile';
+import { setHtml, setStyle } from '../../ui/common/patch';
+import { KIND_ICON } from '../../ui/hud/cards';
+import type { Alerts } from '../alerts';
+import { nestAt } from '../view/selection';
+import { GLOWS, glowAt, glowOf } from './glow';
+import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed } from './layout';
+import { GroupTracker, type Group } from './track';
+
+/** What the labels need from the game view. */
+export interface GroupHost {
+  readonly world: World;
+  readonly human: number;
+  readonly selection: Selection;
+  /** orders can go out now: playing, and past GO */
+  readonly canOrder: boolean;
+  /** a power, Warp or a wall is armed: the next press is for the map */
+  readonly busy: boolean;
+  /** the start picker (#514) is open, under your start nest */
+  readonly picking: boolean;
+  /** the mouse, in the world */
+  readonly cursor: readonly [number, number] | null;
+  readonly alerts: Alerts | null;
+  select(units: number[], additive: boolean): void;
+  send(x: number, y: number): void;
+}
+
+/** World ticks between two looks for groups. */
+const LOOK = 6;
+/** A label hangs from the dots this near (world px) the group's thickest part, so a strung-out group's label sits on dots. */
+const BODY = 90;
+/** Dots read on their own from here (CSS px per world unit: a Swarmer is 4.4 across): the label fades between these. */
+const FADE_FROM = 1.5, FADE_TO = 2.1;
+/** Under the group's lowest dot (CSS px), and in from the edge of the view. */
+const HANG = 8, INSET = 4;
+/** Extra room around a label for a finger, with nothing selected: with dots selected, a tap beside it is an order. */
+const FINGER = 9;
+/** A second click this soon (ms) and near (device px) after one on a label is spent, wherever the label has moved. */
+const AGAIN = 320, AGAIN_PX = 20;
+
+interface Label extends Placed {
+  g: Group;
+  /** the dots it hangs from */
+  body: number[];
+  /** the group's middle, and how far below it (on screen) its dots reach: world px, eased */
+  mx: number;
+  my: number;
+  drop: number;
+  /** kinds mostly selected, as bits */
+  lit: number;
+  /** placed this frame */
+  on: boolean;
+  el: HTMLElement | null;
+}
+
+/** A press that began on a label. `dead`: cancelled, or the second of a double click; the rest of it does nothing. */
+interface Held {
+  id: number;
+  touch: boolean;
+  label: number;
+  units: number[];
+  /** pressed on a group already selected */
+  own: boolean;
+  moved: boolean;
+  dead: boolean;
+  x: number;
+  y: number;
+}
+
+export class GroupMarks {
+  private readonly tracker = new GroupTracker();
+  private readonly labels = new Map<number, Label>();
+  /** the labels placed this frame */
+  private shown: Label[] = [];
+  private held: Held | null = null;
+  private last = { t: -1e9, x: 0, y: 0 };
+  private lookAt = -LOOK;
+  private time = 0;
+  private hover: Label | null = null;
+  private layer: HTMLElement | null = null;
+  private readonly glows: { el: HTMLElement; id: number }[] = [];
+  private readonly pt = new Float64Array(2);
+
+  constructor(
+    private readonly camera: Camera,
+    private readonly renderer: Renderer,
+    private readonly h: GroupHost,
+  ) {}
+
+  /** The mouse is on a label. */
+  get over(): boolean {
+    return !!this.hover;
+  }
+
+  /** Every frame, once the camera has moved: the labels, the line being dragged and the glow, in the HUD's `root`. */
+  frame(root: HTMLElement, time: number): void {
+    const h = this.h, w = h.world, dt = Math.min(0.1, Math.max(0, time - this.time));
+    this.time = time;
+    if (!this.layer) this.build(root);
+    // under the HUD's panels and markers: those that load later go in first, so step back under them
+    if (root.firstChild !== this.layer) root.prepend(this.layer!);
+    const on = h.canOrder;
+    if (!on) this.held = null;
+    if (on && w.tick - this.lookAt >= LOOK) this.look(w);
+    this.shown = on ? this.place(w, dt) : [];
+    const c = h.cursor, d = this.renderer.dpr;
+    this.hover = null;
+    if (c && !isMobile() && !this.held && !h.busy) {
+      const p = this.camera.toScreenInto(c[0], c[1], this.pt);
+      this.hover = labelAt(this.shown, p[0] / d, p[1] / d);
+    }
+    this.draw();
+    if (this.held?.moved && !this.held.dead) this.line(this.held);
+    this.glow(on);
+  }
+
+  // ---- presses, from the input controller (device px) ----------------------
+
+  /** A left button or a first finger went down. True when it's on a label, which then has the rest of the press. */
+  press(id: number, x: number, y: number, touch: boolean): boolean {
+    const h = this.h, d = this.renderer.dpr;
+    this.held = null;
+    if (!h.canOrder || h.busy) return false;
+    if (performance.now() - this.last.t < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d) {
+      this.held = { id, touch, label: -1, units: [], own: false, moved: false, dead: true, x, y };
+      return true;
+    }
+    const cx = x / d, cy = y / d;
+    const l = labelAt(this.shown, cx, cy, touch && h.selection.empty ? FINGER : 0);
+    if (!l) return false;
+    const p = this.camera.toWorldInto(x, y, this.pt);
+    // with dots selected a tap on a nest sends them there, whatever label hangs over it
+    if (touch && !h.selection.empty && nestAt(h.world, p[0], p[1])) return false;
+    const kind = touch ? -1 : kindAt(l, cx - l.x);
+    const units = kind < 0 ? l.g.uids : l.g.uids.filter((u) => this.kind(u) === kind);
+    // An untouched opening view is fitted again when the HUD changes size, as it does on selecting: hold it still, so the labels don't slide away from the pointer.
+    this.camera.pan(0, 0, false);
+    this.held = { id, touch, label: l.id, units: [...units], own: l.lit > 0, moved: false, dead: false, x, y };
+    return true;
+  }
+
+  /** The pointer moved; `moved`: far enough for a drag. True while the press is a label's. */
+  move(id: number, x: number, y: number, moved: boolean, buttons: number): boolean {
+    const a = this.held;
+    if (a?.id !== id) return false;
+    a.x = x;
+    a.y = y;
+    a.moved ||= moved;
+    // the right button pressed mid-drag cancels it
+    if (buttons & 2) a.dead = true;
+    return true;
+  }
+
+  /** Released: select, or send. False when the press wasn't a label's, or was a tap on the selected group's own: an order, like any tap. */
+  up(id: number, x: number, y: number, additive: boolean): boolean {
+    const a = this.held, h = this.h;
+    if (a?.id !== id) return false;
+    this.held = null;
+    if (a.dead) return true;
+    const d = this.renderer.dpr, l = this.labels.get(a.label);
+    if (!a.moved || (l?.on && labelAt([l], x / d, y / d, FINGER))) {
+      if (a.touch && a.own) return a.moved;
+      this.last = { t: performance.now(), x, y };
+      h.select(a.units, additive);
+      return true;
+    }
+    // let go over the HUD's bars: never mind
+    const v = this.view();
+    if (x / d < v.l - INSET || y / d < v.t - INSET || x / d > v.r + INSET || y / d > v.b + INSET) return true;
+    const [tx, ty] = this.target(a);
+    h.select(a.units, false);
+    h.send(tx, ty);
+    return true;
+  }
+
+  /** Cancel a press under way (Esc, a second finger). True if one was. */
+  drop(): boolean {
+    if (!this.held || this.held.dead) return false;
+    return (this.held.dead = true);
+  }
+
+  // ---- drawing -------------------------------------------------------------
+
+  private kind(u: number): number {
+    const w = this.h.world, s = w.uidToSlot.get(u);
+    return s === undefined ? -1 : w.kind[s];
+  }
+
+  private look(w: World): void {
+    this.lookAt = w.tick;
+    const phone = isMobile(), live = new Set<number>();
+    for (const g of this.tracker.update(w, this.h.human)) {
+      if (!g.shown) continue;
+      live.add(g.id);
+      const shape = shapeOf(g.counts, phone);
+      const l = this.labels.get(g.id);
+      if (l) Object.assign(l, shape, { g });
+      else this.labels.set(g.id, { ...shape, id: g.id, g, body: [], x: 0, y: 0, mx: NaN, my: 0, drop: 0, lit: 0, on: false, el: null });
+      this.settle(w, this.labels.get(g.id)!);
+    }
+    for (const [id, l] of this.labels) {
+      if (live.has(id)) continue;
+      l.el?.remove();
+      this.labels.delete(id);
+    }
+  }
+
+  /** Find the thickest part of the group near where its label hangs already. */
+  private settle(w: World, l: Label): void {
+    const slots = l.g.uids.map((u) => w.uidToSlot.get(u)!);
+    let x = l.mx, y = l.my;
+    if (Number.isNaN(x)) {
+      x = y = 0;
+      for (const i of slots) (x += w.x[i] / slots.length), (y += w.y[i] / slots.length);
+    }
+    let body = slots;
+    for (let k = 0; k < 4; k++) {
+      let near = slots.filter((i) => (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 <= BODY ** 2);
+      // nobody there (it split, or it's a ring): start from the nearest dot
+      if (!near.length) near = [slots.reduce((a, b) => ((w.x[b] - x) ** 2 + (w.y[b] - y) ** 2 < (w.x[a] - x) ** 2 + (w.y[a] - y) ** 2 ? b : a))];
+      body = near;
+      x = near.reduce((a, i) => a + w.x[i], 0) / near.length;
+      y = near.reduce((a, i) => a + w.y[i], 0) / near.length;
+    }
+    l.body = body.map((i) => w.uid[i]);
+  }
+
+  /** The part of the view the HUD leaves free, CSS px. */
+  private view(): Bounds {
+    const c = this.camera, i = c.inset, d = this.renderer.dpr;
+    return { l: i.left / d + INSET, t: i.top / d + INSET, r: (c.viewW - i.right) / d - INSET, b: (c.viewH - i.bottom) / d - INSET };
+  }
+
+  private place(w: World, dt: number): Label[] {
+    const out: Label[] = [], cam = this.camera, d = this.renderer.dpr, view = this.view();
+    const px = cam.zoom / d, picking = this.h.picking;
+    for (const l of this.labels.values()) l.on = false;
+    if (px >= FADE_TO) return out;
+    // down the screen, in the world: the camera may be turned
+    const down = [Math.sin(cam.angle), Math.cos(cam.angle)];
+    const ease = 1 - Math.exp(-dt * 9);
+    for (const g of this.tracker.groups) {
+      const l = this.labels.get(g.id);
+      if (!l || !g.shown || (picking && g.nest >= 0)) continue;
+      let x = 0, y = 0, n = 0, low = -Infinity;
+      for (const u of l.body) {
+        const i = w.uidToSlot.get(u);
+        if (i === undefined) continue;
+        x += w.x[i];
+        y += w.y[i];
+        low = Math.max(low, w.x[i] * down[0] + w.y[i] * down[1]);
+        n++;
+      }
+      if (!n) continue;
+      x /= n;
+      y /= n;
+      const nest = g.nest >= 0 ? w.nests[g.nest] : null;
+      // at home it hangs from the nest, which stands still
+      if (nest) (x = nest.x), (y = nest.y);
+      const drop = Math.max(low - (x * down[0] + y * down[1]), nest ? nest.r * 1.4 : 0);
+      const k = Number.isNaN(l.mx) ? 1 : ease;
+      if (k === 1) l.mx = l.my = 0;
+      l.mx += (x - l.mx) * k;
+      l.my += (y - l.my) * k;
+      l.drop += (drop - l.drop) * k;
+      const p = cam.toScreenInto(l.mx, l.my, this.pt);
+      const sx = p[0] / d, sy = p[1] / d, r = l.drop * px;
+      if (sx < view.l - r || sx > view.r + r || sy < view.t - r || sy > view.b + r) continue;
+      const at = placeLabel(sx, sy + r + HANG, l, view, out);
+      if (!at) continue;
+      [l.x, l.y] = at;
+      l.on = true;
+      out.push(l);
+    }
+    return out;
+  }
+
+  private build(root: HTMLElement): void {
+    const el = (this.layer = document.createElement('div'));
+    el.className = 'groups';
+    for (let k = 0; k < GLOWS; k++) {
+      const g = document.createElement('i');
+      g.className = 'trouble';
+      el.append(g);
+      this.glows.push({ el: g, id: -1 });
+    }
+    root.prepend(el);
+  }
+
+  private draw(): void {
+    const { selection, world, human } = this.h;
+    const px = this.camera.zoom / this.renderer.dpr;
+    const alpha = Math.min(1, (FADE_TO - px) / (FADE_TO - FADE_FROM));
+    const cur = this.h.cursor && this.hover ? this.camera.toScreenInto(this.h.cursor[0], this.h.cursor[1], this.pt)[0] / this.renderer.dpr : 0;
+    for (const l of this.labels.values()) {
+      if (!l.on) {
+        if (l.el) setStyle(l.el, 'display', 'none');
+        continue;
+      }
+      if (!l.el) {
+        l.el = document.createElement('div');
+        l.el.className = 'grp';
+        this.layer!.append(l.el);
+      }
+      const got = [0, 0, 0, 0];
+      if (selection.units.size) for (const u of l.g.uids) if (selection.units.has(u)) got[world.kind[world.uidToSlot.get(u) ?? 0]]++;
+      l.lit = 0;
+      // mostly: a newborn joining a selected group doesn't put its cell out
+      got.forEach((n, k) => n > 0 && n * 2 >= l.g.counts[k] && (l.lit |= 1 << k));
+      const hot = this.hover === l ? kindAt(l, cur - l.x) : -2;
+      const all = l.cells.every((c) => c.kind < 0 || l.lit & (1 << c.kind));
+      const held = this.held?.label === l.id && !this.held.dead;
+      const lone = l.cells.length === 1;
+      setHtml(
+        l.el,
+        l.cells
+          .map((c) => {
+            const lit = c.kind < 0 ? all : l.lit & (1 << c.kind);
+            const h = hot === c.kind || hot === -1 || (lone && hot > -2);
+            return `<span class="${lit ? 'lit' : ''}${h ? ' hot' : ''}" style="width:${c.w}px">${c.kind < 0 ? '' : KIND_ICON[c.kind]}${c.n}</span>`;
+          })
+          .join(''),
+      );
+      l.el.classList.toggle('held', held);
+      setStyle(l.el, 'display', '');
+      setStyle(l.el, '--c', MATCH_HEX[human]);
+      setStyle(l.el, 'width', `${l.w}px`);
+      setStyle(l.el, 'transform', `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`);
+      setStyle(l.el, 'opacity', alpha.toFixed(2));
+    }
+  }
+
+  /** Where a drag would send its dots: the nest under the pointer (near it, for a finger), else the point. */
+  private target(a: Held): [number, number, number] {
+    const p = this.camera.toWorldInto(a.x, a.y, this.pt);
+    const nests = this.h.world.nests;
+    const n = a.touch ? snapNest(nests, p[0], p[1], (24 * this.renderer.dpr) / this.camera.zoom) : nestAt(this.h.world, p[0], p[1]);
+    return n ? [n.x, n.y, n.r * 1.5] : [p[0], p[1], 0];
+  }
+
+  /** The drag: a line from the group to where it would go. */
+  private line(a: Held): void {
+    const l = this.labels.get(a.label), r = this.renderer, u = r.dpr / this.camera.zoom;
+    if (!l) return;
+    const [x, y, ring] = this.target(a);
+    const c = MATCH_RGB[this.h.human];
+    r.beam(l.mx, l.my, x, y, c[0], c[1], c[2], 200, 2.5 * u);
+    const rad = Math.max(ring, 11 * u);
+    r.shape(true, x, y, rad, 0, 1, 0, (2.5 * u) / rad, c, 240);
+  }
+
+  private glow(on: boolean): void {
+    const alerts = on ? this.h.alerts : null, w = this.h.world, view = this.view(), d = this.renderer.dpr;
+    const want: { id: number; at: NonNullable<ReturnType<typeof glowAt>>; k: number }[] = [];
+    for (const a of alerts?.shown ?? []) {
+      // one already lost doesn't glow: there is nothing left to save
+      const k = a.lost ? 0 : glowOf(w.nests[a.nest].control, alerts!.life(a, w.tick));
+      const p = this.camera.toScreenInto(a.x, a.y, this.pt);
+      const at = k > 0 ? glowAt(view, p[0] / d, p[1] / d) : null;
+      if (at && want.length < GLOWS) want.push({ id: a.id, at, k });
+    }
+    // each keeps its element while it lasts, so its strength eases and doesn't jump between places
+    for (const g of this.glows) {
+      const x = want.find((q) => q.id === g.id);
+      if (!x) (g.id = -1), setStyle(g.el, 'opacity', '0');
+    }
+    for (const q of want) {
+      const g = this.glows.find((o) => o.id === q.id) ?? this.glows.find((o) => o.id < 0)!;
+      g.id = q.id;
+      setStyle(g.el, 'transform', `translate(${q.at.x.toFixed(1)}px, ${q.at.y.toFixed(1)}px)${q.at.side ? ' rotate(90deg)' : ''} scale(${(0.7 + 0.5 * q.k).toFixed(2)})`);
+      setStyle(g.el, 'opacity', q.k.toFixed(2));
+    }
+  }
+}

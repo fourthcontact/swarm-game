@@ -479,6 +479,7 @@ export class Hud {
    */
   placeYou(g: GameView): void {
     this.pings.place(g.pings.spots);
+    g.groups?.frame(this.el, g.now);
     const spots = g.alerts?.spots;
     if (spots?.length && !this.alertMarks && !this.alertsLoading) {
       this.alertsLoading = true;

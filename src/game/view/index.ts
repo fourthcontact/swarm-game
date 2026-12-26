@@ -34,6 +34,8 @@ import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
 import type { AlertMarks } from './alertMarks';
+import type { GroupMarks } from '../groups/marks';
+import { groupsFlag } from '../playtest';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { startPickSpot, type StartPickSpot } from './startPick';
@@ -109,7 +111,7 @@ export class GameView {
   /** a targeted power waiting for a click (touch / HUD buttons) */
   aim: NestPower | null = null;
   /** the last render time (s), for the flash */
-  private now = 0;
+  now = 0;
   /** "you are here" on your home nest at the start (#235) */
   private readonly beacon = new Beacon();
   private beaconNest = -1;
@@ -175,6 +177,8 @@ export class GameView {
   readonly walls: WallDraw;
   /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
   alerts: AlertMarks | null = null;
+  /** your groups' labels (`?groups`, #456), in Tactical matches; with them, a box drag's orders leave rally points alone */
+  groups: GroupMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
   watch: Watch | null = null;
   private mask = new Uint8Array(MAX_UNITS);
@@ -226,6 +230,24 @@ export class GameView {
         get ringDur() { return view.ringDur(); },
       });
     });
+    if (groupsFlag() && this.world.rules.positioning && this.human >= 0)
+      void import('../groups/marks').then(({ GroupMarks }) => {
+        // not in the tutorial: its phone lesson sets a rally point from a drag over dots and nest
+        if (this.mission) return;
+        this.selection.dotsLead = true;
+        this.groups = new GroupMarks(s.camera, s.renderer, {
+          get world() { return view.world; },
+          human: this.human,
+          selection: this.selection,
+          get canOrder() { return view.canOrder; },
+          get busy() { return !!view.aim || view.warp.active || view.walls.armed; },
+          get picking() { return !!view.startPickAt; },
+          get cursor() { return view.cursor; },
+          get alerts() { return view.alerts?.alerts ?? null; },
+          select: (units, additive) => this.pick(units, 'label', additive),
+          send: (x, y) => void this.commandAt(x, y),
+        });
+      });
     this.warp = new WarpAim(s, {
       get world() { return view.world; },
       human: this.human,
@@ -660,7 +682,8 @@ export class GameView {
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
     const units = this.ownUnitsIn((x, y) => (x - wx) ** 2 + (y - wy) ** 2 <= radius * radius);
-    const onCore = own && (own.x - wx) ** 2 + (own.y - wy) ** 2 <= (own.r * 0.4) ** 2;
+    // with group labels (#456) the label picks the dots, so the whole nest picks the nest
+    const onCore = own && (own.x - wx) ** 2 + (own.y - wy) ** 2 <= (own.r * (this.groups ? 1 : 0.4)) ** 2;
     if (own && (onCore || units.length === 0)) {
       if (additive && this.selection.nests.has(own.id)) this.selection.nests.delete(own.id);
       else this.selection.set([], [own.id], additive);
@@ -701,10 +724,15 @@ export class GameView {
   }
 
   selectAll(): void {
-    this.selection.set(this.ownUnitsIn(() => true), [], false);
+    this.pick(this.ownUnitsIn(() => true), 'all');
+  }
+
+  /** Select these dots, and no nests. */
+  private pick(units: number[], method: SelectMethod, additive = false): void {
+    this.selection.set(units, [], additive);
     this.typeCycle = null;
     this.s.sfx.click();
-    this.noteSelection('all');
+    this.noteSelection(method);
   }
 
   // ---- picking unit types out of a selection ------------------------------
@@ -725,10 +753,7 @@ export class GameView {
   filterSelection(kind: number, remove = false): void {
     const keep = [...this.selection.units].filter((u) => (this.kindOf(u) === kind) !== remove);
     if (!keep.length) return;
-    this.selection.set(keep, [], false);
-    this.typeCycle = null;
-    this.s.sfx.click();
-    this.noteSelection('filter');
+    this.pick(keep, 'filter');
   }
 
   /** Every own unit of `kind` inside the given world rect (the screen). */
@@ -740,10 +765,7 @@ export class GameView {
       if (w.x[i] >= x0 && w.x[i] <= x1 && w.y[i] >= y0 && w.y[i] <= y1) units.push(w.uid[i]);
     }
     if (!units.length) return;
-    this.selection.set(units, [], false);
-    this.typeCycle = null;
-    this.s.sfx.click();
-    this.noteSelection('kind');
+    this.pick(units, 'kind');
   }
 
   /**
@@ -868,7 +890,8 @@ export class GameView {
       const move: Command = { t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 };
       sent = this.order(loose ? { ...move, loose } : move) || sent;
     }
-    if (sel.nests.size) {
+    // With `?groups` (#456), nests boxed along with dots keep their rally points: select nests alone to move those.
+    if (sel.rallies) {
       sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;
     }
     const c = MATCH_RGB[this.human];

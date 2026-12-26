@@ -4,10 +4,21 @@ import type { World } from '../sim/world';
 export class Selection {
   units = new Set<number>();
   nests = new Set<number>();
+  /**
+   * With `?groups` (#456) dots lead a mixed selection: its orders leave the nests'
+   * rally points alone, and the nests go when the dots do (else the next order
+   * would move the rally points after all).
+   */
+  dotsLead = false;
   private groups = new Map<number, { units: number[]; nests: number[] }>();
 
   get empty(): boolean {
     return this.units.size === 0 && this.nests.size === 0;
+  }
+
+  /** An order moves the selected nests' rally points. */
+  get rallies(): boolean {
+    return this.nests.size > 0 && !(this.dotsLead && this.units.size);
   }
 
   clear(): void {
@@ -23,8 +34,10 @@ export class Selection {
 
   /** Drop dead units and nests we no longer own. */
   prune(w: World, human: number): void {
+    const had = this.units.size;
     for (const u of this.units) if (!w.uidToSlot.has(u)) this.units.delete(u);
     for (const n of this.nests) if (w.nests[n]?.owner !== human) this.nests.delete(n);
+    if (this.dotsLead && had && !this.units.size) this.nests.clear();
   }
 
   mask(w: World, out: Uint8Array): Uint8Array {

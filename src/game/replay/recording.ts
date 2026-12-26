@@ -41,7 +41,7 @@ export interface Recording {
 export type EndReason = 'victory' | 'defeat' | 'quit' | 'restart' | 'unload';
 
 /** How a selection was made. */
-export type SelectMethod = 'box' | 'click' | 'paint' | 'all' | 'type' | 'kind' | 'filter' | 'cycle' | 'group' | 'clear';
+export type SelectMethod = 'box' | 'click' | 'paint' | 'all' | 'type' | 'kind' | 'filter' | 'cycle' | 'group' | 'label' | 'clear';
 /** What the player touched last before an order: a key, the HUD, or the map. */
 export type InputSource = 'key' | 'hud' | 'mouse' | 'touch';
 

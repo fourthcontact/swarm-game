@@ -43,6 +43,10 @@ export interface WallsBot {
 
 /** The slower pace (pace.ts): only asked in a match with it on. */
 export interface PaceSim {
+  /** multiply every dot's speed, every nest's spawn rate and the energy trickle */
+  move(w: World): number;
+  spawn(w: World): number;
+  energy(w: World): number;
   /** multiplies every change standing dots make to a nest's control */
   capture(w: World): number;
   /** 0 before escalation, 1 once it is complete */
@@ -87,6 +91,9 @@ export const wallsBot = (): WallsBot => bot!;
 
 /** The slower pace's code in a match that plays it, else null: `paceOf(w)?.capture(w) ?? 1`. */
 export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null);
+
+/** Multiplies every dot's speed in this match, for what plans by walking time too. */
+export const moveOf = (w: World): number => paceOf(w)?.move(w) ?? 1;
 
 /** Escalation on this match's schedule, 0..1. */
 export const escalationOf = (w: World): number => paceOf(w)?.escalation(w) ?? escalation(w.tick);

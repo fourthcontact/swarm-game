@@ -1,28 +1,38 @@
 // The slower pace for Tactical (the `pace` rule, a playtest key): time to form
-// a plan and carry it out. It isn't a slower clock. Nests take longer to take,
-// bots leave players alone at first, gather in the open before they strike and
-// rest between strikes, and late in the match all of that gives way so it ends.
-// Walking, damage and spawning stay as they are. Every number is here (PACE env
-// option in probes) and is a proposal until the owner has played it.
+// a plan and carry it out. It isn't a slower clock: dots walk slower, nests make
+// them slower and take longer to capture, and energy comes slower, each by its
+// own share. Damage stays as it is. Bots gather in the open before they strike
+// and rest between strikes. Late in the match most of that gives way so it ends.
+// Every number is here (PACE env option in probes) and is a proposal until the
+// owner has played it.
 // Reached through playtest.ts, and loaded with the other playtest rules' code.
 import { TICK_HZ } from './constants';
 import type { World } from './world';
 
 export const PACE = {
+  /** every dot moves at this share of the usual speed */
+  move: 0.6,
+  /** nests make dots at this share of the usual rate */
+  spawn: 0.5,
+  /** energy trickles in at this share of the usual rate, so powers don't outgrow the smaller armies */
+  energy: 0.5,
   /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed */
-  capture: 0.3,
+  capture: 0.2,
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
   /**
    * The ending (s): over this window capture speed and the bots' rests go back
-   * to the usual, and the share of nests that wins falls by `share`, though
-   * never below `least`, which only one side can hold. Without it a quarter of
-   * matches passed 30 minutes.
+   * to the usual, walking to `move`, spawning and energy to `spawn`, and the
+   * share of nests that wins falls by `share`, though never below `least`, which only one side can hold. With dots still slow, the
+   * defenders refilled before a late all-in got anywhere and even matches went on.
    */
-  ending: { start: 900, ramp: 300, share: 0.15, least: 0.52 },
+  ending: { start: 900, ramp: 300, share: 0.15, least: 0.52, move: 1, spawn: 0.75 },
   bot: {
-    /** bots leave rivals' nests alone this long after GO (s), plus up to `spread` by bot, so they don't all come at once */
-    opening: { secs: 180, spread: 60 },
+    /**
+     * Bots leave rivals' nests alone this long after GO (s), plus up to `spread` by bot. Off: it left
+     * them free to claim the map and save up, then strike together (first hits of about 16 dots, 12 without it).
+     */
+    opening: { secs: 0, spread: 0 },
     /** after launching an attack on a rival's nest, a bot starts no other for this long (s) */
     rest: 30,
     /** ...except on a rival holding more than this many times its own nests: whoever is ahead gets no rest */
@@ -43,6 +53,9 @@ export const restTicks = (w: World): number => Math.round(PACE.bot.rest * TICK_H
 
 /** The sim's side of the hooks in playtest.ts; ai/bot/pace.ts adds the bots' and registers them. */
 export const paceSim = {
+  move: (w: World) => PACE.move + (PACE.ending.move - PACE.move) * ending(w),
+  spawn: (w: World) => PACE.spawn + (PACE.ending.spawn - PACE.spawn) * ending(w),
+  energy: (w: World) => PACE.energy + (PACE.ending.spawn - PACE.energy) * ending(w),
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
   escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,

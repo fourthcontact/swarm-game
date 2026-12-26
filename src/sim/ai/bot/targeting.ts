@@ -12,9 +12,9 @@ import { dangerWeigh, flagValue } from './flags';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
-import { stageFor } from './staging';
+import { stageFor, stageTicks } from './staging';
 import { warpFor } from './warp';
-import { wallsBot, escalationOf, paceOf } from '../../playtest';
+import { wallsBot, escalationOf, moveOf, paceOf } from '../../playtest';
 
 let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
@@ -157,7 +157,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
 
   const pace = paceOf(w);
   // Opening: everyone builds an economy first; personalities show after.
-  const opening = w.tick < (pace?.openingEnd(w, me) ?? OPENING.ticks);
+  const opening = w.tick < Math.max(OPENING.ticks / moveOf(w), pace?.openingEnd(w, me) ?? 0);
   t.opening = opening;
 
   // Counter-picking: value the nest type that beats what rivals are fielding
@@ -299,7 +299,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     } else if (stage) {
       const uids = group.map((s) => w.uid[s]);
       b.issue(w, { t: 'move', p: me, units: uids, x: stage.sx, y: stage.sy, nest: -1 });
-      b.staged.push({ uids, size: uids.length, target: best.id, x: stage.sx, y: stage.sy, until: w.tick + CHOKE_BOT.stageTicks });
+      b.staged.push({ uids, size: uids.length, target: best.id, x: stage.sx, y: stage.sy, until: w.tick + stageTicks(w) });
     } else {
       // a long walk to a target the team holds a nest beside: a gate first, and the order routes through it (#407)
       if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);

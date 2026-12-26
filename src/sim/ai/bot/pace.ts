@@ -2,7 +2,7 @@
 // attacked yet, and where an attack gathers in the open before it goes in.
 import { NEUTRAL, TICK_HZ } from '../../constants';
 import { PACE, paceSim, restTicks } from '../../pace';
-import { registerPace } from '../../playtest';
+import { moveOf, registerPace } from '../../playtest';
 import type { Nest, World } from '../../world';
 import type { ThinkCtx } from './context';
 import type { Bot } from './index';
@@ -70,7 +70,7 @@ function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolea
   if (w.warpOn) warpFor(b, w, t, 'attack', group, n.x, n.y);
   const uids = group.map((s) => w.uid[s]), g = PACE.bot.gather;
   b.issue(w, { t: 'move', p: b.faction, units: uids, x: spot[0], y: spot[1], nest: -1 });
-  b.staged.push({ uids, size: uids.length, target: n.id, x: spot[0], y: spot[1], until: w.tick + g.most * TICK_HZ, hold: g.secs * TICK_HZ });
+  b.staged.push({ uids, size: uids.length, target: n.id, x: spot[0], y: spot[1], until: w.tick + Math.round((g.most * TICK_HZ) / moveOf(w)), hold: g.secs * TICK_HZ });
   return true;
 }
 

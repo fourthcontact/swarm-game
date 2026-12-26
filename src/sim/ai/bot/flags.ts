@@ -2,11 +2,13 @@
 // bot's, and flag for help themselves, through the same `ping` and `ack`
 // commands a player sends. They read only `heard` flags: never an emote, nor
 // a flag from a player who is out (#406), so a defeated player steers no bot.
+import { moveOf } from '../../playtest';
 import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
 import { orderX, orderY, UNIT_FEEDING, type Nest, type World } from '../../world';
-import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
+import { FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
+import { stageTicks } from './staging';
 import { scratch, type DangerSpot, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
 import type { Bot } from './index';
@@ -165,7 +167,7 @@ function comingHome(w: World, t: ThinkCtx): number {
   for (const i of moving(w, t)) {
     const ox = orderX(w, i), oy = orderY(w, i);
     if (!t.mine.some((n) => (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2)) continue;
-    if ((ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= (UNIT_STATS[w.kind[i]].speed * FLAG_BOT.defer) ** 2) k++;
+    if ((ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= (moveOf(w) * UNIT_STATS[w.kind[i]].speed * FLAG_BOT.defer) ** 2) k++;
   }
   return k;
 }
@@ -453,7 +455,7 @@ export function sendFlags(b: Bot, w: World, t: ThinkCtx, before: number): void {
 
   // Attack: a big enough group just sent at a rival's nest. Not one staged
   // outside a mouth: allies would walk in alone while it gathers.
-  const staged = b.staged.some((st) => st.target === b.focus && st.until === w.tick + CHOKE_BOT.stageTicks);
+  const staged = b.staged.some((st) => st.target === b.focus && st.until === w.tick + stageTicks(w));
   if (!flag && !staged && b.focus >= 0 && t.used.size - before >= FLAG_BOT.attackMin) {
     const n = w.nests[b.focus];
     if (n.owner >= 0 && n.owner !== NEUTRAL && w.hostile(n.owner, me) && !recent(n.id)) flag = [ATTACK, n];

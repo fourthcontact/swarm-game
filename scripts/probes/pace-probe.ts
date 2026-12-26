@@ -59,6 +59,8 @@ interface Game {
   army: number; armyAt: number[];
   /** all seats still in: average army, and nests changing hands a minute */
   field: number; flips: number;
+  /** at the first nest lost: enemy dots at it, and the biggest rival army over the measured seat's */
+  hit: number; odds: number;
 }
 
 const jobs: Job[] = [];
@@ -101,7 +103,7 @@ function playOne(j: Job): Game {
   const since: number[] = w.nests.map((n) => (player(n.owner) ? 0 : -1));
   const trouble: { from: number; last: number }[] = w.nests.map(() => ({ from: -1, last: -1 }));
   const on: number[] = w.nests.map(() => -1);
-  const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0 };
+  const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0, hit: -1, odds: -1 };
   let secs = 0, field = 0, fieldN = 0;
   while (!w.over && w.tick < CAP) {
     step(w, proxies.flatMap((p) => p.think(w)));
@@ -119,7 +121,11 @@ function playOne(j: Job): Game {
           r.held.push(now - since[n.id]);
           if (was === seat) {
             r.mine.push(now - since[n.id]);
-            if (r.lost < 0) r.lost = now;
+            if (r.lost < 0) {
+              r.lost = now;
+              r.hit = enemies(w, w.teamOf[seat], n.x, n.y, n.r + NEAR);
+              r.odds = Math.max(...players.filter((p) => w.teamOf[p.faction] !== w.teamOf[seat]).map((p) => w.unitCount[p.faction])) / Math.max(1, w.unitCount[seat]);
+            }
             if (t.from >= 0) r.warn.push(now - t.from);
             if (on[n.id] >= 0) r.fall.push(now - on[n.id]);
           }
@@ -175,14 +181,14 @@ if (mainThread) {
   const pct = (xs: boolean[]) => f((100 * xs.filter(Boolean).length) / Math.max(1, xs.length));
   const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
   console.log(`${MODE}, ${SIZE}, bots ${LEVEL}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}${process.env.EXTRA ? `, extra rules ${process.env.EXTRA}` : ''}; ${N} games a row. Times are match seconds, medians.`);
-  console.log('| row | win % | min | p90 | >25m % | >30m % | cap % | neutrals gone | first enemies | first loss | warning | falls | nests held (all) | held (mine) | mine >50 s % | trouble 1+ % | 2+ % | army avg | army 60/120/300 | field army | flips/min |');
-  console.log(`|${'---|'.repeat(21)}`);
+  console.log('| row | win % | min | p90 | >25m % | >30m % | cap % | neutrals gone | first enemies | first loss | warning | falls | nests held (all) | held (mine) | mine >50 s % | trouble 1+ % | 2+ % | army avg | army 60/120/300 | field army | flips/min | first hit | odds |');
+  console.log(`|${'---|'.repeat(23)}`);
   for (let at = 0; at < games.length; at += N) {
     const rs = games.slice(at, at + N), j = jobs[at], mine = rs.flatMap((r) => r.mine), mins = rs.map((r) => r.min);
     console.log(`| ${[`${j.v} ${j.row}`, pct(rs.map((r) => r.won)), f(median(mins), 1), f(q(mins, 0.9), 1), pct(mins.map((m) => m > 25)), pct(mins.map((m) => m > 30)), pct(rs.map((r) => r.capped)),
       f(med(rs.map((r) => r.neutrals))), f(med(rs.map((r) => r.arrive))), f(med(rs.map((r) => r.lost))), f(median(rs.flatMap((r) => r.warn)), 1), f(median(rs.flatMap((r) => r.fall)), 1),
       f(median(rs.flatMap((r) => r.held))), f(median(mine)), pct(mine.map((s) => s > PAYBACK)), f(100 * avg(rs.map((r) => r.one))), f(100 * avg(rs.map((r) => r.two))),
-      f(avg(rs.map((r) => r.army))), [0, 1, 2].map((k) => f(med(rs.map((r) => r.armyAt[k])))).join('/'), f(avg(rs.map((r) => r.field))), f(avg(rs.map((r) => r.flips)), 1)].join(' | ')} |`);
+      f(avg(rs.map((r) => r.army))), [0, 1, 2].map((k) => f(med(rs.map((r) => r.armyAt[k])))).join('/'), f(avg(rs.map((r) => r.field))), f(avg(rs.map((r) => r.flips)), 1), f(med(rs.map((r) => r.hit))), f(med(rs.map((r) => r.odds)), 1)].join(' | ')} |`);
   }
   if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(jobs.map((j, i) => ({ ...j, ...games[i] }))));
 }

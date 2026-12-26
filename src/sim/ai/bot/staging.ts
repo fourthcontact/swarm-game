@@ -2,6 +2,7 @@
 // gathering an attack outside a mouth before pushing in, and pushing staged
 // attacks once they've gathered.
 import { UNIT_STATS } from '../../constants';
+import { moveOf } from '../../playtest';
 import { queryRadius } from '../../spatial';
 import { inArmy, type Nest, type World } from '../../world';
 import type { Mouth } from '../chokes';
@@ -9,6 +10,9 @@ import { CHOKE_BOT } from './config';
 import { scratch } from './context';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
+
+/** How long a staged attack waits at most, in ticks: longer when dots walk slower. */
+export const stageTicks = (w: World): number => Math.round(CHOKE_BOT.stageTicks / moveOf(w));
 
 /** An attack waiting at a staging point before pushing through a mouth. */
 export interface Staged {

@@ -347,7 +347,7 @@ function spawn(w: World, n: Nest): void {
   const exp = BALANCE.nestExponent + (1 - BALANCE.nestExponent) * L;
   const wide = k > 1 ? dpow(k, exp - 1) : 1;
   // Shelter (#534): a nest inside its owner's closed wall spawns faster; 1 with walls off.
-  n.spawnAcc += DT * LEVEL_SPAWN_MULT[n.level] * NEST_SPAWN_MULT[n.type] * f.prodMult * f.mods.spawnRate * wide * upkeep * (w.shelter ? wallsSim().shelterMult(w, n) : 1);
+  n.spawnAcc += DT * (paceOf(w)?.spawn(w) ?? 1) * LEVEL_SPAWN_MULT[n.level] * NEST_SPAWN_MULT[n.type] * f.prodMult * f.mods.spawnRate * wide * upkeep * (w.shelter ? wallsSim().shelterMult(w, n) : 1);
   const interval = UNIT_STATS[kind].interval;
   if (n.spawnAcc < interval) return;
   n.spawnAcc -= interval;

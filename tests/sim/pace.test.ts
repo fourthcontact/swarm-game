@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { newRun } from '../../src/campaign/run';
 import { nodeSetup } from '../../src/campaign/battle';
 import { buildSetup, loadPrefs } from '../../src/game/matchSetup';
@@ -98,6 +98,42 @@ describe('the slower pace', () => {
     }
   });
 
+  it('dots walk slower alone and in formation, nests spawn slower and energy comes slower, most of it back by the end', () => {
+    const late = PACE.ending.start + PACE.ending.ramp;
+    /** px 24 dots cover in 10 s, a nest's progress on its first dot in a tick, energy gained in 20 s */
+    const rates = (rules: Rules, secs: number) => {
+      const w = field(rules);
+      nest(w, 0, 100, 800, { spawnAcc: -1e9 });
+      nest(w, 1, 1500, 100, { spawnAcc: -1e9 });
+      const s = Array.from({ length: 24 }, (_, k) => spawnUnit(w, 0, Kind.Dot, 200 + (k % 6) * 7, 400 + Math.floor(k / 6) * 7, 218, 410, 30));
+      const lone = spawnUnit(w, 0, Kind.Dot, 200, 600, 1400, 600, 4);
+      at(w, secs);
+      const x0 = s.reduce((a, i) => a + w.x[i], 0), l0 = w.x[lone];
+      step(w, [{ t: 'move', p: 0, units: s.map((i) => w.uid[i]), x: 1300, y: 410, nest: -1 }]);
+      runTicks(w, 10 * TICK_HZ);
+      const group = (s.reduce((a, i) => a + w.x[i], 0) - x0) / s.length, alone = w.x[lone] - l0;
+      const v = field(rules);
+      nest(v, 0, 300, 300);
+      nest(v, 1, 1500, 800, { spawnAcc: -1e9 });
+      v.factions[0].energy = 0;
+      at(v, secs);
+      // before any dot: a fuller army slows its nests
+      step(v, []);
+      const made = v.nests[0].spawnAcc;
+      runTicks(v, 20 * TICK_HZ);
+      const energy = v.factions[0].energy;
+      return { group, alone, energy, made };
+    };
+    const slow = rates(SLOW, 60), usual = rates(TACTICAL, 60);
+    expect(slow.group / usual.group).toBeCloseTo(PACE.move, 1);
+    expect(slow.alone / usual.alone).toBeCloseTo(PACE.move, 1);
+    expect(slow.energy / usual.energy).toBeCloseTo(PACE.energy, 1);
+    expect(slow.made / usual.made).toBeCloseTo(PACE.spawn, 5);
+    const w = field(SLOW), p = paceOf(w)!;
+    at(w, late);
+    expect([p.move(w), p.spawn(w), p.energy(w), p.capture(w)]).toEqual([PACE.ending.move, PACE.ending.spawn, PACE.ending.spawn, 1]);
+  });
+
   it('escalation comes later, and the ending lowers the share of nests that wins', () => {
     const w = field(SLOW);
     for (let k = 0; k < 20; k++) nest(w, k % 2, 100 + 60 * k, 100);
@@ -122,6 +158,11 @@ describe('the slower pace', () => {
   });
 
   it('a bot leaves rivals alone in its opening and while it rests, but never one about to win', () => {
+    // the opening is off by default: every rival is fair game from GO
+    expect(holdsOff(new Bot(0, { difficulty: 2, personality: 'rusher' }, 5), field(SLOW), nest(field(SLOW), 1, 900, 100))).toBe(false);
+    const { opening } = PACE.bot;
+    onTestFinished(() => void (PACE.bot.opening = opening));
+    PACE.bot.opening = { secs: 180, spread: 60 };
     const w = field(SLOW);
     const mine = nest(w, 0, 100, 100), theirs = nest(w, 1, 900, 100), free = nest(w, NEUTRAL, 500, 100);
     const b = new Bot(0, { difficulty: 2, personality: 'rusher' }, 5);

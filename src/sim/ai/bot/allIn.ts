@@ -6,7 +6,7 @@
 // it a tenth of walled matches or more never finished: three even armies, each
 // tied up on its own walls.
 import { NEUTRAL, TICK_HZ } from '../../constants';
-import { escalationOf, wallsBot } from '../../playtest';
+import { escalationOf, moveOf, wallsBot } from '../../playtest';
 import { UNIT_FEEDING, type Nest, type World } from '../../world';
 import { ALL_IN } from './config';
 import type { ThinkCtx } from './context';
@@ -38,6 +38,9 @@ export function allInTurn(w: World): number {
   const h = Math.imul(w.seed ^ Math.imul(slot + 1, 0x9e3779b1), 0x5bd1e995) >>> 0;
   return left[(h >>> 8) % left.length];
 }
+
+/** `secs` of walking at the usual speed, in ticks at this match's. */
+const walk = (w: World, secs: number): number => Math.round((secs * TICK_HZ) / moveOf(w));
 
 const theirs = (w: World, me: number, n: Nest): boolean => n.owner < 0 || w.teamOf[n.owner] !== w.teamOf[me];
 
@@ -86,7 +89,7 @@ export function allIn(b: Bot, w: World, t: ThinkCtx): void {
       if (cost < low) (low = cost), (from = m), (target = n);
     }
     if (!target) return;
-    b.allIn = { uids: all.map((s) => w.uid[s]), size: all.length, target: target.id, muster: w.tick + ALL_IN.muster * TICK_HZ, x: from.x, y: from.y, until: 0 };
+    b.allIn = { uids: all.map((s) => w.uid[s]), size: all.length, target: target.id, muster: w.tick + walk(w, ALL_IN.muster), x: from.x, y: from.y, until: 0 };
     b.staged = [];
     order(b, w, all, from.x, from.y, from.id);
   }
@@ -114,7 +117,7 @@ export function allIn(b: Bot, w: World, t: ThinkCtx): void {
     for (const s of slots) if ((w.x[s] - a.x) ** 2 + (w.y[s] - a.y) ** 2 <= ALL_IN.gather ** 2) near++;
     if (near < slots.length * ALL_IN.ready && w.tick < a.muster) return;
     a.muster = 0;
-    a.until = w.tick + ALL_IN.leg * TICK_HZ;
+    a.until = w.tick + walk(w, ALL_IN.leg);
     goIn(b, w, slots, w.nests[a.target]);
     return;
   }
@@ -127,7 +130,7 @@ export function allIn(b: Bot, w: World, t: ThinkCtx): void {
       return;
     }
     a.target = next.id;
-    a.until = w.tick + ALL_IN.leg * TICK_HZ;
+    a.until = w.tick + walk(w, ALL_IN.leg);
     goIn(b, w, slots, next);
     return;
   }

@@ -1,7 +1,7 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
-import { wallsSim } from './playtest';
+import { moveOf, wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
 const blockOut = [0, 0, 0];
@@ -92,6 +92,8 @@ export function updateMovement(w: World): void {
   const tr = w.terrain;
   // Drawn walls (#534): with any standing, routes price in the walls hostile to the unit's owner.
   const routed = w.wallSegs.length ? wallsSim() : null;
+  /** the slower pace: 1 without it */
+  const slow = moveOf(w);
   const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean =>
     routed ? routed.steer(w, w.owner[i], x, y, tx, ty) : tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
   for (let i = 0; i < n; i++) {
@@ -108,7 +110,7 @@ export function updateMovement(w: World): void {
       w.hp[i] = Math.min(max, w.hp[i] + (max * VARIANTS.mend.heal) / (POWER.surgeTicks * fm.surgeTicks));
     }
     let spd =
-      st.speed * fm.kind[w.kind[i]].speed * (surged && !fm.mend ? POWER.surgeSpeed : 1) * (fortified ? (fm.fortifyRoot ? 0 : POWER.fortifySlow) : 1);
+      slow * st.speed * fm.kind[w.kind[i]].speed * (surged && !fm.mend ? POWER.surgeSpeed : 1) * (fortified ? (fm.fortifyRoot ? 0 : POWER.fortifySlow) : 1);
     if (w.called[i] > w.tick) spd *= STRAINS.call.speed;
     if (tr.hasFields) {
       const fl = tr.flagsAt(x, y);

@@ -76,7 +76,7 @@ export function step(w: World, commands: readonly Command[]): void {
     const fa = w.factions[f];
     if (!fa.active || fa.eliminated) continue;
     const behind = 1 - w.unitCount[f] / leader;
-    const rate = ENERGY.passive * (1 + BALANCE.underdogEnergy * behind * (1 - escalationOf(w)));
+    const rate = (paceOf(w)?.energy(w) ?? 1) * ENERGY.passive * (1 + BALANCE.underdogEnergy * behind * (1 - escalationOf(w)));
     fa.energy = Math.min(ENERGY.max, fa.energy + rate * fa.mods.energyRate * DT);
   }
 

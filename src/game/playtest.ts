@@ -1,17 +1,28 @@
-// The `?walls` dev flag (#534): Tactical matches you set up (skirmish, or a
-// room you host) play with drawn walls and retype on. Peers in a room get the
+// The playtest dev flags: Tactical matches you set up (skirmish, or a room you
+// host) play with drawn walls and retype on (`?walls`, #534), or at the slower
+// pace (`?pace`, src/sim/pace.ts). They work alone or together. Peers in a room get the
 // host's rules with the setup, and replays keep them.
 import type { Rules } from '../sim/rules';
 
+const inAddress = (flag: string): boolean => typeof location !== 'undefined' && new URLSearchParams(location.search).has(flag);
+
 /** Is `?walls` in the page's address? False outside a browser. */
-export function wallsFlag(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).has('walls');
-}
+export const wallsFlag = (): boolean => inAddress('walls');
+/** Is `?pace`? */
+export const paceFlag = (): boolean => inAddress('pace');
 
 /** `rules` with the playtest rules on when the flag is, for Tactical only (Rush stays as it is). */
 export function playtestRules(rules: Rules, on = wallsFlag()): Rules {
   return on && rules.positioning ? { ...rules, walls: true, retype: true } : rules;
 }
 
-/** Load the walls code (#534, sim/playtest.ts): its own chunk. */
+/**
+ * `rules` with the slower pace when its flag is on, for Tactical only. Callers
+ * leave out Hold the line: its waves keep their own clock.
+ */
+export function paceRules(rules: Rules, on = paceFlag()): Rules {
+  return on && rules.positioning ? { ...rules, pace: true } : rules;
+}
+
+/** Load the walls and pace code (sim/playtest.ts): its own chunk. */
 export const loadPlaytest = (): Promise<unknown> => import('../sim/playtestLoad');

@@ -2,11 +2,13 @@
 // bot's, and flag for help themselves, through the same `ping` and `ack`
 // commands a player sends. They read only `heard` flags: never an emote, nor
 // a flag from a player who is out (#406), so a defeated player steers no bot.
+import { moveOf } from '../../playtest';
 import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
 import { orderX, orderY, UNIT_FEEDING, type Nest, type World } from '../../world';
-import { CHOKE_BOT, FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
+import { FLAG_BOT, FLAG_DIFFICULTY, FLAG_PERSONALITY } from './config';
+import { stageTicks } from './staging';
 import { scratch, type DangerSpot, type ThinkCtx } from './context';
 import { isPlayer, playerMask, playersOpen } from './gentle';
 import type { Bot } from './index';
@@ -124,20 +126,20 @@ export function stressOf(w: World, t: ThinkCtx): number {
  * Dots of ours on the move that could change course (#446): not idle,
  * fighting, feeding, at a gate or gathering for a staged attack, not about to
  * land (within `FLAG_BOT.landing` px of their order point), and not headed
- * for a nest of the team (defending, or spawns walking home). So dots on
- * their way to an attack or to take a nest.
+ * for a nest of the team (defending, or spawns walking home), nor part of an
+ * all-in (#534). So dots on their way to an attack or to take a nest.
  */
 function inFlight(b: Bot, w: World, t: ThinkCtx): number[] {
-  const staged = new Set<number>();
-  for (const st of b.staged) for (const u of st.uids) {
+  const kept = new Set<number>();
+  for (const uids of [...b.staged.map((st) => st.uids), b.allIn?.uids ?? []]) for (const u of uids) {
     const s = w.uidToSlot.get(u);
-    if (s !== undefined) staged.add(s);
+    if (s !== undefined) kept.add(s);
   }
   const out: number[] = [];
   const land2 = FLAG_BOT.landing ** 2;
   for (const i of moving(w, t)) {
     const ox = orderX(w, i), oy = orderY(w, i);
-    if (staged.has(i) || (ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= land2) continue;
+    if (kept.has(i) || (ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= land2) continue;
     let home = false;
     for (const n of w.nests) if (n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] === t.myTeam && (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2) home = true;
     if (!home) out.push(i);
@@ -165,7 +167,7 @@ function comingHome(w: World, t: ThinkCtx): number {
   for (const i of moving(w, t)) {
     const ox = orderX(w, i), oy = orderY(w, i);
     if (!t.mine.some((n) => (n.x - ox) ** 2 + (n.y - oy) ** 2 <= (n.r + 70) ** 2)) continue;
-    if ((ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= (UNIT_STATS[w.kind[i]].speed * FLAG_BOT.defer) ** 2) k++;
+    if ((ox - w.x[i]) ** 2 + (oy - w.y[i]) ** 2 <= (moveOf(w) * UNIT_STATS[w.kind[i]].speed * FLAG_BOT.defer) ** 2) k++;
   }
   return k;
 }
@@ -452,8 +454,9 @@ export function sendFlags(b: Bot, w: World, t: ThinkCtx, before: number): void {
   let flag: [number, Nest] | null = help ? [HELP, help] : null;
 
   // Attack: a big enough group just sent at a rival's nest. Not one staged
-  // outside a mouth: allies would walk in alone while it gathers.
-  const staged = b.staged.some((st) => st.target === b.focus && st.until === w.tick + CHOKE_BOT.stageTicks);
+  // outside a mouth, or on its way to gather in the open (`hold`, the slower
+  // pace): allies would walk in alone while it gathers.
+  const staged = b.staged.some((st) => st.target === b.focus && (!!st.hold || st.until === w.tick + stageTicks(w)));
   if (!flag && !staged && b.focus >= 0 && t.used.size - before >= FLAG_BOT.attackMin) {
     const n = w.nests[b.focus];
     if (n.owner >= 0 && n.owner !== NEUTRAL && w.hostile(n.owner, me) && !recent(n.id)) flag = [ATTACK, n];

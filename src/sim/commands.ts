@@ -8,7 +8,7 @@ import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { pickStart } from './starts';
-import { wallsSim } from './playtest';
+import { paceOf, wallsSim } from './playtest';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
 import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
@@ -43,6 +43,8 @@ export type Command =
   | { t: 'boon'; p: number; k: number }
   /** Resignation (#291): p gives up; its dots die and its nests go unowned */
   | { t: 'resign'; p: number }
+  /** The slower pace: p lets the bots of `team`, who asked, resign (ok) or has them play on (ai/bot/resign.ts) */
+  | { t: 'concede'; p: number; team: number; ok: boolean }
   /**
    * A map ping or flag for p's allies (#402): kind `k` (PING_KINDS) at (x, y),
    * on nest `nest` (-1: none) or following unit uid `unit` (0: none). Kinds
@@ -578,6 +580,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
     case 'resign':
       resign(w, c.p);
       return null;
+    case 'concede':
+      return paceOf(w)?.answerConcede(w, c.p, c.team, c.ok) ? null : 'needless';
     case 'start':
       return pickStart(w, c.p, c.type);
     case 'ping':

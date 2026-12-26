@@ -1,5 +1,5 @@
 import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS, WALLS } from './constants';
-import { wallsSim } from './playtest';
+import { fightOf, wallsSim } from './playtest';
 import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
@@ -118,6 +118,7 @@ export function updateCombat(w: World): void {
   // units pass it by on their way to the wards instead of stalling there.
   const skip = shieldedHeart(w);
   const elbow = elbowOn(w);
+  const dt = DT * fightOf(w);
   const siegeOn = w.rules.siege && SPEAR_SIEGE.drain > 0;
   const spearClose = w.rules.positioning && POSITIONING.spearCloseDmg !== 1;
   if (elbow) crowdNow.fill(0, 0, n);
@@ -197,7 +198,7 @@ export function updateCombat(w: World): void {
       if (w.called[i] > w.tick) mult *= 1 + km.call;
       // Spear range payoff (#467): weaker up close, so holding Spears back pays.
       if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
-      const dmg = st.dps * km.dps * mult * DT;
+      const dmg = st.dps * km.dps * mult * dt;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.
       const tm = w.factions[w.owner[t]].mods;
@@ -211,8 +212,8 @@ export function updateCombat(w: World): void {
       w.attackerUid[t] = w.uid[i];
       if (w.tick - w.alertTick[t] >= ALERT_EVERY) alert(w, t, i);
       if (k === Kind.Lancer) {
-        if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * DT);
-        else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
+        if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * dt);
+        else pierce(w, i, t, st.dps * km.dps * dt, km.splash);
         // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
         if (siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) {
           const id = nestUnder(w, t, w.teamOf[w.owner[i]]);

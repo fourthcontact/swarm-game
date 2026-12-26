@@ -6,6 +6,7 @@
  * And the weak spot assist (a setting, off by default): an enemy nest your
  * idle dots could take now, and the same kind of order to strike it.
  */
+import { moveOf } from '../sim/playtest';
 import type { Command } from '../sim/commands';
 import { NEUTRAL, UNIT_STATS } from '../sim/constants';
 import { canEnter } from '../sim/gates';
@@ -156,7 +157,7 @@ export function route(w: World, p: number, x: number, y: number, tx: number, ty:
 }
 
 /** A unit's top speed (world px/s), with its faction's modifier. */
-const pace = (w: World, i: number) => UNIT_STATS[w.kind[i]].speed * w.factions[w.owner[i]].mods.kind[w.kind[i]].speed;
+const pace = (w: World, i: number) => moveOf(w) * UNIT_STATS[w.kind[i]].speed * w.factions[w.owner[i]].mods.kind[w.kind[i]].speed;
 
 export const WEAK = {
   /** a strike is this many times the nest's defenders, and at least `min` dots */

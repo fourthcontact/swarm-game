@@ -1,9 +1,10 @@
 // Shared probe options from the environment, e.g. TERRAIN=standard CAVES=full EVENTS=normal npx vite-node scripts/probes/balance.ts
 import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITIONING, POWER, RETYPE, SPEAR_SIEGE, START_PICK, STRAINS, SUPPLY, TRAITS, UNIT_STATS, WALLS } from '../src/sim/constants';
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
-import { ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
+import { ALL_IN, ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import '../src/sim/playtestLoad';
 import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
+import { PACE } from '../src/sim/pace';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
 export const TERRAIN = (process.env.TERRAIN ?? 'none') as TerrainLevel;
@@ -11,6 +12,16 @@ export const EVENTS = (process.env.EVENTS ?? 'off') as EventLevel;
 export const CAVES = (process.env.CAVES ?? 'off') as CaveLevel;
 /** map layout (#38), e.g. LAYOUT=clusters; default: picked by the seed */
 export const LAYOUT = (process.env.LAYOUT ?? 'random') as MapLayout | 'random';
+
+/** Patch nested knobs in place: objects merge, anything else replaces. */
+export function mergeKnobs(into: object, set: object): void {
+  const o = into as Record<string, unknown>;
+  for (const [k, v] of Object.entries(set)) {
+    if (!(k in o)) throw new Error(`no knob '${k}' (${Object.keys(o).join(', ')})`);
+    if (v && typeof v === 'object' && !Array.isArray(v)) mergeKnobs(o[k] as object, v);
+    else o[k] = v;
+  }
+}
 
 // Rulesets (#520): the rules of every probe match whose setup names none (the default is RULES_DEFAULT: Tactical before quick march, with Spear siege on).
 // RULES=rush or RULES=tactical, or a preset with changes: RULES='{"base":"rush","elbow":true}'.
@@ -22,7 +33,10 @@ if (process.env.RULES) {
   Object.assign(RULES_DEFAULT, RULESETS[base], set);
 }
 /** The probe ruleset, for headers: its preset name, or the rules as JSON. */
-export const RULES_NAME = (RULES_DEFAULT.walls || RULES_DEFAULT.retype ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
+export const RULES_NAME = (RULES_DEFAULT.walls || RULES_DEFAULT.retype || RULES_DEFAULT.pace ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
+
+// The slower pace's numbers, with RULES='{"base":"tactical","pace":true}': PACE='{"capture":0.4,"bot":{"rest":30}}'
+if (process.env.PACE) mergeKnobs(PACE, JSON.parse(process.env.PACE));
 
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));
@@ -76,6 +90,8 @@ if (process.env.ATTUNE_BOT) Object.assign(ATTUNE_BOT, JSON.parse(process.env.ATT
 // WALLS='{"hp":100,"shelter":{"gain":0.25,"ramp":30,"energy":0}}' (shelter replaces the whole object), RETYPE='{"control":0.5}', WALL_BOT='{"chance":0.5}'
 if (process.env.WALLS) Object.assign(WALLS, JSON.parse(process.env.WALLS));
 if (process.env.RETYPE) Object.assign(RETYPE, JSON.parse(process.env.RETYPE));
+// The bots' late all-in, only with walls on, e.g. ALL_IN='{"every":0}' (off)
+if (process.env.ALL_IN) Object.assign(ALL_IN, JSON.parse(process.env.ALL_IN));
 if (process.env.WALL_BOT) Object.assign(WALL_BOT, JSON.parse(process.env.WALL_BOT));
 if (process.env.PIERCE) Object.assign(TRAITS.pierce, JSON.parse(process.env.PIERCE));
 if (process.env.LINE) Object.assign(STRAINS.line, JSON.parse(process.env.LINE));

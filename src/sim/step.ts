@@ -1,6 +1,6 @@
 import { siegeVictory } from './modes/siege';
 import { VICTORY_EVERY, keyVictory, teamFace } from './modes/keys';
-import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, escalation, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
+import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
 import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
@@ -12,7 +12,7 @@ import { HISTORY_MAX, historyEvery, pushFx, removeUnit, type World } from './wor
 import { queryRadius } from './spatial';
 import { updatePings } from './pings';
 import { updateGates } from './gates';
-import { wallsSim } from './playtest';
+import { escalationOf, paceOf, wallsSim } from './playtest';
 
 export { dominationBanner, dominationStatus, keyEta, keyHeld, keyRate, keyRates, keyScores, keyScoring, keyTarget, keyTeam, soonestKeyWin, type DominationStatus, type KeySide } from './modes/keys';
 
@@ -76,12 +76,12 @@ export function step(w: World, commands: readonly Command[]): void {
     const fa = w.factions[f];
     if (!fa.active || fa.eliminated) continue;
     const behind = 1 - w.unitCount[f] / leader;
-    const rate = ENERGY.passive * (1 + BALANCE.underdogEnergy * behind * (1 - escalation(w.tick)));
+    const rate = (paceOf(w)?.energy(w) ?? 1) * ENERGY.passive * (1 + BALANCE.underdogEnergy * behind * (1 - escalationOf(w)));
     fa.energy = Math.min(ENERGY.max, fa.energy + rate * fa.mods.energyRate * DT);
   }
 
   if (w.tick % TICK_HZ === 0) sampleHistory(w);
-  if (w.tick === ESCALATION.start) pushFx(w, 'escalation', 0, 0, -1);
+  if (w.tick === (paceOf(w)?.escalationAt(0) ?? ESCALATION.start)) pushFx(w, 'escalation', 0, 0, -1);
   if (w.tick % VICTORY_EVERY === 0) checkVictory(w);
 }
 
@@ -304,18 +304,19 @@ function checkVictory(w: World): void {
 }
 
 /**
- * Resignation (#291): once someone has resigned and no human is left standing,
+ * Resignation (#291): once a human has resigned and no human is left standing,
  * the match ends. The winner is the live team with no resigned member that holds
  * the most nests, then the most dots, then the lowest id; nobody if none qualifies.
  * With one live team left, elimination decides as usual: that team wins even with a
  * resigned member, since the last human may have been beaten rather than resigned.
+ * A bot that resigned (the slower pace) counts as knocked out: the rest play on.
  */
 function resignVictory(w: World, aliveTeams: Set<number>): boolean {
   let resigned = false, standing = false;
   for (let f = 0; f < NEUTRAL; f++) {
     const fa = w.factions[f];
     if (!fa.active) continue;
-    if (fa.resigned) resigned = true;
+    if (fa.resigned && fa.human) resigned = true;
     if (fa.human && !fa.eliminated) standing = true;
   }
   if (!resigned || standing || aliveTeams.size <= 1) return false;
@@ -325,7 +326,7 @@ function resignVictory(w: World, aliveTeams: Set<number>): boolean {
     for (let f = 0; f < NEUTRAL; f++) {
       const fa = w.factions[f];
       if (!fa.active || fa.team !== t) continue;
-      if (fa.resigned) out = true;
+      if (fa.resigned && fa.human) out = true;
       dots += w.unitCount[f];
     }
     if (out) continue;

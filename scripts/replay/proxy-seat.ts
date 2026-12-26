@@ -3,6 +3,8 @@
 // recording at once, so compare outcomes, not moments.
 // Usage: npx vite-node scripts/replay/proxy-seat.ts recordings/<file>.json [index]   (PRESET=recorded, PROXY='{...}' for knobs)
 // scripts/replay/proxy-fit.ts sets this next to the human's numbers (#457).
+// ?walls (#534) and ?pace recordings need the playtest code
+import '../../src/sim/playtestLoad';
 import { readFileSync } from 'node:fs';
 import { TICK_HZ } from '../../src/sim/constants';
 import { createWorld } from '../../src/sim/setup';

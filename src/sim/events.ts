@@ -1,4 +1,5 @@
-import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS, escalation } from './constants';
+import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS } from './constants';
+import { escalationOf, fightOf } from './playtest';
 import { groupArrive } from './commands';
 import { echoDrop } from './echoes';
 import type { EventSpec } from './mapgen';
@@ -92,7 +93,7 @@ function wildCount(w: World): number {
 function spawnSwarm(w: World): void {
   const ev = w.events!;
   const cfg = ev.spec.params.swarm!;
-  const size = Math.round(cfg.size * (1 + 0.6 * escalation(w.tick)));
+  const size = Math.round(cfg.size * (1 + 0.6 * escalationOf(w)));
   if (wildCount(w) > size * EVENTS.swarmMaxOut) return;
   const spawns = ev.spec.swarmSpawns;
   // Rotate through the borders from a seeded start, so no sector is favored.
@@ -391,7 +392,7 @@ function stomp(w: World, s: number): void {
   let hit = 0;
   for (const j of scratch) {
     if (!w.hostile(w.owner[j], NEUTRAL)) continue;
-    w.dmg[j] += TRAITS.stomp.damage;
+    w.dmg[j] += TRAITS.stomp.damage * fightOf(w);
     w.lastHit[j] = NEUTRAL;
     hit++;
   }

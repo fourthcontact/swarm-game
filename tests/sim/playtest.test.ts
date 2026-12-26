@@ -11,6 +11,8 @@ describe('playtest rules (#534)', () => {
     expect(playtestLoaded()).toBe(false);
     expect(() => createWorld({ ...botMatch(3, 2), rules: { ...ruleset('tactical'), walls: true } })).toThrow(/walls/);
     expect(() => createWorld({ ...botMatch(3, 2), rules: ruleset('tactical') })).not.toThrow();
+    // the slower pace shares their chunk, and is refused without it too
+    expect(() => createWorld({ ...botMatch(3, 2), rules: { ...ruleset('tactical'), pace: true } })).toThrow(/pace/);
   });
 
   it('?walls turns walls and retype on for Tactical only', () => {

@@ -1,12 +1,14 @@
-// Playtest rules' code, loaded on first use (#534). Drawn walls are off in
-// every ruleset, so their sim code (walls.ts, ai/bot/walls.ts) stays out of
-// the main chunk (#197): each registers itself here when imported, and the
-// sim reaches it only in a match with Rules.walls on. The app loads it with
-// the `?walls` flag; probes load it through scripts/env.ts, tests by import.
-// A match with walls on and the code not loaded fails at createWorld, loudly,
-// rather than playing differently from its peers.
+// Playtest rules' code, loaded on first use (#534). Drawn walls and the slower
+// pace are off in every ruleset, so their sim code (walls.ts, pace.ts and the
+// same names in ai/bot/) stays out of the main chunk (#197): each registers
+// itself here when imported, and the sim reaches it only in a match with
+// Rules.walls or Rules.pace on. The app loads it with the `?walls` and `?pace`
+// flags; probes load it through scripts/env.ts, tests by import. A match with
+// either on and the code not loaded fails at createWorld, loudly, rather than
+// playing differently from its peers.
+import { escalation } from './constants';
 import type { Command } from './commands';
-import type { Nest, World } from './world';
+import type { Concede, Nest, World } from './world';
 import type { ThinkCtx } from './ai/bot/context';
 import type { Bot } from './ai/bot';
 
@@ -30,12 +32,43 @@ export interface WallsSim {
 }
 
 export interface WallsBot {
+  allIn(b: Bot, w: World, t: ThinkCtx): void;
   wallUp(b: Bot, w: World, t: ThinkCtx): void;
   wallDefence(w: World, me: number): Float64Array | null;
   spearsFirst(w: World, t: ThinkCtx, n: Nest, count: number): number[];
   wallAim(w: World, me: number, n: Nest): [number, number] | null;
   /** me's route between the two points crosses an enemy wall */
   walled(w: World, me: number, fx: number, fy: number, tx: number, ty: number): boolean;
+}
+
+/** The slower pace (pace.ts): only asked in a match with it on. */
+export interface PaceSim {
+  /** multiply every dot's speed, every nest's spawn rate and the energy trickle */
+  move(w: World): number;
+  spawn(w: World): number;
+  energy(w: World): number;
+  /** multiplies the damage of dots, turrets and the Colossus */
+  fight(w: World): number;
+  /** multiplies every change standing dots make to a nest's control */
+  capture(w: World): number;
+  /** 0 before escalation, 1 once it is complete */
+  escalation(w: World): number;
+  /** the tick escalation is `k` (0..1) of the way through */
+  escalationAt(k: number): number;
+  /** the share of nests that wins, from the match's own `share` */
+  winShare(w: World, share: number): number;
+  // the bots' side (ai/bot/pace.ts)
+  openingEnd(w: World, f: number): number;
+  holdsOff(b: Bot, w: World, n: Nest): boolean;
+  startRest(b: Bot, w: World, n: Nest): void;
+  /** a look at whether to give up; true once the bot has resigned */
+  concede(b: Bot, w: World): boolean;
+  /** p's answer to a side of bots asking to resign; false if nobody asked p */
+  answerConcede(w: World, p: number, team: number, ok: boolean): boolean;
+  /** the side p is being asked about and hasn't answered, or null */
+  askedOf(w: World, p: number): Concede | null;
+  /** gather `group` in the open before it attacks n; false to go straight in */
+  gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolean;
 }
 
 // Plain `let`s set through functions, not fields of a const object. With
@@ -45,6 +78,7 @@ export interface WallsBot {
 // builds enemies walked through walls (tests/build/prodSim.test.ts).
 let sim: WallsSim | null = null;
 let bot: WallsBot | null = null;
+let pace: PaceSim | null = null;
 
 export function registerWalls(code: WallsSim): void {
   sim = code;
@@ -52,16 +86,34 @@ export function registerWalls(code: WallsSim): void {
 export function registerWallsBot(code: WallsBot): void {
   bot = code;
 }
+export function registerPace(code: PaceSim): void {
+  pace = code;
+}
 
-/** Has the walls code loaded, sim and bot? */
-export const playtestLoaded = (): boolean => !!sim && !!bot;
+/** Has the playtest rules' code loaded? playtestLoad.ts brings all of it at once. */
+export const playtestLoaded = (): boolean => !!sim && !!bot && !!pace;
 
 /** The walls code; only called with walls on, which createWorld checks it has. */
 export const wallsSim = (): WallsSim => sim!;
 export const wallsBot = (): WallsBot => bot!;
 
-/** Throws when a match with walls on would run without their code. */
-export function needPlaytest(rules: { walls?: boolean } | undefined): void {
-  if (rules?.walls && !playtestLoaded()) throw new Error('walls (#534): this match needs the walls code; open the game with ?walls');
+/** The slower pace's code in a match that plays it, else null: `paceOf(w)?.capture(w) ?? 1`. */
+export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null);
+
+/** Multiplies every dot's speed in this match, for what plans by walking time too. */
+export const moveOf = (w: World): number => paceOf(w)?.move(w) ?? 1;
+
+/** Multiplies what dots, turrets and the Colossus deal in this match; powers and rifts aren't slowed. */
+export const fightOf = (w: World): number => paceOf(w)?.fight(w) ?? 1;
+
+/** Escalation on this match's schedule, 0..1. */
+export const escalationOf = (w: World): number => paceOf(w)?.escalation(w) ?? escalation(w.tick);
+
+/** Do these rules need playtest code that isn't loaded yet? */
+export const lacksPlaytest = (rules: { walls?: boolean; pace?: boolean } | undefined): boolean => !!(rules?.walls || rules?.pace) && !playtestLoaded();
+
+/** Throws when a match with walls or the slower pace on would run without their code. */
+export function needPlaytest(rules: { walls?: boolean; pace?: boolean } | undefined): void {
+  if (lacksPlaytest(rules)) throw new Error('walls or pace: playtestLoad.ts not loaded');
 }
 

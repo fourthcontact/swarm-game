@@ -7,6 +7,7 @@ import { readKey, writeKey } from '../../common/storage';
 import { setDisabled, setHtml, setStyle, setText, setTitle } from '../common/patch';
 import type { AttuneStrip } from './attune';
 import type { WallButton } from './wallButton';
+import type { ConcedeCard } from './concede';
 import { formatTime } from '../common/format';
 import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
@@ -130,7 +131,8 @@ export class Hud {
   private attune: AttuneStrip | null = null;
   /** Playtest rules (#534): the Wall button, and the attune strip under retype, loaded once a match has them */
   private wallBtn: WallButton | null = null;
-  private playLoad = { walls: false, attune: false };
+  private concede: ConcedeCard | null = null;
+  private playLoad = { walls: false, attune: false, concede: false };
   private tip: HTMLDivElement;
   private aimHint: HTMLDivElement;
   private bottom: HTMLDivElement;
@@ -538,6 +540,11 @@ export class Hud {
       L.walls = true;
       void import('./wallButton').then(({ WallButton }) => (this.wallBtn = new WallButton(this.actionsEl, () => this.game)));
     }
+    // bots asking to resign (the slower pace)
+    if (!L.concede && g.world.concedes) {
+      L.concede = true;
+      void import('./concede').then(({ ConcedeCard }) => (this.concede = new ConcedeCard(this.el, () => this.game, (f) => this.names(f))));
+    }
   }
 
   update(g: GameView, dt: number): void {
@@ -777,6 +784,7 @@ export class Hud {
     this.playtest(g);
     this.attune?.update(g);
     this.wallBtn?.update(g);
+    this.concede?.update(g);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
   }

@@ -3,7 +3,9 @@
 // every other test runs the source, so none of them saw it.
 import { build } from 'vite';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { WALLS } from '../../src/sim/constants';
+import { ALL_IN } from '../../src/sim/ai/bot/config';
+import { TICK_HZ, WALLS } from '../../src/sim/constants';
+import type { Rules } from '../../src/sim/rules';
 import * as source from './simEntry';
 import { botMatch, nest } from '../helpers';
 
@@ -67,6 +69,21 @@ function match(s: Sim, seed: number, players: number, ticks: number): { hashes: 
   return { hashes, walls };
 }
 
+/** A bot match at the slower pace: a hash every 10 s. `late` jumps the clock to where all-ins start after that many ticks. */
+function paced(s: Sim, seed: number, ticks: number, rules: Partial<Rules>, late = 0): { hashes: number[]; allIns: number } {
+  const w = s.createWorld({ ...botMatch(seed, 4, 'small'), rules: { ...s.ruleset('tactical'), startPick: false, ...rules } });
+  if (late) w.domShare = 2; // nobody wins by nests first
+  const hashes: number[] = [], out = new Set<number>();
+  for (let t = 1; t <= ticks; t++) {
+    if (t === late) w.tick = ALL_IN.from * TICK_HZ;
+    s.step(w, []);
+    w.fx.length = w.deaths.length = 0;
+    for (const b of w.bots) if (b.allIn && !b.allIn.muster) out.add(b.faction);
+    if (t % 300 === 0) hashes.push(s.fullHash(w));
+  }
+  return { hashes, allIns: out.size };
+}
+
 describe('production build (#534)', () => {
   it('a drawn wall pushes back an enemy that touches it, as in the source', () => {
     const b = touch(built);
@@ -83,4 +100,18 @@ describe('production build (#534)', () => {
     expect(b.walls).toBeGreaterThan(0);
     expect(b).toEqual(match(source, seed, players, ticks));
   });
+
+  // Long enough for bots' attacks to gather and rest; the match below covers the late rules.
+  it('a bot match at the slower pace hashes as in the source', () => {
+    const b = paced(built, 5, 3600, { pace: true });
+    expect(b).toEqual(paced(source, 5, 3600, { pace: true }));
+    expect(b.hashes).not.toEqual(paced(source, 5, 3600, {}).hashes);
+  }, 60_000);
+
+  it('so does one with walls and the slower pace where a bot goes all in', () => {
+    const rules = { walls: true, retype: true, pace: true };
+    const b = paced(built, 5, 9900, rules, 6600);
+    expect(b.allIns).toBeGreaterThan(0);
+    expect(b).toEqual(paced(source, 5, 9900, rules, 6600));
+  }, 60_000);
 });

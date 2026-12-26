@@ -31,10 +31,12 @@ export interface Rules {
   walls?: boolean;
   /** retype a nest by attune, with a changeover (RETYPE) */
   retype?: boolean;
+  /** the slower pace (PACE in pace.ts), also a playtest key: `?pace`, for Tactical */
+  pace?: boolean;
 }
 
 /** The playtest keys (#534): optional, and only ever present as true. */
-export const PLAYTEST_KEYS = ['walls', 'retype'] as const;
+export const PLAYTEST_KEYS = ['walls', 'retype', 'pace'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];

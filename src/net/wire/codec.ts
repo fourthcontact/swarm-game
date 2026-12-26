@@ -25,7 +25,7 @@ import { Bad, Reader, Writer } from './bytes';
 
 // ---- commands ---------------------------------------------------------------
 
-const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start', 'wall', 'guard'] as const;
+const CMD_TYPES = ['move', 'rally', 'upgrade', 'surge', 'nova', 'fortify', 'barrage', 'blink', 'lockdown', 'summon', 'boon', 'resign', 'ping', 'ack', 'warp', 'echo', 'attune', 'start', 'wall', 'guard', 'concede'] as const;
 const CMD_INDEX = new Map<string, number>(CMD_TYPES.map((t, i) => [t, i]));
 
 function coord(w: Writer, v: number): void {
@@ -118,6 +118,10 @@ function writeCmd(w: Writer, c: Command): void {
       w.uv(c.id);
       w.u8(c.ok ? 1 : 0);
       return;
+    case 'concede':
+      w.u8(c.team);
+      w.u8(c.ok ? 1 : 0);
+      return;
     case 'warp':
       coord(w, c.x);
       coord(w, c.y);
@@ -197,6 +201,11 @@ function readCmd(r: Reader, p: number): Command {
       const ok = r.u8();
       if (ok > 1) throw new Bad();
       return { t, p, id, ok: ok === 1 };
+    }
+    case 'concede': {
+      const team = r.u8(), ok = r.u8();
+      if (ok > 1) throw new Bad();
+      return { t, p, team, ok: ok === 1 };
     }
     case 'warp': {
       const x = readCoord(r), y = readCoord(r);

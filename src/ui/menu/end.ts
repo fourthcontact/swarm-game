@@ -63,6 +63,10 @@ export function endButtons(m: HTMLElement, net: { buttons: { label: string; prim
   }
 }
 
+/** The losing player who went out last. */
+const lastOut = (w: World) =>
+  w.factions.filter((f) => f.active && f.id !== NEUTRAL && f.team !== w.winnerTeam && f.eliminated).sort((a, b) => b.eliminatedTick - a.eliminatedTick)[0];
+
 /** "You won by domination", "Magenta won by elimination", ... */
 export function how(w: World, human: number): string {
   if (w.winReason === 'fallen') {
@@ -80,6 +84,8 @@ export function how(w: World, human: number): string {
   if (w.winReason === 'citadel') return `${who} took <b>the citadel</b>`;
   if (w.winReason === 'held') return `${who} <b>held the line</b>`;
   if (w.winReason === 'resign') return `${who} won when the last player <b>resigned</b>`;
+  // the last rivals gave up (bots at the slower pace)
+  if (w.winReason === 'elimination' && lastOut(w)?.resigned) return `${who} won when the last rival <b>resigned</b>`;
   return `${who} won by <b>${w.winReason}</b>`;
 }
 

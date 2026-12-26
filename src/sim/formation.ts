@@ -38,6 +38,7 @@
  * members, slower members are carried up to it while they march (never in a
  * fight), and units ahead keep the pace. The rows still arrive within ~2 s.
  */
+import { moveOf } from './playtest';
 import { DT, FORMATION, Kind, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './constants';
 import { groupArrive } from './commands';
 import type { Nest, World } from './world';
@@ -97,7 +98,7 @@ function room(w: World, ax: number, ay: number, dx: number, dy: number, want: nu
   return got;
 }
 
-const pace = (w: World, s: number) => UNIT_STATS[w.kind[s]].speed * w.factions[w.owner[s]].mods.kind[w.kind[s]].speed;
+const pace = (w: World, s: number) => moveOf(w) * UNIT_STATS[w.kind[s]].speed * w.factions[w.owner[s]].mods.kind[w.kind[s]].speed;
 
 /** The slowest pace among `slots` (Infinity if none can move). */
 function slowest(w: World, slots: number[]): number {

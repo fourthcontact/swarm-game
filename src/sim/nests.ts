@@ -23,7 +23,7 @@ import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
-import { escalationOf, paceOf, wallsSim } from './playtest';
+import { escalationOf, fightOf, paceOf, wallsSim } from './playtest';
 
 const scratch: number[] = [];
 const counts = new Float64Array(NUM_FACTIONS);
@@ -399,10 +399,11 @@ function turretFire(w: World, n: Nest, range: number, k: number, dps: number): v
       }
     }
   }
+  const hit = dps * DT * fightOf(w);
   for (let i = 0; i < k; i++) {
     const s = bestSlot[i];
     if (s < 0) break;
-    w.dmg[s] += dps * DT;
+    w.dmg[s] += hit;
     w.lastHit[s] = n.owner;
     w.beams[w.beamCount * 2] = -(n.id + 1);
     w.beams[w.beamCount * 2 + 1] = s;

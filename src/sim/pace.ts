@@ -1,7 +1,7 @@
 // The slower pace for Tactical (the `pace` rule, a playtest key): time to form
 // a plan and carry it out. It isn't a slower clock: dots walk slower, nests make
 // them slower and take longer to capture, and energy comes slower, each by its
-// own share. Damage stays as it is. Bots gather in the open before they strike
+// own share. Fights run a little slower too. Bots gather in the open before they strike
 // and rest between strikes. Late in the match most of that gives way so it ends.
 // Every number is here (PACE env option in probes) and is a proposal until the
 // owner has played it.
@@ -16,17 +16,22 @@ export const PACE = {
   spawn: 0.5,
   /** energy trickles in at this share of the usual rate, so powers don't outgrow the smaller armies */
   energy: 0.5,
+  /**
+   * dots, turrets, the Colossus and dots breaking walls deal this share of their usual damage a
+   * second, so fights last 1 / `fight` as long. Powers (Nova, Barrage) and rifts hit as usual.
+   */
+  fight: 0.8,
   /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed */
   capture: 0.2,
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
   /**
    * The ending (s): over this window capture speed and the bots' rests go back
-   * to the usual, walking to `move`, spawning and energy to `spawn`, and the
+   * to the usual, walking and fighting to `move` and `fight`, spawning and energy to `spawn`, and the
    * share of nests that wins falls by `share`, though never below `least`, which only one side can hold. With dots still slow, the
    * defenders refilled before a late all-in got anywhere and even matches went on.
    */
-  ending: { start: 900, ramp: 300, share: 0.15, least: 0.52, move: 1, spawn: 0.75 },
+  ending: { start: 900, ramp: 300, share: 0.15, least: 0.52, move: 1, fight: 1, spawn: 0.75 },
   bot: {
     /**
      * Bots leave rivals' nests alone this long after GO (s), plus up to `spread` by bot. Off: it left
@@ -56,6 +61,7 @@ export const paceSim = {
   move: (w: World) => PACE.move + (PACE.ending.move - PACE.move) * ending(w),
   spawn: (w: World) => PACE.spawn + (PACE.ending.spawn - PACE.spawn) * ending(w),
   energy: (w: World) => PACE.energy + (PACE.ending.spawn - PACE.energy) * ending(w),
+  fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
   escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,

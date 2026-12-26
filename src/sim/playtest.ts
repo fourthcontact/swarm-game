@@ -47,6 +47,8 @@ export interface PaceSim {
   move(w: World): number;
   spawn(w: World): number;
   energy(w: World): number;
+  /** multiplies the damage of dots, turrets and the Colossus */
+  fight(w: World): number;
   /** multiplies every change standing dots make to a nest's control */
   capture(w: World): number;
   /** 0 before escalation, 1 once it is complete */
@@ -94,6 +96,9 @@ export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null)
 
 /** Multiplies every dot's speed in this match, for what plans by walking time too. */
 export const moveOf = (w: World): number => paceOf(w)?.move(w) ?? 1;
+
+/** Multiplies what dots, turrets and the Colossus deal in this match; powers and rifts aren't slowed. */
+export const fightOf = (w: World): number => paceOf(w)?.fight(w) ?? 1;
 
 /** Escalation on this match's schedule, 0..1. */
 export const escalationOf = (w: World): number => paceOf(w)?.escalation(w) ?? escalation(w.tick);

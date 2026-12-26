@@ -39,7 +39,7 @@ import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from 
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
-import { registerWalls } from './playtest';
+import { fightOf, registerWalls } from './playtest';
 
 /** A wall post, where segments meet: free (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
 export interface WallPost {
@@ -901,7 +901,7 @@ export function hitWall(w: World, i: number, tx: number, ty: number, march = fal
   const L = w.walls![segs[best + 5]], seg = segs[best + 6];
   // its damage a second, as against a unit: its kind's, its faction's mods, Surge
   const dps = st.dps * w.factions[me].mods.kind[w.kind[i]].dps * (w.surge[i] > w.tick ? POWER.surgeDmg : 1);
-  const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT;
+  const hit = dps * (WALLS.vs[w.kind[i]] ?? 1) * DT * fightOf(w);
   L.hit[seg] = w.tick;
   L.hp[seg] = Math.max(0, L.hp[seg] - hit);
   if (L.hp[seg] <= 0 && L.up[seg] === 1) breakSeg(w, L, seg, me);

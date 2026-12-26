@@ -134,6 +134,62 @@ describe('the slower pace', () => {
     expect([p.move(w), p.spawn(w), p.energy(w), p.capture(w)]).toEqual([PACE.ending.move, PACE.ending.spawn, PACE.ending.spawn, 1]);
   });
 
+  it('dots, turrets and dots at a wall hit softer, back to the usual by the end; Nova is as strong as ever', () => {
+    const late = PACE.ending.start + PACE.ending.ramp;
+    /** damage in three ticks: a Swarmer on a Shield, a capital's turret, a Spear on a drawn wall, and a Nova */
+    const hits = (rules: Rules, secs: number) => {
+      const w = field(rules);
+      nest(w, 1, 1500, 800, { spawnAcc: -1e9 });
+      nest(w, 0, 100, 100, { spawnAcc: -1e9 });
+      const foe = spawnUnit(w, 1, Kind.Tank, 410, 400, 410, 400, 5);
+      spawnUnit(w, 0, Kind.Dot, 400, 400, 400, 400, 5);
+      at(w, secs);
+      const hp = w.hp[foe];
+      runTicks(w, 3);
+      const dot = hp - w.hp[foe];
+      const v = field(rules);
+      nest(v, 0, 300, 300, { capital: true, spawnAcc: -1e9 });
+      nest(v, 1, 1500, 800, { spawnAcc: -1e9 });
+      const near = spawnUnit(v, 1, Kind.Tank, 370, 300, 370, 300, 5);
+      at(v, secs);
+      const nhp = v.hp[near];
+      runTicks(v, 3);
+      const turret = nhp - v.hp[near];
+      const u = field(rules);
+      nest(u, 0, 100, 100, { spawnAcc: -1e9 });
+      nest(u, 1, 1500, 800, { spawnAcc: -1e9 });
+      const hurt = spawnUnit(u, 1, Kind.Tank, 700, 400, 700, 400, 5);
+      // out of their own reach, inside the Nova's
+      const casters = [0, 1, 2, 3, 4, 5].map((k) => spawnUnit(u, 0, Kind.Dot, 640, 390 + k * 4, 640, 390 + k * 4, 5));
+      u.factions[0].energy = 100;
+      at(u, secs);
+      const uhp = u.hp[hurt];
+      step(u, [{ t: 'nova', p: 0, units: casters.map((i) => u.uid[i]) }]);
+      const nova = uhp - u.hp[hurt];
+      const b = field({ ...rules, walls: true });
+      nest(b, 0, 100, 100, { spawnAcc: -1e9 });
+      nest(b, 1, 1500, 800, { spawnAcc: -1e9 });
+      const holders = [0, 1, 2, 3, 4].map((k) => spawnUnit(b, 1, Kind.Tank, 520, 250 + k * 25, 520, 250 + k * 25, 5));
+      b.factions[1].energy = 100;
+      step(b, [{ t: 'wall', p: 1, units: holders.map((i) => b.uid[i]), pts: [500, 225, 500, 375] }]);
+      runTicks(b, 20 * TICK_HZ);
+      at(b, secs);
+      // it stands still, with its target behind the wall
+      spawnUnit(b, 0, Kind.Lancer, 470, 300, 470, 300, 5);
+      spawnUnit(b, 1, Kind.Tank, 515, 300, 515, 300, 5);
+      const sum = () => b.walls![0].hp.reduce((a, x) => a + x, 0), whole = sum();
+      runTicks(b, 3);
+      return { dot, turret, wall: whole - sum(), nova };
+    };
+    const slow = hits(SLOW, 60), usual = hits(TACTICAL, 60);
+    for (const h of Object.values(usual)) expect(h).toBeGreaterThan(0);
+    expect(slow.dot / usual.dot).toBeCloseTo(PACE.fight, 5);
+    expect(slow.turret / usual.turret).toBeCloseTo(PACE.fight, 5);
+    expect(slow.wall / usual.wall).toBeCloseTo(PACE.fight, 5);
+    expect(slow.nova).toBe(usual.nova);
+    expect(hits(SLOW, late)).toEqual(hits(TACTICAL, late));
+  });
+
   it('escalation comes later, and the ending lowers the share of nests that wins', () => {
     const w = field(SLOW);
     for (let k = 0; k < 20; k++) nest(w, k % 2, 100 + 60 * k, 100);

@@ -1,5 +1,5 @@
 import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS } from './constants';
-import { escalationOf } from './playtest';
+import { escalationOf, fightOf } from './playtest';
 import { groupArrive } from './commands';
 import { echoDrop } from './echoes';
 import type { EventSpec } from './mapgen';
@@ -392,7 +392,7 @@ function stomp(w: World, s: number): void {
   let hit = 0;
   for (const j of scratch) {
     if (!w.hostile(w.owner[j], NEUTRAL)) continue;
-    w.dmg[j] += TRAITS.stomp.damage;
+    w.dmg[j] += TRAITS.stomp.damage * fightOf(w);
     w.lastHit[j] = NEUTRAL;
     hit++;
   }

@@ -9,7 +9,10 @@ import { Camera } from '../../src/render/camera';
 import { Rings } from '../../src/render/particles';
 import type { Renderer } from '../../src/render/renderer';
 import { applyCommand, type Command } from '../../src/sim/commands';
-import { Kind, NEUTRAL, TICK_HZ } from '../../src/sim/constants';
+import { Kind, NEUTRAL, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
+import { moveOf } from '../../src/sim/playtest';
+import '../../src/sim/playtestLoad';
+import { ruleset } from '../../src/sim/rules';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { slideOff } from '../../src/ui/hud/alerts';
 import { arena, nest } from '../helpers';
@@ -292,7 +295,7 @@ describe('weak spots (#523)', () => {
     dots(w, 0, 1000, 1000, WEAK.min - 1);
     nest(w, 1, 1000, 1300);
     expect(weakSpot(w, 0)).toBeNull();
-    dots(w, 0, 1000 + 40 * DEFEND.secs + 600, 1000, 10); // too far
+    dots(w, 0, 1000 + 40 * WEAK.secs + 600, 1000, 10); // too far
     expect(weakSpot(w, 0)).toBeNull();
     const w2 = field();
     dots(w2, 0, 1000, 1000, 12 * WEAK.ratio - 1); // one short of the strike on 12
@@ -311,6 +314,37 @@ describe('weak spots (#523)', () => {
     expect(weakSpot(w, 0)!.nest).toBe(n.id);
     expect(weakSpot(w, 0, [mine.id])).toBeNull();
     expect(on.length).toBeGreaterThan(0);
+  });
+});
+
+describe('how far dots come from (#456)', () => {
+  /** A Tactical field with 20 idle dots of player 0 `secs` of walking from a nest of `owner`'s. */
+  function away(pace: boolean, owner: number, secs: number) {
+    const w = field();
+    w.rules = { ...ruleset('tactical'), pace };
+    const n = nest(w, owner, 300, 1000);
+    const x = 300 + secs * UNIT_STATS[Kind.Dot].speed * moveOf(w);
+    for (let i = 0; i < 20; i++) spawnUnit(w, 0, Kind.Dot, x, 1000, x, 1000, 0);
+    w.grid.build(w);
+    return { w, n };
+  }
+  const defends = (pace: boolean, secs: number) => {
+    const { w, n } = away(pace, 0, secs);
+    return !!defendOrder(w, 0, n.id, 4);
+  };
+  const strikes = (pace: boolean, secs: number) => {
+    const { w, n } = away(pace, 1, secs);
+    expect(!!strikeOrder(w, 0, n.id)).toBe(!!weakSpot(w, 0));
+    return !!weakSpot(w, 0);
+  };
+
+  it('quick defend reaches 10 s, and 17 s at the slower pace', () => {
+    expect([9.5, 10.5].map((s) => defends(false, s))).toEqual([true, false]);
+    expect([10.5, 16.5, 17.5].map((s) => defends(true, s))).toEqual([true, true, false]);
+  });
+
+  it('a strike on a weak spot reaches 10 s at either pace', () => {
+    for (const pace of [false, true]) expect([9.5, 10.5].map((s) => strikes(pace, s))).toEqual([true, false]);
   });
 });
 

@@ -76,7 +76,7 @@ export interface PaceSim {
 export interface ConvertSim {
   /** the `convert` order: `slots` of p's into nest `id` */
   order(w: World, p: number, id: number, slots: number[]): 'locked' | 'target' | 'needless' | 'units' | null;
-  /** what would go into p's nest `n` from `slots`, and come out; null for nothing */
+  /** what would go into p's nest `n` from `slots` now, and come out; null for nothing, or if it takes none now */
   pick(w: World, p: number, n: Nest, slots: readonly number[]): ConvertPick | null;
   /** a converting unit's step, before it moves; false once it has gone in */
   walk(w: World, s: number): boolean;

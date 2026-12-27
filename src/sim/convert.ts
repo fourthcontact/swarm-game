@@ -12,7 +12,7 @@
 //
 // Every number is a proposal (CONVERT env option in probes).
 // Reached through playtest.ts, and loaded with the other playtest rules' code.
-import { DT, Kind, LEVEL_SPAWN_MULT, NEST_KIND, NestType, UNIT_STATS } from './constants';
+import { DT, FACTION_UNIT_CAP, Kind, LEVEL_SPAWN_MULT, NEST_KIND, NestType, UNIT_STATS } from './constants';
 import { dcos, dsin, TAU } from './mathx';
 import { hatch } from './nests';
 import { registerConvert } from './playtest';
@@ -55,10 +55,13 @@ export function converter(w: World, p: number, n: Nest | undefined): boolean {
   return !!w.rules.convert && !!n && n.owner === p && CONVERTERS.includes(n.type) && !!(w.factions[p].nestTypes & (1 << n.type));
 }
 
+/** No work at `n`: it is fought over, locked, or not whole (Spears drain it from out of its ring). Dots on their way in defend it. */
+export const convertHalted = (w: World, n: Nest): boolean => n.contested || n.control < 1 || n.lockedUntil > w.tick;
+
 /** Why p can't convert at `n` right now, or null. */
 export function convertBlock(w: World, p: number, n: Nest | undefined): 'locked' | 'target' | 'needless' | null {
   if (!w.rules.convert) return 'locked';
-  if (!n || !converter(w, p, n) || n.control < 1 || n.contested || n.lockedUntil > w.tick) return 'target';
+  if (!n || !converter(w, p, n) || convertHalted(w, n)) return 'target';
   return convertAt(w, n.id) ? 'needless' : null;
 }
 
@@ -106,7 +109,8 @@ function site(w: World, n: Nest, slots: readonly number[]): [number, number] {
       const a = ((k & 1 ? 1 : -1) * ((k + 1) >> 1) * TAU) / 16, c = dcos(a), s = dsin(a);
       const x = n.x + (dx * c - dy * s) * (n.r + far), y = n.y + (dx * s + dy * c) * (n.r + far);
       if (x < room || y < room || x > w.width - room || y > w.height - room) continue;
-      if (w.terrain.hasWalls && w.terrain.clearance(x, y) < room) continue;
+      // (nor behind a thin wall from its nest)
+      if (w.terrain.hasWalls && (w.terrain.clearance(x, y) < room || !w.terrain.los(n.x, n.y, x, y))) continue;
       if (w.nests.some((m) => m !== n && (m.x - x) ** 2 + (m.y - y) ** 2 < (m.r + room) ** 2)) continue;
       let clear = true;
       for (let i = 0; clear && i < w.n; i++) clear = !w.alive[i] || !w.wallHold[i] || (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 >= room * room;
@@ -158,7 +162,7 @@ function resume(w: World, c: Convert, n: Nest): void {
     // (an outrider is on an errand of its own, and comes back to its order)
     if (s !== undefined && w.outNest[s]) return true;
     if (s === undefined || !inArmy(w, s) || w.via[s] || w.ox[s] !== n.x || w.oy[s] !== n.y || w.arrive[s] !== n.r + 14) return false;
-    if (n.contested || n.lockedUntil > w.tick || w.engaged[s]) return true;
+    if (convertHalted(w, n) || w.engaged[s]) return true;
     w.state[s] = UNIT_FEEDING;
     w.feedNest[s] = -2 - n.id;
     return false;
@@ -169,7 +173,7 @@ function resume(w: World, c: Convert, n: Nest): void {
 function walk(w: World, s: number): boolean {
   const n = w.nests[-2 - w.feedNest[s]];
   const c = convertAt(w, n.id);
-  if (!c || c.p !== w.owner[s] || n.contested || n.lockedUntil > w.tick) {
+  if (!c || c.p !== w.owner[s] || n.owner !== c.p || convertHalted(w, n)) {
     standDown(w, s, n);
     if (c && c.p === w.owner[s]) c.back.push(w.uid[s]);
     return true;
@@ -201,11 +205,13 @@ function update(w: World): void {
       w.factions[c.p].stats.lost += Math.ceil(c.inside);
       return false;
     }
-    if (n.control < 1 || n.contested || n.lockedUntil > w.tick) return true;
+    if (convertHalted(w, n)) return true;
     const each = UNIT_STATS[c.out].interval;
     if (c.bank + EPS >= each) {
       c.work += DT * CONVERT.rate * LEVEL_SPAWN_MULT[n.level];
-      if (c.work < each || hatch(w, n, c.out, outlet(c, n)) < 0) return true;
+      // Past the supply cap is fine: what comes out is worth no more than what went in, and spawning
+      // stays blocked until the army is back under it. The hard cap on dots holds.
+      if (c.work < each || w.unitCount[c.p] >= FACTION_UNIT_CAP || hatch(w, n, c.out, outlet(c, n)) < 0) return true;
       c.work -= each;
       // The new dot frees its share of the supply the old ones hold.
       c.inside -= (c.inside * each) / c.bank;
@@ -226,4 +232,4 @@ function held(w: World, p: number): number {
   return k;
 }
 
-registerConvert({ order, pick: convertPick, walk, at: convertAt, update, held });
+registerConvert({ order, pick: (w, p, n, slots) => (convertBlock(w, p, n) ? null : convertPick(w, p, n, slots)), walk, at: convertAt, update, held });

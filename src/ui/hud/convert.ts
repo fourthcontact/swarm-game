@@ -22,7 +22,7 @@ import { Machines } from '../../render/machine';
 import { MATCH_RGB } from '../../render/palette';
 import { upX, upY, uprightFor } from '../../render/upright';
 import { Kind, NEST_KIND, UNIT_STATS } from '../../sim/constants';
-import { CONVERT, MACHINE, convertAt, convertBlock, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
+import { CONVERT, MACHINE, convertAt, convertBlock, convertHalted, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
 import type { Nest } from '../../sim/world';
 import { setHtml, setStyle } from '../common/patch';
 import { KIND_ICON } from './cards';
@@ -34,8 +34,8 @@ const ICON = '<svg viewBox="0 0 26 14" aria-hidden="true"><circle cx="18" cy="7"
 const SMALL = 0.5, CROWD_X = 130, CROWD_Y = 60;
 /** the row below a nest at work: shapes across (half as many again for a big batch), and their size on the map (world px), read by zooming in */
 const ROW = 12, SHAPE = 2.8;
-/** taps this soon after a batch went (ms) are the rest of a double tap */
-const DOUBLE = 350;
+/** a tap this soon after a batch went (ms), and this near the one that sent it (CSS px), is the rest of a double tap */
+const DOUBLE = 350, NEAR = 40;
 
 interface Badge {
   nest: Nest;
@@ -56,8 +56,10 @@ export class ConvertUi {
   /** the kind that goes in while armed, or -1; and the type buttons that show and change it */
   private kind = -1;
   private readonly chips: HTMLElement[];
-  /** when the last batch went (ms) */
+  /** when the last batch went (ms), and the click that sent it (world) */
   private sentAt = -1e9;
+  private sentX = 0;
+  private sentY = 0;
   /** the paid-for dots each nest at work showed last frame, by nest id: they burst if it falls */
   private rows = new Map<number, { p: number; at: number[] }>();
   private readonly machines = new Machines();
@@ -216,20 +218,22 @@ export class ConvertUi {
   /** A press on nest `id`'s badge: for the converter whose body it covers there, if that is another. */
   private press(id: number, e: MouseEvent): void {
     const g = this.game;
-    if (!g || this.again()) return;
+    if (!g) return;
     const { renderer: r, camera } = g.s, box = r.canvas.getBoundingClientRect();
     const [wx, wy] = camera.toWorld((e.clientX - box.left) * r.dpr, (e.clientY - box.top) * r.dpr);
+    if (this.again(wx, wy)) return;
     const under = g.nestAt(wx, wy, 1);
-    this.send(under && this.badges.has(under.id) ? under.id : id);
+    this.send(under && this.badges.has(under.id) ? under.id : id, wx, wy);
   }
 
   /** The rest of a double tap that sent a batch. */
-  private again(): boolean {
-    return performance.now() - this.sentAt < DOUBLE;
+  private again(wx: number, wy: number): boolean {
+    const { renderer: r, camera } = this.game!.s;
+    return performance.now() - this.sentAt < DOUBLE && (Math.hypot(wx - this.sentX, wy - this.sentY) * camera.zoom) / r.dpr < NEAR;
   }
 
   /** Send the batch at nest `id`. The dots leave the selection: they're spoken for. */
-  private send(id: number): void {
+  private send(id: number, wx: number, wy: number): void {
     const g = this.game, b = this.badges.get(id);
     if (!g || !b) return;
     const w = g.world, n = w.nests[id];
@@ -243,6 +247,8 @@ export class ConvertUi {
     g.s.sfx.order();
     this.sent = true;
     this.sentAt = performance.now();
+    this.sentX = wx;
+    this.sentY = wy;
     b.el.remove();
     this.badges.delete(id);
     // Others may have wanted the same dots.
@@ -253,10 +259,10 @@ export class ConvertUi {
   /** A click or tap while armed. True if it took it. */
   tap(wx: number, wy: number): boolean {
     const g = this.game;
-    if (g && this.again()) return true;
+    if (g && this.again(wx, wy)) return true;
     if (!this.armed || !g) return false;
     const n = g.nestAt(wx, wy);
-    if (n && this.badges.has(n.id)) return this.send(n.id), true;
+    if (n && this.badges.has(n.id)) return this.send(n.id, wx, wy), true;
     // One that can't take any now: out of reach, busy, or under attack.
     if (n && converter(g.world, g.human, n)) return g.s.sfx.fail(), true;
     const pass = this.sent;
@@ -266,9 +272,9 @@ export class ConvertUi {
 
   /** A right click: on a nest with a badge it converts there (true); elsewhere it lets go, and the click gives its order. */
   rightClick(wx: number, wy: number): boolean {
-    if (this.again()) return true;
+    if (this.game && this.again(wx, wy)) return true;
     const n = this.armed ? this.game!.nestAt(wx, wy) : null;
-    if (n && this.badges.has(n.id)) return this.send(n.id), true;
+    if (n && this.badges.has(n.id)) return this.send(n.id, wx, wy), true;
     if (this.armed) this.cancel();
     return false;
   }
@@ -302,7 +308,7 @@ export class ConvertUi {
     const was = this.rows;
     this.rows = new Map();
     // No work while the nest is fought over, locked or not yet whole.
-    const idle = (n: Nest) => n.contested || n.control < 1 || n.lockedUntil > w.tick;
+    const idle = (n: Nest) => convertHalted(w, n);
     this.machines.draw(r, g.s.particles, w.nests, w.converts ?? [], idle, time);
     for (const c of w.converts ?? []) {
       const n = w.nests[c.nest], col = MATCH_RGB[c.p] ?? WHITE;

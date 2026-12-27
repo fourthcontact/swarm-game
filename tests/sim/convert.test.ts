@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { playtestRules } from '../../src/game/playtest';
 import { applyCommand, type Command } from '../../src/sim/commands';
-import { Kind, NestType, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
+import { FACTION_UNIT_CAP, Kind, NestType, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
 import { CONVERT, MACHINE, convertAt, convertPick } from '../../src/sim/convert';
 import { worldHash } from '../../src/sim/hash';
 import '../../src/sim/playtestLoad';
 import { ruleset } from '../../src/sim/rules';
 import { sanitizeCommand } from '../../src/sim/sanitize';
 import { createWorld } from '../../src/sim/setup';
+import { Terrain } from '../../src/sim/terrain';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
@@ -181,6 +182,49 @@ describe('convert', () => {
     runTicks(w, 70 * TICK_HZ);
     expect(kinds(w)).toEqual([0, 8, 0, 0]);
     expect(convertAt(w, n.id)).toBeUndefined();
+  });
+
+  it('a nest drained from afar takes nobody in either, until it is whole again', () => {
+    const { w, n } = field();
+    const s = put(w, 24, Kind.Dot, 300);
+    convert(w, n, s);
+    runTicks(w, 5);
+    n.control = 0.9;
+    runTicks(w, 2);
+    expect(n.contested).toBe(false);
+    expect(convertAt(w, n.id)).toMatchObject({ coming: 0, inside: 0 });
+    expect(convertAt(w, n.id)!.back).toHaveLength(24);
+    n.control = 1;
+    runTicks(w, 70 * TICK_HZ);
+    expect(kinds(w)).toEqual([0, 8, 0, 0]);
+  });
+
+  it('may pass the supply cap, never the hard cap on dots', () => {
+    const { w, n } = field(NestType.Hive);
+    w.factions[0].unitCap = 24;
+    convert(w, n, put(w, 24, Kind.Tank, 470));
+    runTicks(w, 40 * TICK_HZ);
+    expect(kinds(w)).toEqual([19, 15, 0, 0]);
+    const full = field(NestType.Hive);
+    convert(full.w, full.n, put(full.w, 24, Kind.Tank, 470));
+    runTicks(full.w, 4 * TICK_HZ);
+    const inside = convertAt(full.w, full.n.id)!.inside, count = full.w.unitCount[0];
+    full.w.unitCount[0] = FACTION_UNIT_CAP;
+    runTicks(full.w, 5 * TICK_HZ);
+    expect(convertAt(full.w, full.n.id)!.inside).toBe(inside);
+    full.w.unitCount[0] = count;
+    runTicks(full.w, 40 * TICK_HZ);
+    expect(convertAt(full.w, full.n.id)).toBeUndefined();
+  });
+
+  it('the machine is never behind a thin wall from its nest', () => {
+    const { w, n } = field();
+    // a wall just outside the nest, between it and the dots
+    Object.assign(w, { terrain: new Terrain({ ...w.terrain.spec, walls: [{ x1: n.x - n.r - 8, y1: 200, x2: n.x - n.r - 8, y2: 400, r: 4 }] }, w.width, w.height) });
+    convert(w, n, put(w, 24, Kind.Dot, 300));
+    const c = convertAt(w, n.id)!;
+    expect(w.terrain.los(n.x, n.y, c.x, c.y)).toBe(true);
+    expect(c.x).toBeGreaterThan(n.x - n.r - 8);
   });
 
   it('dots called off and then ordered elsewhere are let go, and the batch goes on without them', () => {

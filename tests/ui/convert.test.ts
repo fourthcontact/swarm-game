@@ -58,7 +58,7 @@ function setup() {
   const g = {
     world: w, human: 0, spectating: false, result: null, canOrder: true, aim: null, convert: null as ConvertUi | null,
     selection: { units, nests: new Set() }, warp: { cancel: none, active: false }, walls: { cancel: none, armed: false },
-    s: { sfx: { fail: none, click: none, order: none }, rings: { add: none } },
+    s: { sfx: { fail: none, click: none, order: none }, camera: { zoom: 1 }, renderer: { dpr: 1 }, rings: { add: none } },
     nestAt: (x: number, y: number) => w.nests.find((n) => Math.hypot(n.x - x, n.y - y) < 32) ?? null,
     convertAt(id: number, u: number[]) {
       const c: Command = { t: 'convert', p: 0, nest: id, units: u };
@@ -126,6 +126,14 @@ describe('Convert on screen (#456)', () => {
     now += 400;
     expect(ui.tap(forge.x, forge.y)).toBe(false);
     expect(sent).toHaveLength(1);
+  });
+
+  it('an order somewhere else right after a batch is not taken for a double tap', () => {
+    const { ui, forge } = setup();
+    ui.toggle();
+    expect(ui.rightClick(forge.x, forge.y)).toBe(true);
+    now += 200;
+    expect(ui.rightClick(100, 100)).toBe(false);
   });
 
   it('J works straight after a box, before the next refresh', () => {

@@ -39,6 +39,8 @@ export class Camera {
   /** times the player panned or a key jumped the view: a spectator's follow (#406) stops when this moves */
   moves = 0;
   shake = 0;
+  /** the `?scale` trials (#456): zoom limits and the opening zoom in device px per unit, given the fit. null: both follow the fit */
+  range: ((fit: number) => { min: number; max: number; open: number }) | null = null;
   private shakeX = 0;
   private shakeY = 0;
 
@@ -47,7 +49,7 @@ export class Camera {
     this.viewH = h;
     this.chooseTurn();
     this.computeFit();
-    this.zoom = clamp(this.zoom, this.fitZoom * 0.7, this.fitZoom * 5);
+    this.zoom = this.lim(this.zoom);
     // Rotating a phone keeps a held view (fitted map, opening view) aimed.
     if (this.anchor) this.place(this.anchor.x, this.anchor.y, this.fitZoom * this.anchor.k);
   }
@@ -108,7 +110,7 @@ export class Camera {
       return true;
     }
     this.computeFit();
-    this.zoom = clamp(this.zoom, this.fitZoom * 0.7, this.fitZoom * 5);
+    this.zoom = this.lim(this.zoom);
     this.clampPos();
     return true;
   }
@@ -120,6 +122,11 @@ export class Camera {
 
   private get visH(): number {
     return Math.max(1, this.viewH - this.inset.top - this.inset.bottom);
+  }
+
+  private lim(z: number): number {
+    const f = this.fitZoom, r = this.range?.(f);
+    return clamp(z, r ? r.min : f * 0.7, r ? r.max : f * 5);
   }
 
   private computeFit(): void {
@@ -149,7 +156,7 @@ export class Camera {
   openPart(x: number, y: number, dpr: number, t: number, cssPerUnit = 0.75, kMin = 1.3, kMax = 1.8): void {
     this.computeFit();
     t = clamp(t, 0, 1);
-    const k = clamp((dpr * cssPerUnit) / this.fitZoom, kMin, kMax) ** t;
+    const k = (this.range ? this.range(this.fitZoom).open / this.fitZoom : clamp((dpr * cssPerUnit) / this.fitZoom, kMin, kMax)) ** t;
     const ax = this.mapW / 2 + (x - this.mapW / 2) * t, ay = this.mapH / 2 + (y - this.mapH / 2) * t;
     this.place(ax, ay, this.fitZoom * k);
     this.anchor = { x: ax, y: ay, k };
@@ -162,7 +169,7 @@ export class Camera {
 
   /** Put (x, y) at the middle of the visible area (between the HUD insets), at `zoom`. */
   private place(x: number, y: number, zoom: number): void {
-    this.zoom = clamp(zoom, this.fitZoom * 0.7, this.fitZoom * 5);
+    this.zoom = this.lim(zoom);
     // The visible area's middle, off the view's middle (device px), turned back onto the map.
     const ox = (this.inset.left - this.inset.right) / 2, oy = (this.inset.top - this.inset.bottom) / 2;
     const c = COS[this.turn], s = SIN[this.turn];
@@ -201,7 +208,7 @@ export class Camera {
   zoomAt(sx: number, sy: number, factor: number): void {
     this.anchor = null;
     const [wx, wy] = this.toWorld(sx, sy);
-    this.zoom = clamp(this.zoom * factor, this.fitZoom * 0.7, this.fitZoom * 5);
+    this.zoom = this.lim(this.zoom * factor);
     const [nx, ny] = this.toWorld(sx, sy);
     this.cx += wx - nx;
     this.cy += wy - ny;

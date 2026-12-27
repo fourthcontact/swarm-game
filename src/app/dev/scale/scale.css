@@ -1,0 +1,19 @@
+/* The `?scale` trials' panel (#456). Only over a match. */
+.scale-panel {
+  position: fixed; left: 10px; top: 110px; z-index: 4; display: none; flex-direction: column; gap: 6px; padding: 8px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(8, 10, 22, 0.82); font-size: 12px;
+}
+body:has(.hud-top) .scale-panel { display: flex; }
+.scale-panel .sc-row { display: flex; gap: 4px; align-items: center; }
+.scale-panel .sc-row span { width: 48px; color: #8a94b8; }
+.scale-panel button { min-width: 28px; height: 28px; padding: 0 7px; font-size: 12px; border-radius: 6px; }
+.scale-panel button.on { border-color: var(--accent); color: var(--accent); }
+.scale-panel.fold { padding: 0; border: 0; background: none; }
+.scale-panel.fold .sc-row, .scale-panel.fold .sc-mix { display: none !important; }
+.scale-panel [data-a=fold] { align-self: flex-start; color: var(--accent); }
+.scale-panel .sc-mix { display: none; flex-direction: column; gap: 6px; }
+.scale-panel.mix .sc-mix { display: flex; }
+/* a phone: under the top bar, with room for a finger */
+body.mobile .scale-panel { left: 6px; top: 76px; padding: 5px; gap: 4px; }
+body.mobile .scale-panel .sc-row span { display: none; }
+body.mobile .scale-panel button { min-width: 34px; height: 36px; }

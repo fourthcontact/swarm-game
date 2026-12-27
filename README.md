@@ -39,6 +39,7 @@ Dev URL flags:
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.
 - `?desync=<tick>` (with `?net=local`, in one tab) nudges that tab's world at the tick, to see a desync end to end: every tab stops with the desync screen, the host's names the first differing field, and Resync puts everyone back in step.
 - `?positioning=off` turns the positioning rules (#467: counter-preferring targeting and weaker Spears up close) off in Tactical matches, to compare. `?positioning=counter:0.5,spear:0.7,close:30,taunt:40` sets each one. It changes the sim on that page only, so in a room every player needs the same flag or the match desyncs.
+- `?scale` adds a panel over a match that switches trials of the sense of scale (#456) while it runs: looks A to E (drawn sizes of dots and nests, detailed ground) and a Close camera, where holding `` ` `` or 0 (on a phone, pinching out past the limit) peeks at the whole map. Drawing and camera only, so it's safe in a room. `?scale=e,close` starts with both on.
 - `?formation=off` turns formation moves (#505, see How it plays) off in Tactical matches, to compare. `?formation=ahead:10,behind:10,width:0.5,wing:12,lane:10,stage:20,sync:200,from:0.9,floor:0.5,quickFloor:1,form:3,lag:0,near:100` sets the knobs (`FORMATION` in `src/sim/constants.ts`). Like `?positioning`, every player in a room needs the same flag.
 
 ### Multiplayer

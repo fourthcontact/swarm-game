@@ -16,6 +16,7 @@
 //   once paid for by dots inside, faint for dots still walking there. All of it
 //   dims while the nest is fought over, and bursts if it falls. Everyone sees
 //   it: it is a nest worth raiding.
+import { DRAW } from '../../render/drawSize';
 import type { GameView } from '../../game/view';
 import { WHITE } from '../../content/factions';
 import { Machines } from '../../render/machine';
@@ -295,7 +296,7 @@ export class ConvertUi {
         if (convertAt(w, n.id)) continue;
         if (NEST_KIND[n.type] === this.kind) continue;
         if (!this.badges.has(n.id)) r.shape(true, n.x, n.y, CONVERT.reach, 0, 1, 0, 1.2 / css / CONVERT.reach, c, 70);
-        else r.shape(true, n.x, n.y, n.r * (1.5 + 0.12 * Math.sin(time * 5)), 0, 1, 0, 0.08, WHITE, 200);
+        else r.shape(true, n.x, n.y, n.r * ((DRAW.nest < 1 ? 1.15 : 1.5) + 0.12 * Math.sin(time * 5)), 0, 1, 0, 0.08, WHITE, 200);
       }
       const [cx, cy] = camera.turn & 1 ? [CROWD_Y, CROWD_X] : [CROWD_X, CROWD_Y];
       const small = css < SMALL || mine.some((a, i) => mine.some((b, j) => j > i && Math.abs(a.x - b.x) * css < cx && Math.abs(a.y - b.y) * css < cy));

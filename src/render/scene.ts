@@ -10,6 +10,7 @@ import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 import { drawCover } from './cover';
+import { DRAW } from './drawSize';
 import { drawSpearSiege } from './spearSiege';
 import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
@@ -55,7 +56,9 @@ export const sceneHooks: {
   echoes: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
   /** Echoes' feedback (game/view/echoFeedback.ts) */
   echoFeedback: typeof import('../game/view/echoFeedback').echoFeedback | null;
-} = { echoes: null, echoFeedback: null };
+  /** the `?scale` trials (#456): called each frame before the nests are drawn */
+  scale: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
+} = { echoes: null, echoFeedback: null, scale: null };
 const SELECT_MIX = 0.5;
 /** A key nest's diamond, top, right, bottom, left, in units of its half-width (#232). */
 const DIA_X = [0, 1, 0, -1], DIA_Y = [-1.3, 0, 1.3, 0];
@@ -69,6 +72,7 @@ export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
   uprightFor(o.turn, up);
   r.useTerrain(w.terrain);
   drawCrystals(r, w, o);
+  sceneHooks.scale?.(r, w, o);
   drawNests(r, w, o);
   if (o.bloom) drawBloomNests(r, w, o.bloom, o.time);
   drawBeams(r, w, o);
@@ -140,7 +144,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     // Levels read at any zoom: a bigger, brighter body, harder spawn pulses,
     // and one extra orbit ring per level.
     const lv = n.level - 1;
-    const R = n.r * (1 + 0.1 * lv);
+    const R = n.r * (1 + 0.1 * lv) * DRAW.nest;
     const spawnPulse = Math.max(0, 1 - (w.tick - n.lastSpawn) / 8) * (0.6 + 0.3 * lv);
     const bodyA = n.owner < 0 ? 170 : n.owner === NEUTRAL ? 200 : 255;
     r.shape(false, n.x, n.y, R, NEST_SHAPE[n.type], progress, o.time * NEST_SPIN[n.type], spawnPulse + 0.12 * lv, c, bodyA, ringC, ringA);
@@ -194,7 +198,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
 
     // Capitals wear a second, slowly counter-rotating ring.
     if (n.capital && n.owner >= 0 && n.owner !== NEUTRAL) {
-      r.shape(false, n.x, n.y, n.r * 1.2, 0, 0.92, 0, 0.035, c, 120);
+      r.shape(false, n.x, n.y, n.r * 1.2 * DRAW.nest, 0, 0.92, 0, 0.035, c, 120);
     }
     // Key nests (#87): a pulsing gold ring (the holder's color once taken), faint while still sealed.
     if (key) {
@@ -221,7 +225,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     }
 
     // Level pips under the nest: a row across the screen, below it (#404).
-    const pipY = R * (1.25 + 0.13 * lv) + 6;
+    const pipY = Math.max(R * (1.25 + 0.13 * lv), DRAW.nest < 1 ? n.r : 0) + 6;
     for (let l = 0; l < n.level; l++) {
       const px = (l - (n.level - 1) / 2) * 8;
       r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
@@ -255,10 +259,12 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
       r.shape(true, n.x, n.y, n.r * 0.9, 4, 0, o.time * 3, 0.5, WHITE, 120);
     }
 
+    // (a small building's own circle is the capture edge: the ring sits just outside it)
+    const mark = n.r * (DRAW.nest < 1 ? 1.15 : 1.5);
     if (selected) {
-      r.shape(true, n.x, n.y, n.r * 1.5, 0, 1, 0, 0.04, WHITE, Math.round(140 + 80 * pulseT));
+      r.shape(true, n.x, n.y, mark, 0, 1, 0, 0.04, WHITE, Math.round(140 + 80 * pulseT));
     } else if (hover) {
-      r.shape(true, n.x, n.y, n.r * 1.5, 0, 1, 0, 0.03, WHITE, 70);
+      r.shape(true, n.x, n.y, mark, 0, 1, 0, 0.03, WHITE, 70);
     }
   }
 }
@@ -343,7 +349,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
       continue;
     }
     let c = sel && sel[i] ? lit[owner] : wild ? wildC : MATCH_RGB[owner];
-    let size = UNIT_STATS[kind].size;
+    let size = UNIT_STATS[kind].size * (kind === Kind.Colossus ? 1 : DRAW.dot);
     if (wild && kind !== Kind.Colossus) size *= 1 + 0.06 * breath;
     let alpha = owner === NEUTRAL ? 200 : 255;
     const surged = w.surge[i] > w.tick;

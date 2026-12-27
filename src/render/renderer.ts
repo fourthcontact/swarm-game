@@ -92,18 +92,8 @@ export class Renderer {
   readonly overlay: InstanceBuffer;
 
   private quad: WebGLBuffer;
-  private bg: {
-    prog: WebGLProgram;
-    vao: WebGLVertexArrayObject;
-    uRes: WebGLUniformLocation | null;
-    uView: WebGLUniformLocation | null;
-    uMap: WebGLUniformLocation | null;
-    uRot: WebGLUniformLocation | null;
-    uTime: WebGLUniformLocation | null;
-    uTer: WebGLUniformLocation | null;
-    uTerOn: WebGLUniformLocation | null;
-    uTexel: WebGLUniformLocation | null;
-  };
+  /** the background's program; the `?scale` trials (#456) swap in one of their own */
+  bg: ReturnType<Renderer['makeBg']>;
   private terTex: WebGLTexture;
   private terSource: Terrain | null = null;
   private terOn = false;
@@ -131,24 +121,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
 
-    const bgProg = program(gl, BG_VS, BG_FS);
-    const bgVao = gl.createVertexArray()!;
-    gl.bindVertexArray(bgVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.bg = {
-      prog: bgProg,
-      vao: bgVao,
-      uRes: gl.getUniformLocation(bgProg, 'u_res'),
-      uView: gl.getUniformLocation(bgProg, 'u_view'),
-      uMap: gl.getUniformLocation(bgProg, 'u_map'),
-      uRot: gl.getUniformLocation(bgProg, 'u_rot'),
-      uTime: gl.getUniformLocation(bgProg, 'u_time'),
-      uTer: gl.getUniformLocation(bgProg, 'u_ter'),
-      uTerOn: gl.getUniformLocation(bgProg, 'u_terOn'),
-      uTexel: gl.getUniformLocation(bgProg, 'u_texel'),
-    };
+    this.bg = this.makeBg(BG_FS);
     this.terTex = gl.createTexture()!;
 
     this.units = new InstanceBuffer(5, 1, 16384);
@@ -181,6 +154,28 @@ export class Renderer {
       uRim: gl.getUniformLocation(gooProg, 'u_rim'),
     };
     gl.bindVertexArray(null);
+  }
+
+  makeBg(fs: string) {
+    const gl = this.gl;
+    const bgProg = program(gl, BG_VS, fs);
+    const bgVao = gl.createVertexArray()!;
+    gl.bindVertexArray(bgVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    return {
+      prog: bgProg,
+      vao: bgVao,
+      uRes: gl.getUniformLocation(bgProg, 'u_res'),
+      uView: gl.getUniformLocation(bgProg, 'u_view'),
+      uMap: gl.getUniformLocation(bgProg, 'u_map'),
+      uRot: gl.getUniformLocation(bgProg, 'u_rot'),
+      uTime: gl.getUniformLocation(bgProg, 'u_time'),
+      uTer: gl.getUniformLocation(bgProg, 'u_ter'),
+      uTerOn: gl.getUniformLocation(bgProg, 'u_terOn'),
+      uTexel: gl.getUniformLocation(bgProg, 'u_texel'),
+    };
   }
 
   /** The goo's colours (0..255): its body and its rim. */

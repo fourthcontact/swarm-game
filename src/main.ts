@@ -190,6 +190,8 @@ class App implements DevContext {
       exposeApp(this);
       this.steps.on = true;
     }
+    // The sense-of-scale trials (#456), a chunk of their own.
+    if (q.has('scale')) void import('./app/dev/scale').then((m) => m.startScale(this, q.get('scale')!));
     // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
     if (wantsDevScene(q)) this.withPart(this.devPart, (d) => d.devStart(this, q));
     else {

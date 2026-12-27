@@ -24,7 +24,8 @@ export const PACE = {
   crystal: 0.5,
   /**
    * building up and repairing drawn walls costs this share of the usual energy, so a wall takes as
-   * long to earn as at the usual pace (a ring of 12 Shields: 18 energy, 40 s of the trickle)
+   * long to earn as at the usual pace (a ring of 12 Shields: 18 energy, 40 s of the trickle).
+   * Bots still wait for the full WALL_BOT.energy before they draw one: that knob isn't scaled
    */
   wall: 0.5,
   /**

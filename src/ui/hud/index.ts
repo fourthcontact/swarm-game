@@ -130,7 +130,7 @@ export class Hud {
   private readonly cards: SelectionCards;
   /** Attune (#461): the nest-type buttons for a selected nest; loaded only while attune is on, so the parked feature stays out of the main chunk */
   private attune: AttuneStrip | null = null;
-  /** Playtest rules (#534): the Wall button, and the attune strip under retype, loaded once a match has them */
+  /** Tactical's extra rules (#534): the Wall button, and the attune strip under retype, loaded once a match has them */
   private wallBtn: WallButton | null = null;
   private concede: ConcedeCard | null = null;
   private convert: ConvertUi | null = null;

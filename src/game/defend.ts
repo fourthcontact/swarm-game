@@ -24,7 +24,7 @@ export const DEFEND = {
   per: 1.5,
   /** dots that would take longer than this (s) to get there, by foot or through a warp gate, don't come: they'd be too late (playtest, #523) */
   secs: 10,
-  /** the same at the slower pace (`?pace`, #456): dots walk at 60%, so 10 s reached too little */
+  /** the same at the slower pace (the `pace` rule, #456): dots walk at 60%, so 10 s reached too little */
   slowSecs: 17,
   /** another of your nests keeps this many of its dots: only the rest can come (playtest, #523) */
   keep: 8,

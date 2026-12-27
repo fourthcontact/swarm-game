@@ -140,7 +140,9 @@ export function updateMovement(w: World): void {
         w.oy[i] = y;
         w.arrive[i] = 20;
       } else {
-        const dx = nest.x - x, dy = nest.y - y;
+        // Converting dots make for the machine beside the nest.
+        const to = conv ? convertSim().at(w, nest.id)! : nest;
+        const dx = to.x - x, dy = to.y - y;
         const d = Math.sqrt(dx * dx + dy * dy);
         /** feeding dots hurry; converting ones don't, so it's no way to run */
         const hurry = conv ? 1 : 1.3;
@@ -159,7 +161,7 @@ export function updateMovement(w: World): void {
           }
           continue;
         }
-        if (d > nest.r && steer(i, x, y, nest.x, nest.y)) {
+        if ((conv || d > nest.r) && steer(i, x, y, to.x, to.y)) {
           desX = tr.ox * spd * hurry;
           desY = tr.oy * spd * hurry;
         } else {

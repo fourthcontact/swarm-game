@@ -1,7 +1,8 @@
 // Convert (the `convert` rule, a playtest key, #456): dots walk into a Forge,
 // Spire or Den of yours and come out as its kind, for a share of their worth.
+// (Into a machine that stands beside the nest for as long as the batch lasts.)
 // It makes a nest of a type you need worth holding, and a level on it worth
-// feeding: a better nest converts faster.
+// feeding: a better nest takes bigger batches, in the same time.
 //
 // One order is one batch of one kind: the commonest kind among the units
 // ordered that the nest doesn't make itself, nearest first. A dot is worth its spawn time,
@@ -12,12 +13,16 @@
 // Every number is a proposal (CONVERT env option in probes).
 // Reached through playtest.ts, and loaded with the other playtest rules' code.
 import { DT, Kind, LEVEL_SPAWN_MULT, NEST_KIND, NestType, UNIT_STATS } from './constants';
+import { dcos, dsin, TAU } from './mathx';
 import { hatch } from './nests';
 import { registerConvert } from './playtest';
 import { inArmy, removeUnit, UNIT_FEEDING, type Convert, type Nest, type World } from './world';
 
 export const CONVERT = {
-  /** a batch is worth this much spawn time (s): 24 Swarmers, 15 Spears, 9 Shields or 37 Raiders */
+  /**
+   * a batch is worth this much spawn time (s) at level 1: 24 Swarmers, 15 Spears, 9 Shields or 37 Raiders.
+   * Levels multiply it, as they do the rate: 36 and 48 Swarmers, over the same 30 s.
+   */
   batch: 33.6,
   /**
    * The share of it lost. A quarter was the first idea, as a brake on one perfect mix. Probes found no such
@@ -29,6 +34,9 @@ export const CONVERT = {
   /** seconds of spawn time worked off a second at level 1 (levels multiply it, as they do spawning) */
   rate: 1,
 };
+
+/** The machine beside a nest at work: its radius, and how far its centre stands outside the nest's edge (px). */
+export const MACHINE = { r: 16, out: 38 };
 
 /** The nest types that convert. A Hive or Bastion would only make Swarmers, which every start makes. */
 const CONVERTERS: readonly number[] = [NestType.Forge, NestType.Spire, NestType.Swift];
@@ -75,10 +83,43 @@ export function convertPick(w: World, p: number, n: Nest, slots: readonly number
   }
   let kind = 0;
   for (let k = 1; k < by.length; k++) if (by[k].length > by[kind].length) kind = k;
-  const most = Math.floor(CONVERT.batch / UNIT_STATS[kind].interval + EPS);
+  const most = Math.floor((CONVERT.batch * LEVEL_SPAWN_MULT[n.level]) / UNIT_STATS[kind].interval + EPS);
   const take = by[kind].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, most);
   const count = Math.floor((take.length * convertWorth(kind)) / UNIT_STATS[out].interval + EPS);
   return count > 0 ? { kind, slots: take, out, count } : null;
+}
+
+/**
+ * Where nest `n`'s machine stands: on the side the dots come from, or the nearest side to it with room.
+ * Hemmed in, by rock or a ring of wall Shields, it stands closer; with no room at all, on the nest itself.
+ */
+function site(w: World, n: Nest, slots: readonly number[]): [number, number] {
+  let dx = 0, dy = 0;
+  for (const s of slots) (dx += w.x[s] - n.x), (dy += w.y[s] - n.y);
+  const d = Math.sqrt(dx * dx + dy * dy);
+  d > 1e-6 ? ((dx /= d), (dy /= d)) : ((dx = 1), (dy = 0));
+  const room = MACHINE.r + 6;
+  for (const far of [MACHINE.out, MACHINE.r]) {
+    for (let k = 0; k < 16; k++) {
+      // 0, then a sixteenth of a turn to one side and the other, and so on round
+      const a = ((k & 1 ? 1 : -1) * ((k + 1) >> 1) * TAU) / 16, c = dcos(a), s = dsin(a);
+      const x = n.x + (dx * c - dy * s) * (n.r + far), y = n.y + (dx * s + dy * c) * (n.r + far);
+      if (x < room || y < room || x > w.width - room || y > w.height - room) continue;
+      if (w.terrain.hasWalls && w.terrain.clearance(x, y) < room) continue;
+      if (w.nests.some((m) => m !== n && (m.x - x) ** 2 + (m.y - y) ** 2 < (m.r + room) ** 2)) continue;
+      let clear = true;
+      for (let i = 0; clear && i < w.n; i++) clear = !w.alive[i] || !w.wallHold[i] || (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 >= room * room;
+      if (clear) return [x, y];
+    }
+  }
+  return [n.x, n.y];
+}
+
+/** Where new dots leave the machine, and which way: the side a quarter turn round from the nest. */
+export function outlet(c: Convert, n: Nest): { x: number; y: number; dx: number; dy: number } {
+  const ux = c.x - n.x, uy = c.y - n.y, d = Math.sqrt(ux * ux + uy * uy) || 1;
+  const dx = -uy / d, dy = ux / d;
+  return { x: c.x + dx * MACHINE.r, y: c.y + dy * MACHINE.r, dx, dy };
 }
 
 /** The `convert` order. */
@@ -88,12 +129,13 @@ function order(w: World, p: number, id: number, slots: number[]): 'locked' | 'ta
   if (why) return why;
   const pick = convertPick(w, p, n, slots);
   if (!pick) return 'units';
+  const [x, y] = site(w, n, pick.slots);
   for (const s of pick.slots) {
     w.state[s] = UNIT_FEEDING;
     w.feedNest[s] = -2 - id;
     w.march[s] = w.thenAr[s] = w.outNest[s] = 0;
   }
-  (w.converts ??= []).push({ nest: id, p, kind: pick.kind, out: pick.out, coming: pick.slots.length, back: [], inside: 0, bank: 0, work: 0 });
+  (w.converts ??= []).push({ nest: id, p, kind: pick.kind, out: pick.out, x, y, coming: pick.slots.length, back: [], inside: 0, bank: 0, work: 0 });
   return null;
 }
 
@@ -131,7 +173,7 @@ function walk(w: World, s: number): boolean {
     if (c && c.p === w.owner[s]) c.back.push(w.uid[s]);
     return true;
   }
-  if ((n.x - w.x[s]) ** 2 + (n.y - w.y[s]) ** 2 >= (n.r * 0.35) ** 2) return true;
+  if ((c.x - w.x[s]) ** 2 + (c.y - w.y[s]) ** 2 >= MACHINE.r ** 2) return true;
   c.bank += convertWorth(w.kind[s]);
   c.inside++;
   removeUnit(w, s);
@@ -162,7 +204,7 @@ function update(w: World): void {
     const each = UNIT_STATS[c.out].interval;
     if (c.bank + EPS >= each) {
       c.work += DT * CONVERT.rate * LEVEL_SPAWN_MULT[n.level];
-      if (c.work < each || hatch(w, n, c.out) < 0) return true;
+      if (c.work < each || hatch(w, n, c.out, outlet(c, n)) < 0) return true;
       c.work -= each;
       // The new dot frees its share of the supply the old ones hold.
       c.inside -= (c.inside * each) / c.bank;
@@ -183,4 +225,4 @@ function held(w: World, p: number): number {
   return k;
 }
 
-registerConvert({ order, pick: convertPick, walk, update, held });
+registerConvert({ order, pick: convertPick, walk, at: convertAt, update, held });

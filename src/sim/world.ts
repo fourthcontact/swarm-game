@@ -401,6 +401,9 @@ export interface Convert {
   /** the kind going in, and the kind promised to come out, whatever the nest makes by then */
   kind: number;
   out: number;
+  /** the machine they walk into and come out of, just outside the nest */
+  x: number;
+  y: number;
   /** dots still walking there, as of the last nest update */
   coming: number;
   /** uids of dots called off to defend the nest: they turn round again once it is clear, unless given another order */

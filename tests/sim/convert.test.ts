@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { playtestRules } from '../../src/game/playtest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { Kind, NestType, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
-import { CONVERT, convertAt, convertPick } from '../../src/sim/convert';
+import { CONVERT, MACHINE, convertAt, convertPick } from '../../src/sim/convert';
 import { worldHash } from '../../src/sim/hash';
 import '../../src/sim/playtestLoad';
 import { ruleset } from '../../src/sim/rules';
@@ -94,18 +94,62 @@ describe('convert', () => {
     expect(convert(off.w, off.n, put(off.w, 24))).toBe('locked');
   });
 
-  it('new dots go to the rally point; a level-2 nest is half again as fast', () => {
-    const done = (level: number) => {
-      const { w, n } = field(NestType.Forge, { level, rallyX: 700, rallyY: 300 });
-      convert(w, n, put(w, 24, Kind.Dot, 495));
-      const t = runTicks(w, 90 * TICK_HZ, { each: (v) => !convertAt(v, n.id) });
-      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.kind[i] === Kind.Tank) expect(w.ox[i]).toBe(700);
-      return t / TICK_HZ;
-    };
-    const one = done(1), two = done(2);
-    expect(one).toBeGreaterThan(22);
-    expect(one).toBeLessThan(35);
-    expect(one - two).toBeGreaterThan(5);
+  it.each([[1, 24, 8], [2, 36, 13], [3, 48, 17]])('a level-%i nest takes %i Swarmers for %i Shields, over about 30 s, and sends them to its rally point', (level, inN, outN) => {
+    const { w, n } = field(NestType.Forge, { level, rallyX: 700, rallyY: 300 });
+    expect(convert(w, n, put(w, 60, Kind.Dot, 470))).toBeNull();
+    const t = runTicks(w, 90 * TICK_HZ, { each: (v) => !convertAt(v, n.id) }) / TICK_HZ;
+    expect(kinds(w)).toEqual([60 - inN, outN, 0, 0]);
+    expect(t).toBeGreaterThan(24);
+    expect(t).toBeLessThan(36);
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.kind[i] === Kind.Tank) expect(w.ox[i]).toBe(700);
+  });
+
+  it('the machine stands clear of the nest on the side the dots come from; they go in and come out there', () => {
+    const { w, n } = field(NestType.Forge, { rallyX: 700, rallyY: 300 });
+    convert(w, n, put(w, 24, Kind.Dot, 300));
+    const c = convertAt(w, n.id)!;
+    expect(c.x).toBeLessThan(n.x);
+    expect(Math.hypot(c.x - n.x, c.y - n.y) - MACHINE.r).toBeGreaterThan(n.r + 15);
+    let near = Infinity, first = -1;
+    runTicks(w, 30 * TICK_HZ, { each: (v) => {
+      for (let i = 0; i < v.n; i++) if (v.alive[i]) {
+        if (v.state[i] === UNIT_FEEDING) near = Math.min(near, Math.hypot(v.x[i] - n.x, v.y[i] - n.y));
+        if (v.kind[i] === Kind.Tank) first = i;
+      }
+      return first >= 0;
+    } });
+    expect(near).toBeGreaterThan(n.r);
+    expect(Math.hypot(w.x[first] - c.x, w.y[first] - c.y)).toBeLessThan(MACHINE.r + 6);
+  });
+
+  it('the machine moves round to a side with room: off the map, or behind a ring of wall Shields', () => {
+    const edge = field(NestType.Forge, { x: 40 });
+    convert(edge.w, edge.n, put(edge.w, 24, Kind.Dot, 45).map((i) => ((edge.w.x[i] = 10), i)));
+    expect(convertAt(edge.w, edge.n.id)!.x).toBeGreaterThan(MACHINE.r);
+    const { w, n } = field();
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      w.wallHold[spawnUnit(w, 0, Kind.Tank, n.x + Math.cos(a) * (n.r + 32), n.y + Math.sin(a) * (n.r + 32), 0, 0, 10)] = 1;
+    }
+    convert(w, n, put(w, 24, Kind.Dot, 300));
+    const c = convertAt(w, n.id)!;
+    expect(Math.hypot(c.x - n.x, c.y - n.y)).toBeLessThanOrEqual(n.r + MACHINE.r);
+  });
+
+  it('every part of a batch that decides what happens next is in the hash', () => {
+    const { w, n } = field();
+    convert(w, n, put(w, 24, Kind.Dot, 470));
+    runTicks(w, 6 * TICK_HZ);
+    const c = convertAt(w, n.id)! as unknown as Record<string, unknown>;
+    const was = worldHash(w);
+    for (const k of Object.keys(c)) {
+      if (k === 'coming') continue; // counted anew by every nest update
+      const v = c[k];
+      c[k] = Array.isArray(v) ? [...v, 7] : (v as number) + 1;
+      expect(worldHash(w), k).not.toBe(was);
+      c[k] = v;
+    }
+    expect(worldHash(w)).toBe(was);
   });
 
   /** 24 Swarmers on their way, then one enemy Raider on the nest that lives for `ticks`; `hp` 1e6 so nothing else kills it. */

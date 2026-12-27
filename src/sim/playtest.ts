@@ -9,7 +9,7 @@
 import { escalation } from './constants';
 import type { Command } from './commands';
 import type { ConvertPick } from './convert';
-import type { Concede, Nest, World } from './world';
+import type { Concede, Convert, Nest, World } from './world';
 import type { ThinkCtx } from './ai/bot/context';
 import type { Bot } from './ai/bot';
 
@@ -80,6 +80,8 @@ export interface ConvertSim {
   pick(w: World, p: number, n: Nest, slots: readonly number[]): ConvertPick | null;
   /** a converting unit's step, before it moves; false once it has gone in */
   walk(w: World, s: number): boolean;
+  /** the batch nest `id` is working on, whose machine its dots make for */
+  at(w: World, id: number): Convert | undefined;
   /** work on every batch under way */
   update(w: World): void;
   /** supply p's dots inside nests still use */

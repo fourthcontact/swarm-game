@@ -361,11 +361,15 @@ function spawn(w: World, n: Nest): void {
   if (w.unitCount[n.owner] > f.stats.peak) f.stats.peak = w.unitCount[n.owner];
 }
 
-/** A new dot of `kind` pops out of nest `n`, bound for its rally point. Its slot, or -1 with no room left. */
-export function hatch(w: World, n: Nest, kind: number): number {
-  const a = w.rng.next() * TAU;
-  const sx = n.x + dcos(a) * n.r * 0.7;
-  const sy = n.y + dsin(a) * n.r * 0.7;
+/**
+ * A new dot of `kind` pops out of nest `n`, bound for its rally point. Its slot, or -1 with no room left.
+ * `from` is another place it comes out of, and the way it faces (Convert's machine).
+ */
+export function hatch(w: World, n: Nest, kind: number, from?: { x: number; y: number; dx: number; dy: number }): number {
+  const a = from ? 0 : w.rng.next() * TAU;
+  const dx = from ? from.dx : dcos(a), dy = from ? from.dy : dsin(a);
+  const sx = from ? from.x : n.x + dx * n.r * 0.7;
+  const sy = from ? from.y : n.y + dy * n.r * 0.7;
   const atHome = n.rallyX === n.x && n.rallyY === n.y;
   const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28);
   if (s < 0) return s;
@@ -374,8 +378,8 @@ export function hatch(w: World, n: Nest, kind: number): number {
     w.hp[s] *= LEVEL.veteranHp;
   }
   // Give it an outward nudge so it visibly pops out of the nest.
-  w.vx[s] = dcos(a) * 30;
-  w.vy[s] = dsin(a) * 30;
+  w.vx[s] = dx * 30;
+  w.vy[s] = dy * 30;
   n.lastSpawn = w.tick;
   return s;
 }

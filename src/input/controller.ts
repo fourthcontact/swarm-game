@@ -201,6 +201,8 @@ export class InputController {
       return;
     }
     if (e.button === 2) {
+      // (Convert lets go, and the click still orders: it stays armed between nests.)
+      this.game.convert?.cancel();
       // Right-click cancels a pending aim instead of ordering.
       if (this.game.walls.armed) this.game.walls.cancel();
       else if (this.game.warp.active) this.game.warp.cancel();
@@ -443,9 +445,9 @@ export class InputController {
     }
   }
 
-  /** A click or tap while the Wall button is armed (#534): on your nest, ring it; elsewhere, disarm. True if it took it. */
+  /** A click or tap while Convert or the Wall button (#534) is armed: on your nest, convert there or ring it; elsewhere, disarm. True if it took it. */
   private wallClick(wx: number, wy: number): boolean {
-    return this.game!.walls.ring(this.game!.nestAt(wx, wy));
+    return !!this.game!.convert?.tap(wx, wy) || this.game!.walls.ring(this.game!.nestAt(wx, wy));
   }
 
   /**
@@ -539,7 +541,8 @@ export class InputController {
       if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld()) return;
       // an emote picked while watching (#453)
       if (this.game.watch?.disarm()) return;
-      if (this.game.walls.armed) this.game.walls.cancel();
+      if (this.game.convert?.armed) this.game.convert.cancel();
+      else if (this.game.walls.armed) this.game.walls.cancel();
       else if (this.game.warp.active) this.game.warp.cancel();
       else if (this.game.aim) this.game.aim = null;
       else this.onPause();
@@ -670,6 +673,10 @@ export class InputController {
       // drawn walls (#534): K arms drawing, as the Wall button does
       case 'k':
         if (!e.repeat) g.walls.toggle();
+        break;
+      // Convert arms, as its button does
+      case 'j':
+        if (!e.repeat) g.convert?.toggle();
         break;
       // rally points back to their nests (#532)
       case 'l':

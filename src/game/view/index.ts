@@ -40,6 +40,7 @@ import { startPickSpot, type StartPickSpot } from './startPick';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
 import { WallDraw } from './wallDraw';
+import type { ConvertUi } from '../../ui/hud/convert';
 import { gateAt } from '../../sim/gates';
 import * as sel from './selection';
 
@@ -64,7 +65,7 @@ export function localSeat(setup: MatchSetup, seat?: number): number {
   return seat;
 }
 
-const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade', attune: 'Attune' };
+const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade', attune: 'Attune', convert: 'Convert' };
 
 /** What to tell the player when an order did nothing (null: nothing worth a toast). */
 export function rejectText(cmd: Command, why: OrderFail, blood: boolean): string | null {
@@ -173,6 +174,8 @@ export class GameView {
   readonly warp: WarpAim;
   /** Drawn walls (#534): drawing them, and their art where they're on */
   readonly walls: WallDraw;
+  /** Convert's button, badges and art (ui/hud/convert.ts), set once it has loaded; only in matches with it on */
+  convert: ConvertUi | null = null;
   /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
   alerts: AlertMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
@@ -199,7 +202,7 @@ export class GameView {
   warlord: { faction: number; trait: TraitId } | null = null;
   constructor(
     readonly setup: MatchSetup,
-    private readonly s: Services,
+    readonly s: Services,
     record: { scenario?: string; mobile: boolean } | null = null,
     opts: { seat?: number; session?: Session; spectate?: boolean } = {},
   ) {
@@ -544,6 +547,7 @@ export class GameView {
     }
     this.aimMarks.draw(this, time);
     this.walls.draw(time);
+    this.convert?.draw(time);
     this.warp.draw(this.cursor, time, o.alpha, o.allies);
     this.aimMarks.drawBlinkFlash(time);
     this.allyFlash.draw(this.s.renderer, this.world, time);
@@ -1084,6 +1088,11 @@ export class GameView {
   }
 
   /** Attune (#461): retype your nest `nest` to `type`. */
+  /** Convert: send `units` into nest `nest`. False when the order didn't go. */
+  convertAt(nest: number, units: number[]): boolean {
+    return this.order({ t: 'convert', p: this.human, nest, units });
+  }
+
   attune(nest: number, type: number): void {
     this.order({ t: 'attune', p: this.human, nest, type }, ATTUNE.cost);
   }

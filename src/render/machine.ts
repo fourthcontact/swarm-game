@@ -2,12 +2,12 @@
  * Convert's machine (#456): it stands beside a nest for as long as a batch
  * lasts, joined to it by a feed line. It bolts itself together when the batch
  * is ordered. Dots walk into its rim and circle inside; one at a time is drawn
- * into the core, where the new dot grows until it is let out of the spout. Then
- * the machine folds back into the nest, or breaks up if the nest falls.
+ * into the core, where the new dot grows until it is let out. Then the
+ * machine folds back into the nest, or breaks up if the nest falls.
  * Everything here is read off the batch each frame, so it only shows what the
  * sim does (sim/convert.ts). Client only.
  */
-import { mixRgb, WHITE, type RGB } from '../content/factions';
+import { WHITE, type RGB } from '../content/factions';
 import { MATCH_RGB } from './palette';
 import type { Particles } from './particles';
 import type { Renderer } from './renderer';
@@ -18,9 +18,9 @@ import type { Convert, Nest } from '../sim/world';
 const TAU = Math.PI * 2;
 /** seconds to bolt together, and to fold away */
 const BUILD = 0.9, FOLD = 0.7;
-/** teeth round the rim, and the most waiting dots drawn inside it */
-const TEETH = 10, WAITING = 12;
-/** how long a dot going in or out flashes (s) */
+/** panels the housing is built of, and the most waiting dots drawn inside it */
+const PANELS = 4, WAITING = 12;
+/** how long the housing glows for a dot going in or out (s) */
 const FLASH = 0.35;
 
 interface Machine {
@@ -31,7 +31,6 @@ interface Machine {
   /** how far its wheels have turned: they stop with the work */
   spin: number;
   last: number;
-  inside: number;
   bank: number;
   inAt: number;
   outAt: number;
@@ -40,6 +39,16 @@ interface Machine {
 const ease = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3);
 /** `u` of the whole, as the part from `a` to `b` of it */
 const part = (u: number, a: number, b: number): number => ease((u - a) / (b - a));
+
+type Line = (x0: number, y0: number, x1: number, y1: number, k: RGB, al: number, w: number) => void;
+
+/** An arc from angle `t`, `span` long, as `n` straight pieces: rings can't be turned (SHAPE_VS keeps them upright). */
+function chords(line: Line, x: number, y: number, R: number, t: number, span: number, n: number, c: RGB, al: number, w: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = t + (span * i) / n, b = t + (span * (i + 1)) / n;
+    line(x + Math.cos(a) * R, y + Math.sin(a) * R, x + Math.cos(b) * R, y + Math.sin(b) * R, c, al, w);
+  }
+}
 
 export class Machines {
   private all = new Map<number, Machine>();
@@ -53,7 +62,7 @@ export class Machines {
     for (const c of list) {
       const m = this.all.get(c.nest);
       if (m && m.gone < 0 && m.c.x === c.x && m.c.y === c.y) m.c = c;
-      else this.all.set(c.nest, { c, born: time, gone: -1, spin: 0, last: time, inside: c.inside, bank: c.bank, inAt: -1, outAt: -1 });
+      else this.all.set(c.nest, { c, born: time, gone: -1, spin: 0, last: time, bank: c.bank, inAt: -1, outAt: -1 });
     }
     for (const [id, m] of this.all) {
       const n = nests[id];
@@ -67,12 +76,12 @@ export class Machines {
         }
       }
       if (!n || (m.gone >= 0 && (n.owner !== m.c.p || time - m.gone > FOLD))) this.all.delete(id);
-      else this.one(r, fx, n, m, stopped(n), time);
+      else this.one(r, n, m, stopped(n), time);
     }
   }
 
-  private one(r: Renderer, fx: Particles, n: Nest, m: Machine, stopped: boolean, time: number): void {
-    const c = m.c, R = MACHINE.r, col: RGB = MATCH_RGB[c.p] ?? WHITE, bright = mixRgb(col, WHITE, 0.5);
+  private one(r: Renderer, n: Nest, m: Machine, stopped: boolean, time: number): void {
+    const c = m.c, R = MACHINE.r, col: RGB = MATCH_RGB[c.p] ?? WHITE;
     const u = m.gone >= 0 ? 1 - (time - m.gone) / FOLD : Math.min(1, (time - m.born) / BUILD);
     const each = UNIT_STATS[c.out].interval, out = outlet(c, n);
     const working = m.gone < 0 && !stopped && c.bank + 1e-6 >= each;
@@ -80,14 +89,11 @@ export class Machines {
     m.last = time;
     if (m.gone < 0) {
       if (c.bank > m.bank + 1e-6) m.inAt = time;
-      if (c.bank < m.bank - each * 0.5) {
-        m.outAt = time;
-        fx.burst(out.x, out.y, bright, 7, 70, 2, 0.4);
-      }
+      if (c.bank < m.bank - each * 0.5) m.outAt = time;
       m.bank = c.bank;
     }
     const a = stopped ? 0.4 : 1;
-    const line = (x0: number, y0: number, x1: number, y1: number, k: RGB, al: number, w: number) => r.beam(x0, y0, x1, y1, k[0], k[1], k[2], Math.round(al * a), w);
+    const line: Line = (x0, y0, x1, y1, k, al, w) => r.beam(x0, y0, x1, y1, k[0], k[1], k[2], Math.round(al * a), w);
 
     // The feed line: two rails out from the nest, and pulses along it while it works.
     const dx = c.x - n.x, dy = c.y - n.y, d = Math.sqrt(dx * dx + dy * dy);
@@ -102,26 +108,22 @@ export class Machines {
       }
     }
 
-    // The housing closes round, and the teeth fly in one after another and lock on.
-    const shell = part(u, 0.25, 0.75);
-    if (shell > 0) {
-      r.shape(true, c.x, c.y, R * 1.1, 7, 1, 0, 0, col, Math.round((working ? 60 : 35) * shell * a));
-      r.shape(true, c.x, c.y, R, 0, shell, 0, 0.13, col, Math.round(235 * a));
-      r.shape(true, c.x, c.y, R * 0.5, 0, shell, 0, 0.08, col, Math.round(130 * a));
+    // The housing: panels slide in from outside and close into a ring. It strobes softly as each new dot is let out.
+    const outK = m.outAt < 0 ? 1 : Math.min(1, (time - m.outAt) / FLASH);
+    const inK = m.inAt < 0 ? 1 : Math.min(1, (time - m.inAt) / FLASH);
+    if (u < 1) {
+      for (let k = 0; k < PANELS; k++) {
+        const on = part(u, 0.2 + (0.4 * k) / PANELS, 0.6 + (0.4 * k) / PANELS);
+        if (on > 0) chords(line, c.x, c.y, R * (1.9 - 0.9 * on), (k / PANELS) * TAU, TAU / PANELS, 4, col, 255 * on, 2.6);
+      }
+      return;
     }
-    for (let k = 0; k < TEETH; k++) {
-      const on = part(u, 0.25 + (0.45 * k) / TEETH, 0.55 + (0.45 * k) / TEETH);
-      if (on <= 0) continue;
-      const t = m.spin + (k / TEETH) * TAU, at = R * (1 + (1 - on) * 1.4), cx = Math.cos(t), cy = Math.sin(t);
-      line(c.x + cx * at, c.y + cy * at, c.x + cx * (at + R * 0.26), c.y + cy * (at + R * 0.26), bright, 255 * on, 3);
-    }
-    if (u < 1) return;
+    r.shape(true, c.x, c.y, R * 1.1, 7, 1, 0, 0, col, Math.round(((working ? 45 : 30) + 55 * (1 - outK) + 25 * (1 - inK)) * a));
+    r.shape(true, c.x, c.y, R, 0, 1, 0, 0.13, col, Math.round(215 * a));
+    // The wheel round the core, in three pieces: it turns while there is work.
+    for (let k = 0; k < 3; k++) chords(line, c.x, c.y, R * 0.5, m.spin * 1.5 + (k / 3) * TAU, TAU / 4.5, 3, col, 170, 1.8);
 
-    // A dot just in: the rim lights up.
-    const inK = m.inAt < 0 ? 1 : (time - m.inAt) / FLASH;
-    if (inK < 1) r.shape(true, c.x, c.y, R * (1.35 - 0.35 * inK), 0, 1, 0, 0.06, WHITE, Math.round(110 * (1 - inK)));
-
-    // Dots waiting inside, as they came, turning against the teeth.
+    // Dots waiting inside, as they came, turning against the wheel.
     const worth = convertWorth(c.kind), left = c.bank / worth, grown = working ? Math.min(1, c.work / each) : 0;
     const wait = Math.min(WAITING, Math.ceil(Math.max(0, c.bank - (working ? each : 0)) / worth - 1e-6));
     for (let k = 0; k < wait; k++) {
@@ -140,13 +142,6 @@ export class Machines {
       }
       const size = UNIT_STATS[c.out].size * (0.5 + 1.1 * grown);
       r.unit(c.x, c.y, size, col[0], col[1], col[2], 255, c.out, Math.atan2(out.dy, out.dx));
-      r.shape(true, c.x, c.y, R * 1.45, 0, grown, 0, 0.07, WHITE, 190);
     }
-
-    // The spout, and the flash as a new dot leaves it.
-    const sx = -out.dy, sy = out.dx;
-    if (out.dx || out.dy) for (const s of [-5, 5]) line(out.x + sx * s, out.y + sy * s, out.x + sx * s * 1.5 + out.dx * 7, out.y + sy * s * 1.5 + out.dy * 7, bright, 230, 2);
-    const outK = m.outAt < 0 ? 1 : (time - m.outAt) / FLASH;
-    if (outK < 1) r.shape(true, out.x, out.y, 6 + 14 * outK, 0, 1, 0, 0.16, bright, Math.round(240 * (1 - outK)));
   }
 }

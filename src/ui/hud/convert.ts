@@ -24,7 +24,6 @@ import { upX, upY, uprightFor } from '../../render/upright';
 import { Kind, NEST_KIND, UNIT_STATS } from '../../sim/constants';
 import { CONVERT, MACHINE, convertAt, convertBlock, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
 import type { Nest } from '../../sim/world';
-import { isMobile } from '../common/mobile';
 import { setHtml, setStyle } from '../common/patch';
 import { KIND_ICON } from './cards';
 import './convert.css';
@@ -33,8 +32,8 @@ import './convert.css';
 const ICON = '<svg viewBox="0 0 26 14" aria-hidden="true"><circle cx="18" cy="7" r="5.5"/><path d="M1 7 H16 M12 3.6 L16 7 L12 10.4"/></svg>';
 /** below this many CSS px to a world px, or with two badges closer than this (CSS px), badges show only what comes out */
 const SMALL = 0.5, CROWD_X = 130, CROWD_Y = 60;
-/** shapes a row below a nest at work holds; more than two rows' worth are half as big, so a level-3 batch doesn't look like an army */
-const ROW = 12;
+/** the row below a nest at work: shapes across (half as many again for a big batch), and their size on the map (world px), read by zooming in */
+const ROW = 12, SHAPE = 2.8;
 /** taps this soon after a batch went (ms) are the rest of a double tap */
 const DOUBLE = 350;
 
@@ -300,7 +299,6 @@ export class ConvertUi {
         el.style.transform = `translate(${p[0] / r.dpr}px, ${p[1] / r.dpr - n.r * 1.6 * css}px) translate(-50%, -100%)`;
       }
     }
-    const px = 1 / css, k = isMobile() ? 5.5 : 6.5;
     const was = this.rows;
     this.rows = new Map();
     // No work while the nest is fought over, locked or not yet whole.
@@ -313,10 +311,9 @@ export class ConvertUi {
       const stopped = idle(n);
       // below the level pips (above is where an alert's shield goes), or below the machine when it stands there
       const below = (c.x - n.x) * up.dx + (c.y - n.y) * up.dy;
-      const top = Math.max(n.r * 1.7 + 8, below + MACHINE.r * 1.45 + 4) + 6 * px;
-      // Fixed size on screen, but no wider than reads as this nest's.
-      const fine = all > ROW * 2 ? 2 : 1, wide = ROW * fine;
-      const size = (Math.min(k * px, n.r * 0.32) * Math.sqrt(UNIT_STATS[c.out].size / UNIT_STATS[Kind.Dot].size)) / fine, gap = size * 1.5;
+      const top = Math.max(n.r * 1.7 + 8, below + MACHINE.r + 6) + 6;
+      const wide = all > ROW * 2 ? ROW * 1.5 : ROW;
+      const size = SHAPE * Math.sqrt(UNIT_STATS[c.out].size / UNIT_STATS[Kind.Dot].size), gap = size * 1.5;
       const at: number[] = [];
       for (let i = 0; i < all; i++) {
         const row = Math.floor(i / wide), inRow = Math.min(wide, all - row * wide);

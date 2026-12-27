@@ -10,7 +10,11 @@ body:has(.hud-top) .scale-panel { display: flex; }
 .scale-panel button.on { border-color: var(--accent); color: var(--accent); }
 .scale-panel.fold { padding: 0; border: 0; background: none; }
 .scale-panel.fold .sc-row, .scale-panel.fold .sc-mix { display: none !important; }
-.scale-panel [data-a=fold] { align-self: flex-start; color: var(--accent); }
+.scale-panel .sc-top { display: flex; gap: 4px; }
+.scale-panel [data-a=fold] { color: var(--accent); }
+/* a phone's peek stays open: a way back that isn't an order */
+.scale-panel [data-a=back] { display: none; }
+.scale-panel.peeking [data-a=back] { display: block; }
 .scale-panel .sc-mix { display: none; flex-direction: column; gap: 6px; }
 .scale-panel.mix .sc-mix { display: flex; }
 /* a phone: under the top bar, with room for a finger */

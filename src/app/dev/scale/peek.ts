@@ -55,21 +55,29 @@ export class Peek {
   /** a pinch: its first distance, the view it began at, and whether it already opened or closed the peek */
   private pinch: { d: number; v: View; done: boolean } | null = null;
   /** a click that may go somewhere: the selection to put back, as a click there would change it */
+  /** the key came up mid-drag: leave once the drag is done, so the box keeps its corners */
+  private due = false;
   private click: { x: number; y: number; units: number[]; nests: number[] } | null = null;
 
   constructor(private readonly cam: Camera, private readonly r: Renderer, private readonly game: () => GameView | null) {
     // Capture: ahead of the game's own listeners. The last one isn't, so it runs after them.
     window.addEventListener('keydown', (e) => this.key(e, true), true);
     window.addEventListener('keyup', (e) => this.key(e, false), true);
-    window.addEventListener('blur', () => this.leave());
+    window.addEventListener('blur', () => {
+      this.downs.clear();
+      this.pinch = null;
+      this.leave();
+    });
     window.addEventListener('pointerdown', (e) => this.down(e), true);
     window.addEventListener('pointermove', (e) => this.move(e), true);
     window.addEventListener('pointerup', (e) => this.up(e), true);
     window.addEventListener('pointercancel', (e) => this.drop(e.pointerId), true);
     window.addEventListener('pointerup', () => this.clicked());
+    window.addEventListener('pointercancel', () => this.clicked());
   }
 
-  range = (fit: number) => closeRange(fit, this.r.dpr, isMobile(), this.active || this.t < 1);
+  /** (until GO the whole map is allowed too: the opening zooms in from it) */
+  range = (fit: number) => closeRange(fit, this.r.dpr, isMobile(), this.active || this.t < 1 || !!this.game()?.waiting);
 
   private here(): View {
     const m = this.cam.middle([0, 0]);
@@ -86,19 +94,21 @@ export class Peek {
     if (!this.on || this.active || !this.game()) return;
     if (this.t >= 1) this.back = this.here();
     this.active = true;
+    this.due = false;
     this.go({ x: this.cam.mapW / 2, y: this.cam.mapH / 2, z: this.cam.fitZoom });
   }
 
   /** Back where you were, or to a point you chose. */
   leave(at?: { x: number; y: number }): void {
     if (!this.active) return;
-    this.active = false;
-    this.go(at ? { ...at, z: this.back.z } : this.back);
+    this.active = this.due = false;
+    if (at) this.back = { ...at, z: this.back.z };
+    this.go(this.back);
   }
 
   /** Off, or a new match: forget it, without a move. */
   reset(): void {
-    this.active = false;
+    this.active = this.due = false;
     this.t = 1;
     this.pinch = this.click = null;
   }
@@ -116,11 +126,14 @@ export class Peek {
 
   private key(e: KeyboardEvent, down: boolean): void {
     if (!this.on || !this.game() || (e.target as HTMLElement)?.tagName === 'INPUT') return;
-    if (e.ctrlKey || e.metaKey || !['Backquote', 'IntlBackslash', 'Digit0'].includes(e.code)) return;
+    if ((down && (e.ctrlKey || e.metaKey)) || !(['Backquote', 'IntlBackslash', 'Digit0'].includes(e.code) || e.key === '`')) return;
     e.stopImmediatePropagation();
     e.preventDefault();
-    if (!down) this.leave();
-    else if (!e.repeat) this.enter();
+    const busy = this.downs.size > 0;
+    if (!down) {
+      if (busy) this.due = true;
+      else this.leave();
+    } else if (!e.repeat && !busy) this.enter();
   }
 
   private world(e: { clientX: number; clientY: number }): [number, number] {
@@ -182,7 +195,10 @@ export class Peek {
   private clicked(): void {
     const c = this.click;
     this.click = null;
-    if (!c) return;
+    if (!c) {
+      if (this.due && !this.downs.size) this.leave();
+      return;
+    }
     this.game()?.selection.set(c.units, c.nests, false);
     this.leave(c);
   }

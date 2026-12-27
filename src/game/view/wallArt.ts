@@ -13,6 +13,7 @@
  *   and amber when it is too long for the Shields (it will be cut).
  */
 import { WHITE, type RGB } from '../../content/factions';
+import { DRAW } from '../../render/drawSize';
 import { MATCH_RGB } from '../../render/palette';
 import { Kind, WALLS } from '../../sim/constants';
 import { planWall, segCount, shelterRamp } from '../../sim/walls';
@@ -132,7 +133,8 @@ export function drawWalls(d: WallDraw, time: number): void {
       if (t <= 0) continue;
       const c = MATCH_RGB[n.owner] ?? WHITE;
       const pulse = 0.5 + 0.5 * Math.sin(time * 2);
-      r.shape(true, n.x, n.y, n.r + 9, 0, t, -Math.PI / 2, 0.08, c, Math.round(120 + 80 * pulse * t));
+      const small = DRAW.nest < 1;
+      r.shape(true, n.x, n.y, n.r + (small ? 2 : 9), 0, t, -Math.PI / 2, small ? 0.03 : 0.08, c, Math.round(120 + 80 * pulse * t));
     }
   }
   drawPreview(d);

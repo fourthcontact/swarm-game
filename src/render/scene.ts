@@ -95,8 +95,10 @@ function drawCrystals(r: Renderer, w: World, o: SceneOpts): void {
     const held = c.holder >= 0;
     const col = held ? mixRgb(MATCH_RGB[c.holder], WHITE, 0.25) : CRYSTAL_RGB;
     const pulse = 0.5 + 0.5 * Math.sin(o.time * 3 + k);
+    // beside small nests a zone at full strength would look like the bigger prize
+    const dim = DRAW.nest < 1 ? 0.5 : 1;
     // Zone ring: dim when free, the holder's color while charging.
-    r.shape(false, c.x, c.y, c.r, 0, 1, 0, 0.025, col, held ? Math.round(110 + 70 * pulse) : 55);
+    r.shape(false, c.x, c.y, c.r, 0, 1, 0, 0.025, col, Math.round(dim * (held ? 110 + 70 * pulse : 55)));
     r.shape(false, c.x, c.y, c.r, 7, 1, 0, 0, col, held ? 22 : 10);
     // Core: a slow hex with shards orbiting it, more of them the more it pays (#114).
     r.shape(false, c.x, c.y, 9, 1, 0, o.time * 0.6 + k, 0.6, col, 230);

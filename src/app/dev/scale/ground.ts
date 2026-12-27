@@ -103,7 +103,7 @@ uniform sampler2D u_yard;
 uniform float u_yardOn;
 // The tile at two sizes, turned against each other so its repeat doesn't show.
 vec4 fine(vec2 w){ return texture(u_detail, w / ${TILE_U}.0); }
-vec4 wide(vec2 w){ return texture(u_detail, vec2(0.819 * w.x + 0.574 * w.y, -0.574 * w.x + 0.819 * w.y) / 251.0); }
+vec4 wide(vec2 w){ return texture(u_detail, vec2(0.819 * w.x + 0.574 * w.y, -0.574 * w.x + 0.819 * w.y) / 125.0); }
 `;
 
 /** Floor: stones, cracks and patches of tone; a trodden yard round each nest. */
@@ -119,7 +119,7 @@ const FLOOR = `  vec4 dt = fine(w), dw = wide(w);
     col += tint * ((dw.a - 0.5) * 0.050 + (dw.b - 0.5) * 0.030);
     col += tint * ((dt.a - 0.5) * 0.085 + (dt.r - 0.5) * (0.10 + 0.24 * stony) * (1.0 - 0.8 * yard)) * near;
     col *= 1.0 - 0.65 * dt.g * near * (1.0 - yard);
-    col *= 1.0 - 0.60 * dw.g * (1.0 - 0.7 * yard);
+    col *= 1.0 - 0.35 * dw.g * (1.0 - 0.7 * yard);
     // a yard: smoother and a little lighter, scuffed by feet
     col += vec3(0.034, 0.038, 0.056) * yard * (0.5 + dw.a);
   }
@@ -136,9 +136,9 @@ const RIFT = `    vec2 hid2;
 `;
 
 /** ...and the ground under it is broken into plates with heat in the cracks. */
-const FIELD = `    float plate = (dw.b - 0.5) * 0.9 + (dt.b - 0.5) * 0.5 * near - 0.12;
+const FIELD = `    float plate = (dw.b - 0.5) * 0.5 + (dt.b - 0.5) * 0.4 * near - 0.12;
     col = mix(col, max(col * (1.0 + plate), vec3(0.0)), rin);
-    col += rin * vec3(1.0, 0.24, 0.12) * (dw.g * 0.20 + dt.g * 0.12 * near) * (0.6 + 0.4 * shimmer);
+    col += rin * vec3(1.0, 0.24, 0.12) * (dw.g * 0.10 + dt.g * 0.12 * near) * (0.6 + 0.4 * shimmer);
 `;
 
 /** Loose stones at the foot of the rock, thinning out within a few dots of it. */
@@ -161,8 +161,8 @@ const ROCK = `    vec2 e = u_texel.xy * 5.0, at = w * u_texel.xy + u_texel.zw;
     rock = max(stone, vec3(0.006, 0.007, 0.012));
 `;
 
-/** The neon rim, dimmed: with it at full strength rock reads as one more icon. */
-const EDGE = `    float rim = 0.42;
+/** The neon rim, dimmed close in, where it makes rock one more icon. Far out it stays, or small rocks would be lost. */
+const EDGE = `    float rim = mix(0.8, 0.42, near);
 `;
 
 /** The background's shader with the trial's lines in it. */

@@ -69,7 +69,7 @@ export function startScale(app: AppContext, flag: string): void {
   const row = (name: string, label: string, opts: [string, string][]) =>
     `<div class="sc-row" data-row="${name}"><span>${label}</span>${opts.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>`;
   const panel = el(`<div class="scale-panel">
-    <button data-a="fold"></button>
+    <div class="sc-top"><button data-a="fold"></button><button data-a="back">Back</button></div>
     ${row('look', 'Look', Object.keys(LOOKS).map((k) => [k, k === 'now' ? 'Now' : k.toUpperCase()]))}
     ${row('close', 'Camera', [['0', 'Now'], ['1', 'Close']])}
     <div class="sc-mix">
@@ -121,7 +121,8 @@ export function startScale(app: AppContext, flag: string): void {
     if (!b) return;
     b.blur();
     const v = b.dataset.v, name = b.parentElement!.dataset.row;
-    if (b.dataset.a === 'fold') panel.classList.toggle('fold');
+    if (b.dataset.a === 'back') peek.leave();
+    else if (b.dataset.a === 'fold') panel.classList.toggle('fold');
     else if (b.dataset.a === 'mix') panel.classList.toggle('mix');
     else if (b.dataset.a === 'freeze') freeze();
     else if (v === undefined) return;
@@ -142,6 +143,7 @@ export function startScale(app: AppContext, flag: string): void {
         paint();
       }
       peek.update(o.time);
+      panel.classList.toggle('peeking', peek.active);
     }
     seen = w;
     if (look.ground) ground!.update(w, TEX_SCALE);

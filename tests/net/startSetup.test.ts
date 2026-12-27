@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../../src/sim/playtestLoad';
 import { buildNetSetup, HostLobby, parseLobby, roomRules, type StartInfo } from '../../src/net/lobby';
+import { matchRules } from '../../src/game/matchSetup';
 import { RULESETS } from '../../src/sim/rules';
 import { createWorld } from '../../src/sim/setup';
 import { LOBBY_KINDS } from '../../src/net/transport/transport';
@@ -78,15 +79,13 @@ describe('the setup a guest gets from its host (#317)', () => {
     h.lobby.setRules('tactical');
     expect(a.lobby.state?.rules).toBe('tactical');
     const s = buildNetSetup(h.lobby.state);
-    expect(s.rules).toEqual(RULESETS.tactical);
+    expect(s.rules).toEqual(matchRules('tactical', 'conquest'));
     expect(roundTrip(s)).toEqual(s);
-    expect(createWorld(roundTrip(s)!).rules).toEqual(RULESETS.tactical);
-    // a host on `?pace` sends the slower pace along, and a guest without the flag plays it
-    vi.stubGlobal('location', { search: '?pace' });
-    const slow = buildNetSetup(h.lobby.state);
-    vi.unstubAllGlobals();
-    expect(slow.rules).toEqual({ ...RULESETS.tactical, pace: true });
-    expect(createWorld(roundTrip(slow)!).rules).toEqual(slow.rules);
+    expect(createWorld(roundTrip(s)!).rules).toEqual(s.rules);
+    // Hold the line keeps the usual pace (#456)
+    h.lobby.setMode('hold');
+    expect(buildNetSetup(h.lobby.state).rules).toEqual(matchRules('tactical', 'hold'));
+    h.lobby.setMode('conquest');
     // back to Rush, the state leaves it out
     h.lobby.setRules('rush');
     expect(h.lobby.state.rules).toBeUndefined();

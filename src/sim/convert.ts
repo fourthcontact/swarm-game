@@ -1,4 +1,4 @@
-// Convert (the `convert` rule, a playtest key, #456): dots walk into a Hive,
+// Convert (the `convert` rule, #456): dots walk into a Hive,
 // Forge, Spire or Den of yours and come out as its kind, for a share of their worth.
 // (Into a machine that stands beside the nest for as long as the batch lasts.)
 // It makes a nest of a type you need worth holding, and a level on it worth

@@ -268,6 +268,7 @@ export class InMatchUi implements MatchUi {
       more: buttons(spec.main),
       hosting: buttons(spec.hosting),
       audio: this.app.sfx,
+      session: g.session,
       teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human, this.app.state.hud?.names) : undefined,
       players: '<div class="players"></div>',
     });

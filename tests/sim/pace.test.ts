@@ -2,11 +2,10 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { newRun } from '../../src/campaign/run';
 import { nodeSetup } from '../../src/campaign/battle';
 import { buildSetup, loadPrefs } from '../../src/game/matchSetup';
-import { paceRules } from '../../src/game/playtest';
 import { TUTORIAL_RULES } from '../../src/game/tutorial/maps';
 import { BEGINNER, Bot } from '../../src/sim/ai/bot';
 import { gatherSpot, holdsOff, openingEnd, startRest } from '../../src/sim/ai/bot/pace';
-import { Kind, NEUTRAL, TICK_HZ, escalation } from '../../src/sim/constants';
+import { Kind, NEUTRAL, TERRAIN, TICK_HZ, WALLS, escalation } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
 import { escalationOf, paceOf } from '../../src/sim/playtest';
 import '../../src/sim/playtestLoad';
@@ -14,7 +13,8 @@ import { RULES_DEFAULT, RULESETS, parseRules, ruleset, type Rules } from '../../
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { step } from '../../src/sim/step';
-import { wallBlock } from '../../src/sim/walls';
+import { planWall, wallBlock } from '../../src/sim/walls';
+import { applyCommand } from '../../src/sim/commands';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
 
@@ -43,10 +43,8 @@ function fall(rules: Rules, owner: number, secs = 0): number {
 }
 
 describe('the slower pace', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('is off everywhere by default', () => {
-    for (const r of [RULESETS.rush, RULESETS.tactical, RULES_DEFAULT, TUTORIAL_RULES, buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules!]) expect('pace' in r).toBe(false);
+  it('is off in the presets and the tutorial, and changes nothing there', () => {
+    for (const r of [RULESETS.rush, RULESETS.tactical, RULES_DEFAULT, TUTORIAL_RULES]) expect('pace' in r).toBe(false);
     const w = field(TACTICAL);
     for (const secs of [0, 100, 400, 1200, 3000]) {
       at(w, secs);
@@ -54,27 +52,7 @@ describe('the slower pace', () => {
     }
   });
 
-  it('?pace turns it on for Tactical skirmishes only: not Rush, Hold the line or the campaign', () => {
-    vi.stubGlobal('location', { search: '?debug&pace' });
-    const rules = (p: object) => buildSetup({ ...loadPrefs(), ...p }, 'x').rules;
-    expect(rules({ rules: 'tactical' })).toEqual(SLOW);
-    expect(rules({ rules: 'rush' })).toEqual(RULESETS.rush);
-    expect(rules({ rules: 'tactical', mode: 'hold' })).toEqual(RULESETS.tactical);
-    const run = newRun('pace', 0, 'swarm', 0);
-    expect(nodeSetup(run, run.nodes.find((n) => n.kind === 'conquest')!.id).rules!.pace).toBeUndefined();
-    vi.stubGlobal('location', { search: '' });
-    expect(rules({ rules: 'tactical' })).toEqual(RULESETS.tactical);
-    expect(paceRules(ruleset('rush'), true)).toEqual(RULESETS.rush);
-  });
-
-  it('works with ?walls and without it, each flag bringing only its own rules', () => {
-    const at = (search: string) => {
-      vi.stubGlobal('location', { search });
-      return buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules;
-    };
-    expect(at('?pace&walls')).toEqual({ ...TACTICAL, walls: true, retype: true, pace: true });
-    expect(at('?walls')).toEqual({ ...TACTICAL, walls: true, retype: true });
-    expect(at('?pace')).toEqual(SLOW);
+  it('plays the same twice, with drawn walls and retype on too', () => {
     const both = { ...botMatch(5), rules: { ...SLOW, walls: true, retype: true } };
     const play = () => {
       const w = createWorld(both);
@@ -133,6 +111,54 @@ describe('the slower pace', () => {
     const w = field(SLOW), p = paceOf(w)!;
     at(w, late);
     expect([p.move(w), p.spawn(w), p.energy(w), p.capture(w)]).toEqual([PACE.ending.move, PACE.ending.spawn, PACE.ending.spawn, 1]);
+  });
+
+  it('a crystal charges at half its usual rate, all match long; without the pace it is unchanged (#456)', () => {
+    /** energy a second from one crystal worth `value` */
+    const gain = (rules: Rules, secs: number, value: number) => {
+      const run = (held: boolean) => {
+        const w = field(rules);
+        nest(w, 0, 100, 800, { spawnAcc: -1e9 });
+        nest(w, 1, 1500, 100, { spawnAcc: -1e9 });
+        w.crystals.push({ x: 600, y: 400, r: 40, value, holder: held ? 0 : -1, last: 0 });
+        if (held) spawnUnit(w, 0, Kind.Dot, 600, 400, 600, 400, 4);
+        else spawnUnit(w, 0, Kind.Dot, 200, 400, 200, 400, 4);
+        w.factions[0].energy = 0;
+        at(w, secs);
+        runTicks(w, 10 * TICK_HZ);
+        return w.factions[0].energy;
+      };
+      return (run(true) - run(false)) / 10;
+    };
+    const late = PACE.ending.start + PACE.ending.ramp;
+    for (const value of [1, 1.5]) {
+      expect(gain(TACTICAL, 60, value)).toBeCloseTo(TERRAIN.crystalEnergy * value, 5);
+      expect(gain(SLOW, 60, value)).toBeCloseTo(TERRAIN.crystalEnergy * value * PACE.crystal, 5);
+      expect(gain(SLOW, late, value)).toBeCloseTo(TERRAIN.crystalEnergy * value * PACE.crystal, 5);
+    }
+  });
+
+  it('a wall costs half at the slower pace, and the price the preview shows is the price charged (#456)', () => {
+    const build = (rules: Rules) => {
+      const w = field({ ...rules, walls: true });
+      nest(w, 0, 100, 800, { spawnAcc: -1e9 });
+      nest(w, 1, 1500, 100, { spawnAcc: -1e9 });
+      const s = [0, 1, 2, 3, 4].map((k) => spawnUnit(w, 0, Kind.Tank, 520, 340 + k * 30, 520, 340 + k * 30, 10));
+      const pts = [500, 325, 500, 475];
+      const shown = planWall(w, 0, pts, s.length)!.cost;
+      // nothing coming in, so what is gone is what was charged
+      w.factions[0].mods.energyRate = 0;
+      w.factions[0].energy = 100;
+      expect(applyCommand(w, { t: 'wall', p: 0, units: s.map((i) => w.uid[i]), pts })).toBeNull();
+      runTicks(w, 20 * TICK_HZ);
+      expect(w.walls![0].hp).toEqual(Array(5).fill(WALLS.hp));
+      return { shown, paid: 100 - w.factions[0].energy };
+    };
+    const slow = build(SLOW), usual = build(TACTICAL);
+    expect(usual.shown).toBeCloseTo(15, 5);
+    expect(usual.paid).toBeCloseTo(usual.shown, 5);
+    expect(slow.shown).toBeCloseTo(15 * PACE.wall, 5);
+    expect(slow.paid).toBeCloseTo(slow.shown, 5);
   });
 
   it('dots, turrets and dots at a wall hit softer, back to the usual by the end; Nova is as strong as ever', () => {
@@ -405,7 +431,7 @@ describe('the slower pace', () => {
     expect(fullHash(back)).toBe(fullHash(w));
   });
 
-  it('with the flag off, bots save no new state', () => {
+  it('with the rule off, bots save no new state', () => {
     const w = createWorld({ ...botMatch(11), rules: TACTICAL });
     runTicks(w, 200 * TICK_HZ);
     for (const b of w.bots) expect('rest' in b.exportState()).toBe(false);

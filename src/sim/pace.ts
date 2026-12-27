@@ -17,6 +17,18 @@ export const PACE = {
   /** energy trickles in at this share of the usual rate, so powers don't outgrow the smaller armies */
   energy: 0.5,
   /**
+   * a crystal charges at this share of its usual rate, as the trickle does. At the full rate, two
+   * crystals paid for every power and there was nothing to choose (#456). It stays there in the
+   * ending, when the trickle climbs: more from both would bring that back.
+   */
+  crystal: 0.5,
+  /**
+   * building up and repairing drawn walls costs this share of the usual energy, so a wall takes as
+   * long to earn as at the usual pace (a ring of 12 Shields: 18 energy, 40 s of the trickle).
+   * Bots still wait for the full WALL_BOT.energy before they draw one: that knob isn't scaled
+   */
+  wall: 0.5,
+  /**
    * dots, turrets, the Colossus and dots breaking walls deal this share of their usual damage a
    * second, so fights last 1 / `fight` as long. Powers (Nova, Barrage) and rifts hit as usual.
    */
@@ -68,6 +80,8 @@ export const paceSim = {
   move: (w: World) => PACE.move + (PACE.ending.move - PACE.move) * ending(w),
   spawn: (w: World) => PACE.spawn + (PACE.ending.spawn - PACE.spawn) * ending(w),
   energy: (w: World) => PACE.energy + (PACE.ending.spawn - PACE.energy) * ending(w),
+  crystal: () => PACE.crystal,
+  wall: () => PACE.wall,
   fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),

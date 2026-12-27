@@ -1,9 +1,11 @@
-// Playtest rules' code, loaded on first use (#534). Drawn walls, the
-// slower pace and Convert are off in every ruleset, so their sim code (walls.ts,
-// pace.ts, the same names in ai/bot/, and convert.ts) stays out of the main chunk (#197): each registers
-// itself here when imported, and the sim reaches it only in a match with
-// one of those rules on. The app loads it with the `?walls`, `?pace` and `?convert`
-// flags; probes load it through scripts/env.ts, tests by import. A match with
+// The code of rules only Tactical skirmishes and rooms play, loaded on first
+// use (#534; named for the playtests they came from). The menu's demo, Rush,
+// the campaign and the tutorial never need drawn walls, the slower pace or
+// Convert, so their sim code (walls.ts, pace.ts, the same names in ai/bot/, and
+// convert.ts) stays out of the main chunk (#197): each registers itself here
+// when imported, and the sim reaches it only in a match with one of those
+// rules on. The app loads it ahead of such a match (app/tacticalPart.ts);
+// probes load it through scripts/env.ts, tests by import. A match with
 // any of them on and the code not loaded fails at createWorld, loudly, rather than
 // playing differently from its peers.
 import { escalation } from './constants';
@@ -48,6 +50,9 @@ export interface PaceSim {
   move(w: World): number;
   spawn(w: World): number;
   energy(w: World): number;
+  /** multiply what a crystal gives, and the energy drawn walls cost */
+  crystal(): number;
+  wall(): number;
   /** multiplies the damage of dots, turrets and the Colossus */
   fight(w: World): number;
   /** multiplies every change standing dots make to a nest's control */

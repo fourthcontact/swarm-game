@@ -24,21 +24,23 @@ export interface Rules {
   /** choose your start (#514, START_PICK): generated maps, and never in Hold the line */
   startPick: boolean;
   /**
-   * Playtest rules (#534), off in every ruleset and absent unless on, so
-   * setups, saves and goldens without them are unchanged. `?walls` turns
-   * both on for Tactical. Drawn walls held by Shields, and shelter (WALLS).
+   * Drawn walls held by Shields, and shelter (WALLS, #534). This key and the
+   * three below are on in every Tactical skirmish and room (matchRules in
+   * game/matchSetup.ts, #456). RULESETS leaves them out, since the campaign
+   * and the tutorial play Tactical without them. They are absent unless on,
+   * so setups, saves and goldens without them are unchanged.
    */
   walls?: boolean;
   /** retype a nest by attune, with a changeover (RETYPE) */
   retype?: boolean;
-  /** the slower pace (PACE in pace.ts), also a playtest key: `?pace`, for Tactical */
+  /** the slower pace (PACE in pace.ts); not in Hold the line */
   pace?: boolean;
-  /** Convert (convert.ts), also a playtest key: dots walk into a nest and come out as its type. `?convert`, for Tactical */
+  /** Convert (convert.ts): dots walk into a nest and come out as its type */
   convert?: boolean;
 }
 
-/** The playtest keys (#534): optional, and only ever present as true. */
-export const PLAYTEST_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
+/** The optional keys (#534): only ever present as true. */
+export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
@@ -64,7 +66,7 @@ export function rulesOf(rules: Rules | undefined): Rules {
   return { ...(rules ?? RULES_DEFAULT) };
 }
 
-/** The preset these rules are, or null for a mix (probes). Playtest keys (#534) don't count: a label, not an identity. */
+/** The preset these rules are, or null for a mix (probes). OPTIONAL_KEYS don't count: a label, not an identity. */
 export function rulesetName(r: Rules): RulesetName | null {
   return RULESET_NAMES.find((k) => RULE_KEYS.every((key) => RULESETS[k][key] === r[key])) ?? null;
 }
@@ -79,10 +81,10 @@ const LATER_KEYS: Partial<Rules> = { quickMarch: false };
 export function parseRules(o: unknown): Rules | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const r: Record<string, unknown> = { ...LATER_KEYS, ...(o as Record<string, unknown>) };
-  // Playtest keys (#534) may come along, each a boolean; kept only when on.
+  // Optional keys (#534) may come along, each a boolean; kept only when on.
   let extra = 0;
   const play: Partial<Rules> = {};
-  for (const k of PLAYTEST_KEYS) {
+  for (const k of OPTIONAL_KEYS) {
     if (!(k in r)) continue;
     if (typeof r[k] !== 'boolean') return null;
     extra++;

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { matchRules } from '../../src/game/matchSetup';
 import { FORMATION } from '../../src/sim/constants';
+import { ruleset } from '../../src/sim/rules';
 
 // The controls help names the plain-move inputs while formation moves are on (#505).
 let mobile = false;
@@ -33,5 +35,13 @@ describe('controls help (#505)', () => {
     FORMATION.on = true;
     expect(controlsHtml(false)).not.toMatch(/formation/);
     expect(controlsHtml(true)).toMatch(/plain move/);
+  });
+
+  it('names walls, retype and Convert in a match that has them, and from the menu (#456)', () => {
+    for (mobile of [false, true]) {
+      for (const html of [controlsHtml(), controlsHtml(true, matchRules('tactical', 'hold'))]) for (const word of [/Walls/, /Retype/, /Convert/]) expect(html).toMatch(word);
+      // Rush, and the campaign's Tactical
+      for (const name of ['rush', 'tactical'] as const) expect(controlsHtml(true, ruleset(name))).not.toMatch(/Walls|Retype|Convert/);
+    }
   });
 });

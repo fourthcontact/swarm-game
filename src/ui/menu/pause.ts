@@ -31,7 +31,7 @@ export function pauseMenu(h: {
   more?: { label: string; on: () => void }[];
   /** a room host's buttons (#292), in a group of their own below the playing ones */
   hosting?: { label: string; on: () => void }[];
-  /** the match's session: a single-player one gets the game speed buttons (#458), which change it now */
+  /** the match's session: the controls list follows its rules, and a single-player one gets the game speed buttons (#458), which change it now */
   session?: Session;
 }): HTMLDivElement {
   const m = el(`
@@ -56,7 +56,7 @@ export function pauseMenu(h: {
   const ctl = m.querySelector('.ctl')!;
   // The controls list is help text the menu doesn't need (#493): it loads with How to play's chunk, which the menu
   // prefetches. Once loaded it fills in at once; if it can't load (offline before the prefetch), the section hides.
-  const fill = (c: Controls) => (ctl.innerHTML = c.controlsHtml(h.session ? formationOn(h.session.world) : undefined));
+  const fill = (c: Controls) => (ctl.innerHTML = c.controlsHtml(h.session ? formationOn(h.session.world) : undefined, h.session?.world.rules));
   const showControls = () => {
     if (controls) return void fill(controls);
     import('./controls').then(

@@ -1,4 +1,4 @@
-import{ab as i,i as l,ac as u,ad as b,c as h,A as e,ae as o,l as g}from"./index-BDT6G2ck.js";const y=`
+import{ab as l,i as h,c,A as e,ac as o,l as b}from"./index-DJ1Oxlca.js";const g=`
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
@@ -34,12 +34,12 @@ import{ab as i,i as l,ac as u,ad as b,c as h,A as e,ae as o,l as g}from"./index-
     <dt>Upgrade</dt><dd>Select one of your nests, then tap Upgrade to feed it nearby dots</dd>
     <dt>Red marker</dt><dd>One of your nests is under attack: tap it to look there · tap the blue shield beside it to send your nearest idle dots</dd>
     <dt>Side colours</dt><dd>Team matches: you, your allies and your enemies in three colours. Tap the team strip, or see Settings</dd>
-  </dl>`,f="<dt>Ctrl / Alt + right-click</dt><dd>Send dots in a plain move, without the formation (Shields ahead, Spears behind) a mixed group takes. Cmd works too on a Mac</dd>",w="<dt>Double tap</dt><dd>Send the selected dots in a plain move, without the formation a mixed group takes</dd>";function c(t,s){const a=t?m:y;return s?t?a.replace("<dt>Tap a nest</dt>",`${w}
-    <dt>Tap a nest</dt>`):a.replace("<dt>Q / E</dt>",`${f}
-    <dt>Q / E</dt>`):a}const k=`<dt>K</dt><dd>Walls (playtest): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
-    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`,v=`<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
-    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`,S=t=>`<dt>${t?"Ring button":"J"}</dt><dd>Convert (playtest): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${t?"tap":"click"} next, and come out as its kind</dd>`;function P(t=i.on){const s=l(),a=c(s,t),n=(u()?s?v:k:"")+(b()?S(s):"");return n?a.replace("</dl>",`  ${n}
-  </dl>`):a}const d=t=>Math.round(t/g),r=(t,s,a)=>`${t} more per dot${s!==t?` (${s} per ${a})`:""}`,p=`
+  </dl>`,y="<dt>Ctrl / Alt + right-click</dt><dd>Send dots in a plain move, without the formation (Shields ahead, Spears behind) a mixed group takes. Cmd works too on a Mac</dd>",f="<dt>Double tap</dt><dd>Send the selected dots in a plain move, without the formation a mixed group takes</dd>";function p(t,s){const a=t?m:g;return s?t?a.replace("<dt>Tap a nest</dt>",`${f}
+    <dt>Tap a nest</dt>`):a.replace("<dt>Q / E</dt>",`${y}
+    <dt>Q / E</dt>`):a}const w=`<dt>K</dt><dd>Walls (Tactical): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`,k=`<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, the four type buttons change what they make</dd>`,v=t=>`<dt>${t?"Ring button":"J"}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${t?"tap":"click"} next, and come out as its kind</dd>`,S={walls:!0,convert:!0};function P(t=l.on,s=S){const a=h(),n=p(a,t),i=(s.walls?a?k:w:"")+(s.convert?v(a):"");return i?n.replace("</dl>",`  ${i}
+  </dl>`):n}const d=t=>Math.round(t/b),r=(t,s,a)=>`${t} more per dot${s!==t?` (${s} per ${a})`:""}`,u=`
   <p>Powers spend <b>energy</b>, which builds up over time and faster from kills and captures. Surge and Nova are always yours; each other power comes with holding a nest of its type, and a <b>level 3</b> nest makes its power last longer or reach farther.</p>
   <dl class="powers">
     <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${e.surgeCost}+</span><span class="from">always</span></dt>
@@ -63,7 +63,7 @@ import{ab as i,i as l,ac as u,ad as b,c as h,A as e,ae as o,l as g}from"./index-
     <div><dt><b>Warp</b> <kbd>X</kbd><span class="cost">${o.cost}</span><span class="from">Large and Giant maps</span></dt>
     <dd>Opens a gate between two nests your team holds, at least ${o.apart} px of walking apart. After ${d(o.windup)} seconds it stays open for ${d(o.open)}, carrying up to ${o.capacity} of your team's dots in a quick burst. Your team's orders go through it whenever that's shorter; enemies only by ordering onto its ring. It closes early if either nest is lost or locked down, and you can open the next ${d(o.cooldown)} seconds after it closes.
       <i>Tip:</i> send help to a teammate across the map, or bring your army home to a far nest under attack.</dd></div>
-  </dl>`;function T(t){const s=h(`
+  </dl>`;function T(t){const s=c(`
     <div class="screen modal">
       <div class="card wide howto-mobile">
         <h2>How to play</h2>
@@ -90,7 +90,7 @@ import{ab as i,i as l,ac as u,ad as b,c as h,A as e,ae as o,l as g}from"./index-
         <p><b>Surge</b> and <b>Nova</b> fire on your selected dots. Nest powers: tap the button, then tap the target. Tap one of your nests, then <b>Upgrade</b> to feed it dots for faster spawns and a turret.</p>
         <details class="powers-more">
           <summary>What each power does</summary>
-          ${p}
+          ${u}
         </details>
         <h3>The map</h3>
         <p>Rock blocks paths (cave maps are mostly rock, with tunnels between chambers), purple nebula slows, red rifts burn the longer you stand in them. Hold a crystal or a supply drop alone for energy. Wild swarms and the Colossus fight everyone.</p>
@@ -98,7 +98,7 @@ import{ab as i,i as l,ac as u,ad as b,c as h,A as e,ae as o,l as g}from"./index-
         <p>The procedural campaign has its own How to play: Campaign, then Procedural campaign, then How to play, or tap <b>?</b> on a run's map.</p>
         <div class="row end"><button class="primary" data-a="back">Got it</button></div>
       </div>
-    </div>`);return s.querySelector("[data-a=back]").addEventListener("click",t),s}function C(t){if(l())return T(t);const s=h(`
+    </div>`);return s.querySelector("[data-a=back]").addEventListener("click",t),s}function C(t){if(h())return T(t);const s=c(`
     <div class="screen modal">
       <div class="card wide">
         <h2>How to play</h2>
@@ -136,10 +136,10 @@ import{ab as i,i as l,ac as u,ad as b,c as h,A as e,ae as o,l as g}from"./index-
           </div>
         </div>
         <h3>Powers</h3>
-        ${p}
+        ${u}
         <p class="hint">The procedural campaign has its own How to play, with a tour of its map: open it from the campaign's run list, or with <b>?</b> on a run's map.</p>
         <h3>Controls</h3>
-        ${c(!1,i.on)}
+        ${p(!1,l.on)}
         <div class="row end"><button class="primary" data-a="back">Got it</button></div>
       </div>
     </div>`);return s.querySelector("[data-a=back]").addEventListener("click",t),s}export{P as controlsHtml,C as howToPlay};

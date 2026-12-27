@@ -1,4 +1,4 @@
-// Convert (`?convert`): is a batch worth its fee in the next fight?
+// Convert (src/sim/convert.ts): is a batch worth its fee in the next fight?
 // Usage: npx vite-node scripts/probes/convert-probe.ts [trials]
 // Your army meets an equal one in the open, as it is and again after `BATCHES` batches (default 1,2) of each kind
 // into each nest type. Both sides give move orders onto each other every 2 s. A cell is how much more of the starting

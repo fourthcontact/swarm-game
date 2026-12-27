@@ -55,6 +55,8 @@ export interface StartOpts {
   /** a networked match (#162), which brings its own session */
   match?: NetMatch;
   goal?: boolean;
+  /** a quick match's difficulty, so "New map" rolls another one */
+  quick?: number | null;
 }
 
 /** What a flow may ask of the shell. */

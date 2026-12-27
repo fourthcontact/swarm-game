@@ -6,6 +6,8 @@
 // Usage: npx vite-node scripts/replay/proxy-fit.ts recordings/<file>.json [games per setup] [index]
 //   PRESET=recorded (default) picks the preset (src/proxy/proxy.ts PROXY_PRESETS); PROXY='{...}' adds knobs to it.
 //   games default 200; 0 skips the many-seed table. Games run on WORKERS threads (games.ts).
+// Tactical recordings need the code of walls (#534), the slower pace and Convert
+import '../../src/sim/playtestLoad';
 import type { Command } from '../../src/sim/commands';
 import { TICK_HZ } from '../../src/sim/constants';
 import { STAT_FIELDS, type Recording } from '../../src/game/replay/recording';

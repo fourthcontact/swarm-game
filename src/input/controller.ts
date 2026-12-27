@@ -640,7 +640,8 @@ export class InputController {
     }
     switch (k) {
       case 'z':
-        g.selectAll();
+        if (!e.shiftKey) g.selectAll();
+        else if (!e.repeat) g.selectHalf();
         break;
       case 'q':
         g.surge();

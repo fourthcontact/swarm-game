@@ -718,6 +718,12 @@ export class GameView {
     this.pick(this.ownUnitsIn(() => true), 'all');
   }
 
+  /** Shift+Z (#456): keep the half of the selected dots toward the cursor, to send it off on its own. */
+  selectHalf(): void {
+    const units = this.selection.units;
+    if (units.size > 1 && this.cursor) this.pick(sel.halfToward(this.world, units, ...this.cursor), 'half');
+  }
+
   /** Select these dots, and no nests. */
   pick(units: number[], method: SelectMethod, additive = false): void {
     this.selection.set(units, [], additive);

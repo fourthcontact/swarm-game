@@ -377,8 +377,8 @@ export class GroupMarks {
       const got = [0, 0, 0, 0];
       if (selection.units.size) for (const u of l.g.uids) if (selection.units.has(u)) got[world.kind[world.uidToSlot.get(u) ?? 0]]++;
       l.lit = 0;
-      // mostly: a newborn joining a selected group doesn't put its cell out
-      got.forEach((n, k) => n > 0 && n * 2 >= l.g.counts[k] && (l.lit |= 1 << k));
+      // mostly: a newborn joining a selected group doesn't put its cell out, but half of it, as Shift+Z leaves, isn't the group
+      got.forEach((n, k) => n > 0 && n * 4 >= l.g.counts[k] * 3 && (l.lit |= 1 << k));
       const hot = this.hover === l ? kindAt(l, cur - l.x) : -2;
       const all = l.cells.every((c) => c.kind < 0 || l.lit & (1 << c.kind));
       const held = this.held?.label === l.id && !this.held.dead;

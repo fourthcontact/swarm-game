@@ -331,6 +331,21 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('does not count a half-selected group as selected: its drag is a box, and a click takes it all', () => {
+    const { m, selection, sent, army, x, y, frame } = rig();
+    wait();
+    selection.set(army.filter((_, i) => i % 2 === 0), [], false);
+    frame();
+    m.press(1, x, y, false);
+    expect(m.move(1, x + 200, y - 150, true, 1)).toBe(false);
+    expect(sent).toEqual([]);
+    selection.set(army, [], false);
+    frame();
+    m.press(1, x, y, false);
+    expect(m.move(1, x + 200, y - 150, true, 1)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
   it('leaves a press inside your own nest to the nest', () => {
     const { w, m, camera, x, y } = rig();
     wait();

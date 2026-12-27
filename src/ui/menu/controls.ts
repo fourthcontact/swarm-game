@@ -63,7 +63,7 @@ const WALLS_TAP = `<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap
     <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`;
 
 /** The `?convert` playtest: dots into a nest, out as its kind. */
-const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (playtest): selected dots walk into a Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
+const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (playtest): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
 
 /** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does. */
 export function controlsHtml(formation = FORMATION.on): string {

@@ -77,7 +77,7 @@ const foes = Object.entries(FOES);
 console.log(`| batch | ${foes.map(([n, a]) => `v ${n} (${worth(a).toFixed(0)} s)`).join(' | ')} |\n|${'---|'.repeat(foes.length + 1)}`);
 const before = foes.map(([, f]) => margin(ARMY, f));
 console.log(`| none | ${before.map((v) => v.toFixed(2)).join(' | ')} |`);
-for (const b of BATCHES) for (const to of [1, 2, 3].map((t) => NEST_KIND[t])) for (const from of [0, 1, 2, 3]) {
+for (const b of BATCHES) for (const to of [0, 1, 2, 3].map((t) => NEST_KIND[t])) for (const from of [0, 1, 2, 3]) {
   const a = from === to ? null : converted(ARMY, from, to, b);
   if (a) console.log(`| ${b}x ${NAMES[from]} to ${NAMES[to]} | ${foes.map(([, f], i) => { const d = margin(a, f) - before[i]; return `${d > 0 ? '+' : ''}${d.toFixed(2)}`; }).join(' | ')} |`);
 }

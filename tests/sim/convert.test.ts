@@ -49,6 +49,9 @@ describe('convert', () => {
 
   it.each([
     [NestType.Spire, Kind.Dot, 24, Kind.Lancer, 13],
+    [NestType.Hive, Kind.Tank, 9, Kind.Dot, 19],
+    [NestType.Hive, Kind.Lancer, 15, Kind.Dot, 21],
+    [NestType.Hive, Kind.Swift, 37, Kind.Dot, 21],
     [NestType.Swift, Kind.Dot, 24, Kind.Swift, 33],
     [NestType.Spire, Kind.Tank, 9, Kind.Lancer, 12],
     [NestType.Forge, Kind.Swift, 37, Kind.Tank, 8],
@@ -73,9 +76,12 @@ describe('convert', () => {
     expect(Math.max(...gone.map(d))).toBeLessThanOrEqual(Math.min(...many.filter((i) => !gone.includes(i)).map(d)));
   });
 
-  it('says why not: a Hive, a busy nest, dots out of reach or in a fight, too few, an enemy nest, the rule off', () => {
+  it('says why not: a Bastion, Swarmers at a Hive, a busy nest, dots out of reach or in a fight, too few, an enemy nest, the rule off', () => {
+    const bastion = field(NestType.Bastion);
+    expect(convert(bastion.w, bastion.n, put(bastion.w, 24, Kind.Tank))).toBe('target');
+    expect(convertPick(bastion.w, 0, bastion.n, put(bastion.w, 24, Kind.Tank))).toBeNull();
     const hive = field(NestType.Hive);
-    expect(convert(hive.w, hive.n, put(hive.w, 24, Kind.Tank))).toBe('target');
+    expect(convert(hive.w, hive.n, put(hive.w, 24))).toBe('units');
     const { w, n } = field();
     expect(convert(w, n, put(w, 24, Kind.Dot, 500 - CONVERT.reach - 1))).toBe('units');
     expect(convert(w, n, put(w, 2))).toBe('units');

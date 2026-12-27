@@ -1,5 +1,5 @@
-// Convert (the `convert` rule, a playtest key, #456): dots walk into a Forge,
-// Spire or Den of yours and come out as its kind, for a share of their worth.
+// Convert (the `convert` rule, a playtest key, #456): dots walk into a Hive,
+// Forge, Spire or Den of yours and come out as its kind, for a share of their worth.
 // (Into a machine that stands beside the nest for as long as the batch lasts.)
 // It makes a nest of a type you need worth holding, and a level on it worth
 // feeding: a better nest takes bigger batches, in the same time.
@@ -38,8 +38,8 @@ export const CONVERT = {
 /** The machine beside a nest at work: its radius, and how far its centre stands outside the nest's edge (px). */
 export const MACHINE = { r: 16, out: 38 };
 
-/** The nest types that convert. A Hive or Bastion would only make Swarmers, which every start makes. */
-const CONVERTERS: readonly number[] = [NestType.Forge, NestType.Spire, NestType.Swift];
+/** The nest types that convert: not a Bastion, whose job is defence. */
+const CONVERTERS: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];
 
 /** Rounding slack when spawn times are added up. */
 const EPS = 1e-6;
@@ -73,6 +73,7 @@ export interface ConvertPick {
 
 /** The dots of `slots` that would go into `n`, and what would come out; null if nothing would. The client's badges ask this too. */
 export function convertPick(w: World, p: number, n: Nest, slots: readonly number[]): ConvertPick | null {
+  if (!converter(w, p, n)) return null;
   const out = NEST_KIND[n.type];
   const d2 = (s: number) => (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2;
   const by: number[][] = [[], [], [], []];

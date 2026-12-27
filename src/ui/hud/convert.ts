@@ -1,8 +1,8 @@
 // Convert on screen (the `convert` rule, a playtest key): its button, the
 // badges to tap, and what a nest at work looks like. Loaded only in matches
 // with it on (hud/index.ts). Show, don't tell:
-// - J or the button arms it. Each Forge, Spire and Den of yours that can take
-//   some of the selected dots wears a badge: what goes in and what comes out,
+// - J or the button arms it. Each Hive, Forge, Spire and Den of yours that can
+//   take some of the selected dots wears a badge: what goes in and what comes out,
 //   shapes at their true relative size. One that can't shows how far it
 //   reaches, as a ring: bring dots inside it.
 // - One kind goes in, lit among the type buttons. It starts as the commonest,
@@ -65,7 +65,7 @@ export class ConvertUi {
   constructor(actions: HTMLElement, hud: HTMLElement) {
     const b = (this.btn = document.createElement('button'));
     b.className = 'power convbtn';
-    b.title = 'Convert (J): then click a Forge, Spire or Den of yours. Selected dots near it walk in and come out as its kind.';
+    b.title = 'Convert (J): then click a Hive, Forge, Spire or Den of yours. Selected dots near it walk in and come out as its kind.';
     b.innerHTML = `${ICON}<kbd>J</kbd>`;
     b.addEventListener('click', (e) => {
       e.stopPropagation();

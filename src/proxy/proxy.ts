@@ -809,9 +809,9 @@ export class Proxy {
       const foe = [0, 0, 0, 0];
       let all = 1;
       for (let i = 0; i < w.n; i++) if (inArmy(w, i) && w.owner[i] !== NEUTRAL && this.hostile(w, w.owner[i])) (foe[w.kind[i]] += UNIT_STATS[w.kind[i]].interval), (all += UNIT_STATS[w.kind[i]].interval);
-      const shields = foe[Kind.Tank] / all > 0.4;
-      kinds = shields ? [Kind.Dot, Kind.Swift] : [Kind.Swift];
-      mix = shields ? [0.4, 0.2, 0.4, 0] : [0, 0.5, 0.5, 0];
+      const shields = foe[Kind.Tank] / all > 0.4, spears = foe[Kind.Lancer] / all > 0.4;
+      kinds = shields ? [Kind.Dot, Kind.Swift] : spears ? [Kind.Tank, Kind.Swift] : [Kind.Swift];
+      mix = shields ? [0.4, 0.2, 0.4, 0] : spears ? [0.7, 0.1, 0.2, 0] : [0, 0.5, 0.5, 0];
     }
     for (const n of w.nests) {
       const to = NEST_KIND[n.type];

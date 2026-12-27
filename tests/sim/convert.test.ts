@@ -1,6 +1,5 @@
 // Convert (#456): dots walk into a Forge, Spire or Den and come out as its kind.
 import { describe, expect, it } from 'vitest';
-import { playtestRules } from '../../src/game/playtest';
 import { applyCommand, type Command } from '../../src/sim/commands';
 import { FACTION_UNIT_CAP, Kind, NestType, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
 import { CONVERT, MACHINE, convertAt, convertPick } from '../../src/sim/convert';
@@ -324,11 +323,5 @@ describe('convert', () => {
     expect(sanitizeCommand(w, c)).toEqual(c);
     expect(sanitizeCommand(w, { ...c, nest: 99 })).toBeNull();
     expect(sanitizeCommand(w, { ...c, units: 'x' })).toBeNull();
-  });
-
-  it('?convert turns it on for Tactical alone, with or without ?walls', () => {
-    expect(playtestRules(ruleset('tactical'), false, true)).toEqual({ ...ruleset('tactical'), convert: true });
-    expect(playtestRules(ruleset('tactical'), true, true)).toEqual({ ...ruleset('tactical'), walls: true, retype: true, convert: true });
-    expect(playtestRules(ruleset('rush'), true, true)).toEqual(ruleset('rush'));
   });
 });

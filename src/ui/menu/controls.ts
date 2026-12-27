@@ -1,5 +1,5 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
-import { convertFlag, wallsFlag } from '../../game/playtest';
+import type { Rules } from '../../sim/rules';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
@@ -56,20 +56,23 @@ function withFormation(touch: boolean, on: boolean): string {
     : html.replace('<dt>Q / E</dt>', `${FORMATION_KEY}\n    <dt>Q / E</dt>`);
 }
 
-/** The `?walls` playtest (#534): drawing walls and retyping nests, left button or touch only. */
-const WALLS_KEYS = `<dt>K</dt><dd>Walls (playtest): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
-    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`;
-const WALLS_TAP = `<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
-    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`;
+/** Drawn walls and retyping nests (#534), left button or touch only. */
+const WALLS_KEYS = `<dt>K</dt><dd>Walls (Tactical): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`;
+const WALLS_TAP = `<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, the four type buttons change what they make</dd>`;
 
-/** The `?convert` playtest: dots into a nest, out as its kind. */
-const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (playtest): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
+/** Convert: dots into a nest, out as its kind. */
+const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
 
-/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does. */
-export function controlsHtml(formation = FORMATION.on): string {
+/** What the list says with no match to follow, from the main menu: all of Tactical's. */
+const ALL: Partial<Rules> = { walls: true, convert: true };
+
+/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's. */
+export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL): string {
   const touch = isMobile();
   const html = withFormation(touch, formation);
-  const play = (wallsFlag() ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (convertFlag() ? convertHelp(touch) : '');
+  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '');
   return play ? html.replace('</dl>', `  ${play}\n  </dl>`) : html;
 }
 

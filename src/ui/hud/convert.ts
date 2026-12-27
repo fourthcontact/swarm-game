@@ -1,4 +1,4 @@
-// Convert on screen (the `convert` rule, a playtest key): its button, the
+// Convert on screen (the `convert` rule): its button, the
 // badges to tap, and what a nest at work looks like. Loaded only in matches
 // with it on (hud/index.ts). Show, don't tell:
 // - J or the button arms it. Each Hive, Forge, Spire and Den of yours that can

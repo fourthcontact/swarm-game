@@ -6,7 +6,6 @@ import { MATCH_HEX, nameOf, paintPlayers, setRoomNames } from './render/palette'
 import { GameView, type Services } from './game/view';
 import { recordSession, type EndReason } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
-import { loadPlaytest, playtestFlags } from './game/playtest';
 import { lacksPlaytest } from './sim/playtest';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
@@ -38,6 +37,7 @@ import { exposeApp, lagLink, LazyPerfOverlay, netLog, StepTimer, wantsDevScene, 
 import { applyFormation } from './app/dev/formation';
 import { applyPositioning } from './app/dev/positioning';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
+import { tacticalPart } from './app/tacticalPart';
 
 class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -185,8 +185,6 @@ class App implements DevContext {
     const q = new URLSearchParams(location.search);
     applyPositioning(q.get('positioning'));
     applyFormation(q.get('formation'));
-    // Drawn walls (#534), the slower pace and Convert: their code loads with the `?walls`, `?pace` and `?convert` flags, before any match can start.
-    if (playtestFlags()) void loadPlaytest();
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);
@@ -198,8 +196,8 @@ class App implements DevContext {
       this.showMenu();
       // a room link: straight into that room
       this.joinFromHash();
-      // The campaign, the tutorial, How to play and a skirmish's briefing are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart, this.setupPart]);
+      // The campaign, the tutorial, How to play, a skirmish's briefing and a Tactical match are a click away from the menu: load them once it's up (#197, #493).
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart, this.setupPart, tacticalPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -357,8 +355,7 @@ class App implements DevContext {
         quick: (difficulty) => {
           const setup = randomSetup(difficulty);
           if (lagLink()) return this.withPart(this.netPart, (n) => void n.startLagged(setup));
-          this.startGame(setup);
-          this.quick = difficulty;
+          this.startGame(setup, { quick: difficulty });
         },
         custom: () => this.showSetup(),
         back: () => this.setModal(null),
@@ -404,8 +401,8 @@ class App implements DevContext {
    * `opts.match`: a networked match (#162), which brings its own session.
    */
   startGame(setup: MatchSetup, opts: StartOpts = {}, prevEnd: EndReason = 'quit'): void {
-    // A replay or setup with walls (#534) or the slower pace waits for their code.
-    if (lacksPlaytest(setup.rules)) return void loadPlaytest().then(() => this.startGame(setup, opts, prevEnd));
+    // A Tactical match clicked before its code came (#456): a spinner, then the match, or an offer to reload.
+    if (lacksPlaytest(setup.rules)) return this.withPart(tacticalPart, () => this.startGame(setup, opts, prevEnd));
     this.endGame(prevEnd);
     this.match = opts.match ?? null;
     // a phone running the match hands it on when its page hides (#193): it freezes there
@@ -417,7 +414,7 @@ class App implements DevContext {
     this.endEl = null;
     this.syncAwake();
     this.recSaved = false;
-    this.quick = null;
+    this.quick = opts.quick ?? null;
     this.run = null;
     const record = opts.record !== false && recordingEnabled();
     this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.net?.room) });
@@ -602,14 +599,11 @@ class App implements DevContext {
     this.setModal(
       endScreen(g.world, g.human, g.result === 'victory', {
         rematch: () => {
-          const q = this.quick;
-          this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined });
-          this.quick = q;
+          this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, quick: this.quick });
         },
         newMap: () => {
           const q = this.quick;
-          this.startGame(q !== null ? randomSetup(q) : buildSetup(loadPrefs(), randomSeed()));
-          this.quick = q;
+          this.startGame(q !== null ? randomSetup(q) : buildSetup(loadPrefs(), randomSeed()), { quick: q });
         },
         quit: () => this.showMenu(),
       }),

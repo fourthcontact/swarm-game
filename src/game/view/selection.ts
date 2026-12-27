@@ -144,10 +144,13 @@ export function selectionCenter(w: World, units: Iterable<number>, nests: Iterab
  * straight across, not by distance: with the point in the middle of a group,
  * the nearest half would be its core and leave a ring. An odd dot goes to one
  * kind or another, so the whole comes out even; ties go to the lower uid. A
- * lone dot stays.
+ * lone dot stays. Shields holding a wall (#534) are left out while there are
+ * others, as a move order leaves them on it (keepHolders in sim/walls.ts).
  */
 export function halfToward(w: World, units: Iterable<number>, tx: number, ty: number): number[] {
-  const live = [...units].filter((u) => w.uidToSlot.has(u));
+  const all = [...units].filter((u) => w.uidToSlot.has(u));
+  const free = all.filter((u) => !w.wallHold[w.uidToSlot.get(u)!]);
+  const live = free.length ? free : all;
   const mid = new Float64Array(2);
   unitCenter(w, live, mid);
   let dx = tx - mid[0];

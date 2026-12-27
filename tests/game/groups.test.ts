@@ -331,6 +331,34 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('stays selected as newborns join, but not as a half that holds all of a small kind', () => {
+    const { w, m, selection, army, x, y, frame } = rig();
+    wait();
+    const drags = () => {
+      frame();
+      m.press(1, x, y, false);
+      const held = m.move(1, x + 200, y - 150, true, 1);
+      m.up(1, -99, -99, false);
+      return held;
+    };
+    const dots = army.slice(0, 20), tanks = army.slice(20);
+    // 20 of 28 Swarmers
+    blob(w, 0, 400, 300, 8);
+    w.tick += 6;
+    frame();
+    selection.set(dots, [], false);
+    expect(drags()).toBe(true);
+    // all but one of the Shields gone: a half with it is still a half
+    for (const u of tanks.slice(1)) removeUnit(w, w.uidToSlot.get(u)!);
+    w.tick += 6;
+    frame();
+    selection.set([...dots.slice(0, 14), tanks[0]], [], false);
+    expect(drags()).toBe(false);
+    selection.set([tanks[0]], [], false);
+    expect(drags()).toBe(true);
+    vi.restoreAllMocks();
+  });
+
   it('does not count a half-selected group as selected: its drag is a box, and a click takes it all', () => {
     const { m, selection, sent, army, x, y, frame } = rig();
     wait();

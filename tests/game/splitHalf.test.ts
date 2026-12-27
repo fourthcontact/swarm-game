@@ -31,6 +31,15 @@ describe('splitting a selection in half (#456)', () => {
     expect(halfToward(w, half, 1500, 300)).toHaveLength(8);
   });
 
+  it('leaves Shields holding a wall out of it, unless they are all there is', () => {
+    const w = arena(1, 2000, 800), hold = block(w, Kind.Tank, 10, 700, 300), free = block(w, Kind.Tank, 10, 400, 300);
+    for (const u of hold) w.wallHold[w.uidToSlot.get(u)!] = 1;
+    const half = halfToward(w, [...hold, ...free], 1500, 300);
+    expect(half).toHaveLength(5);
+    expect(half.every((u) => free.includes(u))).toBe(true);
+    expect(halfToward(w, hold, 1500, 300)).toHaveLength(5);
+  });
+
   it('keeps a lone dot, leaves out the dead, and picks by uid when nothing else decides', () => {
     const w = arena(1, 2000, 800), a = uid(w, Kind.Dot, 400, 300), b = uid(w, Kind.Dot, 400, 300), c = uid(w, Kind.Dot, 900, 300);
     removeUnit(w, w.uidToSlot.get(c)!);

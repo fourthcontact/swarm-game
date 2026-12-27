@@ -8,7 +8,7 @@ import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
 import { pickStart } from './starts';
-import { paceOf, wallsSim } from './playtest';
+import { convertSim, paceOf, wallsSim } from './playtest';
 import { takeBoon } from './modes/siege';
 import { ackPing, addPing } from './pings';
 import { groupPick, orderCost, orderSpend, slotsCost } from './powerPrice';
@@ -37,6 +37,8 @@ export type Command =
   | { t: 'wall'; p: number; units: number[]; pts: number[] }
   /** Drawn walls (#534): p's selected units take guard posts behind p's wall nearest (x, y) (walls.ts) */
   | { t: 'guard'; p: number; units: number[]; x: number; y: number }
+  /** Convert (convert.ts): of p's selected units, one kind goes into p's nest `nest` and comes out as its type */
+  | { t: 'convert'; p: number; nest: number; units: number[] }
   /** tutorial missions only (endless worlds): bring the next wild swarm forward to `secs` from now */
   | { t: 'summon'; p: number; secs: number }
   /** Hold the line (#67): take boon `k` of the current offer */
@@ -577,6 +579,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const slots = resolve(w, c.p, c.units);
       return c.t === 'wall' ? wallsSim().wallOrder(w, c.p, slots, c.pts) : wallsSim().guardOrder(w, c.p, slots, c.x, c.y);
     }
+    case 'convert':
+      return w.rules.convert ? convertSim().order(w, c.p, c.nest, resolve(w, c.p, c.units)) : 'locked';
     case 'resign':
       resign(w, c.p);
       return null;

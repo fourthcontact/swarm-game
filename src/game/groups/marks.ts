@@ -21,6 +21,7 @@ import type { Nest, World } from '../../sim/world';
 import { setHtml, setStyle } from '../../ui/common/patch';
 import { KIND_ICON } from '../../ui/hud/cards';
 import { ALERT, type Alerts } from '../alerts';
+import type { GameView } from '../view';
 import { nestAt } from '../view/selection';
 import { beatOf, GLOWS, glowAt, glowOf, worstOf } from './glow';
 import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
@@ -33,7 +34,7 @@ export interface GroupHost {
   readonly selection: Selection;
   /** orders can go out now: playing, and past GO */
   readonly canOrder: boolean;
-  /** a power, Warp or a wall is armed: the next press is for the map */
+  /** a power, Warp, Convert or a wall is armed: the next press is for the map */
   readonly busy: boolean;
   /** the start picker (#514) is open, under your start nest */
   readonly picking: boolean;
@@ -53,6 +54,8 @@ const LOOK = 6;
 const BODY = 90;
 /** Dots read on their own from here (CSS px per world unit: a Swarmer is 4.4 across): the label fades between these. */
 const FADE_FROM = 1.5, FADE_TO = 2.1;
+/** World px from a convert machine's middle to its foot, and what the rows of dots under it take. */
+const CONVERT_ROW = 22;
 /** In from the edge of the view (CSS px). */
 const INSET = 4;
 /** The camera comes at least this close (CSS px per world unit), so a phone can zoom in until the labels are gone. */
@@ -307,12 +310,15 @@ export class GroupMarks {
       // at home it hangs from the nest, which stands still
       if (nest) (x = nest.x), (y = nest.y);
       const mid = x * down[0] + y * down[1], rim = nest ? nest.r * 1.4 : 0;
+      // a nest converting has its machine and the dots to come below it (ui/hud/convert.ts): hang under those
+      const work = nest && w.converts?.find((c) => c.nest === nest.id);
+      const foot = work ? Math.max(rim + 14, (work.x - nest.x) * down[0] + (work.y - nest.y) * down[1] + CONVERT_ROW) + CONVERT_ROW : rim;
       const k = Number.isNaN(l.mx) ? 1 : ease;
       if (k === 1) l.mx = l.my = 0;
       l.mx += (x - l.mx) * k;
       l.my += (y - l.my) * k;
       l.up += (Math.max(mid - high, rim) - l.up) * k;
-      l.down += (Math.max(low - mid, rim) - l.down) * k;
+      l.down += (Math.max(low - mid, foot) - l.down) * k;
       const p = cam.toScreenInto(l.mx, l.my, this.pt);
       const sx = p[0] / d, sy = p[1] / d, r = Math.max(l.up, l.down) * px;
       if (sx < view.l - r || sx > view.r + r || sy < view.t - r || sy > view.b + r) continue;
@@ -432,4 +438,23 @@ export class GroupMarks {
       setStyle(g.el, 'opacity', (g.k * beat).toFixed(2));
     }
   }
+}
+
+/** Put labels on `view`'s match. Here and not in the view, which is in the main chunk. */
+export function startGroups(view: GameView): void {
+  // not in the tutorial: its phone lesson sets a rally point from a drag over dots and nest
+  if (view.mission) return;
+  view.selection.dotsLead = true;
+  view.groups = new GroupMarks(view.s.camera, view.s.renderer, {
+    get world() { return view.world; },
+    human: view.human,
+    selection: view.selection,
+    get canOrder() { return view.canOrder; },
+    get busy() { return !!view.aim || view.warp.active || view.walls.armed || !!view.convert?.armed; },
+    get picking() { return !!view.startPickAt; },
+    get cursor() { return view.cursor; },
+    get alerts() { return view.alerts?.alerts ?? null; },
+    select: (units, additive) => view.pick(units, 'label', additive),
+    send: (x, y) => void view.commandAt(x, y),
+  });
 }

@@ -1,5 +1,5 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
-import { groupsFlag, wallsFlag } from '../../game/playtest';
+import { convertFlag, groupsFlag, wallsFlag } from '../../game/playtest';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
@@ -62,6 +62,9 @@ const WALLS_KEYS = `<dt>K</dt><dd>Walls (playtest): with Shields selected, press
 const WALLS_TAP = `<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
     <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`;
 
+/** The `?convert` playtest: dots into a nest, out as its kind. */
+const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (playtest): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
+
 /** The `?groups` playtest (#456): group labels, and box drags that leave rally points alone. */
 const GROUPS_KEYS = `<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
     <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
@@ -72,7 +75,7 @@ const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label to s
 export function controlsHtml(formation = FORMATION.on): string {
   const touch = isMobile();
   const html = withFormation(touch, formation);
-  const extra = [wallsFlag() && (touch ? WALLS_TAP : WALLS_KEYS), groupsFlag() && (touch ? GROUPS_TAP : GROUPS_KEYS)].filter(Boolean);
+  const extra = [wallsFlag() && (touch ? WALLS_TAP : WALLS_KEYS), convertFlag() && convertHelp(touch), groupsFlag() && (touch ? GROUPS_TAP : GROUPS_KEYS)].filter(Boolean);
   return html.replace('</dl>', `${extra.map((x) => `  ${x}\n`).join('')}  </dl>`);
 }
 

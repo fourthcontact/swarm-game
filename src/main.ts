@@ -6,7 +6,7 @@ import { MATCH_HEX, nameOf, paintPlayers, setRoomNames } from './render/palette'
 import { GameView, type Services } from './game/view';
 import { recordSession, type EndReason } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
-import { loadPlaytest, paceFlag, wallsFlag } from './game/playtest';
+import { loadPlaytest, playtestFlags } from './game/playtest';
 import { lacksPlaytest } from './sim/playtest';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
@@ -185,8 +185,8 @@ class App implements DevContext {
     const q = new URLSearchParams(location.search);
     applyPositioning(q.get('positioning'));
     applyFormation(q.get('formation'));
-    // Drawn walls (#534) and the slower pace: their code loads with the `?walls` and `?pace` flags, before any match can start.
-    if (wallsFlag() || paceFlag()) void loadPlaytest();
+    // Drawn walls (#534), the slower pace and Convert: their code loads with the `?walls`, `?pace` and `?convert` flags, before any match can start.
+    if (playtestFlags()) void loadPlaytest();
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);

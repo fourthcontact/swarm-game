@@ -9,6 +9,7 @@
 //   VARS='{"today":null,"pace":{},"noRest":{"bot":{"rest":0}}}'   null plays Tactical as it is; an object plays
 //   Tactical with the slower pace and those PACE knobs (src/sim/pace.ts) changed. Default: today and pace.
 //   EXTRA='{"walls":true,"retype":true}' adds rules to every row (here drawn walls, #534)
+//   MINE='{"convert":true}' and THEIRS='{}' (plans mode: the blob's seat) are proxy knobs on top (src/proxy/proxy.ts)
 //   EVERY=2,6  PLANS=raid,outriders,split,split3  CAP=40 (minutes)  WORKERS=8  JSON=out.json (every game's numbers)
 // Bots resign at the slower pace, and the proxy always lets them; {"bot":{"resign":{"share":0}}} turns that off.
 // Map options are the shared ones: TERRAIN, CAVES, EVENTS, LAYOUT (scripts/env.ts).
@@ -36,6 +37,7 @@ const LEVEL = Number(process.argv[5] ?? 2);
 const VARS = JSON.parse(process.env.VARS ?? '{"today":null,"pace":{}}') as Record<string, object | null>;
 const EVERY = (process.env.EVERY ?? '2,6').split(',').map(Number);
 const EXTRA = JSON.parse(process.env.EXTRA ?? '{}') as Partial<Rules>;
+const MINE = JSON.parse(process.env.MINE ?? '{}') as Partial<ProxyKnobs>, THEIRS = JSON.parse(process.env.THEIRS ?? '{}') as Partial<ProxyKnobs>;
 const CAP = Number(process.env.CAP ?? 40) * 60 * TICK_HZ;
 const PLAN: Record<string, Partial<ProxyKnobs>> = { blob: {}, split: { split: 0.5 }, split3: { split: 0.33 }, raid: { raid: 0.2 }, raid3: { raid: 0.33 }, outriders: { raidKind: true } };
 const PLANS = (process.env.PLANS ?? 'raid,outriders,split').split(',');
@@ -63,6 +65,8 @@ interface Game {
   field: number; flips: number;
   /** at the first nest lost: enemy dots at it, and the biggest rival army over the measured seat's */
   hit: number; odds: number;
+  /** batches the measured seat converted (?convert) */
+  conv: number;
 }
 
 const jobs: Job[] = [];
@@ -97,15 +101,15 @@ function playOne(j: Job): Game {
   const seed = 8100 + round * 7;
   const w = createWorld(applyMode({ seed, size: SIZE, terrain: TERRAIN, caves: CAVES, events: EVENTS, layout: LAYOUT, rules, players }, MODE === 'dom' ? 'domination' : 'conquest'));
   const base = preset(process.env.PRESET ?? 'default');
-  const proxies = MODE === 'bots' ? [] : [new Proxy(seat, { skill: 1, knobs: { ...base, every: j.every, ...PLAN[j.plan] } })];
-  if (MODE === 'plans') proxies.push(new Proxy(1 - seat, { skill: 1, knobs: base }));
+  const proxies = MODE === 'bots' ? [] : [new Proxy(seat, { skill: 1, knobs: { ...base, every: j.every, ...PLAN[j.plan], ...MINE } })];
+  if (MODE === 'plans') proxies.push(new Proxy(1 - seat, { skill: 1, knobs: { ...base, ...THEIRS } }));
 
   const player = (f: number) => f >= 0 && f !== NEUTRAL;
   const own = w.nests.map((n) => n.owner);
   const since: number[] = w.nests.map((n) => (player(n.owner) ? 0 : -1));
   const trouble: { from: number; last: number }[] = w.nests.map(() => ({ from: -1, last: -1 }));
   const on: number[] = w.nests.map(() => -1);
-  const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0, hit: -1, odds: -1 };
+  const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0, hit: -1, odds: -1, conv: 0 };
   let secs = 0, field = 0, fieldN = 0;
   while (!w.over && w.tick < CAP) {
     const orders = proxies.flatMap((p) => p.think(w));
@@ -115,6 +119,7 @@ function playOne(j: Job): Game {
       if (c) orders.push({ t: 'concede', p: p.f, team: c.team, ok: true });
     }
     step(w, orders);
+    for (const o of orders) if (o.t === 'convert' && o.p === seat && w.converts?.some((c) => c.nest === o.nest)) r.conv++;
     w.fx = [];
     w.deaths = [];
     if (w.tick % 6) continue;
@@ -189,14 +194,14 @@ if (mainThread) {
   const pct = (xs: boolean[]) => f((100 * xs.filter(Boolean).length) / Math.max(1, xs.length));
   const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
   console.log(`${MODE}, ${SIZE}, bots ${LEVEL}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}${process.env.EXTRA ? `, extra rules ${process.env.EXTRA}` : ''}; ${N} games a row. Times are match seconds, medians.`);
-  console.log('| row | win % | min | p90 | >25m % | >30m % | cap % | neutrals gone | first enemies | first loss | warning | falls | nests held (all) | held (mine) | mine >50 s % | trouble 1+ % | 2+ % | army avg | army 60/120/300 | field army | flips/min | first hit | odds |');
-  console.log(`|${'---|'.repeat(23)}`);
+  console.log('| row | win % | min | p90 | >25m % | >30m % | cap % | neutrals gone | first enemies | first loss | warning | falls | nests held (all) | held (mine) | mine >50 s % | trouble 1+ % | 2+ % | army avg | army 60/120/300 | field army | flips/min | first hit | odds | batches |');
+  console.log(`|${'---|'.repeat(24)}`);
   for (let at = 0; at < games.length; at += N) {
     const rs = games.slice(at, at + N), j = jobs[at], mine = rs.flatMap((r) => r.mine), mins = rs.map((r) => r.min);
     console.log(`| ${[`${j.v} ${j.row}`, pct(rs.map((r) => r.won)), f(median(mins), 1), f(q(mins, 0.9), 1), pct(mins.map((m) => m > 25)), pct(mins.map((m) => m > 30)), pct(rs.map((r) => r.capped)),
       f(med(rs.map((r) => r.neutrals))), f(med(rs.map((r) => r.arrive))), f(med(rs.map((r) => r.lost))), f(median(rs.flatMap((r) => r.warn)), 1), f(median(rs.flatMap((r) => r.fall)), 1),
       f(median(rs.flatMap((r) => r.held))), f(median(mine)), pct(mine.map((s) => s > PAYBACK)), f(100 * avg(rs.map((r) => r.one))), f(100 * avg(rs.map((r) => r.two))),
-      f(avg(rs.map((r) => r.army))), [0, 1, 2].map((k) => f(med(rs.map((r) => r.armyAt[k])))).join('/'), f(avg(rs.map((r) => r.field))), f(avg(rs.map((r) => r.flips)), 1), f(med(rs.map((r) => r.hit))), f(med(rs.map((r) => r.odds)), 1)].join(' | ')} |`);
+      f(avg(rs.map((r) => r.army))), [0, 1, 2].map((k) => f(med(rs.map((r) => r.armyAt[k])))).join('/'), f(avg(rs.map((r) => r.field))), f(avg(rs.map((r) => r.flips)), 1), f(med(rs.map((r) => r.hit))), f(med(rs.map((r) => r.odds)), 1), f(avg(rs.map((r) => r.conv)), 1)].join(' | ')} |`);
   }
   if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(jobs.map((j, i) => ({ ...j, ...games[i] }))));
 }

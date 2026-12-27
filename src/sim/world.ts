@@ -398,10 +398,13 @@ export interface Concede {
 export interface Convert {
   nest: number;
   p: number;
-  /** the kind going in */
+  /** the kind going in, and the kind promised to come out, whatever the nest makes by then */
   kind: number;
+  out: number;
   /** dots still walking there, as of the last nest update */
   coming: number;
+  /** uids of dots called off to defend the nest: they turn round again once it is clear, unless given another order */
+  back: number[];
   /** dots gone in, less the share of them already come out again: they use supply until then */
   inside: number;
   /** spawn time (s) banked and not yet come out as dots, and how much is worked off toward the next */

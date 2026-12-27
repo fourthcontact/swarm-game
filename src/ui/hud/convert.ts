@@ -5,12 +5,16 @@
 //   some of the selected dots wears a badge: what goes in and what comes out,
 //   shapes at their true relative size. One that can't shows how far it
 //   reaches, as a ring: bring dots inside it.
-// - A tap on such a nest or its badge sends them. It stays armed while another
-//   nest can take some. A tap elsewhere, Esc or the button again lets go; a
-//   right click lets go and gives its order.
-// - A nest at work wears the dots to come in a row above it: solid once paid
+// - One kind goes in, lit among the type buttons. It starts as the commonest,
+//   and stays until another is picked there or with 1-4, so it never changes
+//   by itself between two taps.
+// - A tap or right click on such a nest or its badge sends them. It stays
+//   armed while another nest can take some. A tap elsewhere, Esc or the
+//   button again lets go; a right click elsewhere lets go and gives its order.
+// - A nest at work wears the dots to come in a row below it: solid once paid
 //   for by dots inside, faint for dots still walking there. An arc fills
-//   until the next one is out. Everyone sees it: it is a nest worth raiding.
+//   until the next one is out. The row dims while the nest is fought over,
+//   and bursts if it falls. Everyone sees it: it is a nest worth raiding.
 import type { GameView } from '../../game/view';
 import { WHITE } from '../../content/factions';
 import { MATCH_RGB } from '../../render/palette';
@@ -27,8 +31,10 @@ import './convert.css';
 const ICON = '<svg viewBox="0 0 26 14" aria-hidden="true"><circle cx="18" cy="7" r="5.5"/><path d="M1 7 H16 M12 3.6 L16 7 L12 10.4"/></svg>';
 /** below this many CSS px to a world px, or with two badges closer than this (CSS px), badges show only what comes out */
 const SMALL = 0.5, CROWD_X = 130, CROWD_Y = 60;
-/** shapes a row above a nest at work holds */
+/** shapes a row below a nest at work holds */
 const ROW = 12;
+/** taps this soon after a batch went (ms) are the rest of a double tap */
+const DOUBLE = 350;
 
 interface Badge {
   nest: Nest;
@@ -46,6 +52,13 @@ export class ConvertUi {
   /** a batch went since it was armed: the next tap elsewhere is an ordinary one */
   private sent = false;
   private readonly pt = new Float64Array(2);
+  /** the kind that goes in while armed, or -1; and the type buttons that show and change it */
+  private kind = -1;
+  private readonly chips: HTMLElement[];
+  /** when the last batch went (ms) */
+  private sentAt = -1e9;
+  /** the paid-for dots each nest at work showed last frame, by nest id: they burst if it falls */
+  private rows = new Map<number, { p: number; at: number[] }>();
 
   constructor(actions: HTMLElement, hud: HTMLElement) {
     const b = (this.btn = document.createElement('button'));
@@ -62,6 +75,40 @@ export class ConvertUi {
     this.layer.className = 'conv-badges';
     hud.prepend(this.layer);
     setStyle(b, 'display', 'none');
+    this.chips = [...hud.querySelectorAll<HTMLElement>('.kchip')];
+  }
+
+  private converters(g: GameView): Nest[] {
+    return g.world.nests.filter((n) => converter(g.world, g.human, n));
+  }
+
+  /** What nest `n` would take of `slots`, if it can take any of the chosen kind now. */
+  private pickFor(g: GameView, n: Nest, slots: readonly number[], kind = this.kind): ConvertPick | null {
+    const w = g.world;
+    return convertBlock(w, g.human, n) ? null : convertPick(w, g.human, n, slots.filter((s) => w.kind[s] === kind));
+  }
+
+  /** The kind to start with: the commonest a nest could take some of now, else the commonest it makes something else of. */
+  private first(g: GameView): number {
+    const w = g.world, mine = this.converters(g), slots = this.slots(g), count = [0, 0, 0, 0];
+    for (const s of slots) count[w.kind[s]]++;
+    const order = [0, 1, 2, 3].filter((k) => count[k]).sort((a, b) => count[b] - count[a] || a - b);
+    return order.find((k) => mine.some((n) => this.pickFor(g, n, slots, k))) ?? order.find((k) => mine.some((n) => NEST_KIND[n.type] !== k)) ?? -1;
+  }
+
+  /** A type button or 1-4 while armed: that kind goes in, and the selection stays as it is. True if it took it. */
+  choose(kind: number): boolean {
+    const g = this.game;
+    if (!this.armed || !g) return false;
+    if (!this.slots(g).some((s) => g.world.kind[s] === kind)) return g.s.sfx.fail(), true;
+    this.kind = kind;
+    g.s.sfx.click();
+    this.update(g);
+    return true;
+  }
+
+  private light(): void {
+    for (const c of this.chips) c.classList.toggle('conv-in', this.armed && Number(c.dataset.k) === this.kind);
   }
 
   /** The slots of the selected dots. */
@@ -78,11 +125,12 @@ export class ConvertUi {
   update(g: GameView): void {
     if (this.game !== g) {
       this.game = g;
+      this.rows.clear();
       this.cancel();
     }
     const w = g.world, on = !!w.rules.convert && !g.spectating && !g.result;
     g.convert = w.rules.convert ? this : null;
-    const mine = on && g.selection.units.size ? w.nests.filter((n) => converter(w, g.human, n)) : [];
+    const mine = on && g.selection.units.size ? this.converters(g) : [];
     // Any dot some nest of yours would change, however far: the rings then show how near it has to be.
     const slots = mine.length ? this.slots(g) : [];
     const show = slots.some((s) => mine.some((n) => NEST_KIND[n.type] !== w.kind[s]));
@@ -90,22 +138,28 @@ export class ConvertUi {
     if (!show) this.cancel();
     this.btn.classList.toggle('aiming', this.armed);
     if (this.armed) this.look(g, mine, slots);
+    this.light();
   }
 
   toggle(): void {
     const g = this.game;
     if (this.armed) return this.cancel();
+    // J may come right after a box, before the next refresh.
+    if (g) this.update(g);
     if (!g || !g.canOrder || this.btn.style.display === 'none') return;
     g.aim = null;
     g.warp.cancel();
     g.walls.cancel();
     this.armed = true;
     this.sent = false;
+    this.kind = this.first(g);
     this.update(g);
   }
 
   cancel(): void {
     this.armed = false;
+    this.kind = -1;
+    this.light();
     this.btn.classList.remove('aiming');
     this.clear();
   }
@@ -117,9 +171,8 @@ export class ConvertUi {
 
   /** Which nests can take some of the selection, and their badges. */
   private look(g: GameView, mine: readonly Nest[], slots: readonly number[]): void {
-    const w = g.world;
     for (const n of mine) {
-      const pick = convertBlock(w, g.human, n) ? null : convertPick(w, g.human, n, slots);
+      const pick = this.pickFor(g, n, slots);
       const b = this.badges.get(n.id);
       if (!pick) {
         b?.el.remove();
@@ -130,8 +183,18 @@ export class ConvertUi {
         el.className = 'conv-badge';
         el.addEventListener('click', (e) => {
           e.stopPropagation();
-          this.send(n.id);
+          this.press(n.id, e);
         });
+        // a right click converts too, and opens no browser menu
+        el.addEventListener('contextmenu', (e) => e.preventDefault());
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button === 2) this.press(n.id, e);
+        });
+        // the wheel zooms the map under it
+        el.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          this.game?.s.renderer.canvas.dispatchEvent(new WheelEvent('wheel', e));
+        }, { passive: false });
         this.layer.append(el);
         this.badges.set(n.id, { nest: n, pick, el });
       }
@@ -143,8 +206,23 @@ export class ConvertUi {
         continue;
       }
       const icon = (k: number) => `<i style="--s:${(UNIT_STATS[k].size / UNIT_STATS[Kind.Dot].size).toFixed(2)}">${KIND_ICON[k]}</i>`;
-      setHtml(b.el, `<span class="in">${b.pick.slots.length}${icon(b.pick.kind)}<u>→</u></span><b>${b.pick.count}</b>${icon(b.pick.out)}`);
+      setHtml(b.el, `<span class="in"><em>${b.pick.slots.length}</em>${icon(b.pick.kind)}<u>→</u></span><b>${b.pick.count}</b>${icon(b.pick.out)}`);
     }
+  }
+
+  /** A press on nest `id`'s badge: for the converter whose body it covers there, if that is another. */
+  private press(id: number, e: MouseEvent): void {
+    const g = this.game;
+    if (!g || this.again()) return;
+    const { renderer: r, camera } = g.s, box = r.canvas.getBoundingClientRect();
+    const [wx, wy] = camera.toWorld((e.clientX - box.left) * r.dpr, (e.clientY - box.top) * r.dpr);
+    const under = g.nestAt(wx, wy, 1);
+    this.send(under && this.badges.has(under.id) ? under.id : id);
+  }
+
+  /** The rest of a double tap that sent a batch. */
+  private again(): boolean {
+    return performance.now() - this.sentAt < DOUBLE;
   }
 
   /** Send the batch at nest `id`. The dots leave the selection: they're spoken for. */
@@ -153,7 +231,7 @@ export class ConvertUi {
     if (!g || !b) return;
     const w = g.world, n = w.nests[id];
     // The badge is up to a tenth of a second old: pick again from the world as it is.
-    const pick = convertBlock(w, g.human, n) ? null : convertPick(w, g.human, n, this.slots(g));
+    const pick = this.pickFor(g, n, this.slots(g));
     const units = pick?.slots.map((s) => w.uid[s]);
     if (!units || !g.convertAt(id, units)) return void g.s.sfx.fail();
     for (const u of units) g.selection.units.delete(u);
@@ -161,16 +239,18 @@ export class ConvertUi {
     g.s.rings.add({ x: n.x, y: n.y, r0: n.r * 2.4, r1: n.r * 0.6, dur: 0.45, c, thick: 2 });
     g.s.sfx.order();
     this.sent = true;
+    this.sentAt = performance.now();
     b.el.remove();
     this.badges.delete(id);
     // Others may have wanted the same dots.
-    this.look(g, [...this.badges.values()].map((x) => x.nest), this.slots(g));
+    this.look(g, this.converters(g).filter((x) => x.id !== id), this.slots(g));
     if (!this.badges.size) this.cancel();
   }
 
   /** A click or tap while armed. True if it took it. */
   tap(wx: number, wy: number): boolean {
     const g = this.game;
+    if (g && this.again()) return true;
     if (!this.armed || !g) return false;
     const n = g.nestAt(wx, wy);
     if (n && this.badges.has(n.id)) return this.send(n.id), true;
@@ -179,6 +259,15 @@ export class ConvertUi {
     const pass = this.sent;
     this.cancel();
     return !pass;
+  }
+
+  /** A right click: on a nest with a badge it converts there (true); elsewhere it lets go, and the click gives its order. */
+  rightClick(wx: number, wy: number): boolean {
+    if (this.again()) return true;
+    const n = this.armed ? this.game!.nestAt(wx, wy) : null;
+    if (n && this.badges.has(n.id)) return this.send(n.id), true;
+    if (this.armed) this.cancel();
+    return false;
   }
 
   /** Every frame, from the match view. */
@@ -191,10 +280,11 @@ export class ConvertUi {
     const up = uprightFor(camera.turn);
     if (this.armed) {
       const c = MATCH_RGB[g.human] ?? WHITE;
-      const mine = w.nests.filter((n) => converter(w, g.human, n));
+      const mine = this.converters(g);
       for (const n of mine) {
-        // (a nest at work isn't out of reach: its row says why it takes none)
+        // (a nest at work, or one that makes this kind itself, isn't out of reach)
         if (convertAt(w, n.id)) continue;
+        if (NEST_KIND[n.type] === this.kind) continue;
         if (!this.badges.has(n.id)) r.shape(true, n.x, n.y, CONVERT.reach, 0, 1, 0, 1.2 / css / CONVERT.reach, c, 70);
         else r.shape(true, n.x, n.y, n.r * (1.5 + 0.12 * Math.sin(time * 5)), 0, 1, 0, 0.08, WHITE, 200);
       }
@@ -207,18 +297,31 @@ export class ConvertUi {
       }
     }
     const px = 1 / css, k = isMobile() ? 5.5 : 6.5;
+    const was = this.rows;
+    this.rows = new Map();
     for (const c of w.converts ?? []) {
-      const n = w.nests[c.nest], out = Math.max(0, NEST_KIND[n.type]), col = MATCH_RGB[c.p] ?? WHITE;
-      const each = UNIT_STATS[out].interval;
-      const paid = Math.floor(c.bank / each + 1e-6), all = Math.max(paid, Math.floor((c.bank + c.coming * convertWorth(c.kind)) / each + 1e-6));
+      const n = w.nests[c.nest], col = MATCH_RGB[c.p] ?? WHITE;
+      const each = UNIT_STATS[c.out].interval;
+      const paid = Math.floor(c.bank / each + 1e-6), all = Math.max(paid, Math.floor((c.bank + (c.coming + c.back.length) * convertWorth(c.kind)) / each + 1e-6));
+      // No work while the nest is fought over, locked or not yet whole.
+      const stopped = n.contested || n.control < 1 || n.lockedUntil > w.tick;
       // Fixed size on screen, but no wider than reads as this nest's.
-      const size = Math.min(k * px, n.r * 0.32) * Math.sqrt(UNIT_STATS[out].size / UNIT_STATS[Kind.Dot].size), gap = size * 1.5;
+      const size = Math.min(k * px, n.r * 0.32) * Math.sqrt(UNIT_STATS[c.out].size / UNIT_STATS[Kind.Dot].size), gap = size * 1.5;
+      const at: number[] = [];
       for (let i = 0; i < all; i++) {
         const row = Math.floor(i / ROW), inRow = Math.min(ROW, all - row * ROW);
-        const dx = ((i % ROW) - (inRow - 1) / 2) * gap, dy = -n.r * 1.5 - 8 * px - row * gap;
-        r.unit(upX(up, n.x, dx, dy), upY(up, n.y, dx, dy), size, col[0], col[1], col[2], i < paid ? 255 : 90, out, -Math.PI / 2);
+        // below the level pips: above is where an alert's shield goes
+        const dx = ((i % ROW) - (inRow - 1) / 2) * gap, dy = n.r * 1.7 + 8 + 6 * px + row * gap;
+        const x = upX(up, n.x, dx, dy), y = upY(up, n.y, dx, dy);
+        r.unit(x, y, size, col[0], col[1], col[2], (i < paid ? 255 : 90) * (stopped ? 0.4 : 1), c.out, -Math.PI / 2);
+        if (i < paid) at.push(x, y);
       }
-      if (paid) r.shape(true, n.x, n.y, n.r * 1.3, 0, Math.min(1, c.work / each), -Math.PI / 2, 0.1, WHITE, 200);
+      this.rows.set(n.id, { p: c.p, at });
+      if (paid && !stopped) r.shape(true, n.x, n.y, n.r * 1.3, 0, Math.min(1, c.work / each), -Math.PI / 2, 0.1, WHITE, 200);
+    }
+    for (const [id, { p, at }] of was) {
+      if (this.rows.has(id) || w.nests[id]?.owner === p) continue;
+      for (let i = 0; i < at.length; i += 2) g.s.particles.burst(at[i], at[i + 1], MATCH_RGB[p] ?? WHITE, 5, 60, 2, 0.6);
     }
   }
 }

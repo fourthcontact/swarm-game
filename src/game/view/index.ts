@@ -39,6 +39,7 @@ import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates
 import { startPickSpot, type StartPickSpot } from './startPick';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
+import { convertSim } from '../../sim/playtest';
 import { WallDraw } from './wallDraw';
 import type { ConvertUi } from '../../ui/hud/convert';
 import { gateAt } from '../../sim/gates';
@@ -583,7 +584,8 @@ export class GameView {
   /** Your army vs your supply cap. */
   supply(): { units: number; cap: number; blocked: boolean } {
     const w = this.world;
-    const units = w.unitCount[this.human] ?? 0;
+    // Convert: dots inside a nest still use supply (nests.ts).
+    const units = Math.floor((w.unitCount[this.human] ?? 0) + (w.converts?.length ? convertSim().held(w, this.human) : 0));
     const cap = supplyCap(w, this.human);
     return { units, cap, blocked: units >= cap };
   }
@@ -727,6 +729,7 @@ export class GameView {
 
   /** Keep only `kind` in the selection (or drop it, when `remove`). */
   filterSelection(kind: number, remove = false): void {
+    if (this.convert?.choose(kind)) return;
     const keep = [...this.selection.units].filter((u) => (this.kindOf(u) === kind) !== remove);
     if (!keep.length) return;
     this.selection.set(keep, [], false);
@@ -756,6 +759,7 @@ export class GameView {
    * has none of this type, grab that type on screen instead.
    */
   selectType(kind: number): void {
+    if (this.convert?.choose(kind)) return;
     const base = this.typeCycle?.base ?? [...this.selection.units];
     const pick = base.filter((u) => this.kindOf(u) === kind);
     if (!pick.length) return this.selectKindOnScreen(kind);
@@ -767,6 +771,7 @@ export class GameView {
 
   /** Every own unit of `kind` currently on screen. */
   selectKindOnScreen(kind: number): void {
+    if (this.convert?.choose(kind)) return;
     const cam = this.s.camera;
     // On a turned view the corners swap, so sort them.
     const [ax, ay] = cam.toWorld(0, 0);

@@ -201,8 +201,8 @@ export class InputController {
       return;
     }
     if (e.button === 2) {
-      // (Convert lets go, and the click still orders: it stays armed between nests.)
-      this.game.convert?.cancel();
+      // Convert (while armed): on a nest with a badge it converts there; elsewhere it lets go and the click orders.
+      if (this.game.convert?.rightClick(...this.world(x, y))) return;
       // Right-click cancels a pending aim instead of ordering.
       if (this.game.walls.armed) this.game.walls.cancel();
       else if (this.game.warp.active) this.game.warp.cancel();

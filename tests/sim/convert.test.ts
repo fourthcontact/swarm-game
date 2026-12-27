@@ -10,7 +10,7 @@ import { ruleset } from '../../src/sim/rules';
 import { sanitizeCommand } from '../../src/sim/sanitize';
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
-import { spawnUnit, UNIT_FEEDING, type Nest, type World } from '../../src/sim/world';
+import { removeUnit, spawnUnit, UNIT_FEEDING, type Nest, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
 
 const OFF = -1e9; // a nest that spawns nothing itself
@@ -108,14 +108,47 @@ describe('convert', () => {
     expect(one - two).toBeGreaterThan(5);
   });
 
-  it('an attack on the nest calls the walkers back to it, and stops the work', () => {
+  /** 24 Swarmers on their way, then one enemy Raider on the nest that lives for `ticks`; `hp` 1e6 so nothing else kills it. */
+  function raided(ticks: number, during?: (w: World, n: Nest, s: number[]) => void): { w: World; n: Nest; s: number[] } {
     const { w, n } = field();
     const s = put(w, 24, Kind.Dot, 300);
-    convert(w, n, s);
-    // a raider lands on the nest before they get there
-    for (const f of put(w, 3, Kind.Tank, 500, 1)) w.hp[f] = 1e6;
+    expect(convert(w, n, s)).toBeNull();
     runTicks(w, 5);
-    expect(s.every((i) => w.alive[i] && w.state[i] === 0 && w.ox[i] === n.x)).toBe(true);
+    const foe = spawnUnit(w, 1, Kind.Swift, 500, 300, 500, 300, 10);
+    w.hp[foe] = 1e6;
+    runTicks(w, ticks);
+    during?.(w, n, s);
+    removeUnit(w, foe);
+    return { w, n, s };
+  }
+
+  it('an enemy on the nest calls the walkers to defend it; once it is clear they go in after all', () => {
+    const { w, n } = raided(30, (v, m, s) => {
+      expect(s.every((i) => v.state[i] === 0 && v.ox[i] === m.x)).toBe(true);
+      expect(convertAt(v, m.id)).toMatchObject({ coming: 0, inside: 0 });
+      expect(convertAt(v, m.id)!.back).toHaveLength(24);
+    });
+    runTicks(w, 70 * TICK_HZ);
+    expect(kinds(w)).toEqual([0, 8, 0, 0]);
+    expect(convertAt(w, n.id)).toBeUndefined();
+  });
+
+  it('dots called off and then ordered elsewhere are let go, and the batch goes on without them', () => {
+    const { w, n } = raided(30, (v, _m, s) => {
+      expect(applyCommand(v, { t: 'move', p: 0, units: uids(v, s.slice(0, 12)), x: 100, y: 300, nest: -1 })).toBeNull();
+    });
+    runTicks(w, 70 * TICK_HZ);
+    expect(kinds(w)).toEqual([12, 4, 0, 0]);
+    expect(convertAt(w, n.id)).toBeUndefined();
+  });
+
+  it('a batch comes out as the kind promised, even if its nest is retyped', () => {
+    const { w, n } = field();
+    convert(w, n, put(w, 24, Kind.Dot, 495));
+    runTicks(w, 5 * TICK_HZ);
+    n.type = NestType.Hive;
+    runTicks(w, 60 * TICK_HZ);
+    expect(kinds(w)).toEqual([0, 8, 0, 0]);
   });
 
   it('dots inside are lost with the nest, and nothing comes out for whoever takes it', () => {

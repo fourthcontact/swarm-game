@@ -11,13 +11,16 @@ body.mobile .actions button.convbtn svg { width: 32px; height: 17px; }
 }
 .conv-badge .in { display: inline-flex; align-items: center; gap: 3px; opacity: 0.8; }
 .conv-badge u { text-decoration: none; color: var(--accent); }
+.conv-badge em { font-style: normal; }
 .conv-badge i { display: inline-flex; }
 .conv-badge svg { width: calc(12px * var(--s)); height: calc(12px * var(--s)); fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
 .conv-badge svg .hollow { fill: none; }
-.conv-badge.small .in { display: none; }
+.conv-badge.small .in em { display: none; }
 body.mobile .conv-badge { min-height: 34px; padding: 5px 12px; font-size: 15px; }
 body.mobile .conv-badge.small { min-height: 24px; padding: 2px 7px; font-size: 13px; }
 /* the Retype strip takes a whole row: last, so this button shares one with the others */
 body.mobile .actions .attune { order: 1; }
 /* a thumb's worth of tap area round the pill */
 body.mobile .conv-badge::after { content: ''; position: absolute; inset: -8px -5px; }
+/* the kind that goes in, among the type buttons */
+.kchip.conv-in { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 10px rgba(45, 226, 230, 0.45); }

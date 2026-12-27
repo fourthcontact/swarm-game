@@ -17,7 +17,7 @@ import { registerConvert } from './playtest';
 import { inArmy, removeUnit, UNIT_FEEDING, type Convert, type Nest, type World } from './world';
 
 export const CONVERT = {
-  /** a batch is worth this much spawn time (s): 24 Swarmers, 15 Spears, 10 Shields or 37 Raiders */
+  /** a batch is worth this much spawn time (s): 24 Swarmers, 15 Spears, 9 Shields or 37 Raiders */
   batch: 33.6,
   /**
    * The share of it lost. A quarter was the first idea, as a brake on one perfect mix. Probes found no such
@@ -93,7 +93,7 @@ function order(w: World, p: number, id: number, slots: number[]): 'locked' | 'ta
     w.feedNest[s] = -2 - id;
     w.march[s] = w.thenAr[s] = w.outNest[s] = 0;
   }
-  (w.converts ??= []).push({ nest: id, p, kind: pick.kind, coming: pick.slots.length, inside: 0, bank: 0, work: 0 });
+  (w.converts ??= []).push({ nest: id, p, kind: pick.kind, out: pick.out, coming: pick.slots.length, back: [], inside: 0, bank: 0, work: 0 });
   return null;
 }
 
@@ -108,12 +108,27 @@ function standDown(w: World, s: number, n: Nest): void {
   w.settled[s] = 0;
 }
 
+/** Dots called off go in again once nobody fights over the nest. One with any other order by then, from its player or a gate, is let go. */
+function resume(w: World, c: Convert, n: Nest): void {
+  c.back = c.back.filter((u) => {
+    const s = w.uidToSlot.get(u);
+    // (an outrider is on an errand of its own, and comes back to its order)
+    if (s !== undefined && w.outNest[s]) return true;
+    if (s === undefined || !inArmy(w, s) || w.via[s] || w.ox[s] !== n.x || w.oy[s] !== n.y || w.arrive[s] !== n.r + 14) return false;
+    if (n.contested || n.lockedUntil > w.tick || w.engaged[s]) return true;
+    w.state[s] = UNIT_FEEDING;
+    w.feedNest[s] = -2 - n.id;
+    return false;
+  });
+}
+
 /** A converting unit's step, before it moves: false once it has gone in. It may have rejoined the army instead. */
 function walk(w: World, s: number): boolean {
   const n = w.nests[-2 - w.feedNest[s]];
   const c = convertAt(w, n.id);
   if (!c || c.p !== w.owner[s] || n.contested || n.lockedUntil > w.tick) {
     standDown(w, s, n);
+    if (c && c.p === w.owner[s]) c.back.push(w.uid[s]);
     return true;
   }
   if ((n.x - w.x[s]) ** 2 + (n.y - w.y[s]) ** 2 >= (n.r * 0.35) ** 2) return true;
@@ -127,7 +142,10 @@ function walk(w: World, s: number): boolean {
 function update(w: World): void {
   const list = w.converts!;
   if (!list.length) return;
-  for (const c of list) c.coming = 0;
+  for (const c of list) {
+    c.coming = 0;
+    if (c.back.length) resume(w, c, w.nests[c.nest]);
+  }
   for (let i = 0; i < w.n; i++) {
     if (!w.alive[i] || w.state[i] !== UNIT_FEEDING || w.feedNest[i] > -2) continue;
     const c = convertAt(w, -2 - w.feedNest[i]);
@@ -141,17 +159,17 @@ function update(w: World): void {
       return false;
     }
     if (n.control < 1 || n.contested || n.lockedUntil > w.tick) return true;
-    const kind = Math.max(0, NEST_KIND[n.type]), each = UNIT_STATS[kind].interval;
+    const each = UNIT_STATS[c.out].interval;
     if (c.bank + EPS >= each) {
       c.work += DT * CONVERT.rate * LEVEL_SPAWN_MULT[n.level];
-      if (c.work < each || hatch(w, n, kind) < 0) return true;
+      if (c.work < each || hatch(w, n, c.out) < 0) return true;
       c.work -= each;
       // The new dot frees its share of the supply the old ones hold.
       c.inside -= (c.inside * each) / c.bank;
       c.bank -= each;
       return true;
     }
-    if (c.coming) return true;
+    if (c.coming || c.back.length) return true;
     // What's too little for a dot goes toward the nest's next one.
     n.spawnAcc += Math.max(0, c.bank);
     return false;

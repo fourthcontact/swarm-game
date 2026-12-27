@@ -3,7 +3,7 @@
 // in a worktree of that build. Recordings that don't reproduce are skipped.
 // Usage: npx vite-node scripts/replay/death-split.ts recordings/*.json
 // Work runs on WORKERS threads (default 8, ../probes/threads.ts).
-// ?walls (#534) and ?pace recordings need the playtest code
+// Tactical recordings need the code of walls (#534), the slower pace and Convert
 import '../../src/sim/playtestLoad';
 import { mapJobs } from '../probes/threads';
 import type { Command } from '../../src/sim/commands';

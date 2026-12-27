@@ -62,7 +62,7 @@ export function arsonOf(w: World, f: number, own: number): number {
  * it can (energy aside: the command pays). The UI and bots ask this too.
  */
 export function attuneBlock(w: World, p: number, n: Nest | undefined, type: number): 'locked' | 'target' | 'needless' | null {
-  // Retype (#534): the playtest rule turns attune on for its match.
+  // Retype (#534): the rule turns attune on for its match.
   if (!ATTUNE.on && !w.rules.retype) return 'locked';
   if (!n || n.owner !== p) return 'target';
   // The capital keeps everyone some Swarmers; a Bastion's Lockdown stays tied to its place on the map.

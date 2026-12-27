@@ -26,6 +26,8 @@ export function mergeKnobs(into: object, set: object): void {
 
 // Rulesets (#520): the rules of every probe match whose setup names none (the default is RULES_DEFAULT: Tactical before quick march, with Spear siege on).
 // RULES=rush or RULES=tactical, or a preset with changes: RULES='{"base":"rush","elbow":true}'.
+// RULES=tactical is the ruleset the campaign plays: without the walls, retype, Convert and slower pace that Tactical skirmishes and rooms add (#456, matchRules in
+// src/game/matchSetup.ts). Each is a key: RULES='{"base":"tactical","walls":true,"retype":true,"convert":true,"pace":true}' is what players get.
 // The knob overrides below (POSITIONING, FORMATION, …) still set each rule's numbers; an "on":false there turns it off in either ruleset.
 if (process.env.RULES) {
   const raw = process.env.RULES;

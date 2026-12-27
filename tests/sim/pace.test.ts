@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { newRun } from '../../src/campaign/run';
 import { nodeSetup } from '../../src/campaign/battle';
 import { buildSetup, loadPrefs } from '../../src/game/matchSetup';
-import { paceRules } from '../../src/game/playtest';
 import { TUTORIAL_RULES } from '../../src/game/tutorial/maps';
 import { BEGINNER, Bot } from '../../src/sim/ai/bot';
 import { gatherSpot, holdsOff, openingEnd, startRest } from '../../src/sim/ai/bot/pace';
@@ -43,10 +42,8 @@ function fall(rules: Rules, owner: number, secs = 0): number {
 }
 
 describe('the slower pace', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('is off everywhere by default', () => {
-    for (const r of [RULESETS.rush, RULESETS.tactical, RULES_DEFAULT, TUTORIAL_RULES, buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules!]) expect('pace' in r).toBe(false);
+  it('is off in the presets and the tutorial, and changes nothing there', () => {
+    for (const r of [RULESETS.rush, RULESETS.tactical, RULES_DEFAULT, TUTORIAL_RULES]) expect('pace' in r).toBe(false);
     const w = field(TACTICAL);
     for (const secs of [0, 100, 400, 1200, 3000]) {
       at(w, secs);
@@ -54,27 +51,7 @@ describe('the slower pace', () => {
     }
   });
 
-  it('?pace turns it on for Tactical skirmishes only: not Rush, Hold the line or the campaign', () => {
-    vi.stubGlobal('location', { search: '?debug&pace' });
-    const rules = (p: object) => buildSetup({ ...loadPrefs(), ...p }, 'x').rules;
-    expect(rules({ rules: 'tactical' })).toEqual(SLOW);
-    expect(rules({ rules: 'rush' })).toEqual(RULESETS.rush);
-    expect(rules({ rules: 'tactical', mode: 'hold' })).toEqual(RULESETS.tactical);
-    const run = newRun('pace', 0, 'swarm', 0);
-    expect(nodeSetup(run, run.nodes.find((n) => n.kind === 'conquest')!.id).rules!.pace).toBeUndefined();
-    vi.stubGlobal('location', { search: '' });
-    expect(rules({ rules: 'tactical' })).toEqual(RULESETS.tactical);
-    expect(paceRules(ruleset('rush'), true)).toEqual(RULESETS.rush);
-  });
-
-  it('works with ?walls and without it, each flag bringing only its own rules', () => {
-    const at = (search: string) => {
-      vi.stubGlobal('location', { search });
-      return buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules;
-    };
-    expect(at('?pace&walls')).toEqual({ ...TACTICAL, walls: true, retype: true, pace: true });
-    expect(at('?walls')).toEqual({ ...TACTICAL, walls: true, retype: true });
-    expect(at('?pace')).toEqual(SLOW);
+  it('plays the same twice, with drawn walls and retype on too', () => {
     const both = { ...botMatch(5), rules: { ...SLOW, walls: true, retype: true } };
     const play = () => {
       const w = createWorld(both);
@@ -405,7 +382,7 @@ describe('the slower pace', () => {
     expect(fullHash(back)).toBe(fullHash(w));
   });
 
-  it('with the flag off, bots save no new state', () => {
+  it('with the rule off, bots save no new state', () => {
     const w = createWorld({ ...botMatch(11), rules: TACTICAL });
     runTicks(w, 200 * TICK_HZ);
     for (const b of w.bots) expect('rest' in b.exportState()).toBe(false);

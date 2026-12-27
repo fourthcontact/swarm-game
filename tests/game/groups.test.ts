@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { glowAt, glowOf } from '../../src/game/groups/glow';
-import { kindAt, labelAt, placeLabel, shapeOf, type Placed } from '../../src/game/groups/layout';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GLOW_AT, glowAt, glowOf, worstOf } from '../../src/game/groups/glow';
+import { GroupMarks } from '../../src/game/groups/marks';
+import { covers, kindAt, labelAt, placeLabel, shapeOf, type Placed, type Spot } from '../../src/game/groups/layout';
 import { GROUP, GroupTracker } from '../../src/game/groups/track';
+import { Alerts } from '../../src/game/alerts';
 import { Selection } from '../../src/input/selection';
+import { Camera } from '../../src/render/camera';
+import type { Renderer } from '../../src/render/renderer';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind, TICK_HZ } from '../../src/sim/constants';
 import { step } from '../../src/sim/step';
@@ -93,11 +97,24 @@ describe('finding groups (#456)', () => {
     const w = arena(1, 2000, 800);
     const n = nest(w, 0, 500, 300, { spawnAcc: -1e9 });
     const home = blob(w, 0, 500, 300, 12);
+    // told to stand on the nest, as its new dots are
+    for (const u of home) (w.ox[w.uidToSlot.get(u)!] = 500), (w.oy[w.uidToSlot.get(u)!] = 300);
     const army = blob(w, 0, 510, 310, 30, Kind.Tank);
     for (const u of army) w.ox[w.uidToSlot.get(u)!] = 1500;
     const got = settle(new GroupTracker(), w);
     expect(got.map((g) => [g.nest, g.uids.length])).toEqual([[-1, 30], [n.id, 12]]);
     expect(new Set(got[1].uids)).toEqual(new Set(home));
+  });
+
+  it('leaves an army parked beside its nest in one piece, and one sent onto it', () => {
+    for (const [off, onto] of [[40, false], [70, false], [0, true]] as const) {
+      const w = arena(3, 2400, 1400), n = nest(w, 0, 1200, 700, { spawnAcc: -1e9 });
+      nest(w, 1, 2300, 60, { spawnAcc: -1e9 });
+      const u = [...blob(w, 0, 800, 700, 60), ...blob(w, 0, 850, 700, 50, Kind.Tank), ...blob(w, 0, 900, 700, 40, Kind.Lancer)];
+      applyCommand(w, { t: 'move', p: 0, units: u, x: n.x + off, y: n.y, nest: onto ? n.id : -1 });
+      for (let k = 0; k < 25 * TICK_HZ; k++) step(w, []);
+      expect(settle(new GroupTracker(), w).map((g) => [g.nest, g.uids.length])).toEqual([[onto ? n.id : -1, 150]]);
+    }
   });
 
   it('holds a mixed army together on the march, as one label', () => {
@@ -134,12 +151,35 @@ describe('labels (#456)', () => {
 
   it('steps down past labels in its way, and gives up when there is no room', () => {
     const view = { l: 0, t: 0, r: 400, b: 300 }, s = shapeOf([40, 0, 0, 0], false);
-    const out: Placed[] = [at(1, 100, 100)];
-    const p = placeLabel(110, 105, s, view, out)!;
-    expect(p[1]).toBeGreaterThanOrEqual(100 + s.h);
+    const hook = (x: number, y: number) => ({ x, y, up: 0, down: 0 });
+    // every side taken: 1 is right across them all
+    const wall: Placed = { ...at(1, 0, 60), w: 400, h: 80 };
+    expect(placeLabel(hook(110, 100), s, view, [], [wall])!.y).toBeGreaterThanOrEqual(140);
+    expect(placeLabel(hook(110, 100), s, { ...view, b: 145 }, [], [wall])).toBeNull();
     // clamped into view
-    expect(placeLabel(-50, 500, s, view, [])).toEqual([0, 300 - s.h]);
-    expect(placeLabel(-50, 500, s, view, [at(1, 0, 300 - s.h)])).toBeNull();
+    expect(placeLabel(hook(-50, 500), s, view, [], [])).toMatchObject({ x: 0, y: 300 - s.h });
+  });
+
+  it('keeps off nests: below, else above, else sideways, holding its side while that is clear', () => {
+    const view = { l: 0, t: 0, r: 800, b: 600 }, s = shapeOf([40, 12, 9, 6], false);
+    const hook = { x: 400, y: 300, up: 30, down: 30 };
+    const below = { x: 400, y: 350, r: 12 }, above = { x: 400, y: 250, r: 12 };
+    const side = (nests: Spot[], was = 0) => {
+      const p = placeLabel(hook, s, view, nests, [], was)!;
+      expect(covers(p.x, p.y, s, nests)).toBe(false);
+      return p.side;
+    };
+    expect(side([])).toBe(0);
+    expect(side([below])).toBe(1);
+    expect(side([{ ...below, x: 470 }, above])).toBe(2);
+    expect(side([{ ...below, x: 330 }, above])).toBe(3);
+    // clear below again, but it stays put until its own side is taken
+    expect(side([], 1)).toBe(1);
+    expect(side([above], 1)).toBe(0);
+    // at home, above comes last: the Defend shield is there
+    expect(placeLabel({ ...hook, home: true }, s, view, [{ ...below, x: 470 }], [])!.side).toBe(2);
+    // nowhere clear of nests: it still shows
+    expect(placeLabel(hook, s, view, [{ x: 400, y: 300, r: 200 }], [])!.side).toBe(0);
   });
 
   it('is hit inside its box, or near it with slack', () => {
@@ -174,9 +214,30 @@ describe('selection with groups on (#456)', () => {
 describe('the trouble glow (#456)', () => {
   it('starts as control falls, grows as it does, and fades with its alert', () => {
     expect(glowOf(1, 1)).toBe(0);
+    expect(glowOf(GLOW_AT, 1)).toBe(0);
+    expect(glowOf(GLOW_AT - 0.01, 1)).toBeLessThan(0.1);
     expect(glowOf(0.2, 1)).toBeGreaterThan(glowOf(0.9, 1));
-    expect(glowOf(0.9, 1)).toBeGreaterThan(0);
     expect(glowOf(0.2, 0.5)).toBeLessThan(glowOf(0.2, 1));
+  });
+
+  it('moves to the next nest of a rolling raid once the first has fallen', () => {
+    const w = arena(1, 2000, 800), al = new Alerts();
+    const a = nest(w, 0, 500, 300), b = nest(w, 0, 650, 300);
+    al.update(w, 0);
+    const hit = (fn: () => void) => {
+      fn();
+      w.tick++;
+      al.update(w, 0);
+    };
+    hit(() => (a.control = 0.4));
+    expect(worstOf(w, al.list[0], 0, () => true)).toBe(a);
+    hit(() => (a.owner = 1));
+    hit(() => (b.control = 0.6));
+    expect(al.list).toHaveLength(1);
+    expect(al.list[0]).toMatchObject({ nest: a.id, lost: true });
+    expect(worstOf(w, al.list[0], 0, () => true)).toBe(b);
+    // in view it needs no glow
+    expect(worstOf(w, al.list[0], 0, (n) => n !== b)).toBeNull();
   });
 
   it('sits on the rim of the free view toward the nest, and not at all for one in view', () => {
@@ -184,5 +245,91 @@ describe('the trouble glow (#456)', () => {
     expect(glowAt(v, 200, 200)).toBeNull();
     expect(glowAt(v, 2000, 250)).toEqual({ x: 410, y: 250, side: true });
     expect(glowAt(v, 210, 900)).toEqual({ x: 210, y: 450, side: false });
+  });
+});
+
+describe('pressing a label (#456)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Labels over a 1000 x 800 view at 1 px a unit, with one army on the left and one nest of yours under its label's middle. */
+  function rig() {
+    const fake = (): object => ({ style: { setProperty() {} }, classList: { toggle() {}, contains: () => false }, append() {}, prepend() {}, remove() {} });
+    vi.stubGlobal('document', { createElement: fake, body: fake() });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const w = arena(1, 1000, 800), selection = new Selection(), sent: [number, number, number][] = [];
+    const army = [...blob(w, 0, 400, 300, 20), ...blob(w, 0, 400, 330, 12, Kind.Tank)];
+    const camera = new Camera();
+    camera.setMap(1000, 800);
+    camera.setView(1000, 800);
+    camera.focus(500, 400, 1);
+    const m = new GroupMarks(camera, { dpr: 1, beam() {}, shape() {} } as unknown as Renderer, {
+      world: w, human: 0, selection, canOrder: true, busy: false, picking: false, cursor: null, alerts: null,
+      select: (u, add) => selection.set(u, [], add),
+      send: (x, y) => void sent.push([selection.units.size, Math.round(x), Math.round(y)]),
+    });
+    const root = fake() as HTMLElement;
+    let now = 0;
+    const frame = () => m.frame(root, (now += 0.1));
+    frame();
+    w.tick += 40;
+    frame();
+    w.tick += 6;
+    frame();
+    /** the label, read back by where presses land */
+    let x = 0, y = 0;
+    for (let sy = 0; sy < 800 && !y; sy += 4) if (m.press(1, camera.toScreen(400, 0)[0], sy, false)) [x, y] = [camera.toScreen(400, 0)[0], sy + 6];
+    m.up(1, -99, -99, false);
+    selection.clear();
+    return { w, m, camera, selection, sent, army, x, y, frame };
+  }
+  const wait = () => vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
+
+  it('clicks to select, and drags to send only once its group is selected', () => {
+    const { m, selection, sent, x, y, frame } = rig();
+    wait();
+    // not selected: the drag is a box's
+    expect(m.press(1, x, y, false)).toBe(true);
+    expect(m.move(1, x + 2, y, false, 1)).toBe(true);
+    expect(m.move(1, x + 200, y - 150, true, 1)).toBe(false);
+    expect(m.up(1, x + 200, y - 150, false)).toBe(false);
+    expect([selection.units.size, sent.length]).toEqual([0, 0]);
+    // a click selects
+    m.press(1, x, y, false);
+    expect(m.up(1, x, y, false)).toBe(true);
+    const n = selection.units.size;
+    expect(n).toBeGreaterThan(0);
+    frame();
+    // and a drag straight after it sends what's selected, though a second click would do nothing
+    expect(m.press(1, x, y, false)).toBe(true);
+    expect(m.move(1, x + 200, y - 150, true, 1)).toBe(true);
+    expect(m.up(1, x + 200, y - 150, false)).toBe(true);
+    expect(sent.map((s) => s[0])).toEqual([n]);
+    vi.restoreAllMocks();
+  });
+
+  it('leaves a press inside your own nest to the nest', () => {
+    const { w, m, camera, x, y } = rig();
+    wait();
+    const p = camera.toWorld(x, y);
+    expect(m.press(1, x, y, false)).toBe(true);
+    nest(w, 0, p[0], p[1], { spawnAcc: -1e9 });
+    expect(m.press(1, x, y, false)).toBe(false);
+    expect(m.press(1, x, y, true)).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('lets a phone zoom in until the labels are gone, in a match that has them', () => {
+    const { camera } = rig();
+    const c = new Camera();
+    c.setMap(4000, 2000);
+    c.setView(390, 844);
+    c.focus(500, 500, 9);
+    expect(c.zoom).toBeLessThan(2);
+    c.closest = camera.closest;
+    c.focus(500, 500, 9);
+    expect(c.zoom).toBeCloseTo(2.2);
+    // a new match starts without it
+    c.setMap(4000, 2000);
+    expect(c.closest).toBe(0);
   });
 });

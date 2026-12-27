@@ -547,6 +547,7 @@ export class GameView {
     o.frame = this.frame;
     o.selected = this.selection.units.size ? this.selection.mask(this.world, this.mask) : null;
     o.selectedNests = this.selection.nests;
+    o.dotsLead = !this.selection.rallies;
     o.hoverNest = this.hoverNest;
     o.human = this.human;
     o.warlord = this.warlord;

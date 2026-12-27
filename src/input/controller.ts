@@ -402,10 +402,10 @@ export class InputController {
       // Double-click your wall (#534): its Shields.
       if (this.game.walls.guardAt(wx, wy, true)) return;
       // Double-click a unit: all of that type on screen. Empty ground: everything.
-      const kind = this.game.kindAt(wx, wy, this.pickRadius());
-      if (kind >= 0) this.game.selectKindOnScreen(kind);
-      else this.game.selectAll();
-      return;
+      // With group labels (#456) empty ground only deselects: everything would take every nest's guard along. On your nest, it's still the nest's.
+      const kind = this.game.groups?.onNest(wx, wy) ? -1 : this.game.kindAt(wx, wy, this.pickRadius());
+      if (kind >= 0) return this.game.selectKindOnScreen(kind);
+      if (!this.game.groups) return this.game.selectAll();
     }
     this.game.selectAt(wx, wy, this.pickRadius(), additive);
   }

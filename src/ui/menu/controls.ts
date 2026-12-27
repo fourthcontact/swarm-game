@@ -63,9 +63,9 @@ const WALLS_TAP = `<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap
     <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`;
 
 /** The `?groups` playtest (#456): group labels, and box drags that leave rally points alone. */
-const GROUPS_KEYS = `<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from it to send them; Esc cancels</dd>
+const GROUPS_KEYS = `<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
     <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
-const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label to select that group, or drag from it to send them</dd>
+const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label to select that group, then tap where to send it or drag from the label</dd>
     <dt>Tap a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
 
 /** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does. */

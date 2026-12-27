@@ -72,22 +72,55 @@ export function kindAt(s: Shape, x: number): number {
 
 export interface Bounds { l: number; t: number; r: number; b: number }
 
-/** Room between two labels, and how many labels deep they stack before one gives up its place. */
-const GAP = 3, DEEP = 3;
+/** A nest on screen: labels keep off its middle, where the clicks go. */
+export interface Spot { x: number; y: number; r: number }
+
+/** Where a label may hang: the group's middle on screen, and how far its dots reach above and below it. */
+export interface Hook { x: number; y: number; up: number; down: number; home?: boolean }
 
 /**
- * Where a label hung from (x, y), its top middle, goes: there, or stepped
- * down past the labels already in `out`, inside `view`. Null when there's no
- * room within reach.
+ * The sides a label tries, in order: below its group (0), above (1), then
+ * below and half its width to the left (2) or right (3). For dots at home on
+ * a nest above comes last: Quick defend's shield (#523) and the name tags sit there.
  */
-export function placeLabel(x: number, y: number, s: Shape, view: Bounds, out: readonly Placed[]): [number, number] | null {
-  const lx = Math.min(Math.max(x - s.w / 2, view.l), Math.max(view.l, view.r - s.w));
-  let ly = Math.min(Math.max(y, view.t), Math.max(view.t, view.b - s.h));
-  for (let k = 0; k <= DEEP; k++) {
-    const hit = out.find((o) => lx < o.x + o.w + GAP && lx + s.w + GAP > o.x && ly < o.y + o.h + GAP && ly + s.h + GAP > o.y);
-    if (!hit) return [lx, ly];
-    ly = hit.y + hit.h + GAP;
-    if (ly + s.h > view.b) return null;
+const SIDES = [0, 1, 2, 3], AT_HOME = [0, 2, 3, 1];
+
+/** Room between two labels, how far one hangs from its dots, and how many deep they stack before one gives up its place. */
+const GAP = 3, HANG = 8, DEEP = 3;
+
+/** The label in `out` that one at (x, y) would touch. */
+const inWay = (x: number, y: number, s: Shape, out: readonly Placed[]): Placed | undefined =>
+  out.find((o) => x < o.x + o.w + GAP && x + s.w + GAP > o.x && y < o.y + o.h + GAP && y + s.h + GAP > o.y);
+
+/** Does a label at (x, y) cover a nest? */
+export function covers(x: number, y: number, s: Shape, nests: readonly Spot[]): boolean {
+  return nests.some((n) => {
+    const dx = n.x - Math.min(Math.max(n.x, x), x + s.w), dy = n.y - Math.min(Math.max(n.y, y), y + s.h);
+    return dx * dx + dy * dy < n.r * n.r;
+  });
+}
+
+/**
+ * Where a label hung from `at` goes, inside `view`: on side `was` while that
+ * is clear (so it doesn't hop), else the first side clear of nests and of the
+ * labels in `out`, else clear of labels, else stepped down past them. Null
+ * when there's no room within reach.
+ */
+export function placeLabel(at: Hook, s: Shape, view: Bounds, nests: readonly Spot[], out: readonly Placed[], was = 0): { x: number; y: number; side: number } | null {
+  const spot = (side: number) => {
+    const x = at.x - s.w / 2 + (side === 2 ? -s.w / 2 : side === 3 ? s.w / 2 : 0);
+    const y = side === 1 ? at.y - at.up - HANG - s.h : at.y + at.down + HANG;
+    return { side, x: Math.min(Math.max(x, view.l), Math.max(view.l, view.r - s.w)), y: Math.min(Math.max(y, view.t), Math.max(view.t, view.b - s.h)) };
+  };
+  const tries = [was, ...(at.home ? AT_HOME : SIDES).filter((k) => k !== was)].map(spot).filter((p) => !inWay(p.x, p.y, s, out));
+  const best = tries.find((p) => !covers(p.x, p.y, s, nests)) ?? tries[0];
+  if (best) return best;
+  const p = spot(0);
+  for (let k = 0; k < DEEP; k++) {
+    const o = inWay(p.x, p.y, s, out)!;
+    p.y = o.y + o.h + GAP;
+    if (p.y + s.h > view.b) return null;
+    if (!inWay(p.x, p.y, s, out)) return p;
   }
   return null;
 }

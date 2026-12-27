@@ -20,5 +20,4 @@ body.mobile .grp svg { width: 9px; height: 9px; }
 .trouble {
   position: absolute; left: -75vmin; top: -30vmin; width: 150vmin; height: 60vmin; opacity: 0; will-change: transform, opacity;
   background: radial-gradient(closest-side, rgba(255, 45, 70, 0.95), rgba(255, 45, 70, 0.4) 45%, rgba(255, 45, 70, 0.12) 72%, transparent);
-  transition: opacity 0.4s;
 }

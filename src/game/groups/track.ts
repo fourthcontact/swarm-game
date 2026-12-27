@@ -20,8 +20,15 @@ export const GROUP = {
   join: 80,
   /** and those of one group stay one until this far apart, so its label doesn't flicker as clumps touch */
   stay: 120,
-  /** dots this far beyond a nest's radius are at home on it */
+  /**
+   * dots this far beyond a nest's radius, and told to be within `aim` of its
+   * middle (new dots are, and those sent onto it), are at home on it. An army
+   * parked beside the nest was sent somewhere else, so it stays in one piece.
+   */
   home: 40,
+  aim: 8,
+  /** and a big crowd on a nest spreads farther: this (world px) times the square root of its dots */
+  spread: 5.5,
   /** a group shows from `show` dots and goes below `hide`, once either has held for `wait` seconds */
   show: 10,
   hide: 6,
@@ -62,11 +69,18 @@ export class GroupTracker {
     const cells = new Map<number, number[]>();
     const mine = w.nests.filter((n) => n.owner === me);
     const home = new Map<number, number[]>();
+    // where each of your dots is told to stand: a nest of yours, or not
+    const told = (i: number) => mine.find((n) => within(n, w.ox[i], w.oy[i], GROUP.aim));
+    const onto = new Map<number, number>();
+    for (let i = 0; i < w.n; i++) {
+      const n = w.owner[i] === me && w.alive[i] ? told(i) : undefined;
+      if (n) onto.set(n.id, (onto.get(n.id) ?? 0) + 1);
+    }
     for (let i = 0; i < w.n; i++) {
       // a Shield holding a wall (#534) stays on it when the rest are sent, so it isn't in the group
       if (w.owner[i] !== me || !inArmy(w, i) || w.wallHold[i]) continue;
-      const at = mine.find((n) => within(n, w.x[i], w.y[i]) && within(n, w.ox[i], w.oy[i]));
-      if (at) {
+      const at = told(i);
+      if (at && within(at, w.x[i], w.y[i], Math.max(at.r + GROUP.home, GROUP.spread * Math.sqrt(onto.get(at.id)!)))) {
         const h = home.get(at.id);
         if (h) h.push(i);
         else home.set(at.id, [i]);
@@ -162,7 +176,7 @@ export class GroupTracker {
   }
 }
 
-const within = (n: Nest, x: number, y: number): boolean => (x - n.x) ** 2 + (y - n.y) ** 2 <= (n.r + GROUP.home) ** 2;
+const within = (n: Nest, x: number, y: number, r: number): boolean => (x - n.x) ** 2 + (y - n.y) ** 2 <= r * r;
 const near2 = (w: World, a: number, b: number): number => (w.x[a] - w.x[b]) ** 2 + (w.y[a] - w.y[b]) ** 2;
 
 /** Has unit i, in cell k, GROUP.crowd others within GROUP.dense? */

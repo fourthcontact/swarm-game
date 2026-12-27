@@ -4,6 +4,8 @@
  * to falling. It reads the attack alerts (#523), whose markers say where; this
  * says how long you have. The camera never moves for it.
  */
+import type { Nest, World } from '../../sim/world';
+import type { Alert } from '../alerts';
 import { edgeAt, type Edge } from '../view/markers';
 import type { Bounds } from './layout';
 
@@ -12,11 +14,31 @@ export const GLOWS = 2;
 
 /**
  * How strongly the glow for a nest shows, 0..1, by the control it has left:
- * nothing until some is gone (the alert's marker covers a mere visit), then up
- * as it falls. `life` is its alert's, which fades once the attack is over.
+ * nothing until GLOW_AT (the alert's marker covers a visit that comes to
+ * little), then up from zero as it falls, the faster at first, so a half-lost nest is plain to see. `life` fades it once the attack is over.
  */
 export function glowOf(control: number, life: number): number {
-  return control > 0.98 ? 0 : life * Math.min(1, 0.25 + 0.75 * (1 - control));
+  return life * Math.max(0, Math.min(1, (GLOW_AT - control) / GLOW_AT)) ** 0.7;
+}
+
+/** The control a nest starts to glow at. */
+export const GLOW_AT = 0.85;
+
+/** How fast a glow of strength k beats, radians a second: a slow swell, quicker as the nest falls. */
+export const beatOf = (k: number): number => 2.2 + 6 * k;
+
+/**
+ * The nest an alert glows for: the worst off of those it covers that are still
+ * `me`'s and pass `off` (off screen), or null. Not the alert's own nest: once
+ * that has fallen it stays the alert's, while the raid is on the next one.
+ */
+export function worstOf(w: World, a: Pick<Alert, 'nests'>, me: number, off: (n: Nest) => boolean): Nest | null {
+  let worst: Nest | null = null;
+  for (const id of a.nests) {
+    const n = w.nests[id];
+    if (n.owner === me && off(n) && (!worst || n.control < worst.control)) worst = n;
+  }
+  return worst;
 }
 
 const edge: Edge = { x: 0, y: 0, dx: 0, dy: 0, rot: 0 };

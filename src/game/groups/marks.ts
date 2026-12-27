@@ -2,7 +2,8 @@
  * Groups on screen (`?groups`, #456): a small label of fixed size under each
  * of your groups, saying how many of each kind it holds, readable when the
  * dots are not. Click it to select the group, click one shape for that kind,
- * drag from it to send the group. It fades once you zoom in far enough to
+ * and once selected, drag from it to send the dots. A drag from any other
+ * label draws a box, as it would beside it. It fades once you zoom in far enough to
  * read the dots. Also draws the trouble glow (glow.ts).
  *
  * Labels take no pointer events: the input controller asks `press` first, as
@@ -16,14 +17,13 @@ import type { Selection } from '../../input/selection';
 import type { Camera } from '../../render/camera';
 import { MATCH_HEX, MATCH_RGB } from '../../render/palette';
 import type { Renderer } from '../../render/renderer';
-import type { World } from '../../sim/world';
-import { isMobile } from '../../ui/common/mobile';
+import type { Nest, World } from '../../sim/world';
 import { setHtml, setStyle } from '../../ui/common/patch';
 import { KIND_ICON } from '../../ui/hud/cards';
-import type { Alerts } from '../alerts';
+import { ALERT, type Alerts } from '../alerts';
 import { nestAt } from '../view/selection';
-import { GLOWS, glowAt, glowOf } from './glow';
-import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed } from './layout';
+import { beatOf, GLOWS, glowAt, glowOf, worstOf } from './glow';
+import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
 import { GroupTracker, type Group } from './track';
 
 /** What the labels need from the game view. */
@@ -44,14 +44,19 @@ export interface GroupHost {
   send(x: number, y: number): void;
 }
 
+/** The touch layout, off the page's class: this is asked every frame. */
+const isMobile = (): boolean => document.body.classList.contains('mobile');
+
 /** World ticks between two looks for groups. */
 const LOOK = 6;
 /** A label hangs from the dots this near (world px) the group's thickest part, so a strung-out group's label sits on dots. */
 const BODY = 90;
 /** Dots read on their own from here (CSS px per world unit: a Swarmer is 4.4 across): the label fades between these. */
 const FADE_FROM = 1.5, FADE_TO = 2.1;
-/** Under the group's lowest dot (CSS px), and in from the edge of the view. */
-const HANG = 8, INSET = 4;
+/** In from the edge of the view (CSS px). */
+const INSET = 4;
+/** The camera comes at least this close (CSS px per world unit), so a phone can zoom in until the labels are gone. */
+const CLOSEST = 2.2;
 /** Extra room around a label for a finger, with nothing selected: with dots selected, a tap beside it is an order. */
 const FINGER = 9;
 /** A second click this soon (ms) and near (device px) after one on a label is spent, wherever the label has moved. */
@@ -61,10 +66,13 @@ interface Label extends Placed {
   g: Group;
   /** the dots it hangs from */
   body: number[];
-  /** the group's middle, and how far below it (on screen) its dots reach: world px, eased */
+  /** the group's middle, and how far its dots reach above and below it on screen: world px, eased */
   mx: number;
   my: number;
-  drop: number;
+  up: number;
+  down: number;
+  /** the side it hangs on: see placeLabel */
+  side: number;
   /** kinds mostly selected, as bits */
   lit: number;
   /** placed this frame */
@@ -72,7 +80,7 @@ interface Label extends Placed {
   el: HTMLElement | null;
 }
 
-/** A press that began on a label. `dead`: cancelled, or the second of a double click; the rest of it does nothing. */
+/** A press that began on a label. `dead`: cancelled, so the rest of it does nothing. `spent`: the second of a double click, so only a drag counts. */
 interface Held {
   id: number;
   touch: boolean;
@@ -82,6 +90,7 @@ interface Held {
   own: boolean;
   moved: boolean;
   dead: boolean;
+  spent: boolean;
   x: number;
   y: number;
 }
@@ -97,7 +106,10 @@ export class GroupMarks {
   private time = 0;
   private hover: Label | null = null;
   private layer: HTMLElement | null = null;
-  private readonly glows: { el: HTMLElement; id: number }[] = [];
+  private readonly glows: { el: HTMLElement; nest: number; k: number; beat: number }[] = [];
+  /** nests on screen this frame, CSS px */
+  private spots: Spot[] = [];
+  private readonly still = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly pt = new Float64Array(2);
 
   constructor(
@@ -124,13 +136,19 @@ export class GroupMarks {
     this.shown = on ? this.place(w, dt) : [];
     const c = h.cursor, d = this.renderer.dpr;
     this.hover = null;
-    if (c && !isMobile() && !this.held && !h.busy) {
+    this.camera.closest = CLOSEST * d;
+    if (c && !isMobile() && !this.held && !h.busy && !this.onNest(c[0], c[1])) {
       const p = this.camera.toScreenInto(c[0], c[1], this.pt);
       this.hover = labelAt(this.shown, p[0] / d, p[1] / d);
     }
     this.draw();
     if (this.held?.moved && !this.held.dead) this.line(this.held);
-    this.glow(on);
+    this.glow(on, dt);
+  }
+
+  /** On a nest of yours: its clicks are the nest's, whatever label hangs over it. */
+  onNest(x: number, y: number): boolean {
+    return this.h.world.nests.some((n) => n.owner === this.h.human && (n.x - x) ** 2 + (n.y - y) ** 2 <= n.r * n.r);
   }
 
   // ---- presses, from the input controller (device px) ----------------------
@@ -140,31 +158,36 @@ export class GroupMarks {
     const h = this.h, d = this.renderer.dpr;
     this.held = null;
     if (!h.canOrder || h.busy) return false;
-    if (performance.now() - this.last.t < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d) {
-      this.held = { id, touch, label: -1, units: [], own: false, moved: false, dead: true, x, y };
-      return true;
-    }
+    const p = this.camera.toWorldInto(x, y, this.pt);
+    if (this.onNest(p[0], p[1])) return false;
+    const spent = performance.now() - this.last.t < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d;
     const cx = x / d, cy = y / d;
     const l = labelAt(this.shown, cx, cy, touch && h.selection.empty ? FINGER : 0);
-    if (!l) return false;
-    const p = this.camera.toWorldInto(x, y, this.pt);
+    if (!l) {
+      if (spent) this.held = { id, touch, label: -1, units: [], own: false, moved: false, dead: false, spent, x, y };
+      return spent;
+    }
     // with dots selected a tap on a nest sends them there, whatever label hangs over it
     if (touch && !h.selection.empty && nestAt(h.world, p[0], p[1])) return false;
     const kind = touch ? -1 : kindAt(l, cx - l.x);
     const units = kind < 0 ? l.g.uids : l.g.uids.filter((u) => this.kind(u) === kind);
     // An untouched opening view is fitted again when the HUD changes size, as it does on selecting: hold it still, so the labels don't slide away from the pointer.
     this.camera.pan(0, 0, false);
-    this.held = { id, touch, label: l.id, units: [...units], own: l.lit > 0, moved: false, dead: false, x, y };
+    this.held = { id, touch, label: l.id, units: [...units], own: l.lit > 0, moved: false, dead: false, spent, x, y };
     return true;
   }
 
-  /** The pointer moved; `moved`: far enough for a drag. True while the press is a label's. */
+  /** The pointer moved; `moved`: far enough for a drag. True while the press is a label's: a drag from one not selected is a box, from here on. */
   move(id: number, x: number, y: number, moved: boolean, buttons: number): boolean {
     const a = this.held;
     if (a?.id !== id) return false;
     a.x = x;
     a.y = y;
     a.moved ||= moved;
+    if (a.moved && !a.own && !a.dead) {
+      this.held = null;
+      return false;
+    }
     // the right button pressed mid-drag cancels it
     if (buttons & 2) a.dead = true;
     return true;
@@ -178,7 +201,9 @@ export class GroupMarks {
     if (a.dead) return true;
     const d = this.renderer.dpr, l = this.labels.get(a.label);
     if (!a.moved || (l?.on && labelAt([l], x / d, y / d, FINGER))) {
+      if (a.spent) return true;
       if (a.touch && a.own) return a.moved;
+      if (a.moved) return true;
       this.last = { t: performance.now(), x, y };
       h.select(a.units, additive);
       return true;
@@ -187,7 +212,6 @@ export class GroupMarks {
     const v = this.view();
     if (x / d < v.l - INSET || y / d < v.t - INSET || x / d > v.r + INSET || y / d > v.b + INSET) return true;
     const [tx, ty] = this.target(a);
-    h.select(a.units, false);
     h.send(tx, ty);
     return true;
   }
@@ -214,7 +238,7 @@ export class GroupMarks {
       const shape = shapeOf(g.counts, phone);
       const l = this.labels.get(g.id);
       if (l) Object.assign(l, shape, { g });
-      else this.labels.set(g.id, { ...shape, id: g.id, g, body: [], x: 0, y: 0, mx: NaN, my: 0, drop: 0, lit: 0, on: false, el: null });
+      else this.labels.set(g.id, { ...shape, id: g.id, g, body: [], x: 0, y: 0, mx: NaN, my: 0, up: 0, down: 0, side: 0, lit: 0, on: false, el: null });
       this.settle(w, this.labels.get(g.id)!);
     }
     for (const [id, l] of this.labels) {
@@ -255,19 +279,25 @@ export class GroupMarks {
     const px = cam.zoom / d, picking = this.h.picking;
     for (const l of this.labels.values()) l.on = false;
     if (px >= FADE_TO) return out;
+    this.spots = w.nests.map((n) => {
+      const p = cam.toScreenInto(n.x, n.y, this.pt);
+      return { x: p[0] / d, y: p[1] / d, r: n.r * px };
+    });
     // down the screen, in the world: the camera may be turned
     const down = [Math.sin(cam.angle), Math.cos(cam.angle)];
     const ease = 1 - Math.exp(-dt * 9);
     for (const g of this.tracker.groups) {
       const l = this.labels.get(g.id);
       if (!l || !g.shown || (picking && g.nest >= 0)) continue;
-      let x = 0, y = 0, n = 0, low = -Infinity;
+      let x = 0, y = 0, n = 0, low = -Infinity, high = Infinity;
       for (const u of l.body) {
         const i = w.uidToSlot.get(u);
         if (i === undefined) continue;
         x += w.x[i];
         y += w.y[i];
-        low = Math.max(low, w.x[i] * down[0] + w.y[i] * down[1]);
+        const v = w.x[i] * down[0] + w.y[i] * down[1];
+        low = Math.max(low, v);
+        high = Math.min(high, v);
         n++;
       }
       if (!n) continue;
@@ -276,18 +306,21 @@ export class GroupMarks {
       const nest = g.nest >= 0 ? w.nests[g.nest] : null;
       // at home it hangs from the nest, which stands still
       if (nest) (x = nest.x), (y = nest.y);
-      const drop = Math.max(low - (x * down[0] + y * down[1]), nest ? nest.r * 1.4 : 0);
+      const mid = x * down[0] + y * down[1], rim = nest ? nest.r * 1.4 : 0;
       const k = Number.isNaN(l.mx) ? 1 : ease;
       if (k === 1) l.mx = l.my = 0;
       l.mx += (x - l.mx) * k;
       l.my += (y - l.my) * k;
-      l.drop += (drop - l.drop) * k;
+      l.up += (Math.max(mid - high, rim) - l.up) * k;
+      l.down += (Math.max(low - mid, rim) - l.down) * k;
       const p = cam.toScreenInto(l.mx, l.my, this.pt);
-      const sx = p[0] / d, sy = p[1] / d, r = l.drop * px;
+      const sx = p[0] / d, sy = p[1] / d, r = Math.max(l.up, l.down) * px;
       if (sx < view.l - r || sx > view.r + r || sy < view.t - r || sy > view.b + r) continue;
-      const at = placeLabel(sx, sy + r + HANG, l, view, out);
+      const at = placeLabel({ x: sx, y: sy, up: l.up * px, down: l.down * px, home: g.nest >= 0 }, l, view, this.spots, out, l.side);
       if (!at) continue;
-      [l.x, l.y] = at;
+      l.x = at.x;
+      l.y = at.y;
+      l.side = at.side;
       l.on = true;
       out.push(l);
     }
@@ -301,7 +334,7 @@ export class GroupMarks {
       const g = document.createElement('i');
       g.className = 'trouble';
       el.append(g);
-      this.glows.push({ el: g, id: -1 });
+      this.glows.push({ el: g, nest: -1, k: 0, beat: 0 });
     }
     root.prepend(el);
   }
@@ -368,26 +401,35 @@ export class GroupMarks {
     r.shape(true, x, y, rad, 0, 1, 0, (2.5 * u) / rad, c, 240);
   }
 
-  private glow(on: boolean): void {
+  private glow(on: boolean, dt: number): void {
     const alerts = on ? this.h.alerts : null, w = this.h.world, view = this.view(), d = this.renderer.dpr;
-    const want: { id: number; at: NonNullable<ReturnType<typeof glowAt>>; k: number }[] = [];
+    const at = (n: Nest) => {
+      const p = this.camera.toScreenInto(n.x, n.y, this.pt);
+      return glowAt(view, p[0] / d, p[1] / d);
+    };
+    const want: { nest: Nest; k: number }[] = [];
     for (const a of alerts?.shown ?? []) {
-      // one already lost doesn't glow: there is nothing left to save
-      const k = a.lost ? 0 : glowOf(w.nests[a.nest].control, alerts!.life(a, w.tick));
-      const p = this.camera.toScreenInto(a.x, a.y, this.pt);
-      const at = k > 0 ? glowAt(view, p[0] / d, p[1] / d) : null;
-      if (at && want.length < GLOWS) want.push({ id: a.id, at, k });
+      const nest = worstOf(w, a, this.h.human, (n) => !!at(n));
+      // faded by its own nest's quiet: the alert may go on for another
+      const life = nest ? Math.max(0, Math.min(1, (ALERT.linger - alerts!.nestAge(nest.id, w.tick)) / ALERT.fade)) : 0;
+      const k = nest ? glowOf(nest.control, life) : 0;
+      if (k > 0) want.push({ nest: nest!, k });
     }
-    // each keeps its element while it lasts, so its strength eases and doesn't jump between places
-    for (const g of this.glows) {
-      const x = want.find((q) => q.id === g.id);
-      if (!x) (g.id = -1), setStyle(g.el, 'opacity', '0');
-    }
+    want.sort((a, b) => b.k - a.k || a.nest.id - b.nest.id).splice(GLOWS);
+    for (const g of this.glows) if (g.k < 0.01 && !want.some((q) => q.nest.id === g.nest)) g.nest = -1;
     for (const q of want) {
-      const g = this.glows.find((o) => o.id === q.id) ?? this.glows.find((o) => o.id < 0)!;
-      g.id = q.id;
-      setStyle(g.el, 'transform', `translate(${q.at.x.toFixed(1)}px, ${q.at.y.toFixed(1)}px)${q.at.side ? ' rotate(90deg)' : ''} scale(${(0.7 + 0.5 * q.k).toFixed(2)})`);
-      setStyle(g.el, 'opacity', q.k.toFixed(2));
+      const free = this.glows.some((g) => g.nest === q.nest.id) ? null : this.glows.find((g) => g.nest < 0);
+      if (free) free.nest = q.nest.id;
+    }
+    for (const g of this.glows) {
+      // one whose nest is safe, lost or in view fades out where it is
+      const q = want.find((o) => o.nest.id === g.nest);
+      g.k += ((q?.k ?? 0) - g.k) * (1 - Math.exp(-dt * 7));
+      g.beat += dt * beatOf(g.k);
+      const beat = this.still.matches ? 1 : 0.78 + 0.22 * Math.sin(g.beat);
+      const p = q && at(q.nest);
+      if (p) setStyle(g.el, 'transform', `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)${p.side ? ' rotate(90deg)' : ''} scale(${(0.7 + 0.5 * g.k).toFixed(2)})`);
+      setStyle(g.el, 'opacity', (g.k * beat).toFixed(2));
     }
   }
 }

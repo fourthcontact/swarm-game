@@ -116,6 +116,10 @@ export class RoomLifecycle {
   saveFailed = false;
   /** we picked the room's match up from our save, and nobody is back yet (#191): saved again now and then, until someone is */
   private resumeKeep: ReturnType<typeof setInterval> | null = null;
+  /** a Tactical room's code (loadCode): on its way, or it didn't come */
+  private code: 'loading' | 'failed' | null = null;
+  /** the last match the host started for us, while we load what it needs (guestGo) */
+  private start: StartInfo | null = null;
   /** the match's own UI: the pause menu and the desync card (inMatch.ts, #332) */
   readonly ui: InMatchUi;
 
@@ -322,7 +326,7 @@ export class RoomLifecycle {
             seed: (text) => hostLobby()?.setSeed(text),
             row: (seat, row) => hostLobby()?.setRow(seat, row),
             kick: (seat) => hostLobby()?.kick(seat),
-            start: () => this.startMatch(),
+            start: () => hostLobby()?.start(),
             cancel: () => hostLobby()?.cancelStart(),
             lock: (on) => hostLobby()?.setLocked(on),
             fillBots: () => hostLobby()?.fillBots(),
@@ -617,19 +621,35 @@ export class RoomLifecycle {
     const r = this.room;
     if (!r?.lobby || !r.router) return;
     const l = r.lobby;
-    // everyone in a Tactical room loads its code while they wait (#456); no guest waits for it in Rush
-    if (l.state?.rules === 'tactical') tacticalPart.prefetch();
-    r.view.render(l.state, r.router.transport.self, r.host && (l as HostLobby).canStart());
+    const lacking = l.state?.rules === 'tactical' && !tacticalPart.value;
+    if (lacking) this.loadCode(r);
+    else if (this.code === 'failed') {
+      // back to Rush: the room can play after all
+      this.code = null;
+      r.view.status('');
+    }
+    r.view.render(l.state, r.router.transport.self, r.host && !lacking && (l as HostLobby).canStart());
   }
 
-  /** The host's Start: a Tactical match only once we have its code (#456), so the countdown never ends on a host who can't play it. */
-  private startMatch(): void {
-    const r = this.room, mp = this.mp;
-    if (!r || !mp || !(r.lobby instanceof mp.HostLobby)) return;
-    if (r.lobby.state.rules !== 'tactical' || tacticalPart.value) return void r.lobby.start();
+  /**
+   * A Tactical room's code (#456), loaded while everyone waits: the host's
+   * Start stays off until it is here, so a countdown never ends on a host who
+   * can't play the match. No Rush room loads it.
+   */
+  private loadCode(r: Room): void {
+    if (this.code === 'loading') return;
+    const failed = this.code === 'failed';
+    this.code = 'loading';
     tacticalPart.get().then(
-      () => this.room === r && r.lobby instanceof mp.HostLobby && r.lobby.start(),
-      () => r.view.status(NO_CODE, true),
+      () => {
+        this.code = null;
+        if (failed) this.room?.view.status('');
+        this.renderRoom();
+      },
+      () => {
+        this.code = 'failed';
+        if (this.room === r) r.view.status(NO_CODE, true);
+      },
     );
   }
 
@@ -646,7 +666,12 @@ export class RoomLifecycle {
     if (!r?.router || r.host || !mp) return;
     // A Tactical match's code (#456), if it hasn't come yet: the session builds its world before startGame could load it.
     // Without it, a reload gets the page this seat back (#164).
-    if (lacksPlaytest(s.setup.rules)) return void tacticalPart.get().then(() => this.room === r && this.guestGo(s), () => r.view.status(NO_CODE, true));
+    // By the time it comes the host may have ended this match, or started another: then this start is void.
+    this.start = s;
+    if (lacksPlaytest(s.setup.rules)) {
+      const still = () => this.room === r && this.start === s && r.lobby?.state?.phase !== 'lobby';
+      return void tacticalPart.get().then(() => still() && this.guestGo(s), () => still() && r.view.status(NO_CODE, true));
+    }
     // back after a reload (#164): the match is under way, a snapshot of it is on its way
     const resume = s.tick > 0;
     try {

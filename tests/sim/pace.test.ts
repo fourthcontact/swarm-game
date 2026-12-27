@@ -6,7 +6,7 @@ import { paceRules } from '../../src/game/playtest';
 import { TUTORIAL_RULES } from '../../src/game/tutorial/maps';
 import { BEGINNER, Bot } from '../../src/sim/ai/bot';
 import { gatherSpot, holdsOff, openingEnd, startRest } from '../../src/sim/ai/bot/pace';
-import { Kind, NEUTRAL, TICK_HZ, escalation } from '../../src/sim/constants';
+import { Kind, NEUTRAL, TERRAIN, TICK_HZ, WALLS, escalation } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
 import { escalationOf, paceOf } from '../../src/sim/playtest';
 import '../../src/sim/playtestLoad';
@@ -14,7 +14,8 @@ import { RULES_DEFAULT, RULESETS, parseRules, ruleset, type Rules } from '../../
 import { createWorld } from '../../src/sim/setup';
 import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
 import { step } from '../../src/sim/step';
-import { wallBlock } from '../../src/sim/walls';
+import { planWall, wallBlock } from '../../src/sim/walls';
+import { applyCommand } from '../../src/sim/commands';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, botMatch, nest, runTicks } from '../helpers';
 
@@ -133,6 +134,54 @@ describe('the slower pace', () => {
     const w = field(SLOW), p = paceOf(w)!;
     at(w, late);
     expect([p.move(w), p.spawn(w), p.energy(w), p.capture(w)]).toEqual([PACE.ending.move, PACE.ending.spawn, PACE.ending.spawn, 1]);
+  });
+
+  it('a crystal charges at half its usual rate, all match long; without the pace it is unchanged (#456)', () => {
+    /** energy a second from one crystal worth `value` */
+    const gain = (rules: Rules, secs: number, value: number) => {
+      const run = (held: boolean) => {
+        const w = field(rules);
+        nest(w, 0, 100, 800, { spawnAcc: -1e9 });
+        nest(w, 1, 1500, 100, { spawnAcc: -1e9 });
+        w.crystals.push({ x: 600, y: 400, r: 40, value, holder: held ? 0 : -1, last: 0 });
+        if (held) spawnUnit(w, 0, Kind.Dot, 600, 400, 600, 400, 4);
+        else spawnUnit(w, 0, Kind.Dot, 200, 400, 200, 400, 4);
+        w.factions[0].energy = 0;
+        at(w, secs);
+        runTicks(w, 10 * TICK_HZ);
+        return w.factions[0].energy;
+      };
+      return (run(true) - run(false)) / 10;
+    };
+    const late = PACE.ending.start + PACE.ending.ramp;
+    for (const value of [1, 1.5]) {
+      expect(gain(TACTICAL, 60, value)).toBeCloseTo(TERRAIN.crystalEnergy * value, 5);
+      expect(gain(SLOW, 60, value)).toBeCloseTo(TERRAIN.crystalEnergy * value * PACE.crystal, 5);
+      expect(gain(SLOW, late, value)).toBeCloseTo(TERRAIN.crystalEnergy * value * PACE.crystal, 5);
+    }
+  });
+
+  it('a wall costs half at the slower pace, and the price the preview shows is the price charged (#456)', () => {
+    const build = (rules: Rules) => {
+      const w = field({ ...rules, walls: true });
+      nest(w, 0, 100, 800, { spawnAcc: -1e9 });
+      nest(w, 1, 1500, 100, { spawnAcc: -1e9 });
+      const s = [0, 1, 2, 3, 4].map((k) => spawnUnit(w, 0, Kind.Tank, 520, 340 + k * 30, 520, 340 + k * 30, 10));
+      const pts = [500, 325, 500, 475];
+      const shown = planWall(w, 0, pts, s.length)!.cost;
+      // nothing coming in, so what is gone is what was charged
+      w.factions[0].mods.energyRate = 0;
+      w.factions[0].energy = 100;
+      expect(applyCommand(w, { t: 'wall', p: 0, units: s.map((i) => w.uid[i]), pts })).toBeNull();
+      runTicks(w, 20 * TICK_HZ);
+      expect(w.walls![0].hp).toEqual(Array(5).fill(WALLS.hp));
+      return { shown, paid: 100 - w.factions[0].energy };
+    };
+    const slow = build(SLOW), usual = build(TACTICAL);
+    expect(usual.shown).toBeCloseTo(15, 5);
+    expect(usual.paid).toBeCloseTo(usual.shown, 5);
+    expect(slow.shown).toBeCloseTo(15 * PACE.wall, 5);
+    expect(slow.paid).toBeCloseTo(slow.shown, 5);
   });
 
   it('dots, turrets and dots at a wall hit softer, back to the usual by the end; Nova is as strong as ever', () => {

@@ -9,9 +9,11 @@
 //   VARS='{"today":null,"pace":{},"noRest":{"bot":{"rest":0}}}'   null plays Tactical as it is; an object plays
 //   Tactical with the slower pace and those PACE knobs (src/sim/pace.ts) changed. Default: today and pace.
 //   EXTRA='{"walls":true,"retype":true}' adds rules to every row (here drawn walls, #534)
+//   GIFT=2 gives the measured seat the income of two plain crystals (the proxy never goes for real ones)
 //   EVERY=2,6  PLANS=raid,outriders,split,split3  CAP=40 (minutes)  WORKERS=8  JSON=out.json (every game's numbers)
 // Bots resign at the slower pace, and the proxy always lets them; {"bot":{"resign":{"share":0}}} turns that off.
 // Map options are the shared ones: TERRAIN, CAVES, EVENTS, LAYOUT (scripts/env.ts).
+// A second table shows the measured seat's energy: time at full, crystals held, energy spent a minute.
 // 64 games is about ±12 points on a win rate, 160 about ±8.
 import { mainThread, mapJobs } from './threads';
 import { CAVES, EVENTS, LAYOUT, TERRAIN, mergeKnobs } from '../env';
@@ -28,6 +30,7 @@ import { PERSONALITIES } from '../../src/sim/ai/bot/config';
 import { applyMode } from '../../src/game/matchSetup';
 import { Proxy, preset, type ProxyKnobs } from '../../src/proxy/proxy';
 import { avg, median } from './proxy-match';
+import { EnergyMeter, energyTable, type EnergyUse } from './energy-meter';
 
 const N = Number(process.argv[2] ?? 64);
 const MODE = process.argv[3] ?? 'ffa';
@@ -36,6 +39,7 @@ const LEVEL = Number(process.argv[5] ?? 2);
 const VARS = JSON.parse(process.env.VARS ?? '{"today":null,"pace":{}}') as Record<string, object | null>;
 const EVERY = (process.env.EVERY ?? '2,6').split(',').map(Number);
 const EXTRA = JSON.parse(process.env.EXTRA ?? '{}') as Partial<Rules>;
+const GIFT = Number(process.env.GIFT ?? 0);
 const CAP = Number(process.env.CAP ?? 40) * 60 * TICK_HZ;
 const PLAN: Record<string, Partial<ProxyKnobs>> = { blob: {}, split: { split: 0.5 }, split3: { split: 0.33 }, raid: { raid: 0.2 }, raid3: { raid: 0.33 }, outriders: { raidKind: true } };
 const PLANS = (process.env.PLANS ?? 'raid,outriders,split').split(',');
@@ -63,6 +67,7 @@ interface Game {
   field: number; flips: number;
   /** at the first nest lost: enemy dots at it, and the biggest rival army over the measured seat's */
   hit: number; odds: number;
+  energy: EnergyUse;
 }
 
 const jobs: Job[] = [];
@@ -105,7 +110,8 @@ function playOne(j: Job): Game {
   const since: number[] = w.nests.map((n) => (player(n.owner) ? 0 : -1));
   const trouble: { from: number; last: number }[] = w.nests.map(() => ({ from: -1, last: -1 }));
   const on: number[] = w.nests.map(() => -1);
-  const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0, hit: -1, odds: -1 };
+  const r: Game = { won: false, capped: false, min: 0, neutrals: -1, arrive: -1, lost: -1, warn: [], fall: [], held: [], mine: [], one: 0, two: 0, army: 0, armyAt: [-1, -1, -1], field: 0, flips: 0, hit: -1, odds: -1, energy: null! };
+  const meter = new EnergyMeter(w, seat, GIFT);
   let secs = 0, field = 0, fieldN = 0;
   while (!w.over && w.tick < CAP) {
     const orders = proxies.flatMap((p) => p.think(w));
@@ -115,6 +121,7 @@ function playOne(j: Job): Game {
       if (c) orders.push({ t: 'concede', p: p.f, team: c.team, ok: true });
     }
     step(w, orders);
+    meter.tick(w);
     w.fx = [];
     w.deaths = [];
     if (w.tick % 6) continue;
@@ -170,6 +177,7 @@ function playOne(j: Job): Game {
   for (const n of w.nests) if (player(n.owner)) (r.held.push(end - since[n.id]), n.owner === seat && r.mine.push(end - since[n.id]));
   r.min = end / 60;
   r.capped = !w.over;
+  r.energy = meter.use;
   const nests = (team: number) => w.nests.filter((n) => player(n.owner) && w.teamOf[n.owner] === team).length;
   const mine = w.teamOf[seat];
   r.won = w.over ? w.winnerTeam === mine : [...new Set(teams)].every((t) => t === mine || nests(mine) > nests(t));
@@ -188,7 +196,7 @@ if (mainThread) {
   const med = (xs: number[]) => median(xs.filter((x) => x >= 0));
   const pct = (xs: boolean[]) => f((100 * xs.filter(Boolean).length) / Math.max(1, xs.length));
   const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
-  console.log(`${MODE}, ${SIZE}, bots ${LEVEL}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}${process.env.EXTRA ? `, extra rules ${process.env.EXTRA}` : ''}; ${N} games a row. Times are match seconds, medians.`);
+  console.log(`${MODE}, ${SIZE}, bots ${LEVEL}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}${process.env.EXTRA ? `, extra rules ${process.env.EXTRA}` : ''}${GIFT ? `, income of ${GIFT} crystals given` : ''}; ${N} games a row. Times are match seconds, medians.`);
   console.log('| row | win % | min | p90 | >25m % | >30m % | cap % | neutrals gone | first enemies | first loss | warning | falls | nests held (all) | held (mine) | mine >50 s % | trouble 1+ % | 2+ % | army avg | army 60/120/300 | field army | flips/min | first hit | odds |');
   console.log(`|${'---|'.repeat(23)}`);
   for (let at = 0; at < games.length; at += N) {
@@ -198,5 +206,7 @@ if (mainThread) {
       f(median(rs.flatMap((r) => r.held))), f(median(mine)), pct(mine.map((s) => s > PAYBACK)), f(100 * avg(rs.map((r) => r.one))), f(100 * avg(rs.map((r) => r.two))),
       f(avg(rs.map((r) => r.army))), [0, 1, 2].map((k) => f(med(rs.map((r) => r.armyAt[k])))).join('/'), f(avg(rs.map((r) => r.field))), f(avg(rs.map((r) => r.flips)), 1), f(med(rs.map((r) => r.hit))), f(med(rs.map((r) => r.odds)), 1)].join(' | ')} |`);
   }
+  const rows = Array.from({ length: jobs.length / N }, (_, k) => k * N);
+  console.log(energyTable(rows.map((at) => ({ row: `${jobs[at].v} ${jobs[at].row}`, uses: games.slice(at, at + N).map((g) => g.energy) }))));
   if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(jobs.map((j, i) => ({ ...j, ...games[i] }))));
 }

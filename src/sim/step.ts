@@ -137,10 +137,11 @@ function updateCrystals(w: World): void {
       c.holder = holder;
     }
   }
+  const rate = (paceOf(w)?.crystal() ?? 1) * TERRAIN.crystalEnergy;
   for (const c of w.crystals) {
     if (c.holder < 0) continue;
     const f = w.factions[c.holder];
-    if (!f.eliminated) f.energy = Math.min(ENERGY.max, f.energy + TERRAIN.crystalEnergy * c.value * f.mods.crystalRate * DT);
+    if (!f.eliminated) f.energy = Math.min(ENERGY.max, f.energy + rate * c.value * f.mods.crystalRate * DT);
   }
 }
 

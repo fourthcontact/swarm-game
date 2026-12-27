@@ -49,7 +49,7 @@ export const PACE = {
      * Of 1,384 sides this far behind in probe matches, 6 went on to win. `share: 0` turns it off.
      */
     resign: { share: 0.33, ahead: 60, hold: 60, from: 240, ask: 30, again: 90 },
-    /** an attack of `min` dots or more first gathers `out` px outside the nest's ring and stands there `secs`; `most` s after the order it goes anyway */
+    /** an attack worth `min` Swarmers or more first gathers `out` px outside the nest's ring and stands there `secs`; `most` s after the order it goes anyway */
     gather: { min: 12, out: 190, secs: 8, most: 30 },
   },
 };

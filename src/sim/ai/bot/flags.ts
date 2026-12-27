@@ -2,7 +2,7 @@
 // bot's, and flag for help themselves, through the same `ping` and `ack`
 // commands a player sends. They read only `heard` flags: never an emote, nor
 // a flag from a player who is out (#406), so a defeated player steers no bot.
-import { moveOf } from '../../playtest';
+import { moveOf, paceOf } from '../../playtest';
 import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { heard, PING_KINDS, pingWait, type Ping, type PingKind } from '../../pings';
 import { queryRadius } from '../../spatial';
@@ -457,7 +457,7 @@ export function sendFlags(b: Bot, w: World, t: ThinkCtx, before: number): void {
   // outside a mouth, or on its way to gather in the open (`hold`, the slower
   // pace): allies would walk in alone while it gathers.
   const staged = b.staged.some((st) => st.target === b.focus && (!!st.hold || st.until === w.tick + stageTicks(w)));
-  if (!flag && !staged && b.focus >= 0 && t.used.size - before >= FLAG_BOT.attackMin) {
+  if (!flag && !staged && b.focus >= 0 && (paceOf(w)?.strength(w, [...t.used].slice(before)) ?? t.used.size - before) >= FLAG_BOT.attackMin) {
     const n = w.nests[b.focus];
     if (n.owner >= 0 && n.owner !== NEUTRAL && w.hostile(n.owner, me) && !recent(n.id)) flag = [ATTACK, n];
   }

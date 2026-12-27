@@ -49,21 +49,44 @@ export function startRest(b: Bot, w: World, n: Nest): void {
 }
 
 /**
- * What one of the bot's free dots is worth in a fight, on average: a Shield 3, a
- * Swarmer 1. Counted as one each, 15 Shields stayed home from a nest held by 4,
- * and with half the dots to spare a Forge start often never left (#456). Never
- * under 1, so Raiders go as they did.
+ * What `slots` are worth in a fight, as a nest's defenders are counted: a Shield 3,
+ * a Swarmer 1. Counted as one each, 15 Shields stayed home from a nest held by 4,
+ * and a Forge start often never left (#456). Never under 1 a dot, so Raiders go as they did.
  */
+export function strength(w: World, slots: Iterable<number>): number {
+  let sum = 0;
+  for (const s of slots) sum += Math.max(1, UNIT_STATS[w.kind[s]].weight);
+  return sum;
+}
+
+/** The average strength of the bot's free dots; 1 with none. */
 export function worth(w: World, t: ThinkCtx): number {
-  let sum = 0, k = 0;
-  for (const s of t.idle) if (!t.used.has(s)) (sum += UNIT_STATS[w.kind[s]].weight), k++;
-  return k ? Math.max(1, sum / k) : 1;
+  const free = t.idle.filter((s) => !t.used.has(s));
+  return free.length ? strength(w, free) / free.length : 1;
+}
+
+/**
+ * `pre` and the free dots nearest (x, y) that bring it up to `want` strength, marked used.
+ * Not a number of average dots: the nearest may all be Swarmers, with the Shields behind them.
+ */
+export function muster(w: World, t: ThinkCtx, x: number, y: number, want: number, pre: number[]): number[] {
+  const out = pre.slice();
+  let have = strength(w, pre);
+  const d2 = (s: number) => (w.x[s] - x) ** 2 + (w.y[s] - y) ** 2;
+  for (const s of t.idle.filter((s) => !t.used.has(s)).sort((a, b) => d2(a) - d2(b) || a - b)) {
+    // the sums are floats
+    if (have >= want - 1e-6) break;
+    have += strength(w, [s]);
+    t.used.add(s);
+    out.push(s);
+  }
+  return out;
 }
 
 /** Where `group` gathers in the open before attacking `n`, on its way there; null to go straight in. */
 export function gatherSpot(w: World, group: number[], n: Nest): [number, number] | null {
   const g = PACE.bot.gather;
-  if (!isRival(n) || g.min <= 0 || group.length < g.min) return null;
+  if (!isRival(n) || g.min <= 0 || strength(w, group) < g.min) return null;
   let cx = 0, cy = 0;
   for (const s of group) {
     cx += w.x[s];
@@ -102,4 +125,4 @@ function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolea
   return true;
 }
 
-registerPace({ ...paceSim, openingEnd, holdsOff, startRest, worth, gather, concede, answerConcede, askedOf });
+registerPace({ ...paceSim, openingEnd, holdsOff, startRest, strength, worth, muster, gather, concede, answerConcede, askedOf });

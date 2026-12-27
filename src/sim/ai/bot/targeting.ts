@@ -193,9 +193,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   const reserve = Math.max(guard, threatened ? 0 : Math.max(0, Math.floor(total * b.p.reserve * (capped ? SUPPLY_BOT.reserve : 1) * (opening ? b.d.openReserve : 1)) - t.guarded));
   t.guard = guard;
   t.reserve = reserve;
-  // At the slower pace, dots count for their weight, as the defenders in `need` do (#456).
-  const spare = idle.length - used.size - reserve, worth = pace?.worth(w, t) ?? 1;
-  const available = spare * worth;
+  // At the slower pace, dots count for their strength, as the defenders in `need` do (#456); the reserve too.
+  const worth = pace?.worth(w, t) ?? 1;
+  const available = (idle.length - used.size - reserve) * worth;
   // A passive bot keeps to the nests nearer its home than any rival's.
   const rivalHomes = b.cfg.passive ? w.nests.filter((n) => n.capital && n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] !== myTeam) : [];
   // A gentle bot leaves players alone outside its turn (#117).
@@ -286,17 +286,17 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   if (best && available >= bestNeed) {
     b.focus = best.id;
     const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
-    const count = Math.min(spare, (bestNeed * b.d.push + 8) / worth);
+    const want = Math.min(available, bestNeed * b.d.push + 8), count = want / worth;
     // Drawn walls (#534): Spears first into a walled nest; a closed ring is hit at its weakest segment.
     const walled = w.walls?.length && walls && walls[best.id] > 0;
     const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];
-    const group = pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
+    const group = pace ? pace.muster(w, t, best.x, best.y, want, pre) : pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
     // Not at the slower pace: the bot rests once it has attacked, and nothing would send dots stopped
     // outside the wall on in. Sent at the nest, they break the wall in their way and go through.
     const aim = walled && !pace ? wallsBot().wallAim(w, me, best) : null;
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
-    const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
+    const stage = mouths && CHOKE_BOT.stage && (pace?.strength(w, group) ?? group.length) >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
     pace?.startRest(b, w, best);
     // The slower pace: a big attack gathers in the open first, where its target can see it coming.
     if (!stage && pace?.gather(b, w, t, group, best)) {

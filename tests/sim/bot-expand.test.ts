@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
 import { assess } from '../../src/sim/ai/bot/assess';
 import { takeObjective } from '../../src/sim/ai/bot/objectives';
-import { worth } from '../../src/sim/ai/bot/pace';
+import { gatherSpot, muster, worth } from '../../src/sim/ai/bot/pace';
 import { PERSONALITIES } from '../../src/sim/ai/bot/config';
 import type { Command } from '../../src/sim/commands';
 import { Kind, NEUTRAL } from '../../src/sim/constants';
@@ -99,6 +99,26 @@ describe('bots expand at the slower pace', () => {
       crowd(w, 0, kind, 8, 280, 390);
       expect(worth(w, assess(bot, w))).toBeCloseTo(want);
     }
+  });
+
+  it('a mixed army sends the strength it means to, though its nearest dots are the light ones', () => {
+    const { w, bot } = field(SLOW);
+    const shields = crowd(w, 0, Kind.Tank, 12, 240, 390), dots = crowd(w, 0, Kind.Dot, 12, 320, 390);
+    const t = assess(bot, w);
+    // twelve Swarmers come first, then six Shields make up the rest of 30
+    const group = muster(w, t, 900, 400, 30, []);
+    expect(group.slice(0, 12).sort((a, b) => a - b)).toEqual(dots);
+    expect(group.length).toBe(18);
+    expect(group.slice(12).every((s) => shields.includes(s) && t.used.has(s))).toBe(true);
+    // those picked already count toward it
+    expect(muster(w, assess(bot, w), 900, 400, 13, shields.slice(0, 4)).length).toBe(5);
+  });
+
+  it('a few Shields worth a dozen Swarmers still gather in the open before a rival', () => {
+    const { w } = field(SLOW);
+    const group = crowd(w, 0, Kind.Tank, 4, 280, 390);
+    expect(gatherSpot(w, group, w.nests[1])).not.toBeNull();
+    expect(gatherSpot(w, group.slice(1), w.nests[1])).toBeNull();
   });
 
   it('sends nobody for a crystal with a full bank', () => {

@@ -50,6 +50,9 @@ export interface PaceSim {
   move(w: World): number;
   spawn(w: World): number;
   energy(w: World): number;
+  /** multiply what a crystal gives, and the energy drawn walls cost */
+  crystal(): number;
+  wall(): number;
   /** multiplies the damage of dots, turrets and the Colossus */
   fight(w: World): number;
   /** multiplies every change standing dots make to a nest's control */

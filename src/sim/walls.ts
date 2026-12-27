@@ -39,7 +39,7 @@ import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from 
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
-import { fightOf, moveOf, registerWalls } from './playtest';
+import { fightOf, moveOf, paceOf, registerWalls } from './playtest';
 
 /** A wall post, where segments meet: free (`anchor` 0), or pinned to rock or the map's edge (1) or to another wall of yours (2). */
 export interface WallPost {
@@ -224,6 +224,9 @@ function holdOf(w: World, posts: WallPlan['posts'], closed: boolean): { rock: nu
 /** How far from nest n's middle p's walls keep: farther from an enemy's nest, so it can't be jailed (#534). */
 const keepOut = (w: World, p: number, n: Nest): number => n.r + (n.owner >= 0 && n.owner < NEUTRAL && isFoe(w, p, n.owner) ? WALLS.clearFoe : WALLS.clear);
 
+/** Energy per hp a Shield builds or repairs in this match: what planWall quotes is what updateWalls charges. */
+const hpPrice = (w: World): number => WALLS.energy * (paceOf(w)?.wall() ?? 1);
+
 /**
  * Plan p's wall along stroke `pts` with up to `shields` Shields. The UI's
  * preview and the sim both use this, so what is drawn is what is built.
@@ -320,7 +323,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
   }
   const { rock, stand, need } = holdOf(w, posts, closed);
   if (!need) return null;
-  return { posts, closed, need, cut, rock, stand, cost: need * WALLS.hp * (1 - WALLS.raise) * WALLS.energy };
+  return { posts, closed, need, cut, rock, stand, cost: need * WALLS.hp * (1 - WALLS.raise) * hpPrice(w) };
 }
 
 /** p's Shields among `slots` free to hold a new wall. */
@@ -546,6 +549,7 @@ export function updateWalls(w: World): void {
     lives.push(live);
   }
   let keep = 0;
+  const price = hpPrice(w);
   for (let wi = 0; wi < lives.length; wi++) {
     const L = walls[wi];
     const f = w.factions[L.p];
@@ -577,9 +581,9 @@ export function updateWalls(w: World): void {
         // then the Shield builds it up, paying energy: not under fire, or repair
         // out-heals any attack short of a blob and a siege never ends (#534)
         let add = Math.min(max - L.hp[k], WALLS.build * DT);
-        if (WALLS.energy > 0) {
-          add = Math.min(add, f.energy / WALLS.energy);
-          f.energy -= add * WALLS.energy;
+        if (price > 0) {
+          add = Math.min(add, f.energy / price);
+          f.energy -= add * price;
         }
         L.hp[k] += add;
       } else if (!manned && L.hp[k] > 0 && (L.up[k] === 1 || !L.uid[k])) {

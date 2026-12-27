@@ -90,6 +90,8 @@ export function worldHash(w: World): number {
       mix(w.via[i]);
     }
   }
+  // Convert: only once a batch has gone in, so other matches hash as before.
+  if (w.converts) for (const c of w.converts) (mix(c.nest), mix(c.p), mix(Math.round(c.bank * 1e4)), mix(Math.round(c.work * 1e4)));
   // Drawn walls (#534): only once one is drawn, so other matches hash as before.
   if (w.walls) wallsSim().mix(w, mix);
   return h >>> 0;

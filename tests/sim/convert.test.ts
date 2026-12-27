@@ -1,0 +1,207 @@
+// Convert (#456): dots walk into a Forge, Spire or Den and come out as its kind.
+import { describe, expect, it } from 'vitest';
+import { playtestRules } from '../../src/game/playtest';
+import { applyCommand, type Command } from '../../src/sim/commands';
+import { Kind, NestType, TICK_HZ, UNIT_STATS } from '../../src/sim/constants';
+import { CONVERT, convertAt, convertPick } from '../../src/sim/convert';
+import { worldHash } from '../../src/sim/hash';
+import '../../src/sim/playtestLoad';
+import { ruleset } from '../../src/sim/rules';
+import { sanitizeCommand } from '../../src/sim/sanitize';
+import { createWorld } from '../../src/sim/setup';
+import { fullHash, restoreWorld, snapshotWorld } from '../../src/sim/snapshot';
+import { spawnUnit, UNIT_FEEDING, type Nest, type World } from '../../src/sim/world';
+import { arena, botMatch, nest, runTicks } from '../helpers';
+
+const OFF = -1e9; // a nest that spawns nothing itself
+
+/** p0 holds a nest of `type` at (500, 300); each side has a Hive far off, so the match goes on. */
+function field(type: number = NestType.Forge, o: Partial<Nest> = {}): { w: World; n: Nest } {
+  const w = arena(3, 1000, 600);
+  w.rules = { ...ruleset('tactical'), convert: true };
+  const n = nest(w, 0, 500, 300, { type, spawnAcc: OFF, ...o });
+  nest(w, 0, 60, 60, { spawnAcc: OFF });
+  nest(w, 1, 940, 560, { spawnAcc: OFF });
+  return { w, n };
+}
+/** `k` dots of p's in rows from (x, 300). */
+const put = (w: World, k: number, kind: number = Kind.Dot, x = 420, p = 0): number[] =>
+  Array.from({ length: k }, (_, i) => spawnUnit(w, p, kind, x - (i % 6) * 8, 280 + Math.floor(i / 6) * 8, x, 300, 60));
+const uids = (w: World, s: number[]) => s.map((i) => w.uid[i]);
+const convert = (w: World, n: Nest, s: number[]) => applyCommand(w, { t: 'convert', p: 0, nest: n.id, units: uids(w, s) });
+function kinds(w: World, p = 0): number[] {
+  const k = [0, 0, 0, 0];
+  for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === p) k[w.kind[i]]++;
+  return k;
+}
+
+describe('convert', () => {
+  it('24 Swarmers go into a Forge and 8 Shields come out, as the pick said', () => {
+    const { w, n } = field();
+    const s = put(w, 30);
+    expect(convertPick(w, 0, n, s)).toMatchObject({ kind: Kind.Dot, out: Kind.Tank, count: 8 });
+    expect(convert(w, n, s)).toBeNull();
+    expect(kinds(w)).toEqual([30, 0, 0, 0]);
+    runTicks(w, 60 * TICK_HZ);
+    expect(kinds(w)).toEqual([6, 8, 0, 0]);
+    expect(convertAt(w, n.id)).toBeUndefined();
+  });
+
+  it.each([
+    [NestType.Spire, Kind.Dot, 24, Kind.Lancer, 13],
+    [NestType.Swift, Kind.Dot, 24, Kind.Swift, 33],
+    [NestType.Spire, Kind.Tank, 9, Kind.Lancer, 12],
+    [NestType.Forge, Kind.Swift, 37, Kind.Tank, 8],
+  ])('nest type %i turns kind %i (%i of them) into kind %i (%i)', (type, from, inN, out, outN) => {
+    const { w, n } = field(type);
+    expect(convert(w, n, put(w, 45, from))).toBeNull();
+    runTicks(w, 80 * TICK_HZ);
+    const k = kinds(w);
+    expect(k[from]).toBe(45 - inN);
+    expect(k[out]).toBe(outN);
+  });
+
+  it('takes the commonest other kind, the nearest of it, and leaves the rest their orders', () => {
+    const { w, n } = field();
+    const near = put(w, 10, Kind.Lancer, 460), many = put(w, 26, Kind.Dot, 400), own = put(w, 40, Kind.Tank, 380);
+    const order = [...near, ...own].map((i) => [w.ox[i], w.oy[i], w.state[i]]);
+    expect(convert(w, n, [...near, ...many, ...own])).toBeNull();
+    expect([...near, ...own].map((i) => [w.ox[i], w.oy[i], w.state[i]])).toEqual(order);
+    const gone = many.filter((i) => w.state[i] === UNIT_FEEDING);
+    expect(gone).toHaveLength(24);
+    const d = (i: number) => Math.hypot(w.x[i] - n.x, w.y[i] - n.y);
+    expect(Math.max(...gone.map(d))).toBeLessThanOrEqual(Math.min(...many.filter((i) => !gone.includes(i)).map(d)));
+  });
+
+  it('says why not: a Hive, a busy nest, dots out of reach or in a fight, too few, an enemy nest, the rule off', () => {
+    const hive = field(NestType.Hive);
+    expect(convert(hive.w, hive.n, put(hive.w, 24, Kind.Tank))).toBe('target');
+    const { w, n } = field();
+    expect(convert(w, n, put(w, 24, Kind.Dot, 500 - CONVERT.reach - 1))).toBe('units');
+    expect(convert(w, n, put(w, 2))).toBe('units');
+    const s = put(w, 24);
+    for (const i of s) w.engaged[i] = 1;
+    expect(convert(w, n, s)).toBe('units');
+    for (const i of s) w.engaged[i] = 0;
+    n.contested = true;
+    expect(convert(w, n, s)).toBe('target');
+    n.contested = false;
+    expect(applyCommand(w, { t: 'convert', p: 0, nest: 2, units: uids(w, s) })).toBe('target');
+    expect(convert(w, n, s)).toBeNull();
+    expect(convert(w, n, put(w, 24))).toBe('needless');
+    const off = field();
+    off.w.rules.convert = false;
+    expect(convert(off.w, off.n, put(off.w, 24))).toBe('locked');
+  });
+
+  it('new dots go to the rally point; a level-2 nest is half again as fast', () => {
+    const done = (level: number) => {
+      const { w, n } = field(NestType.Forge, { level, rallyX: 700, rallyY: 300 });
+      convert(w, n, put(w, 24, Kind.Dot, 495));
+      const t = runTicks(w, 90 * TICK_HZ, { each: (v) => !convertAt(v, n.id) });
+      for (let i = 0; i < w.n; i++) if (w.alive[i] && w.kind[i] === Kind.Tank) expect(w.ox[i]).toBe(700);
+      return t / TICK_HZ;
+    };
+    const one = done(1), two = done(2);
+    expect(one).toBeGreaterThan(22);
+    expect(one).toBeLessThan(35);
+    expect(one - two).toBeGreaterThan(5);
+  });
+
+  it('an attack on the nest calls the walkers back to it, and stops the work', () => {
+    const { w, n } = field();
+    const s = put(w, 24, Kind.Dot, 300);
+    convert(w, n, s);
+    // a raider lands on the nest before they get there
+    for (const f of put(w, 3, Kind.Tank, 500, 1)) w.hp[f] = 1e6;
+    runTicks(w, 5);
+    expect(s.every((i) => w.alive[i] && w.state[i] === 0 && w.ox[i] === n.x)).toBe(true);
+  });
+
+  it('dots inside are lost with the nest, and nothing comes out for whoever takes it', () => {
+    const { w, n } = field();
+    convert(w, n, put(w, 24, Kind.Dot, 495));
+    runTicks(w, 6 * TICK_HZ);
+    const inside = convertAt(w, n.id)!.inside;
+    expect(inside).toBeGreaterThan(15);
+    const lost = w.factions[0].stats.lost;
+    n.owner = 1;
+    n.controller = 1;
+    runTicks(w, 2);
+    expect(convertAt(w, n.id)).toBeUndefined();
+    expect(w.factions[0].stats.lost - lost).toBe(Math.ceil(inside));
+    runTicks(w, 40 * TICK_HZ);
+    expect(kinds(w, 1)[Kind.Tank]).toBe(0);
+  });
+
+  it('dots inside still use supply: a full army gets no new dots until the batch is out', () => {
+    const { w, n } = field();
+    const hive = w.nests[1];
+    w.factions[0].unitCap = 30;
+    convert(w, n, put(w, 30, Kind.Dot, 495));
+    hive.spawnAcc = 0;
+    runTicks(w, 8 * TICK_HZ);
+    const c = convertAt(w, n.id)!;
+    expect(w.unitCount[0] + c.inside).toBeGreaterThanOrEqual(24);
+    expect(w.factions[0].stats.spawned).toBeLessThanOrEqual(30 - Math.floor(w.unitCount[0] + c.inside) + 8);
+    const early = w.factions[0].stats.spawned;
+    runTicks(w, 60 * TICK_HZ);
+    expect(w.factions[0].stats.spawned).toBeGreaterThan(early + 8);
+  });
+
+  it('feeding an upgrade is untouched by dots on their way to convert', () => {
+    const { w, n } = field();
+    convert(w, n, put(w, 24, Kind.Dot, 300));
+    expect(n.feedIncoming).toBe(0);
+    runTicks(w, 40 * TICK_HZ);
+    expect(n.feedIncoming).toBe(0);
+    expect(n.feedProgress).toBe(0);
+  });
+
+  it('a level-3 nest converts too', () => {
+    const { w, n } = field(NestType.Forge, { level: 3 });
+    convert(w, n, put(w, 24));
+    runTicks(w, 40 * TICK_HZ);
+    expect(kinds(w)[Kind.Tank]).toBe(8);
+  });
+
+  it('is worth the spawn time less the fee', () => {
+    const { w, n } = field();
+    const p = convertPick(w, 0, n, put(w, 24))!;
+    const worth = (p.count * UNIT_STATS[p.out].interval) / (p.slots.length * UNIT_STATS[p.kind].interval);
+    expect(worth).toBeLessThanOrEqual(1 - CONVERT.fee);
+    expect(worth).toBeGreaterThan(1 - CONVERT.fee - 0.1);
+  });
+
+  it('snapshots mid-batch and plays on the same', () => {
+    const setup = { ...botMatch(9, 2, 'small'), rules: { ...ruleset('tactical'), startPick: false, convert: true } };
+    const w = createWorld(setup);
+    runTicks(w, 900);
+    const n = w.nests.find((m) => m.owner === 0)!;
+    n.type = NestType.Forge;
+    n.control = 1;
+    const s = put(w, 24, Kind.Dot).map((i, k) => ((w.x[i] = n.x - 60 + (k % 6) * 8), (w.y[i] = n.y + 40), i));
+    n.contested = false;
+    expect(convert(w, n, s)).toBeNull();
+    runTicks(w, 60);
+    expect(w.converts).toHaveLength(1);
+    const r = restoreWorld(setup, snapshotWorld(w));
+    for (const v of [w, r]) runTicks(v, 900);
+    expect(fullHash(r)).toBe(fullHash(w));
+    expect(worldHash(r)).toBe(worldHash(w));
+  });
+
+  it('the command survives sanitizing, and bad ones do not', () => {
+    const { w } = field();
+    const c: Command = { t: 'convert', p: 0, nest: 0, units: [1, 2] };
+    expect(sanitizeCommand(w, c)).toEqual(c);
+    expect(sanitizeCommand(w, { ...c, nest: 99 })).toBeNull();
+    expect(sanitizeCommand(w, { ...c, units: 'x' })).toBeNull();
+  });
+
+  it('?convert turns it on for Tactical alone, with or without ?walls', () => {
+    expect(playtestRules(ruleset('tactical'), false, true)).toEqual({ ...ruleset('tactical'), convert: true });
+    expect(playtestRules(ruleset('tactical'), true, true)).toEqual({ ...ruleset('tactical'), walls: true, retype: true, convert: true });
+    expect(playtestRules(ruleset('rush'), true, true)).toEqual(ruleset('rush'));
+  });
+});

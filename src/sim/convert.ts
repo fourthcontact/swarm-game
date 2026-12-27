@@ -1,0 +1,168 @@
+// Convert (the `convert` rule, a playtest key, #456): dots walk into a Forge,
+// Spire or Den of yours and come out as its kind, for a share of their worth.
+// It makes a nest of a type you need worth holding, and a level on it worth
+// feeding: a better nest converts faster.
+//
+// One order is one batch of one kind: the commonest kind among the units
+// ordered that the nest doesn't make itself, nearest first. A dot is worth its spawn time,
+// less the fee; new dots come out as that time is worked off. Units on their
+// way in are UNIT_FEEDING, like those feeding an upgrade, but with
+// `feedNest` at -2 - nest id, so the upgrade's counters never see them.
+//
+// Every number is a proposal (CONVERT env option in probes).
+// Reached through playtest.ts, and loaded with the other playtest rules' code.
+import { DT, Kind, LEVEL_SPAWN_MULT, NEST_KIND, NestType, UNIT_STATS } from './constants';
+import { hatch } from './nests';
+import { registerConvert } from './playtest';
+import { inArmy, removeUnit, UNIT_FEEDING, type Convert, type Nest, type World } from './world';
+
+export const CONVERT = {
+  /** a batch is worth this much spawn time (s): 24 Swarmers, 15 Spears, 10 Shields or 37 Raiders */
+  batch: 33.6,
+  /**
+   * The share of it lost. A quarter was the first idea, as a brake on one perfect mix. Probes found no such
+   * mix (a blob that converts all the time loses, even for free), and a quarter ate the gain of a right counter.
+   */
+  fee: 0.1,
+  /** only dots this close to the nest go (px) */
+  reach: 400,
+  /** seconds of spawn time worked off a second at level 1 (levels multiply it, as they do spawning) */
+  rate: 1,
+};
+
+/** The nest types that convert. A Hive or Bastion would only make Swarmers, which every start makes. */
+const CONVERTERS: readonly number[] = [NestType.Forge, NestType.Spire, NestType.Swift];
+
+/** Rounding slack when spawn times are added up. */
+const EPS = 1e-6;
+
+/** What a dot of kind `k` is worth inside a nest, in seconds of spawn time. */
+export const convertWorth = (k: number): number => UNIT_STATS[k].interval * (1 - CONVERT.fee);
+
+/** The batch nest `id` is working on, or undefined. */
+export const convertAt = (w: World, id: number): Convert | undefined => w.converts?.find((c) => c.nest === id);
+
+/** Is `n` a nest p could convert at, busy or not? */
+export function converter(w: World, p: number, n: Nest | undefined): boolean {
+  return !!w.rules.convert && !!n && n.owner === p && CONVERTERS.includes(n.type) && !!(w.factions[p].nestTypes & (1 << n.type));
+}
+
+/** Why p can't convert at `n` right now, or null. */
+export function convertBlock(w: World, p: number, n: Nest | undefined): 'locked' | 'target' | 'needless' | null {
+  if (!w.rules.convert) return 'locked';
+  if (!n || !converter(w, p, n) || n.control < 1 || n.contested || n.lockedUntil > w.tick) return 'target';
+  return convertAt(w, n.id) ? 'needless' : null;
+}
+
+export interface ConvertPick {
+  /** the kind that goes in, and the slots, nearest first */
+  kind: number;
+  slots: number[];
+  /** the kind that comes out, and how many */
+  out: number;
+  count: number;
+}
+
+/** The dots of `slots` that would go into `n`, and what would come out; null if nothing would. The client's badges ask this too. */
+export function convertPick(w: World, p: number, n: Nest, slots: readonly number[]): ConvertPick | null {
+  const out = NEST_KIND[n.type];
+  const d2 = (s: number) => (w.x[s] - n.x) ** 2 + (w.y[s] - n.y) ** 2;
+  const by: number[][] = [[], [], [], []];
+  for (const s of slots) {
+    // Not wall Shields, dots walking into a gate, or dots in a fight: going in is no way out of one.
+    if (w.owner[s] !== p || !inArmy(w, s) || w.wallHold[s] || w.via[s] || w.engaged[s] || w.kind[s] > Kind.Swift) continue;
+    if (w.kind[s] !== out && d2(s) <= CONVERT.reach * CONVERT.reach) by[w.kind[s]].push(s);
+  }
+  let kind = 0;
+  for (let k = 1; k < by.length; k++) if (by[k].length > by[kind].length) kind = k;
+  const most = Math.floor(CONVERT.batch / UNIT_STATS[kind].interval + EPS);
+  const take = by[kind].sort((a, b) => d2(a) - d2(b) || a - b).slice(0, most);
+  const count = Math.floor((take.length * convertWorth(kind)) / UNIT_STATS[out].interval + EPS);
+  return count > 0 ? { kind, slots: take, out, count } : null;
+}
+
+/** The `convert` order. */
+function order(w: World, p: number, id: number, slots: number[]): 'locked' | 'target' | 'needless' | 'units' | null {
+  const n = w.nests[id];
+  const why = convertBlock(w, p, n);
+  if (why) return why;
+  const pick = convertPick(w, p, n, slots);
+  if (!pick) return 'units';
+  for (const s of pick.slots) {
+    w.state[s] = UNIT_FEEDING;
+    w.feedNest[s] = -2 - id;
+    w.march[s] = w.thenAr[s] = w.outNest[s] = 0;
+  }
+  (w.converts ??= []).push({ nest: id, p, kind: pick.kind, coming: pick.slots.length, inside: 0, bank: 0, work: 0 });
+  return null;
+}
+
+/** Back to the army: to the nest while it's still theirs (it is under attack), else where the dot stands. */
+function standDown(w: World, s: number, n: Nest): void {
+  const home = n.owner === w.owner[s];
+  w.state[s] = 0;
+  w.feedNest[s] = -1;
+  w.ox[s] = home ? n.x : w.x[s];
+  w.oy[s] = home ? n.y : w.y[s];
+  w.arrive[s] = home ? n.r + 14 : 20;
+  w.settled[s] = 0;
+}
+
+/** A converting unit's step, before it moves: false once it has gone in. It may have rejoined the army instead. */
+function walk(w: World, s: number): boolean {
+  const n = w.nests[-2 - w.feedNest[s]];
+  const c = convertAt(w, n.id);
+  if (!c || c.p !== w.owner[s] || n.contested || n.lockedUntil > w.tick) {
+    standDown(w, s, n);
+    return true;
+  }
+  if ((n.x - w.x[s]) ** 2 + (n.y - w.y[s]) ** 2 >= (n.r * 0.35) ** 2) return true;
+  c.bank += convertWorth(w.kind[s]);
+  c.inside++;
+  removeUnit(w, s);
+  return false;
+}
+
+/** Every batch's step: work off the time banked, and let the new dots out. */
+function update(w: World): void {
+  const list = w.converts!;
+  if (!list.length) return;
+  for (const c of list) c.coming = 0;
+  for (let i = 0; i < w.n; i++) {
+    if (!w.alive[i] || w.state[i] !== UNIT_FEEDING || w.feedNest[i] > -2) continue;
+    const c = convertAt(w, -2 - w.feedNest[i]);
+    if (c) c.coming++;
+  }
+  w.converts = list.filter((c) => {
+    const n = w.nests[c.nest];
+    if (n.owner !== c.p) {
+      // The nest fell with them inside.
+      w.factions[c.p].stats.lost += Math.ceil(c.inside);
+      return false;
+    }
+    if (n.control < 1 || n.contested || n.lockedUntil > w.tick) return true;
+    const kind = Math.max(0, NEST_KIND[n.type]), each = UNIT_STATS[kind].interval;
+    if (c.bank + EPS >= each) {
+      c.work += DT * CONVERT.rate * LEVEL_SPAWN_MULT[n.level];
+      if (c.work < each || hatch(w, n, kind) < 0) return true;
+      c.work -= each;
+      // The new dot frees its share of the supply the old ones hold.
+      c.inside -= (c.inside * each) / c.bank;
+      c.bank -= each;
+      return true;
+    }
+    if (c.coming) return true;
+    // What's too little for a dot goes toward the nest's next one.
+    n.spawnAcc += Math.max(0, c.bank);
+    return false;
+  });
+}
+
+/** Supply p's dots inside nests still use: none is freed before what they became is out. */
+function held(w: World, p: number): number {
+  let k = 0;
+  for (const c of w.converts!) if (c.p === p) k += c.inside;
+  return k;
+}
+
+registerConvert({ order, pick: convertPick, walk, update, held });

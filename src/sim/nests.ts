@@ -23,7 +23,7 @@ import { arsonOf, updateDoctrine } from './doctrine';
 import { TAU, dcos, dpow, dsin } from './mathx';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, spawnUnit, type Nest, type World } from './world';
-import { escalationOf, fightOf, paceOf, wallsSim } from './playtest';
+import { convertSim, escalationOf, fightOf, paceOf, wallsSim } from './playtest';
 
 const scratch: number[] = [];
 const counts = new Float64Array(NUM_FACTIONS);
@@ -65,6 +65,7 @@ function capFor(nests: number, levels: number, L: number): number {
 }
 
 export function updateNests(w: World): void {
+  if (w.converts) convertSim().update(w);
   updateDoctrine(w);
   w.armor.fill(1, 0, w.n);
   nestCount.fill(0);
@@ -336,12 +337,14 @@ function spawn(w: World, n: Nest): void {
   if (kind < 0) return;
   // Supply blocked: no production until the army shrinks or the cap grows.
   const cap = capOf[n.owner];
-  if (w.unitCount[n.owner] >= Math.min(FACTION_UNIT_CAP, cap)) return;
+  // Convert: dots inside a nest still use supply.
+  const army = w.unitCount[n.owner] + (w.converts?.length ? convertSim().held(w, n.owner) : 0);
+  if (army >= Math.min(FACTION_UNIT_CAP, cap)) return;
   const f = w.factions[n.owner];
   const L = escalationOf(w);
   // Upkeep: the closer to the cap, the slower the nests (big armies cost more
   // to feed). Fades with escalation like the other comeback rules.
-  const fill = w.unitCount[n.owner] / cap;
+  const fill = army / cap;
   const upkeep = 1 - SUPPLY.upkeep * (1 - L) * fill * fill;
   // Diminishing returns on width: k nests produce like k^exp nests. Relaxes
   // as the match escalates.
@@ -353,14 +356,20 @@ function spawn(w: World, n: Nest): void {
   const interval = UNIT_STATS[kind].interval;
   if (n.spawnAcc < interval) return;
   n.spawnAcc -= interval;
+  if (hatch(w, n, kind) < 0) return;
+  f.stats.spawned++;
+  if (w.unitCount[n.owner] > f.stats.peak) f.stats.peak = w.unitCount[n.owner];
+}
 
+/** A new dot of `kind` pops out of nest `n`, bound for its rally point. Its slot, or -1 with no room left. */
+export function hatch(w: World, n: Nest, kind: number): number {
   const a = w.rng.next() * TAU;
   const sx = n.x + dcos(a) * n.r * 0.7;
   const sy = n.y + dsin(a) * n.r * 0.7;
   const atHome = n.rallyX === n.x && n.rallyY === n.y;
   const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28);
-  if (s < 0) return;
-  if (n.level >= f.mods.vetLevel) {
+  if (s < 0) return s;
+  if (n.level >= w.factions[n.owner].mods.vetLevel) {
     w.vet[s] = 1;
     w.hp[s] *= LEVEL.veteranHp;
   }
@@ -368,8 +377,7 @@ function spawn(w: World, n: Nest): void {
   w.vx[s] = dcos(a) * 30;
   w.vy[s] = dsin(a) * 30;
   n.lastSpawn = w.tick;
-  f.stats.spawned++;
-  if (w.unitCount[n.owner] > f.stats.peak) f.stats.peak = w.unitCount[n.owner];
+  return s;
 }
 
 const bestSlot = new Int32Array(4);

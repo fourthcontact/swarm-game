@@ -2,3 +2,4 @@
 import './walls';
 import './ai/bot/walls';
 import './ai/bot/pace';
+import './convert';

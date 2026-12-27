@@ -1,13 +1,14 @@
-// Playtest rules' code, loaded on first use (#534). Drawn walls and the slower
-// pace are off in every ruleset, so their sim code (walls.ts, pace.ts and the
-// same names in ai/bot/) stays out of the main chunk (#197): each registers
+// Playtest rules' code, loaded on first use (#534). Drawn walls, the
+// slower pace and Convert are off in every ruleset, so their sim code (walls.ts,
+// pace.ts, the same names in ai/bot/, and convert.ts) stays out of the main chunk (#197): each registers
 // itself here when imported, and the sim reaches it only in a match with
-// Rules.walls or Rules.pace on. The app loads it with the `?walls` and `?pace`
+// one of those rules on. The app loads it with the `?walls`, `?pace` and `?convert`
 // flags; probes load it through scripts/env.ts, tests by import. A match with
-// either on and the code not loaded fails at createWorld, loudly, rather than
+// any of them on and the code not loaded fails at createWorld, loudly, rather than
 // playing differently from its peers.
 import { escalation } from './constants';
 import type { Command } from './commands';
+import type { ConvertPick } from './convert';
 import type { Concede, Nest, World } from './world';
 import type { ThinkCtx } from './ai/bot/context';
 import type { Bot } from './ai/bot';
@@ -71,6 +72,20 @@ export interface PaceSim {
   gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolean;
 }
 
+/** Convert (convert.ts): only asked in a match with it on. */
+export interface ConvertSim {
+  /** the `convert` order: `slots` of p's into nest `id` */
+  order(w: World, p: number, id: number, slots: number[]): 'locked' | 'target' | 'needless' | 'units' | null;
+  /** what would go into p's nest `n` from `slots`, and come out; null for nothing */
+  pick(w: World, p: number, n: Nest, slots: readonly number[]): ConvertPick | null;
+  /** a converting unit's step, before it moves; false once it has gone in */
+  walk(w: World, s: number): boolean;
+  /** work on every batch under way */
+  update(w: World): void;
+  /** supply p's dots inside nests still use */
+  held(w: World, p: number): number;
+}
+
 // Plain `let`s set through functions, not fields of a const object. With
 // `const P = { walls: null }` filled in by the lazy chunk, Rollup took every
 // call through it for a call on null that changes nothing. It then dropped the
@@ -79,6 +94,7 @@ export interface PaceSim {
 let sim: WallsSim | null = null;
 let bot: WallsBot | null = null;
 let pace: PaceSim | null = null;
+let convert: ConvertSim | null = null;
 
 export function registerWalls(code: WallsSim): void {
   sim = code;
@@ -89,13 +105,18 @@ export function registerWallsBot(code: WallsBot): void {
 export function registerPace(code: PaceSim): void {
   pace = code;
 }
+export function registerConvert(code: ConvertSim): void {
+  convert = code;
+}
 
 /** Has the playtest rules' code loaded? playtestLoad.ts brings all of it at once. */
-export const playtestLoaded = (): boolean => !!sim && !!bot && !!pace;
+export const playtestLoaded = (): boolean => !!sim && !!bot && !!pace && !!convert;
 
 /** The walls code; only called with walls on, which createWorld checks it has. */
 export const wallsSim = (): WallsSim => sim!;
 export const wallsBot = (): WallsBot => bot!;
+/** Convert's code; only called in a match with it on. */
+export const convertSim = (): ConvertSim => convert!;
 
 /** The slower pace's code in a match that plays it, else null: `paceOf(w)?.capture(w) ?? 1`. */
 export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null);
@@ -109,11 +130,13 @@ export const fightOf = (w: World): number => paceOf(w)?.fight(w) ?? 1;
 /** Escalation on this match's schedule, 0..1. */
 export const escalationOf = (w: World): number => paceOf(w)?.escalation(w) ?? escalation(w.tick);
 
-/** Do these rules need playtest code that isn't loaded yet? */
-export const lacksPlaytest = (rules: { walls?: boolean; pace?: boolean } | undefined): boolean => !!(rules?.walls || rules?.pace) && !playtestLoaded();
+type PlayKeys = { walls?: boolean; pace?: boolean; convert?: boolean };
 
-/** Throws when a match with walls or the slower pace on would run without their code. */
-export function needPlaytest(rules: { walls?: boolean; pace?: boolean } | undefined): void {
-  if (lacksPlaytest(rules)) throw new Error('walls or pace: playtestLoad.ts not loaded');
+/** Do these rules need playtest code that isn't loaded yet? */
+export const lacksPlaytest = (rules: PlayKeys | undefined): boolean => !!(rules?.walls || rules?.pace || rules?.convert) && !playtestLoaded();
+
+/** Throws when a match with walls, the slower pace or Convert on would run without their code. */
+export function needPlaytest(rules: PlayKeys | undefined): void {
+  if (lacksPlaytest(rules)) throw new Error('walls, pace or convert: playtestLoad.ts not loaded');
 }
 

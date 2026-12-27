@@ -394,6 +394,21 @@ export interface Concede {
   granted: boolean;
 }
 
+/** Convert (convert.ts): the batch one nest is working on. */
+export interface Convert {
+  nest: number;
+  p: number;
+  /** the kind going in */
+  kind: number;
+  /** dots still walking there, as of the last nest update */
+  coming: number;
+  /** dots gone in, less the share of them already come out again: they use supply until then */
+  inside: number;
+  /** spawn time (s) banked and not yet come out as dots, and how much is worked off toward the next */
+  bank: number;
+  work: number;
+}
+
 export class World {
   tick = 0;
   readonly seed: number;
@@ -438,6 +453,7 @@ export class World {
   readonly state = new Uint8Array(MAX_UNITS);
   readonly engaged = new Uint8Array(MAX_UNITS);
   readonly lastHit = new Int8Array(MAX_UNITS);
+  /** the nest a UNIT_FEEDING unit walks to; -2 - its id for one going in to convert (convert.ts); else -1 */
   readonly feedNest = new Int16Array(MAX_UNITS);
   readonly uid = new Uint32Array(MAX_UNITS);
   readonly tgt = new Int32Array(MAX_UNITS);
@@ -573,6 +589,8 @@ export class World {
   walls?: Wall[];
   /** the slower pace: sides of bots that see no way back, and the players' answers (ai/bot/resign.ts); absent until the first */
   concedes?: Concede[];
+  /** Convert (convert.ts): batches under way, one a nest at most; absent until the first */
+  converts?: Convert[];
   wallSeq?: number;
   shelter?: number[];
   /** wear a Shield took with it off a standing segment: [uid, hit points, tick last struck, ...]; its next segment starts from that */

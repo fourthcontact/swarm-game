@@ -110,14 +110,21 @@ describe('AudioEngine after the split (#351)', () => {
     expect(names).toEqual(EFFECTS);
   });
 
+  /** The engine once the campaign has loaded: the run map's effects come with it (#456). */
+  const loaded = () => {
+    const a = new AudioEngine();
+    a.add(runmapSfx);
+    return a;
+  };
+
   it('carries each effect, and the rest of its methods', () => {
-    const a = new AudioEngine() as unknown as Record<string, unknown>;
+    const a = loaded() as unknown as Record<string, unknown>;
     const rest = ['unlock', 'resume', 'setHidden', 'setQuality', 'setMuted', 'setVolume', 'useTheme', 'setTheme', 'setListener', 'height', 'heightGain', 'place', 'update', 'stats', 'setBloom'];
     for (const name of [...EFFECTS, ...rest]) expect(typeof a[name], name).toBe('function');
   });
 
   it('every effect is silent, not an error, before the context is unlocked', () => {
-    const a = new AudioEngine();
+    const a = loaded();
     expect(a.ready).toBe(false);
     const fx = a as unknown as Record<string, (...args: unknown[]) => void>;
     for (const name of EFFECTS) expect(() => fx[name](1, 2, 3, 4, true), name).not.toThrow();

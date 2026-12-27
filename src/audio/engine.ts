@@ -9,7 +9,7 @@ import { bloomSfx, type BloomSfx } from './sfx/bloom';
 import { AUDIO_OFF, SfxCore, impulse, type Listener, type Placement } from './sfx/core';
 import { dominationSfx, type DominationSfx } from './sfx/domination';
 import { livingSfx, type LivingSfx } from './sfx/living';
-import { runmapSfx, type RunmapSfx } from './sfx/runmap';
+import type { RunmapSfx } from './sfx/runmap';
 import { uiSfx, type UiSfx } from './sfx/ui';
 import { worldSfx, type WorldSfx } from './sfx/world';
 
@@ -52,6 +52,7 @@ export interface AudioStats {
  * update, and one method per sound effect. The effects are written in sfx/,
  * one module per part of the game, on top of sfx/core.ts; the constructor
  * copies them onto the engine, and this interface gives them their types.
+ * The run map's load with the campaign, which adds them (app/campaign.ts).
  */
 export interface AudioEngine extends UiSfx, WorldSfx, LivingSfx, BloomSfx, DominationSfx, RunmapSfx {}
 
@@ -77,12 +78,17 @@ export class AudioEngine {
 
   constructor() {
     const c = this.sfx;
-    Object.assign(this, uiSfx(c), worldSfx(c), livingSfx(c), bloomSfx(c), dominationSfx(c), runmapSfx(c));
+    Object.assign(this, uiSfx(c), worldSfx(c), livingSfx(c), bloomSfx(c), dominationSfx(c));
     readJson('swarm.audio', (saved) => {
       this.volumes = { ...DEFAULT_VOLUMES, ...saved.volumes };
       this.muted = !!saved.muted;
       if (typeof saved.theme === 'string' && (saved.theme === 'auto' || themeById(saved.theme))) this.themePin = saved.theme;
     }, undefined);
+  }
+
+  /** Add a part's effects, from a chunk loaded later. */
+  add(sfx: (c: SfxCore) => object): void {
+    Object.assign(this, sfx(this.sfx));
   }
 
   get ready(): boolean {

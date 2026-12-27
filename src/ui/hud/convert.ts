@@ -11,16 +11,18 @@
 // - A tap or right click on such a nest or its badge sends them. It stays
 //   armed while another nest can take some. A tap elsewhere, Esc or the
 //   button again lets go; a right click elsewhere lets go and gives its order.
-// - A nest at work wears the dots to come in a row below it: solid once paid
-//   for by dots inside, faint for dots still walking there. An arc fills
-//   until the next one is out. The row dims while the nest is fought over,
-//   and bursts if it falls. Everyone sees it: it is a nest worth raiding.
+// - A machine builds itself beside a nest at work: dots go in, and come out
+//   changed (render/machine.ts). The dots to come stand in a row below: solid
+//   once paid for by dots inside, faint for dots still walking there. All of it
+//   dims while the nest is fought over, and bursts if it falls. Everyone sees
+//   it: it is a nest worth raiding.
 import type { GameView } from '../../game/view';
 import { WHITE } from '../../content/factions';
+import { Machines } from '../../render/machine';
 import { MATCH_RGB } from '../../render/palette';
 import { upX, upY, uprightFor } from '../../render/upright';
 import { Kind, NEST_KIND, UNIT_STATS } from '../../sim/constants';
-import { CONVERT, convertAt, convertBlock, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
+import { CONVERT, MACHINE, convertAt, convertBlock, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
 import type { Nest } from '../../sim/world';
 import { isMobile } from '../common/mobile';
 import { setHtml, setStyle } from '../common/patch';
@@ -31,7 +33,7 @@ import './convert.css';
 const ICON = '<svg viewBox="0 0 26 14" aria-hidden="true"><circle cx="18" cy="7" r="5.5"/><path d="M1 7 H16 M12 3.6 L16 7 L12 10.4"/></svg>';
 /** below this many CSS px to a world px, or with two badges closer than this (CSS px), badges show only what comes out */
 const SMALL = 0.5, CROWD_X = 130, CROWD_Y = 60;
-/** shapes a row below a nest at work holds */
+/** shapes a row below a nest at work holds; more than two rows' worth are half as big, so a level-3 batch doesn't look like an army */
 const ROW = 12;
 /** taps this soon after a batch went (ms) are the rest of a double tap */
 const DOUBLE = 350;
@@ -59,6 +61,7 @@ export class ConvertUi {
   private sentAt = -1e9;
   /** the paid-for dots each nest at work showed last frame, by nest id: they burst if it falls */
   private rows = new Map<number, { p: number; at: number[] }>();
+  private readonly machines = new Machines();
 
   constructor(actions: HTMLElement, hud: HTMLElement) {
     const b = (this.btn = document.createElement('button'));
@@ -126,6 +129,7 @@ export class ConvertUi {
     if (this.game !== g) {
       this.game = g;
       this.rows.clear();
+      this.machines.clear();
       this.cancel();
     }
     const w = g.world, on = !!w.rules.convert && !g.spectating && !g.result;
@@ -299,25 +303,29 @@ export class ConvertUi {
     const px = 1 / css, k = isMobile() ? 5.5 : 6.5;
     const was = this.rows;
     this.rows = new Map();
+    // No work while the nest is fought over, locked or not yet whole.
+    const idle = (n: Nest) => n.contested || n.control < 1 || n.lockedUntil > w.tick;
+    this.machines.draw(r, g.s.particles, w.nests, w.converts ?? [], idle, time);
     for (const c of w.converts ?? []) {
       const n = w.nests[c.nest], col = MATCH_RGB[c.p] ?? WHITE;
       const each = UNIT_STATS[c.out].interval;
       const paid = Math.floor(c.bank / each + 1e-6), all = Math.max(paid, Math.floor((c.bank + (c.coming + c.back.length) * convertWorth(c.kind)) / each + 1e-6));
-      // No work while the nest is fought over, locked or not yet whole.
-      const stopped = n.contested || n.control < 1 || n.lockedUntil > w.tick;
+      const stopped = idle(n);
+      // below the level pips (above is where an alert's shield goes), or below the machine when it stands there
+      const below = (c.x - n.x) * up.dx + (c.y - n.y) * up.dy;
+      const top = Math.max(n.r * 1.7 + 8, below + MACHINE.r * 1.45 + 4) + 6 * px;
       // Fixed size on screen, but no wider than reads as this nest's.
-      const size = Math.min(k * px, n.r * 0.32) * Math.sqrt(UNIT_STATS[c.out].size / UNIT_STATS[Kind.Dot].size), gap = size * 1.5;
+      const fine = all > ROW * 2 ? 2 : 1, wide = ROW * fine;
+      const size = (Math.min(k * px, n.r * 0.32) * Math.sqrt(UNIT_STATS[c.out].size / UNIT_STATS[Kind.Dot].size)) / fine, gap = size * 1.5;
       const at: number[] = [];
       for (let i = 0; i < all; i++) {
-        const row = Math.floor(i / ROW), inRow = Math.min(ROW, all - row * ROW);
-        // below the level pips: above is where an alert's shield goes
-        const dx = ((i % ROW) - (inRow - 1) / 2) * gap, dy = n.r * 1.7 + 8 + 6 * px + row * gap;
+        const row = Math.floor(i / wide), inRow = Math.min(wide, all - row * wide);
+        const dx = ((i % wide) - (inRow - 1) / 2) * gap, dy = top + row * gap;
         const x = upX(up, n.x, dx, dy), y = upY(up, n.y, dx, dy);
         r.unit(x, y, size, col[0], col[1], col[2], (i < paid ? 255 : 90) * (stopped ? 0.4 : 1), c.out, -Math.PI / 2);
         if (i < paid) at.push(x, y);
       }
       this.rows.set(n.id, { p: c.p, at });
-      if (paid && !stopped) r.shape(true, n.x, n.y, n.r * 1.3, 0, Math.min(1, c.work / each), -Math.PI / 2, 0.1, WHITE, 200);
     }
     for (const [id, { p, at }] of was) {
       if (this.rows.has(id) || w.nests[id]?.owner === p) continue;

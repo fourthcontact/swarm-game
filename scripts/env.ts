@@ -5,6 +5,7 @@ import { ALL_IN, ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT 
 import '../src/sim/playtestLoad';
 import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import { PACE } from '../src/sim/pace';
+import { CONVERT } from '../src/sim/convert';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
 export const TERRAIN = (process.env.TERRAIN ?? 'none') as TerrainLevel;
@@ -33,10 +34,12 @@ if (process.env.RULES) {
   Object.assign(RULES_DEFAULT, RULESETS[base], set);
 }
 /** The probe ruleset, for headers: its preset name, or the rules as JSON. */
-export const RULES_NAME = (RULES_DEFAULT.walls || RULES_DEFAULT.retype || RULES_DEFAULT.pace ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
+export const RULES_NAME = (RULES_DEFAULT.walls || RULES_DEFAULT.retype || RULES_DEFAULT.pace || RULES_DEFAULT.convert ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
 
 // The slower pace's numbers, with RULES='{"base":"tactical","pace":true}': PACE='{"capture":0.4,"bot":{"rest":30}}'
 if (process.env.PACE) mergeKnobs(PACE, JSON.parse(process.env.PACE));
+// Convert's numbers, with "convert":true in RULES: CONVERT='{"fee":0.4}'
+if (process.env.CONVERT) Object.assign(CONVERT, JSON.parse(process.env.CONVERT));
 
 // Tuning overrides, e.g. SUPPLY='{"upkeep":0.4}' node probe.mjs
 if (process.env.SUPPLY) Object.assign(SUPPLY, JSON.parse(process.env.SUPPLY));

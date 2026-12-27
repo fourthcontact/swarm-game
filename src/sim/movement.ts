@@ -1,7 +1,7 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
-import { moveOf, wallsSim } from './playtest';
+import { convertSim, moveOf, wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
 const blockOut = [0, 0, 0];
@@ -127,9 +127,12 @@ export function updateMovement(w: World): void {
     /** at the order point itself, where a group's packing starts (#481) */
     let home = false;
 
+    // Convert (convert.ts): on its way into a nest, unless it just went in or was called back.
+    const conv = w.state[i] === UNIT_FEEDING && w.feedNest[i] < -1;
+    if (conv && !convertSim().walk(w, i)) continue;
     if (w.state[i] === UNIT_FEEDING) {
-      const nest = w.nests[w.feedNest[i]];
-      if (!nest || nest.owner !== w.owner[i] || (nest.level >= MAX_LEVEL && nest.control >= 1)) {
+      const nest = w.nests[conv ? -2 - w.feedNest[i] : w.feedNest[i]];
+      if (!conv && (!nest || nest.owner !== w.owner[i] || (nest.level >= MAX_LEVEL && nest.control >= 1))) {
         // Nest lost or maxed while en route: stand down where we are.
         nest && nest.feedIncoming--;
         w.state[i] = 0;
@@ -137,9 +140,13 @@ export function updateMovement(w: World): void {
         w.oy[i] = y;
         w.arrive[i] = 20;
       } else {
-        const dx = nest.x - x, dy = nest.y - y;
+        // Converting dots make for the machine beside the nest.
+        const to = conv ? convertSim().at(w, nest.id)! : nest;
+        const dx = to.x - x, dy = to.y - y;
         const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < nest.r * 0.35) {
+        /** feeding dots hurry; converting ones don't, so it's no way to run */
+        const hurry = conv ? 1 : 1.3;
+        if (!conv && d < nest.r * 0.35) {
           removeUnit(w, i);
           // Repair first, then grow.
           if (nest.control < 1) {
@@ -154,11 +161,11 @@ export function updateMovement(w: World): void {
           }
           continue;
         }
-        if (d > nest.r && steer(i, x, y, nest.x, nest.y)) {
-          desX = tr.ox * spd * 1.3;
-          desY = tr.oy * spd * 1.3;
+        if ((conv || d > nest.r) && steer(i, x, y, to.x, to.y)) {
+          desX = tr.ox * spd * hurry;
+          desY = tr.oy * spd * hurry;
         } else {
-          const s = (spd * 1.3) / (d || 1);
+          const s = (spd * hurry) / (d || 1);
           desX = dx * s;
           desY = dy * s;
         }

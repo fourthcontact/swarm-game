@@ -84,6 +84,30 @@ function paced(s: Sim, seed: number, ticks: number, rules: Partial<Rules>, late 
   return { hashes, allIns: out.size };
 }
 
+/** 24 Swarmers into a Forge, and a raid that calls the next batch back: what p0 has, and a hash. */
+function converts(s: Sim): { shields: number; back: number; hash: number } {
+  const w = new s.World(5, 1000, 600);
+  w.rules.convert = true;
+  for (const f of [0, 1]) {
+    w.factions[f].active = true;
+    w.setTeam(f, f);
+  }
+  const n = nest(w, 0, 500, 300, { type: 1, spawnAcc: -1e9 });
+  nest(w, 1, 940, 40, { spawnAcc: -1e9 });
+  const dots = (p: number, k: number, kind: number, x: number) => Array.from({ length: k }, (_, i) => s.spawnUnit(w, p, kind, x, 250 + i * 4, x, 300, 60));
+  const send = () => s.applyCommand(w, { t: 'convert', p: 0, nest: n.id, units: dots(0, 24, s.Kind.Dot, 420).map((i) => w.uid[i]) });
+  expect(send()).toBeNull();
+  for (let t = 0; t < 1500; t++) s.step(w, []);
+  const count = (kind: number) => { let k = 0; for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] === kind) k++; return k; };
+  const shields = count(s.Kind.Tank);
+  expect(send()).toBeNull();
+  dots(1, 3, s.Kind.Tank, 500);
+  for (let t = 0; t < 10; t++) s.step(w, []);
+  let back = 0;
+  for (let i = 0; i < w.n; i++) if (w.alive[i] && w.owner[i] === 0 && w.kind[i] === s.Kind.Dot && w.state[i] === 0) back++;
+  return { shields, back, hash: s.fullHash(w) };
+}
+
 describe('production build (#534)', () => {
   it('a drawn wall pushes back an enemy that touches it, as in the source', () => {
     const b = touch(built);
@@ -107,6 +131,12 @@ describe('production build (#534)', () => {
     expect(b).toEqual(paced(source, 5, 3600, { pace: true }));
     expect(b.hashes).not.toEqual(paced(source, 5, 3600, {}).hashes);
   }, 60_000);
+
+  it('dots convert at a Forge as in the source', () => {
+    const b = converts(built);
+    expect(b.shields).toBe(8);
+    expect(b).toEqual(converts(source));
+  });
 
   it('so does one with walls and the slower pace where a bot goes all in', () => {
     const rules = { walls: true, retype: true, pace: true };

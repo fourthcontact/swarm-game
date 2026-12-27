@@ -33,10 +33,12 @@ export interface Rules {
   retype?: boolean;
   /** the slower pace (PACE in pace.ts), also a playtest key: `?pace`, for Tactical */
   pace?: boolean;
+  /** Convert (convert.ts), also a playtest key: dots walk into a nest and come out as its type. `?convert`, for Tactical */
+  convert?: boolean;
 }
 
 /** The playtest keys (#534): optional, and only ever present as true. */
-export const PLAYTEST_KEYS = ['walls', 'retype', 'pace'] as const;
+export const PLAYTEST_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];

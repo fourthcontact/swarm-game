@@ -1,7 +1,7 @@
 // Map objectives (#344): units holding a crystal or a drop, squads sent for
 // crystals, supply drops and a weakened Colossus, and a warlord's citadel guard.
-import { EVENTS, MAP_GATE, NEUTRAL, UNIT_STATS } from '../../constants';
-import { wallsBot } from '../../playtest';
+import { ENERGY, EVENTS, MAP_GATE, NEUTRAL, UNIT_STATS } from '../../constants';
+import { paceOf, wallsBot } from '../../playtest';
 import { queryRadius } from '../../spatial';
 import { WILD_COLOSSUS, type World } from '../../world';
 import { CITADEL_BOT, CRYSTAL, EVENT_BOT, OPENING, WARP_BOT } from './config';
@@ -34,7 +34,9 @@ export function takeObjective(b: Bot, w: World, t: ThinkCtx): void {
   const objectives: { x: number; y: number; r: number; value: number; trip: number; min: number }[] = [];
   // Not in the opening: dots spent holding a crystal delay the first
   // expansions (Easy bots don't plan their opening).
-  if ((!opening || mine.length >= OPENING.crystalNests || b.d.openReserve >= 1) && b.rng.next() < 0.6 * b.p.crystal) {
+  // At the slower pace, not for energy it has no room for: small armies bled out over crystals with a full bank (#456).
+  const full = !!paceOf(w) && w.factions[me].energy >= Math.min(b.d.dumpAt, ENERGY.max);
+  if (!full && (!opening || mine.length >= OPENING.crystalNests || b.d.openReserve >= 1) && b.rng.next() < 0.6 * b.p.crystal) {
     for (const c of w.crystals) {
       if (c.holder < 0 || w.teamOf[c.holder] !== myTeam) objectives.push({ x: c.x, y: c.y, r: c.r, value: 1, trip: CRYSTAL.maxTrip, min: CRYSTAL.guard });
     }

@@ -193,7 +193,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   const reserve = Math.max(guard, threatened ? 0 : Math.max(0, Math.floor(total * b.p.reserve * (capped ? SUPPLY_BOT.reserve : 1) * (opening ? b.d.openReserve : 1)) - t.guarded));
   t.guard = guard;
   t.reserve = reserve;
-  const available = idle.length - used.size - reserve;
+  // At the slower pace, dots count for their weight, as the defenders in `need` do (#456).
+  const spare = idle.length - used.size - reserve, worth = pace?.worth(w, t) ?? 1;
+  const available = spare * worth;
   // A passive bot keeps to the nests nearer its home than any rival's.
   const rivalHomes = b.cfg.passive ? w.nests.filter((n) => n.capital && n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] !== myTeam) : [];
   // A gentle bot leaves players alone outside its turn (#117).
@@ -256,8 +258,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     }
     // Domination (#401): the key nest to break an enemy's hold at.
     if (n.id === t.keyFocus) [value, margin] = keyPush(b, t, value, margin);
-    // Walking distance, so a nest behind a wall counts as far as it is.
-    const dist = w.terrain.pathDist(hx, hy, n.x, n.y, w.tick);
+    // Walking distance, so a nest behind a wall counts as far as it is, and farther when dots walk slower:
+    // bots crossed the map for a nest that had been taken by the time they got there (#456).
+    const dist = w.terrain.pathDist(hx, hy, n.x, n.y, w.tick) / moveOf(w);
     let score = value / (def + 4) / (1 + (dist / 420) * b.p.reach);
     if (n.id === b.focus) score *= 1.25; // stick with a plan
     score *= 1 + (b.rng.next() - 0.5) * b.d.noise;
@@ -283,7 +286,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   if (best && available >= bestNeed) {
     b.focus = best.id;
     const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
-    const count = Math.min(available, bestNeed * b.d.push + 8);
+    const count = Math.min(spare, (bestNeed * b.d.push + 8) / worth);
     // Drawn walls (#534): Spears first into a walled nest; a closed ring is hit at its weakest segment.
     const walled = w.walls?.length && walls && walls[best.id] > 0;
     const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];

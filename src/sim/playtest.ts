@@ -62,6 +62,8 @@ export interface PaceSim {
   openingEnd(w: World, f: number): number;
   holdsOff(b: Bot, w: World, n: Nest): boolean;
   startRest(b: Bot, w: World, n: Nest): void;
+  /** the average weight of the bot's free dots, at least 1 */
+  worth(w: World, t: ThinkCtx): number;
   /** a look at whether to give up; true once the bot has resigned */
   concede(b: Bot, w: World): boolean;
   /** p's answer to a side of bots asking to resign; false if nobody asked p */

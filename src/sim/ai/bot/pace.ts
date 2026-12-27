@@ -1,7 +1,7 @@
 // Bots at the slower pace (the `pace` rule, numbers in sim/pace.ts): who may be
 // attacked yet, and where an attack gathers in the open before it goes in.
 import { groupArrive } from '../../commands';
-import { NEUTRAL, TICK_HZ } from '../../constants';
+import { NEUTRAL, TICK_HZ, UNIT_STATS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
 import { PACE, paceSim, restTicks } from '../../pace';
 import { moveOf, registerPace } from '../../playtest';
@@ -48,6 +48,18 @@ export function startRest(b: Bot, w: World, n: Nest): void {
   if (isRival(n)) b.restUntil = w.tick + restTicks(w);
 }
 
+/**
+ * What one of the bot's free dots is worth in a fight, on average: a Shield 3, a
+ * Swarmer 1. Counted as one each, 15 Shields stayed home from a nest held by 4,
+ * and with half the dots to spare a Forge start often never left (#456). Never
+ * under 1, so Raiders go as they did.
+ */
+export function worth(w: World, t: ThinkCtx): number {
+  let sum = 0, k = 0;
+  for (const s of t.idle) if (!t.used.has(s)) (sum += UNIT_STATS[w.kind[s]].weight), k++;
+  return k ? Math.max(1, sum / k) : 1;
+}
+
 /** Where `group` gathers in the open before attacking `n`, on its way there; null to go straight in. */
 export function gatherSpot(w: World, group: number[], n: Nest): [number, number] | null {
   const g = PACE.bot.gather;
@@ -90,4 +102,4 @@ function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolea
   return true;
 }
 
-registerPace({ ...paceSim, openingEnd, holdsOff, startRest, gather, concede, answerConcede, askedOf });
+registerPace({ ...paceSim, openingEnd, holdsOff, startRest, worth, gather, concede, answerConcede, askedOf });

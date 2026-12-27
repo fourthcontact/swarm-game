@@ -8,7 +8,7 @@
 // - spearsFirst and wallAim: an attack on a walled nest takes Spears first,
 //   and goes for the weakest segment of a closed ring.
 import { firstWall } from '../../wallRoute';
-import { Kind, NEUTRAL, TICK_HZ, WALLS } from '../../constants';
+import { Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
 import { planWall, segCount, type Wall } from '../../walls';
 import { queryRadius } from '../../spatial';
@@ -21,6 +21,23 @@ import { scratch, type ThinkCtx } from './context';
 import type { Bot } from './index';
 
 const near = (L: Wall, n: Nest, r: number): boolean => L.posts.some((q) => (q.x - n.x) ** 2 + (q.y - n.y) ** 2 <= r * r);
+
+/** A wild nest's guard: it never leaves its nest, so it's no threat to a neighbour. A roaming wild swarm is. */
+const guardsWild = (w: World, s: number): boolean => w.owner[s] === NEUTRAL && !w.wild[s];
+
+/**
+ * The threat at own nest n (as assess counts it) without the guards of a wild
+ * nest next door. Counting them, a bot with a wild nest beside its start ringed
+ * it in the first minute, and most of its army stood in that ring all match (#456).
+ */
+function threatAt(w: World, t: ThinkCtx, n: Nest): number {
+  let h = t.hostile[n.id];
+  if (h <= 0) return 0;
+  queryRadius(w, n.x, n.y, n.r + 70, scratch);
+  for (const s of scratch) if (guardsWild(w, s)) h -= UNIT_STATS[w.kind[s]].weight;
+  // rounding leaves crumbs
+  return h > 0.01 ? h : 0;
+}
 
 /** Does p already have a wall within 100 px of nest n? */
 function walled(w: World, p: number, n: Nest): boolean {
@@ -57,7 +74,7 @@ function chokeLine(b: Bot, w: World, t: ThinkCtx, n: Nest): boolean {
   for (const m of openMouths(w, me, n)) {
     let foes = 0;
     queryRadius(w, m.x, m.y, WALL_BOT.mouthWatch, scratch);
-    for (const s of scratch) if (w.hostile(me, w.owner[s])) foes++;
+    for (const s of scratch) if (w.hostile(me, w.owner[s]) && !guardsWild(w, s)) foes++;
     if (foes > most) (most = foes), (pick = m);
   }
   if (!pick) return false;
@@ -110,8 +127,8 @@ function guardUp(b: Bot, w: World, t: ThinkCtx): void {
     for (const q of L.posts) ext = Math.max(ext, (q.x - cx) ** 2 + (q.y - cy) ** 2);
     let foes = 0;
     queryRadius(w, cx, cy, Math.sqrt(ext) + WALL_BOT.guardWatch, scratch);
-    // not those minding a wall of their own: they aren't coming
-    for (const s of scratch) if (w.hostile(me, w.owner[s]) && !w.wild[s] && !w.wallHold[s] && !w.wallGuard[s]) foes++;
+    // not those minding a wall of their own, nor a wild nest's guards: they aren't coming
+    for (const s of scratch) if (w.hostile(me, w.owner[s]) && w.owner[s] !== NEUTRAL && !w.wallHold[s] && !w.wallGuard[s]) foes++;
     if (!foes && !(struck && w.tick - struck < WALL_BOT.guardHit * TICK_HZ)) continue;
     watch.push({ L, cx, cy, sx, sy, segs, foes });
   }
@@ -146,12 +163,12 @@ function guardUp(b: Bot, w: World, t: ThinkCtx): void {
 export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.rules.walls) return;
   guardUp(b, w, t);
-  const { me, mine, hostile, idle, used } = t;
+  const { me, mine, idle, used } = t;
   if (w.factions[me].energy < WALL_BOT.energy) return;
   const roll = b.rng.next();
   let pick: Nest | null = null, best = 0;
   for (const n of mine) {
-    const threat = hostile[n.id];
+    const threat = threatAt(w, t, n);
     // threatened first; a quiet upgraded nest only on the calm roll
     const score = threat > 0 ? 10 + threat : n.level >= 2 ? 1 : 0;
     if (score <= best || (walled(w, me, n) && !openMouths(w, me, n).length)) continue;

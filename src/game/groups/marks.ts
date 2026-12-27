@@ -23,7 +23,7 @@ import { KIND_ICON } from '../../ui/hud/cards';
 import { ALERT, type Alerts } from '../alerts';
 import type { GameView } from '../view';
 import { nestAt } from '../view/selection';
-import { beatOf, GLOWS, glowAt, glowOf, worstOf } from './glow';
+import { beatOf, GLOWS, glowAt, worstOf } from './glow';
 import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
 import { GroupTracker, type Group } from './track';
 
@@ -126,6 +126,11 @@ export class GroupMarks {
     return !!this.hover;
   }
 
+  /** The labels a press can hit: none once they are more than half faded, so one you can hardly see never takes a click. */
+  private get solid(): Label[] {
+    return this.camera.zoom / this.renderer.dpr < (FADE_FROM + FADE_TO) / 2 ? this.shown : [];
+  }
+
   /** Every frame, once the camera has moved: the labels, the line being dragged and the glow, in the HUD's `root`. */
   frame(root: HTMLElement, time: number): void {
     const h = this.h, w = h.world, dt = Math.min(0.1, Math.max(0, time - this.time));
@@ -134,7 +139,11 @@ export class GroupMarks {
     // under the HUD's panels and markers: those that load later go in first, so step back under them
     if (root.firstChild !== this.layer) root.prepend(this.layer!);
     const on = h.canOrder;
-    if (!on) this.held = null;
+    if (!on) {
+      // out, watching, or over: no labels
+      this.held = null;
+      for (const l of this.labels.values()) l.on = false;
+    }
     if (on && w.tick - this.lookAt >= LOOK) this.look(w);
     this.shown = on ? this.place(w, dt) : [];
     const c = h.cursor, d = this.renderer.dpr;
@@ -142,16 +151,16 @@ export class GroupMarks {
     this.camera.closest = CLOSEST * d;
     if (c && !isMobile() && !this.held && !h.busy && !this.onNest(c[0], c[1])) {
       const p = this.camera.toScreenInto(c[0], c[1], this.pt);
-      this.hover = labelAt(this.shown, p[0] / d, p[1] / d);
+      this.hover = labelAt(this.solid, p[0] / d, p[1] / d);
     }
     this.draw();
     if (this.held?.moved && !this.held.dead) this.line(this.held);
     this.glow(on, dt);
   }
 
-  /** On a nest of yours: its clicks are the nest's, whatever label hangs over it. */
-  onNest(x: number, y: number): boolean {
-    return this.h.world.nests.some((n) => n.owner === this.h.human && (n.x - x) ** 2 + (n.y - y) ** 2 <= n.r * n.r);
+  /** On a nest of yours, or within `reach` (world px) of its middle: its clicks are the nest's, whatever label hangs over it. */
+  onNest(x: number, y: number, reach = 0): boolean {
+    return this.h.world.nests.some((n) => n.owner === this.h.human && (n.x - x) ** 2 + (n.y - y) ** 2 <= Math.max(n.r, reach) ** 2);
   }
 
   // ---- presses, from the input controller (device px) ----------------------
@@ -165,7 +174,7 @@ export class GroupMarks {
     if (this.onNest(p[0], p[1])) return false;
     const spent = performance.now() - this.last.t < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d;
     const cx = x / d, cy = y / d;
-    const l = labelAt(this.shown, cx, cy, touch && h.selection.empty ? FINGER : 0);
+    const l = labelAt(this.solid, cx, cy, touch && h.selection.empty ? FINGER : 0);
     if (!l) {
       if (spent) this.held = { id, touch, label: -1, units: [], own: false, moved: false, dead: false, spent, x, y };
       return spent;
@@ -223,6 +232,11 @@ export class GroupMarks {
   drop(): boolean {
     if (!this.held || this.held.dead) return false;
     return (this.held.dead = true);
+  }
+
+  /** The press turned into something else (the flag wheel): it's no label's any more. */
+  letGo(): void {
+    this.held = null;
   }
 
   // ---- drawing -------------------------------------------------------------
@@ -415,11 +429,9 @@ export class GroupMarks {
     };
     const want: { nest: Nest; k: number }[] = [];
     for (const a of alerts?.shown ?? []) {
-      const nest = worstOf(w, a, this.h.human, (n) => !!at(n));
-      // faded by its own nest's quiet: the alert may go on for another
-      const life = nest ? Math.max(0, Math.min(1, (ALERT.linger - alerts!.nestAge(nest.id, w.tick)) / ALERT.fade)) : 0;
-      const k = nest ? glowOf(nest.control, life) : 0;
-      if (k > 0) want.push({ nest: nest!, k });
+      // faded by each nest's own quiet: the alert may go on for another
+      const worst = worstOf(w, a, this.h.human, (n) => !!at(n), (n) => Math.max(0, Math.min(1, (ALERT.linger - alerts!.nestAge(n.id, w.tick)) / ALERT.fade)));
+      if (worst) want.push(worst);
     }
     want.sort((a, b) => b.k - a.k || a.nest.id - b.nest.id).splice(GLOWS);
     for (const g of this.glows) if (g.k < 0.01 && !want.some((q) => q.nest.id === g.nest)) g.nest = -1;

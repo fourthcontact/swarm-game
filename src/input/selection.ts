@@ -53,10 +53,11 @@ export class Selection {
     this.groups.set(k, { units: [...this.units], nests: [...this.nests] });
   }
 
-  recallGroup(k: number): boolean {
+  /** Its dead dots stay out: `prune` would take them for dots that just died, and drop the nests with them. */
+  recallGroup(k: number, w: World): boolean {
     const g = this.groups.get(k);
     if (!g) return false;
-    this.set(g.units, g.nests, false);
+    this.set(g.units.filter((u) => w.uidToSlot.has(u)), g.nests, false);
     return true;
   }
 }

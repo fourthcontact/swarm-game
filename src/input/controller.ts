@@ -184,7 +184,10 @@ export class InputController {
     // A press on a group's label (#456) is the label's: a click selects the group, a drag sends it. A second finger drops it.
     const touch = e.pointerType === 'touch', labels = this.game.groups;
     if (touch && this.touches().length > 1) labels?.drop();
-    else if ((touch || (e.button === 0 && !this.keyPing)) && labels?.press(e.pointerId, x, y, touch)) return;
+    else if (touch) {
+      // an ally's flag over it comes first, as for a click; and held still, it opens the flag wheel like any touch
+      if (this.flagAt(x, y, true) < 0) labels?.press(e.pointerId, x, y, true);
+    } else if (e.button === 0 && !this.keyPing && labels?.press(e.pointerId, x, y, false)) return;
 
     if (touch) {
       if (this.touches().length === 2) {
@@ -448,7 +451,7 @@ export class InputController {
       // Your dots under the finger still win: only an empty tap snaps to a nest.
       // Watching (#443): the tap point itself, so an Echo goes where the finger went, not onto a nearby nest.
       // With group labels (#456) the label picks the dots, so your nest wins over the dots standing on it.
-      if (near && !g.spectating && ((g.groups && near.owner === g.human) || !g.hasOwnUnitsNear(wx, wy, r))) g.selectAt(near.x, near.y, r, false);
+      if (near && !g.spectating && ((near.owner === g.human && g.groups?.onNest(wx, wy, this.pickRadius())) || !g.hasOwnUnitsNear(wx, wy, r))) g.selectAt(near.x, near.y, r, false);
       else g.selectAt(wx, wy, r, false);
     }
   }
@@ -466,6 +469,7 @@ export class InputController {
     const pg = this.pinger;
     if (!pg || pg.wheel) return;
     pg.wheel = true;
+    this.game?.groups?.letGo();
     const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
     this.flagWheel.show(p.sx / d + r.left, p.sy / d + r.top);
     this.flagWheel.hover(cx, cy);
@@ -604,7 +608,7 @@ export class InputController {
       if (mod) {
         g.selection.saveGroup(n);
         e.preventDefault();
-      } else if (g.selection.recallGroup(n)) {
+      } else if (g.selection.recallGroup(n, g.world)) {
         g.selection.prune(g.world, g.human);
         g.noteSelection('group');
         // double-tap the number to jump to it

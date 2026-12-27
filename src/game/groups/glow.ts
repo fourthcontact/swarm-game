@@ -28,15 +28,18 @@ export const GLOW_AT = 0.85;
 export const beatOf = (k: number): number => 2.2 + 6 * k;
 
 /**
- * The nest an alert glows for: the worst off of those it covers that are still
- * `me`'s and pass `off` (off screen), or null. Not the alert's own nest: once
- * that has fallen it stays the alert's, while the raid is on the next one.
+ * The nest an alert glows for, or null: of those it covers that are still
+ * `me`'s and pass `off` (off screen), the one that glows strongest, with `life`
+ * how much of each is left. Not the alert's own nest: once that has fallen, or
+ * been left alone, it stays the alert's, while the raid is on the next one.
  */
-export function worstOf(w: World, a: Pick<Alert, 'nests'>, me: number, off: (n: Nest) => boolean): Nest | null {
-  let worst: Nest | null = null;
+export function worstOf(w: World, a: Pick<Alert, 'nests'>, me: number, off: (n: Nest) => boolean, life: (n: Nest) => number): { nest: Nest; k: number } | null {
+  let worst: { nest: Nest; k: number } | null = null;
   for (const id of a.nests) {
     const n = w.nests[id];
-    if (n.owner === me && off(n) && (!worst || n.control < worst.control)) worst = n;
+    if (n.owner !== me || !off(n)) continue;
+    const k = glowOf(n.control, life(n));
+    if (k > (worst?.k ?? 0)) worst = { nest: n, k };
   }
   return worst;
 }

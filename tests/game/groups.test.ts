@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOW_AT, glowAt, glowOf, worstOf } from '../../src/game/groups/glow';
-import { GroupMarks } from '../../src/game/groups/marks';
+import { GroupMarks, type GroupHost } from '../../src/game/groups/marks';
 import { covers, kindAt, labelAt, placeLabel, shapeOf, type Placed, type Spot } from '../../src/game/groups/layout';
 import { GROUP, GroupTracker } from '../../src/game/groups/track';
 import { Alerts } from '../../src/game/alerts';
@@ -209,6 +209,18 @@ describe('selection with groups on (#456)', () => {
     s.prune(w, 0);
     expect([...s.nests]).toEqual([n.id]);
   });
+
+  it('recalls the nests of a control group whose dots have died', () => {
+    const w = arena(1, 800, 800), n = nest(w, 0, 200, 200), s = new Selection();
+    const [u] = blob(w, 0, 400, 400, 1);
+    s.dotsLead = true;
+    s.set([u], [n.id], false);
+    s.saveGroup(5);
+    removeUnit(w, w.uidToSlot.get(u)!);
+    expect(s.recallGroup(5, w)).toBe(true);
+    s.prune(w, 0);
+    expect([[...s.units], [...s.nests]]).toEqual([[], [n.id]]);
+  });
 });
 
 describe('the trouble glow (#456)', () => {
@@ -230,14 +242,22 @@ describe('the trouble glow (#456)', () => {
       al.update(w, 0);
     };
     hit(() => (a.control = 0.4));
-    expect(worstOf(w, al.list[0], 0, () => true)).toBe(a);
+    expect(worstOf(w, al.list[0], 0, () => true, () => 1)?.nest).toBe(a);
     hit(() => (a.owner = 1));
     hit(() => (b.control = 0.6));
     expect(al.list).toHaveLength(1);
     expect(al.list[0]).toMatchObject({ nest: a.id, lost: true });
-    expect(worstOf(w, al.list[0], 0, () => true)).toBe(b);
+    expect(worstOf(w, al.list[0], 0, () => true, () => 1)?.nest).toBe(b);
     // in view it needs no glow
-    expect(worstOf(w, al.list[0], 0, (n) => n !== b)).toBeNull();
+    expect(worstOf(w, al.list[0], 0, (n) => n !== b, () => 1)).toBeNull();
+  });
+
+  it('goes to the nest under attack now, not to a worse one left alone', () => {
+    const w = arena(1, 2000, 800);
+    const a = nest(w, 0, 500, 300, { control: 0.3 }), b = nest(w, 0, 650, 300, { control: 0.5 });
+    const life = (quiet: number) => (n: { id: number }) => (n.id === a.id ? quiet : 1);
+    expect(worstOf(w, { nests: [a.id, b.id] }, 0, () => true, life(1))?.nest).toBe(a);
+    expect(worstOf(w, { nests: [a.id, b.id] }, 0, () => true, life(0))?.nest).toBe(b);
   });
 
   it('sits on the rim of the free view toward the nest, and not at all for one in view', () => {
@@ -253,7 +273,10 @@ describe('pressing a label (#456)', () => {
 
   /** Labels over a 1000 x 800 view at 1 px a unit, with one army on the left and one nest of yours under its label's middle. */
   function rig() {
-    const fake = (): object => ({ style: { setProperty() {} }, classList: { toggle() {}, contains: () => false }, append() {}, prepend() {}, remove() {} });
+    const made: { className?: string; style: { display?: string } }[] = [];
+    const fake = (): object => made[made.push({ style: { setProperty(k: string, v: string) { Object.assign(this, { [k]: v }); } }, classList: { toggle() {}, contains: () => false }, append() {}, prepend() {}, remove() {} } as object as (typeof made)[0]) - 1];
+    /** labels showing on the page */
+    const drawn = () => made.filter((e) => e.className === 'grp' && e.style.display !== 'none').length;
     vi.stubGlobal('document', { createElement: fake, body: fake() });
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const w = arena(1, 1000, 800), selection = new Selection(), sent: [number, number, number][] = [];
@@ -262,11 +285,12 @@ describe('pressing a label (#456)', () => {
     camera.setMap(1000, 800);
     camera.setView(1000, 800);
     camera.focus(500, 400, 1);
-    const m = new GroupMarks(camera, { dpr: 1, beam() {}, shape() {} } as unknown as Renderer, {
+    const host = {
       world: w, human: 0, selection, canOrder: true, busy: false, picking: false, cursor: null, alerts: null,
       select: (u, add) => selection.set(u, [], add),
       send: (x, y) => void sent.push([selection.units.size, Math.round(x), Math.round(y)]),
-    });
+    } as GroupHost;
+    const m = new GroupMarks(camera, { dpr: 1, beam() {}, shape() {} } as unknown as Renderer, host);
     const root = fake() as HTMLElement;
     let now = 0;
     const frame = () => m.frame(root, (now += 0.1));
@@ -280,7 +304,7 @@ describe('pressing a label (#456)', () => {
     for (let sy = 0; sy < 800 && !y; sy += 4) if (m.press(1, camera.toScreen(400, 0)[0], sy, false)) [x, y] = [camera.toScreen(400, 0)[0], sy + 6];
     m.up(1, -99, -99, false);
     selection.clear();
-    return { w, m, camera, selection, sent, army, x, y, frame };
+    return { w, m, host: host as { -readonly [K in keyof GroupHost]: GroupHost[K] }, camera, selection, sent, army, x, y, frame, drawn };
   }
   const wait = () => vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000);
 
@@ -315,6 +339,32 @@ describe('pressing a label (#456)', () => {
     nest(w, 0, p[0], p[1], { spawnAcc: -1e9 });
     expect(m.press(1, x, y, false)).toBe(false);
     expect(m.press(1, x, y, true)).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('takes the labels down once orders are off, as when you resign and watch', () => {
+    const { host, frame, drawn } = rig();
+    frame();
+    expect(drawn()).toBeGreaterThan(0);
+    host.canOrder = false;
+    frame();
+    expect(drawn()).toBe(0);
+  });
+
+  it('lets clicks through a label that has all but faded', () => {
+    const { m, camera, frame } = rig();
+    wait();
+    const hit = () => {
+      for (let sy = 0; sy < 800; sy += 4) if (m.press(1, 500, sy, false)) return true;
+      return false;
+    };
+    const at = (zoom: number) => {
+      camera.focus(400, 310, zoom);
+      frame();
+      return hit();
+    };
+    expect(at(1.6)).toBe(true);
+    expect(at(2)).toBe(false);
     vi.restoreAllMocks();
   });
 

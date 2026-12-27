@@ -319,8 +319,9 @@ describe('weak spots (#523)', () => {
 
 describe('how far dots come from (#456)', () => {
   /** A Tactical field with 20 idle dots of player 0 `secs` of walking from a nest of `owner`'s. */
-  function away(pace: boolean, owner: number, secs: number) {
+  function away(pace: boolean, owner: number, secs: number, minute = 0) {
     const w = field();
+    w.tick = minute * 60 * TICK_HZ;
     w.rules = { ...ruleset('tactical'), pace };
     const n = nest(w, owner, 300, 1000);
     const x = 300 + secs * UNIT_STATS[Kind.Dot].speed * moveOf(w);
@@ -328,8 +329,8 @@ describe('how far dots come from (#456)', () => {
     w.grid.build(w);
     return { w, n };
   }
-  const defends = (pace: boolean, secs: number) => {
-    const { w, n } = away(pace, 0, secs);
+  const defends = (pace: boolean, secs: number, minute = 0) => {
+    const { w, n } = away(pace, 0, secs, minute);
     return !!defendOrder(w, 0, n.id, 4);
   };
   const strikes = (pace: boolean, secs: number) => {
@@ -341,6 +342,12 @@ describe('how far dots come from (#456)', () => {
   it('quick defend reaches 10 s, and 17 s at the slower pace', () => {
     expect([9.5, 10.5].map((s) => defends(false, s))).toEqual([true, false]);
     expect([10.5, 16.5, 17.5].map((s) => defends(true, s))).toEqual([true, true, false]);
+  });
+
+  it('quick defend goes back to 10 s as the slower pace ends', () => {
+    expect([10.5, 16.5].map((s) => defends(true, s, 15))).toEqual([true, true]);
+    expect([12, 13.5].map((s) => defends(true, s, 17.5))).toEqual([true, false]);
+    expect([9.5, 10.5].map((s) => defends(true, s, 20))).toEqual([true, false]);
   });
 
   it('a strike on a weak spot reaches 10 s at either pace', () => {

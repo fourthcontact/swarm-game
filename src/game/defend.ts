@@ -24,8 +24,6 @@ export const DEFEND = {
   per: 1.5,
   /** dots that would take longer than this (s) to get there, by foot or through a warp gate, don't come: they'd be too late (playtest, #523) */
   secs: 10,
-  /** the same at the slower pace (the `pace` rule, #456): dots walk at 60%, so 10 s reached too little */
-  slowSecs: 17,
   /** another of your nests keeps this many of its dots: only the rest can come (playtest, #523) */
   keep: 8,
   /** dots this far (world px) beyond a nest's radius stand on it */
@@ -87,8 +85,12 @@ export function pool(w: World, p: number, skip = -1, busy: readonly number[] = [
   return out;
 }
 
-/** How long (s) quick defend's dots may take to get there in this match. */
-export const defendSecs = (w: World): number => (w.rules.pace ? DEFEND.slowSecs : DEFEND.secs);
+/**
+ * How long (s) quick defend's dots may take to get there now: the walk that
+ * takes DEFEND.secs at the usual speed. So 17 s at the slower pace (#456),
+ * where dots walk at 60%, and back to 10 s as its ending brings them up to speed.
+ */
+export const defendSecs = (w: World): number => Math.round(DEFEND.secs / moveOf(w));
 
 /** Faster than any dot (world px/s): groups farther than `secs` of it in a straight line aren't routed, which saves path lookups. */
 const FASTEST = Math.max(...UNIT_STATS.map((s) => s.speed)) * 1.5;

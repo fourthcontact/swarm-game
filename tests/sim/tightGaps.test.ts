@@ -162,6 +162,31 @@ describe('smaller zones and walls', () => {
     expect([n.rallyX, n.rallyY]).toEqual([c.x, c.y]);
   });
 
+  it('hold a zone rather than step in and out after an enemy too far off to reach', () => {
+    const w = world(true);
+    w.rules.spacing = 0.45;
+    // it comes past the enemy on its way in, so it sees it
+    const at = (p: number, x: number, to: number) => Array.from({ length: 8 }, (_, k) => spawnUnit(w, p, Kind.Dot, x, 380 + k * 5, to, 400, 14));
+    const mine = at(0, 440, 400);
+    at(1, 474, 474);
+    let seen = false;
+    for (let k = 0; k < 150; k++) {
+      step(w, []);
+      seen ||= mine.some((i) => w.tgt[i] >= 0);
+    }
+    let far = 0, fast = 0;
+    for (let k = 0; k < 150; k++) {
+      step(w, []);
+      for (const i of mine) {
+        far = Math.max(far, Math.hypot(w.x[i] - 400, w.y[i] - 400));
+        fast = Math.max(fast, Math.hypot(w.vx[i], w.vy[i]));
+      }
+    }
+    expect(seen).toBe(true);
+    expect(far).toBeLessThan(18);
+    expect(fast).toBeLessThan(6);
+  });
+
   it('leave an order near a crystal where it was given when no size is set', () => {
     const w = createWorld({ ...seats(), rules: { ...ruleset('tactical'), startPick: false } });
     expect(zoneAt(w, w.crystals[0].x + 3, w.crystals[0].y)).toBeNull();

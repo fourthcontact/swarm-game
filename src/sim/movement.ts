@@ -1,6 +1,7 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
+import { rangeOf } from './rules';
 import { convertSim, moveOf, wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
@@ -242,7 +243,10 @@ export function updateMovement(w: World): void {
         const lx = w.x[t] - w.ox[i], ly = w.y[t] - w.oy[i];
         const hold = holdRadius(w, w.ox[i], w.oy[i]);
         const leash = hold > 0 ? Math.max(ar, hold) + HOLD_EXTRA : ar + LEASH;
-        if (lx * lx + ly * ly < leash * leash) {
+        // With smaller zones or shorter range (#456): not one it couldn't shoot from as far out as this
+        // chase goes, or it steps out, turns back and steps out again.
+        const far = w.rules.sizes ? Math.min(leash, ar * 1.6 + 8 + st.range * w.factions[w.owner[i]].mods.kind[w.kind[i]].range * rangeOf(w, w.kind[i]) * 0.9) : leash;
+        if (lx * lx + ly * ly < far * far) {
           const tx = w.x[t] - x, ty = w.y[t] - y;
           const td = Math.sqrt(tx * tx + ty * ty) || 1;
           desX = (tx / td) * spd;

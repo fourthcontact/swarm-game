@@ -13,7 +13,7 @@ import { step } from '../../src/sim/step';
 import { removeUnit, spawnUnit, type World } from '../../src/sim/world';
 import { arena, nest } from '../helpers';
 
-// Group labels, steadier rally points and the trouble glow (?groups, #456).
+// Group labels, steadier rally points and the trouble glow (#456).
 
 /** `n` dots of `owner` packed around (x, y), told to stand there; their uids. */
 function blob(w: World, owner: number, x: number, y: number, n: number, kind: number = Kind.Dot): number[] {
@@ -431,6 +431,51 @@ describe('pressing a label (#456)', () => {
     expect(tap()).toHaveLength(all.length);
     // the mouse has Shift+Z
     expect(tap(false)).toHaveLength(all.length);
+    vi.restoreAllMocks();
+  });
+
+  it('halves on a quick second tap, just beside the label too, and forgets a half once sent', () => {
+    const { w, m, selection, army, x, y, frame } = rig();
+    let t = performance.now() + 5000;
+    const now = vi.spyOn(performance, 'now');
+    const tap = (ms: number, py = y) => {
+      now.mockReturnValue((t += ms));
+      frame();
+      const on = m.press(1, x, py, true);
+      m.up(1, x, py, false);
+      return on ? selection.units.size : -1;
+    };
+    const all = tap(1000);
+    // a bounce does nothing; a natural double tap halves
+    expect(tap(50)).toBe(all);
+    expect(tap(200)).toBe(Math.ceil(all / 2));
+    selection.clear();
+    // the slack above the label still finds it once its group is selected
+    let top = y;
+    now.mockReturnValue((t += 1000));
+    frame();
+    while (m.press(1, x, top - 1, true)) top--;
+    m.letGo();
+    expect(tap(1000, top + 2)).toBe(all);
+    expect(tap(1000, top + 2)).toBe(Math.ceil(all / 2));
+    // sent off, and the rest gone: what was a half is a whole group, and splits again
+    const half = [...selection.units];
+    m.release();
+    for (const u of army) if (!half.includes(u)) removeUnit(w, w.uidToSlot.get(u)!);
+    w.tick += 6;
+    frame();
+    selection.set(half, [], false);
+    expect(tap(1000)).toBe(Math.ceil(half.length / 2));
+    vi.restoreAllMocks();
+  });
+
+  it('leaves a finger on any nest to the nest, with nothing selected too', () => {
+    const { w, m, camera, x, y } = rig();
+    wait();
+    const [wx, wy] = camera.toWorld(x, y);
+    nest(w, -1, wx, wy);
+    expect(m.press(1, x, y, true)).toBe(false);
+    expect(m.press(1, x, y, false)).toBe(true);
     vi.restoreAllMocks();
   });
 

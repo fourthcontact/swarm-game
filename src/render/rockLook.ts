@@ -140,7 +140,7 @@ const LEDGES = `${LIT}    float up = -wd + (vnoise(w * 0.05) - 0.5) * 8.0 + (dw.
     vec3 stone = vec3(0.040, 0.047, 0.072) + vec3(0.030, 0.035, 0.047) * level;
     stone += vec3(0.20, 0.23, 0.31) * max(face, 0.0) * lip;
     stone *= 1.0 - 0.75 * max(0.25 - face, 0.0) * lip;
-    float hill = vnoise(w * 0.019 + 31.0) * 0.62 + vnoise(w * 0.047) * 0.30 + (dw.b - 0.5) * 0.10 + (dt.b - 0.5) * 0.05 * near;
+    float hill = vnoise(w * 0.019 + 31.0) * 0.62 + vnoise(w * 0.047) * 0.30 + (dw.b - 0.5) * 0.06;
     // its slope on the screen, where the light comes from the top left
     vec2 fall = vec2(dFdx(hill), dFdy(hill));
     float steep = max(length(fall), 1e-5);
@@ -152,10 +152,10 @@ const LEDGES = `${LIT}    float up = -wd + (vnoise(w * 0.05) - 0.5) * 8.0 + (dw.
       tier += smoothstep(-px, px, to);
       brow = max(brow, smoothstep(-2.4 - px, -px, to) * (1.0 - smoothstep(-px, px, to)));
     }
-    stone *= 1.0 + top * (tier - 2.0) * 0.17;
-    stone += top * brow * vec3(0.13, 0.15, 0.20) * max(sun, 0.0);
+    stone *= 1.0 + top * (tier - 2.6) * 0.14;
+    stone += top * brow * vec3(0.10, 0.116, 0.155) * max(sun, 0.0);
     stone *= 1.0 - top * brow * 0.6 * max(0.2 - sun, 0.0);
-    stone *= 1.0 - top * 0.35 * dt.g * near;
+    stone *= 1.0 - top * 0.18 * dt.g * near;
     stone *= 1.0 + (dw.b - 0.5) * 0.30 + ((dt.r - 0.5) * 0.22 + (dt.a - 0.5) * 0.45) * near;
     rock = max(stone, vec3(0.006, 0.007, 0.012));
 `;

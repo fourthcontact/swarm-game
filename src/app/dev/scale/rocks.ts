@@ -14,6 +14,7 @@ import type { MapSpec } from '../../../sim/mapgen';
 import { TAU, dcos, dsin } from '../../../sim/mathx';
 import { Rng } from '../../../sim/rng';
 import { capsuleDist, Terrain, type Capsule } from '../../../sim/terrain';
+import { floodMask } from '../../../sim/util';
 
 /** A piece in its rock's own frame, px: along it, then across it. */
 type Piece = [x1: number, y1: number, x2: number, y2: number, r: number];
@@ -122,6 +123,41 @@ function gap(a: Piece, b: Piece): { d: number; x1: number; y1: number; x2: numbe
   return best;
 }
 
+/** Fill the holes left inside a rock: open ground no way leads to, and spots so thinly covered they'd be drawn as an edge. */
+function plug(rock: Piece[]): void {
+  const STEP = 3, THIN = 7;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of rock) {
+    x0 = Math.min(x0, Math.min(p[0], p[2]) - p[4]);
+    x1 = Math.max(x1, Math.max(p[0], p[2]) + p[4]);
+    y0 = Math.min(y0, Math.min(p[1], p[3]) - p[4]);
+    y1 = Math.max(y1, Math.max(p[1], p[3]) + p[4]);
+  }
+  const cols = Math.ceil((x1 - x0) / STEP) + 3, rows = Math.ceil((y1 - y0) / STEP) + 3;
+  const at = (k: number): [number, number] => [x0 + ((k % cols) - 1) * STEP, y0 + (Math.floor(k / cols) - 1) * STEP];
+  const dist = Array.from({ length: cols * rows }, (_, k) => Math.min(...rock.map((p) => capsuleDist({ x1: p[0], y1: p[1], x2: p[2], y2: p[3], r: p[4] }, ...at(k)))));
+  const out = floodMask(cols, rows, [0], (k) => dist[k] > 0);
+  /** steps in from the open ground round the rock */
+  const depth = new Int32Array(cols * rows).fill(-1), queue: number[] = [];
+  for (let k = 0; k < depth.length; k++) if (out[k]) (depth[k] = 0), queue.push(k);
+  for (let h = 0; h < queue.length; h++) {
+    const k = queue[h], x = k % cols;
+    for (const j of [x > 0 ? k - 1 : -1, x < cols - 1 ? k + 1 : -1, k - cols, k + cols]) {
+      if (j < 0 || j >= depth.length || depth[j] >= 0) continue;
+      depth[j] = depth[k] + 1;
+      queue.push(j);
+    }
+  }
+  for (;;) {
+    let bare = -1;
+    for (let k = 0; k < dist.length; k++) if (dist[k] > (depth[k] >= 4 ? -THIN : 0) && !out[k] && (bare < 0 || dist[k] > dist[bare])) bare = k;
+    if (bare < 0) return;
+    const [x, y] = at(bare), q = Math.max(dist[bare] + STEP, Math.min(14, depth[bare] * STEP * 0.7));
+    rock.push([x, y, x, y, q]);
+    for (let k = 0; k < dist.length; k++) dist[k] = Math.min(dist[k], ((u) => Math.sqrt((u[0] - x) ** 2 + (u[1] - y) ** 2) - q)(at(k)));
+  }
+}
+
 /** Fill the slits between a rock's pieces, and drop loose boulders that would make one. */
 function close(main: Piece[], loose: Piece[]): Piece[] {
   const out = [...main];
@@ -129,6 +165,7 @@ function close(main: Piece[], loose: Piece[]): Piece[] {
     const g = gap(main[i], main[j]);
     if (g.d > 0 && g.d < SLIT) out.push([g.x1, g.y1, g.x2, g.y2, Math.min(main[i][4], main[j][4]) * 0.8]);
   }
+  plug(out);
   for (const p of loose) if (out.every((q) => ((d) => d < -1.5 || d >= SLIT)(gap(p, q).d))) out.push(p);
   return out;
 }

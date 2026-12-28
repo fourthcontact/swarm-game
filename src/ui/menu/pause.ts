@@ -50,7 +50,6 @@ export function pauseMenu(h: {
         ${h.hosting?.length ? `<h3>Hosting</h3><div class="menu-buttons hosting">${h.hosting.map((b, i) => `<button data-host="${i}">${b.label}</button>`).join('')}</div>` : ''}
         ${h.players ? `<h3>Players</h3>${h.players}` : ''}
         ${h.teams ? `<h3>Teams</h3>${h.teams}` : ''}
-        <div class="settings speed"></div>
         <div class="fields"></div>
         <h3 class="ctl-title">Controls</h3>
         <div class="ctl"></div>
@@ -67,14 +66,17 @@ export function pauseMenu(h: {
       () => m.querySelectorAll('.ctl, .ctl-title').forEach((e) => ((e as HTMLElement).hidden = true)),
     );
   };
-  // The settings are a chunk too (#456); game speed doesn't wait for it.
-  const fields = m.querySelector('.fields')!;
-  const showSettings = (s: Settings) => fields.replaceWith(s.settingsFields(h.audio, showControls));
+  // The settings are a chunk too (#456). Game speed goes first among them, as the one a single-player match changes most (#458), and doesn't wait.
+  const fields = m.querySelector('.fields')!, sp = h.session;
+  const speed = sp && !sp.net ? [el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v))] : [];
+  fields.append(...speed);
+  const showSettings = (s: Settings) => {
+    const f = s.settingsFields(h.audio, showControls);
+    f.prepend(...speed);
+    fields.replaceWith(f);
+  };
   if (settings) showSettings(settings);
   else import('./settings').then((s) => showSettings((settings = s)), () => {});
-  // first among the settings: the one a single-player match changes most (#458)
-  const sp = h.session;
-  if (sp && !sp.net) m.querySelector('.speed')!.append(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
   showControls();
   m.querySelector('[data-a=resume]')!.addEventListener('click', h.resume);
   if (h.restart) m.querySelector('[data-a=restart]')!.addEventListener('click', h.restart);

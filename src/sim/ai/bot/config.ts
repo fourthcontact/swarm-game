@@ -162,6 +162,9 @@ export const CITADEL_BOT = {
   far: 0.35,
 };
 
+/** A bot that can't afford its best target yet takes a lesser one only up to `detour` times as far away, and saves up otherwise (#456). */
+export const SAVE_UP = { detour: 1.5 };
+
 /** At (near) the supply cap: reserve share, attack margin and nest value multipliers. */
 export const SUPPLY_BOT = { near: 0.92, reserve: 0.4, margin: 0.85, value: 1.3 };
 

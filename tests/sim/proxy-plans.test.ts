@@ -61,10 +61,11 @@ const mirror = (seed: number, size: MatchSetup['size'] = 'small'): MatchSetup =>
 // and when Fortify and Blink took own-kind prices and Fortify's cover was turned on (#469),
 // and when Spear siege was turned on (#468), and when elbow room was turned on (#511).
 // The two mirrors were re-taken when outriders were turned on (#513): both now run to the 300 s cap.
+// The Brutal bot's was re-taken when bots began sizing attacks by strength and saving up for near nests (#456).
 describe('the default proxy is unchanged by the plan knobs (#457)', () => {
   it('against a Brutal bot', () => {
     const { w, cmds } = play(vsBot(33), [[0, { skill: 1 }]], 300);
-    expect([w.tick, worldHash(w), cmds]).toEqual([3675, 1922073630, 3195178389]);
+    expect([w.tick, worldHash(w), cmds]).toEqual([4530, 3093616656, 2870171588]);
   });
   it('against itself, one side at skill 0.5', () => {
     const { w, cmds } = play(mirror(32), [[0, { skill: 1 }], [1, { skill: 0.5 }]], 300);

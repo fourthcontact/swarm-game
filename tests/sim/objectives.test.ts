@@ -109,6 +109,8 @@ describe('key nests (#87)', () => {
     const w = createWorld(nodeSetup(r, id));
     const me = w.factions.findIndex((f) => f.human);
     empty(w);
+    // The rules alone: bots break a hold like this (#401, and sooner since #456).
+    w.bots = [];
     w.keySealUntil = 0;
     for (const k of w.keys) Object.assign(w.nests[k], { owner: me, controller: me, control: 1 });
     let starts = 0;

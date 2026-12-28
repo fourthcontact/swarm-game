@@ -24,6 +24,7 @@ import { mapParamsOf, type MatchSetup } from '../../../sim/setup';
 import { el } from '../../../ui/common/dom';
 import { isMobile } from '../../../ui/common/mobile';
 import type { AppContext } from '../../context';
+import { art as warpArt } from '../../../game/view/warp';
 import { variedRifts } from './rifts';
 import { variedRocks } from './rocks';
 import { CLOSE, Peek } from './peek';
@@ -210,6 +211,8 @@ export function startScale(app: AppContext, flag: string): void {
     const w = g.world;
     if (w.rules.startPick) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;
     w.warpOn = bigMap(trial.size) && !trial.heart;
+    // (the view was made with Warp off, so it hasn't asked for this)
+    if (w.warpOn) warpArt.prefetch();
   };
 
   const setClose = (on: boolean, move: boolean) => {

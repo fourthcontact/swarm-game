@@ -1,6 +1,6 @@
 import { ATTUNE, Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
 import { formationMove, paceMove } from './formation';
-import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { gateAt, openGate, routeMove, sendInto, warpPlan } from './gates';
 import { attuneBlock, attuneNest } from './doctrine';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
@@ -217,7 +217,8 @@ export function groupArrive(n: number, w?: World): number {
  * nest's, or half of it stops outside.
  */
 export function zoneAt(w: World, x: number, y: number): { x: number; y: number; r: number } | null {
-  if (!w.rules.sizes) return null;
+  // (an order onto a gate's ring is for the gate, whatever lies beside it)
+  if (!w.rules.sizes || gateAt(w, x, y)) return null;
   let best: { x: number; y: number; r: number } | null = null, bd = Infinity;
   const look = (z: { x: number; y: number }, r: number) => {
     const d = Math.sqrt((z.x - x) ** 2 + (z.y - y) ** 2);

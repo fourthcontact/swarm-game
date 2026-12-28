@@ -5,6 +5,7 @@ import { Kind } from '../../src/sim/constants';
 import { parseRules, ruleset, type Rules } from '../../src/sim/rules';
 import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
+import { pickStart } from '../../src/sim/starts';
 import { step } from '../../src/sim/step';
 import type { Capsule } from '../../src/sim/terrain';
 import '../../src/sim/playtestLoad';
@@ -243,6 +244,15 @@ describe('smaller powers', () => {
     expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
   });
 
+  it('an order onto a gate beside a crystal is for the gate', () => {
+    const w = field(true);
+    w.crystals.push({ x: 400, y: 300, r: 27 } as (typeof w.crystals)[0]);
+    const c = w.crystals[0];
+    expect(zoneAt(w, c.x + c.r, c.y)).not.toBeNull();
+    w.gates.push({ fixed: true, ax: c.x + c.r, ay: c.y, bx: 50, by: 50 } as (typeof w.gates)[0]);
+    expect(zoneAt(w, c.x + c.r, c.y)).toBeNull();
+  });
+
   it('Barrage lands nearer the nest that fires it', () => {
     const from = (on: boolean, d: number) => barrageLaunch(field(on), 0, 300 + d, 150) !== null;
     expect([from(false, 440), from(true, 260), from(true, 245)]).toEqual([true, false, true]);
@@ -299,5 +309,16 @@ describe('chokepoints worked out during the countdown', () => {
     for (let left = 7; left > 0; left--) warmMouths(a, left);
     expect(nestMouths(a).flat().length).toBeGreaterThan(0);
     expect(nestMouths(a)).toEqual(nestMouths(b));
+  });
+
+  it('are the same for a peer that joins after a start was picked', () => {
+    const rules = { ...ruleset('tactical'), startPick: true };
+    for (let seed = 1; seed <= 12; seed++) {
+      const setup: MatchSetup = { seed, size: 'medium', terrain: 'heavy', rules, players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: false })) };
+      const a = createWorld(setup), b = createWorld(setup);
+      nestMouths(a);
+      for (const w of [a, b]) for (let p = 0; p < 4; p++) expect(pickStart(w, p, NestType.Forge)).toBeNull();
+      expect(nestMouths(a)).toEqual(nestMouths(b));
+    }
   });
 });

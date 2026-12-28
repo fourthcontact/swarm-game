@@ -55,7 +55,10 @@ export function variedRifts(map: MapSpec, seed: number, P: number): MapSpec {
   if (!old.length || old.length % P) return map;
   const cx = map.width / 2, cy = map.height / 2;
   const { crystals } = map.terrain;
+  // mapgen's gaps for a drop's ground and a swarm's spread, or as near as the old rift was
+  const spots: [number, number, number][] = [...map.events.dropSpots.map(([x, y]): [number, number, number] => [x, y, 40]), ...map.events.swarmSpawns.map(([x, y]): [number, number, number] => [x, y, 45])];
   const clear = (c: Capsule, was: Capsule) =>
+    spots.every(([x, y, gap]) => capsuleDist(c, x, y) > Math.min(gap, capsuleDist(was, x, y) - 0.01)) &&
     map.nests.every((n) => capsuleDist(c, n.x, n.y) > NEST_RADIUS[n.type] + NEST_GAP) &&
     crystals.every((o) => capsuleDist(c, o.x, o.y) > Math.min(o.r + 10, capsuleDist(was, o.x, o.y) - 0.01));
   const points = [...map.nests.map((n): [number, number] => [n.x, n.y]), ...crystals.map((o): [number, number] => [o.x, o.y])];

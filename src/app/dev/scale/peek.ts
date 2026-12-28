@@ -30,7 +30,7 @@ export function closeRange(fit: number, dpr: number, phone: boolean, peek: boole
   const max = Math.max(fit * 5, CLOSE.max * dpr);
   // a map that fits at a closer zoom than the limit is all in view: nothing to hold back
   const min = peek ? fit * 0.7 : Math.max(fit, (phone ? CLOSE.minPhone : CLOSE.min) * dpr);
-  return { min, max, open: Math.max(min, CLOSE.open * dpr) };
+  return { min, max, open: Math.max(fit, min, CLOSE.open * dpr) };
 }
 
 /** Part way (`t` 0..1) between two views. The middle moves with the width of the view, so it looks like one zoom. */

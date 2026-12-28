@@ -83,6 +83,8 @@ describe('?scale trials', () => {
     expect(closeRange(0.62, 2, true, true).min).toBeLessThan(0.62);
     // a small map on a big screen fits closer in than the limit: no wider than that
     expect(closeRange(3, 2, false, false).min).toBe(3);
+    // nor does its opening, whose range goes out to the whole map, end wider than it began
+    expect(closeRange(3, 2, false, true).open).toBe(3);
   });
 
   it('open the camera where its range says, and stop it there', () => {
@@ -113,6 +115,15 @@ describe('varied rocks', () => {
     rules: matchRules('tactical', 'conquest'),
     players: Array.from({ length: players }, (_, i) => ({ faction: i, team: i, human: i === 0 })),
     ...over,
+  });
+
+  it('keep rifts off the ground of drops and swarms', () => {
+    for (const seed of [8, 37, 46]) {
+      const s = setup(seed, 4, { events: 'normal' }), map = generateMap(mapParamsOf(s)), v = withVariedRocks(s)!.map!;
+      const gap = (m: typeof map, [x, y]: [number, number]) => Math.min(Infinity, ...m.terrain.fields.filter((f) => f.kind === 'rift').map((c) => capsuleDist(c, x, y)));
+      for (const [spots, d] of [[v.events.dropSpots, 40], [v.events.swarmSpawns, 45]] as const)
+        for (const p of spots) expect(gap(v, p)).toBeGreaterThanOrEqual(Math.min(d, gap(map, p)) - 0.02);
+    }
   });
 
   it('keep every nest reachable and clear, and change nothing else on the map', () => {

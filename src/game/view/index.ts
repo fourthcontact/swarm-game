@@ -43,6 +43,7 @@ import { convertSim } from '../../sim/playtest';
 import { WallDraw } from './wallDraw';
 import type { ConvertUi } from '../../ui/hud/convert';
 import { gateAt } from '../../sim/gates';
+import { sizeOf } from '../../sim/rules';
 import * as sel from './selection';
 
 export { hex } from './feedback';
@@ -578,7 +579,7 @@ export class GameView {
 
   /** How far Blink carries your dots: the same reach the sim clamps to (commands.ts). */
   blinkRange(): number {
-    return POWER.blinkRange * powerBoost(this.world, this.human, 'blink') * this.world.factions[this.human].mods.blinkRange;
+    return POWER.blinkRange * powerBoost(this.world, this.human, 'blink') * this.world.factions[this.human].mods.blinkRange * sizeOf(this.world, 'blink');
   }
 
   /** Your army vs your supply cap. */

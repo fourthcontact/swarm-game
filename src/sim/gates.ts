@@ -10,6 +10,7 @@ import { DT, MAP_GATE, NEUTRAL, NUM_FACTIONS, PACTS, TICK_HZ, UNIT_STATS, WARP }
 import { clamp, dcos, dsin } from './mathx';
 import { groupArrive } from './commands';
 import { captureRate } from './nests';
+import { sizeOf } from './rules';
 import { queryRadius } from './spatial';
 import { inArmy, pushFx, UNIT_FEEDING, type Nest, type World } from './world';
 
@@ -49,7 +50,7 @@ export interface Gate {
 }
 
 /** A gate's ring radius: a map gate's is bigger (#408). */
-export const ringOf = (g: Gate): number => (g.fixed ? MAP_GATE.ring : WARP.ring);
+export const ringOf = (w: World, g: Gate): number => (g.fixed ? MAP_GATE.ring : WARP.ring) * sizeOf(w, 'warp');
 
 /** A fixed gate never closes (#408): its `closes`, an int so the hash takes it as it is. */
 const NEVER = 0x7fffffff;
@@ -89,7 +90,7 @@ export function anchorable(w: World, p: number, n: Nest): boolean {
 /**
  * Where a gate end aimed at (x, y) lands, as Blink's aim snaps: the nest
  * nearest the point that p's team can anchor to (ties to the lower id), then
- * the point itself clamped to within WARP.hop of it and pushed out of rock.
+ * the point itself clamped to within WARP.hop of it (less with small zones) and pushed out of rock.
  * Null if p's team holds no such nest.
  *
  * The end never sits on its nest (#452): a ring over a nest can't be clicked,
@@ -114,8 +115,9 @@ export function warpEnd(w: World, p: number, x: number, y: number, fx = x, fy = 
     if (e > best.r) (dx = ex / e), (dy = ey / e), (d = 1);
   }
   if (d < 1e-6) (dx = 1), (dy = 0), (d = 1);
-  const min = Math.min(WARP.hop, best.r + WARP.ring + 4);
-  const k = clamp(d, min, WARP.hop) / d;
+  const size = sizeOf(w, 'warp'), hop = WARP.hop * size;
+  const min = Math.min(hop, best.r + WARP.ring * size + 4);
+  const k = clamp(d, min, hop) / d;
   dx *= k;
   dy *= k;
   const [gx, gy] = w.terrain.freePoint(clamp(best.x + dx, 4, w.width - 4), clamp(best.y + dy, 4, w.height - 4));
@@ -175,7 +177,7 @@ export function openGate(w: World, p: number, a: WarpEnd, b: WarpEnd): Gate {
     passed: 0,
   };
   w.gates.push(g);
-  pushFx(w, 'warp', g.bx, g.by, p, WARP.ring, g.id, -1, g.ax, g.ay);
+  pushFx(w, 'warp', g.bx, g.by, p, ringOf(w, g), g.id, -1, g.ax, g.ay);
   return g;
 }
 
@@ -192,7 +194,7 @@ export const exitOf = (g: Gate, way: Way): [number, number] => (way > 0 ? [g.bx,
 /** The gate with a ring holding (x, y), any side's, and the way an order there goes through it; or null. */
 export function gateEnd(w: World, x: number, y: number): [Gate, Way] | null {
   for (const g of w.gates) {
-    const r2 = ringOf(g) ** 2;
+    const r2 = ringOf(w, g) ** 2;
     if ((g.ax - x) ** 2 + (g.ay - y) ** 2 <= r2) return [g, 1];
     if ((g.bx - x) ** 2 + (g.by - y) ** 2 <= r2) return [g, -1];
   }
@@ -325,7 +327,7 @@ function spent(w: World, g: Gate): boolean {
 function closeGate(w: World, g: Gate): void {
   for (let i = 0; i < w.n; i++) if (Math.abs(w.via[i]) === g.id) release(w, i);
   w.warpReady[g.p] = w.tick + WARP.cooldown;
-  pushFx(w, 'warpClose', g.bx, g.by, g.p, WARP.ring, g.id, -1, g.ax, g.ay);
+  pushFx(w, 'warpClose', g.bx, g.by, g.p, ringOf(w, g), g.id, -1, g.ax, g.ay);
 }
 
 /** Dot i stops heading into its gate: on with its order on foot, or, ordered onto a ring, waiting there. */
@@ -386,7 +388,7 @@ function takeEnds(w: World): void {
     for (let e = 0; e < 2; e++) {
       const x = e ? g.bx : g.ax, y = e ? g.by : g.ay;
       counts.fill(0);
-      queryRadius(w, x, y, MAP_GATE.zone, near);
+      queryRadius(w, x, y, MAP_GATE.zone * sizeOf(w, 'warp'), near);
       for (const s of near) if (inArmy(w, s) && w.owner[s] !== NEUTRAL) counts[w.owner[s]]++;
       let team = -1, lead = -1, total = 0, fight = false;
       for (let f = 0; f < NUM_FACTIONS; f++) {
@@ -416,7 +418,7 @@ function takeEnds(w: World): void {
       if (g.ctl![e] >= 1) {
         g.ctl![e] = 1;
         g.hold![e] = lead;
-        pushFx(w, 'warpTake', x, y, lead, MAP_GATE.ring, g.id, hold);
+        pushFx(w, 'warpTake', x, y, lead, ringOf(w, g), g.id, hold);
       }
     }
   }
@@ -448,11 +450,11 @@ function carry(w: World, g: Gate, way: Way, i: number): void {
     const c = dcos(turn), sn = dsin(turn);
     [dx, dy] = [dx * c - dy * sn, dx * sn + dy * c];
   }
-  const out = ringOf(g) + WARP.spread + ar;
+  const out = ringOf(w, g) + WARP.spread * sizeOf(w, 'warp') + ar;
   const tr = w.terrain;
   const [cx, cy] = tr.freePoint(clamp(bx + dx * out, 4, w.width - 4), clamp(by + dy * out, 4, w.height - 4));
   // a tight cluster round (cx, cy)
-  const a = g.passed * GOLDEN, r = 3.2 * Math.sqrt(g.passed % 36);
+  const a = g.passed * GOLDEN, r = 3.2 * Math.sqrt(g.passed % 36) * (w.rules.spacing ?? 1);
   let nx = clamp(cx + dcos(a) * r, 2, w.width - 2), ny = clamp(cy + dsin(a) * r, 2, w.height - 2);
   if (tr.hasWalls && tr.collide(nx, ny, UNIT_STATS[w.kind[i]].size * 0.5)) (nx = tr.ox), (ny = tr.oy);
   // px/py too, so the render draws no streak across the map
@@ -490,8 +492,8 @@ export function updateGates(w: World): void {
   for (const g of w.gates) {
     if (w.tick < g.opens) continue;
     // A map gate takes dots only near its middle, in the black hole, not anywhere in its ring.
-    const r2 = (g.fixed ? MAP_GATE.enter : ringOf(g)) ** 2;
-    if (w.tick === g.opens && !g.fixed) pushFx(w, 'warpOpen', g.bx, g.by, g.p, WARP.ring, g.id, -1, g.ax, g.ay);
+    const r2 = (g.fixed ? MAP_GATE.enter * sizeOf(w, 'warp') : ringOf(w, g)) ** 2;
+    if (w.tick === g.opens && !g.fixed) pushFx(w, 'warpOpen', g.bx, g.by, g.p, ringOf(w, g), g.id, -1, g.ax, g.ay);
     g.acc = Math.min(g.acc + WARP.rate, TICK_HZ + WARP.rate - 1);
     // dots carried a to b, and b to a
     let ab = 0, ba = 0;

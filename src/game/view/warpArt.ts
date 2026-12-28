@@ -9,6 +9,7 @@ import { MATCH_RGB } from '../../render/palette';
 import { drawGates } from '../../render/gates';
 import { TICK_HZ, WARP } from '../../sim/constants';
 import { anchorable, ringOf, warpEnd, type WarpEnd } from '../../sim/gates';
+import { sizeOf } from '../../sim/rules';
 import type { FxEvent, World } from '../../sim/world';
 import { isNearMine } from './feedback';
 import { edgeAt, type Edge } from './markers';
@@ -56,7 +57,7 @@ export function ringPick(w: World, cam: Camera, dpr: number, wx: number, wy: num
   const pick = RING_PICK * dpr;
   let best: [number, number] | null = null, bd = Infinity;
   for (const g of w.gates) {
-    const R = ringOf(g);
+    const R = ringOf(w, g);
     for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]] as const) {
       const [gx, gy] = cam.toScreen(x, y);
       const ds = (gx - sx) ** 2 + (gy - sy) ** 2;
@@ -153,12 +154,13 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
   }
   aim.arrows.length = 0;
   if (!aim.active) return;
+  const ring = WARP.ring * sizeOf(w, 'warp');
   const c = MATCH_RGB[p] ?? WHITE;
   const pick = ARROW_PICK * r.dpr;
   // Every nest you can anchor to: a faint ring of its hop; those off screen, an edge arrow (one per spot on the edge).
   for (const n of w.nests) {
     if (!anchorable(w, p, n)) continue;
-    r.shape(true, n.x, n.y, WARP.hop, 0, 1, 0, 0.012, c, 70);
+    r.shape(true, n.x, n.y, WARP.hop * sizeOf(w, 'warp'), 0, 1, 0, 0.012, c, 70);
     const e = edgeOf(aim, n.x, n.y);
     if (!e || aim.arrows.some((a) => (a.sx - e.x) ** 2 + (a.sy - e.y) ** 2 < pick * pick)) continue;
     aim.arrows.push({ nest: n.id, sx: e.x, sy: e.y });
@@ -168,8 +170,8 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
   const raw = aim.entry;
   const a = raw ? warpEnd(w, p, raw.x, raw.y, cursor ? cursor[0] : raw.x, cursor ? cursor[1] : raw.y) : null;
   if (a) {
-    r.shape(true, a.x, a.y, WARP.ring, 0, 1, 0, 0.12, c, 230);
-    r.shape(true, a.x, a.y, WARP.ring * 1.3, 7, 1, 0, 0, c, 40);
+    r.shape(true, a.x, a.y, ring, 0, 1, 0, 0.12, c, 230);
+    r.shape(true, a.x, a.y, ring * 1.3, 7, 1, 0, 0, c, 40);
   }
   const at = cursor ? warpEnd(w, p, cursor[0], cursor[1], raw ? raw.x : cursor[0], raw ? raw.y : cursor[1]) : null;
   if (!at) return;
@@ -177,7 +179,7 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
   const col = ok ? c : a ? BAD : DIM;
   const n = w.nests[at.nest];
   r.beam(n.x, n.y, at.x, at.y, col[0], col[1], col[2], 90, 1.2);
-  r.shape(true, at.x, at.y, WARP.ring, 0, 1, 0, 0.1, col, 200);
+  r.shape(true, at.x, at.y, ring, 0, 1, 0, 0.1, col, 200);
   if (a) r.beam(a.x, a.y, at.x, at.y, col[0], col[1], col[2], ok ? 70 : 110, 1.4);
 }
 
@@ -186,7 +188,7 @@ export function warpFeedback(aim: WarpAim, e: FxEvent): void {
   const { world: w, human } = aim.h;
   const { rings, particles, sfx, toast } = aim.s;
   const c = MATCH_RGB[e.f] ?? WHITE;
-  const mine = e.f === human;
+  const mine = e.f === human, ring = WARP.ring * sizeOf(w, 'warp');
   switch (e.type) {
     case 'warp':
       sfx.warpHum(e.x0, e.y0, mine, WARP.windup / TICK_HZ);
@@ -194,15 +196,15 @@ export function warpFeedback(aim: WarpAim, e: FxEvent): void {
       break;
     case 'warpOpen':
       for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) {
-        rings.add({ x, y, r0: WARP.ring * 0.4, r1: WARP.ring * 2.2, dur: 0.45, c: WHITE, thick: 3 });
+        rings.add({ x, y, r0: ring * 0.4, r1: ring * 2.2, dur: 0.45, c: WHITE, thick: 3 });
         particles.burst(x, y, c, 14, 80, 2, 0.5);
       }
       break;
     case 'warpPass':
       // in at the entry with a flash, out at the exit with a pop
-      rings.add({ x: e.x0, y: e.y0, r0: WARP.ring * 0.9, r1: 3, dur: 0.25, c, thick: 2 });
+      rings.add({ x: e.x0, y: e.y0, r0: ring * 0.9, r1: 3, dur: 0.25, c, thick: 2 });
       rings.add({ x: e.x0, y: e.y0, r0: 2, r1: 7, dur: 0.12, c: WHITE, thick: 0, disc: true });
-      rings.add({ x: e.x, y: e.y, r0: 4, r1: WARP.ring * 1.5, dur: 0.3, c, thick: 2 });
+      rings.add({ x: e.x, y: e.y, r0: 4, r1: ring * 1.5, dur: 0.3, c, thick: 2 });
       particles.burst(e.x, e.y, c, 4 * e.r, 70, 1.8, 0.35);
       sfx.warpTick(e.x, e.y, e.nest);
       break;
@@ -217,7 +219,7 @@ export function warpFeedback(aim: WarpAim, e: FxEvent): void {
       sfx.capture(e.x, e.y, mine);
       break;
     case 'warpClose':
-      for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) rings.add({ x, y, r0: WARP.ring * 1.2, r1: 1, dur: 0.35, c, thick: 3 });
+      for (const [x, y] of [[e.x0, e.y0], [e.x, e.y]]) rings.add({ x, y, r0: ring * 1.2, r1: 1, dur: 0.35, c, thick: 3 });
       sfx.warpClose(e.x, e.y, mine);
       break;
   }

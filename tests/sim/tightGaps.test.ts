@@ -11,7 +11,10 @@ import '../../src/sim/playtestLoad';
 import { bastionRange } from '../../src/sim/nests';
 import { planWall } from '../../src/sim/walls';
 import { ringStroke } from '../../src/game/view/wallArt';
-import { zoneAt } from '../../src/sim/commands';
+import { novaHits, zoneAt } from '../../src/sim/commands';
+import { NestType } from '../../src/sim/constants';
+import { openGate, ringOf, warpEnd } from '../../src/sim/gates';
+import { arena, nest } from '../helpers';
 import { removeUnit, spawnUnit, World, type Nest } from '../../src/sim/world';
 
 const L = 220, R = 20;
@@ -190,6 +193,74 @@ describe('smaller zones and walls', () => {
   it('leave an order near a crystal where it was given when no size is set', () => {
     const w = createWorld({ ...seats(), rules: { ...ruleset('tactical'), startPick: false } });
     expect(zoneAt(w, w.crystals[0].x + 3, w.crystals[0].y)).toBeNull();
+  });
+});
+
+describe('smaller powers', () => {
+  const small = { nova: 0.6, barrage: 0.6, blink: 0.8, warp: 0.6 };
+  /** two players, all powers, a nest of each kind for player 0 far from the middle */
+  const field = (on: boolean): World => {
+    const w = arena(5, 1600, 1000);
+    w.rules = { ...ruleset('tactical'), ...(on && { sizes: small }) };
+    nest(w, 0, 150, 150, { type: NestType.Spire, spawnAcc: -1e9 });
+    nest(w, 0, 300, 150, { type: NestType.Swift, spawnAcc: -1e9 });
+    nest(w, 1, 1500, 900, { spawnAcc: -1e9 });
+    w.factions[0].energy = 100;
+    return w;
+  };
+  const put = (w: World, p: number, n: number, x: number, y: number, kind: number = Kind.Dot) => Array.from({ length: n }, (_, k) => spawnUnit(w, p, kind, x + (k % 5) * 3, y + Math.floor(k / 5) * 3, x, y, 20));
+  const ids = (w: World, s: number[]) => s.map((i) => w.uid[i]);
+
+  it('Nova hits only what its smaller ring holds, and says so', () => {
+    const hit = (on: boolean, d: number) => {
+      const w = field(on);
+      const own = put(w, 0, 16, 700, 500), foe = spawnUnit(w, 1, Kind.Tank, 706 + d, 505, 706 + d, 505, 4);
+      w.grid.build(w);
+      const said = novaHits(w, 0, 706, 505, 16);
+      applyCommand(w, { t: 'nova', p: 0, units: ids(w, own) });
+      expect(said).toBe(w.dmg[foe] > 0 ? 1 : 0);
+      return w.dmg[foe] > 0;
+    };
+    // 16 dots reach 90, and 54
+    expect([hit(false, 75), hit(true, 75), hit(true, 45)]).toEqual([true, false, true]);
+  });
+
+  it('Barrage covers less ground for the same damage', () => {
+    const land = (on: boolean) => {
+      const w = field(on);
+      // Shields, which one shell doesn't kill
+      const foes = put(w, 1, 40, 400, 300, Kind.Tank);
+      const health = () => foes.reduce((sum, i) => sum + w.hp[i], 0);
+      w.grid.build(w);
+      applyCommand(w, { t: 'barrage', p: 0, x: 406, y: 310 });
+      const { r, impact } = w.barrages[0], was = health();
+      while (w.tick < impact + 2) step(w, []);
+      return { r, dealt: was - health() };
+    };
+    const a = land(false), b = land(true);
+    expect(b.r).toBeCloseTo(a.r * 0.6);
+    expect(a.dealt).toBeGreaterThan(100);
+    expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
+  });
+
+  it('Blink jumps four fifths as far', () => {
+    const jump = (on: boolean) => {
+      const w = field(on);
+      const own = put(w, 0, 10, 700, 500), x = w.x[own[0]];
+      applyCommand(w, { t: 'blink', p: 0, units: ids(w, own), x: 1400, y: 500 });
+      return w.x[own[0]] - x;
+    };
+    expect(jump(true)).toBeCloseTo(jump(false) * 0.8, 0);
+  });
+
+  it('Warp: a smaller ring, nearer its nest', () => {
+    const end = (on: boolean) => {
+      const w = field(on), e = warpEnd(w, 0, 150, 900)!;
+      return { hop: e.y - 150, ring: ringOf(w, openGate(w, 0, e, warpEnd(w, 0, 900, 150)!)) };
+    };
+    const a = end(false), b = end(true);
+    expect(b.hop).toBeCloseTo(a.hop * 0.6);
+    expect(b.ring).toBeCloseTo(a.ring * 0.6);
   });
 });
 

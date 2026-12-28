@@ -7,6 +7,7 @@ import { steerEcho } from './echoes';
 import { dropR } from './events';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
+import { sizeOf } from './rules';
 import { sanitizeCommand } from './sanitize';
 import { pickStart } from './starts';
 import { convertSim, paceOf, wallsSim } from './playtest';
@@ -162,6 +163,14 @@ function centroid(w: World, slots: number[]): [number, number] {
 /** How far a Nova reaches from the middle of the `n` dots casting it (`mult`: the caster's mods). */
 export function novaRadius(n: number, mult = 1): number {
   return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
+}
+
+/** Enemies a Nova of `n` of p's dots round (x, y) would hit. Bots ask before one that reaches less far than usual (#456). */
+export function novaHits(w: World, p: number, x: number, y: number, n: number): number {
+  queryRadius(w, x, y, novaRadius(n, w.factions[p].mods.novaRadius) * sizeOf(w, 'nova'), scratch);
+  let k = 0;
+  for (const j of scratch) if (w.hostile(w.owner[j], p)) k++;
+  return k;
 }
 
 /** A Surge's price on `n` dots before mods (#469): a base plus `surgePerDot` for each dot. */
@@ -481,7 +490,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const slots = pay(w, c.p, POWER.novaCost, resolve(w, c.p, c.units), 4);
       if (!slots) return 'cost';
       const [cx, cy] = centroid(w, slots);
-      const R = novaRadius(slots.length, f.mods.novaRadius);
+      const R = novaRadius(slots.length, f.mods.novaRadius) * sizeOf(w, 'nova');
 
       // Sacrifice the units closest to the center.
       sacrifice(w, c.p, slots, Math.max(2, Math.floor(slots.length * POWER.novaSacrifice)), cx, cy);
@@ -524,7 +533,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const from = barrageLaunch(w, c.p, x, y);
       if (!from) return 'target';
       if (!pay(w, c.p, POWER.barrageCost, null, 1, from.x, from.y)) return 'cost';
-      const r = POWER.barrageRadius * powerBoost(w, c.p, 'barrage');
+      const r = POWER.barrageRadius * powerBoost(w, c.p, 'barrage') * sizeOf(w, 'barrage');
       const impact = w.tick + barrageFlight(x - from.x, y - from.y);
       if (f.mods.cluster) {
         // Cluster: three smaller shells, each on a different knot of enemies near the aim point, one after another.
@@ -545,7 +554,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const [cx, cy] = centroid(w, slots);
       let dx = c.x - cx, dy = c.y - cy;
       const d = Math.sqrt(dx * dx + dy * dy);
-      const range = POWER.blinkRange * powerBoost(w, c.p, 'blink') * f.mods.blinkRange;
+      const range = POWER.blinkRange * powerBoost(w, c.p, 'blink') * f.mods.blinkRange * sizeOf(w, 'blink');
       if (d > range) {
         dx *= range / d;
         dy *= range / d;

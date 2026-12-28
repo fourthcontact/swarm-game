@@ -2,6 +2,7 @@
 // crystals, supply drops and a weakened Colossus, and a warlord's citadel guard.
 import { ENERGY, MAP_GATE, NEUTRAL, UNIT_STATS } from '../../constants';
 import { dropR } from '../../events';
+import { sizeOf } from '../../rules';
 import { wallsBot } from '../../playtest';
 import { queryRadius } from '../../spatial';
 import { WILD_COLOSSUS, type World } from '../../world';
@@ -51,8 +52,8 @@ export function takeObjective(b: Bot, w: World, t: ThinkCtx): void {
         if (h >= 0 && w.teamOf[h] === myTeam) continue;
         // Aim beside the end, on the side toward home: in its zone, so the squad takes it, but off its ring,
         // as an order onto the ring goes through once the end is ours.
-        const x = e ? g.bx : g.ax, y = e ? g.by : g.ay, d = Math.sqrt((hx - x) ** 2 + (hy - y) ** 2) || 1, off = (MAP_GATE.ring + MAP_GATE.zone) / 2;
-        objectives.push({ x: x + ((hx - x) / d) * off, y: y + ((hy - y) / d) * off, r: MAP_GATE.zone, value: WARP_BOT.gateValue, trip: WARP_BOT.gateTrip, min: WARP_BOT.gateSquad });
+        const x = e ? g.bx : g.ax, y = e ? g.by : g.ay, d = Math.sqrt((hx - x) ** 2 + (hy - y) ** 2) || 1, size = sizeOf(w, 'warp'), off = ((MAP_GATE.ring + MAP_GATE.zone) / 2) * size;
+        objectives.push({ x: x + ((hx - x) / d) * off, y: y + ((hy - y) / d) * off, r: MAP_GATE.zone * size, value: WARP_BOT.gateValue, trip: WARP_BOT.gateTrip, min: WARP_BOT.gateSquad });
       }
     }
   }

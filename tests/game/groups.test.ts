@@ -397,6 +397,43 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps the front half on a second tap of a finger, and takes all back on a third', () => {
+    const { w, m, selection, sent, army, x, y, frame } = rig();
+    let t = performance.now();
+    const now = vi.spyOn(performance, 'now');
+    nest(w, 0, 400, 700);
+    const tap = (touch = true) => {
+      now.mockReturnValue((t += 1000));
+      frame();
+      m.press(1, x, y, touch);
+      m.up(1, x, y, false);
+      return [...selection.units];
+    };
+    // the rig's press lands on one cell: work from what it takes
+    const all = tap(), half = tap();
+    expect(all.length).toBeGreaterThan(2);
+    expect(half).toHaveLength(Math.ceil(all.length / 2));
+    const yOf = (u: number) => w.y[w.uidToSlot.get(u)!];
+    const rest = all.filter((u) => !half.includes(u));
+    // the nest is below, so the front is above
+    expect(Math.max(...half.map(yOf))).toBeLessThanOrEqual(Math.min(...rest.map(yOf)) + 1e-6);
+    expect(tap()).toHaveLength(all.length);
+    // a drag from the label sends the half
+    tap();
+    now.mockReturnValue((t += 1000));
+    frame();
+    m.press(1, x, y, true);
+    m.move(1, x + 200, y - 150, true, 1);
+    m.up(1, x + 200, y - 150, false);
+    expect(sent.map((s) => s[0])).toEqual([half.length]);
+    // with more than the cell selected, a tap narrows to it first
+    selection.set([...army, 99999], [], false);
+    expect(tap()).toHaveLength(all.length);
+    // the mouse has Shift+Z
+    expect(tap(false)).toHaveLength(all.length);
+    vi.restoreAllMocks();
+  });
+
   it('takes the same dots back up for the second of a double tap, not for a later tap', () => {
     const { m, selection, army, x, y } = rig();
     const t = performance.now() + 5000, now = vi.spyOn(performance, 'now').mockReturnValue(t);

@@ -23,7 +23,7 @@ import { setHtml, setStyle } from '../../ui/common/patch';
 import { KIND_ICON } from '../../ui/hud/cards';
 import { ALERT, type Alerts } from '../alerts';
 import type { GameView } from '../view';
-import { nestAt } from '../view/selection';
+import { halfToward, nestAt } from '../view/selection';
 import { beatOf, GLOWS, glowAt, worstOf } from './glow';
 import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
 import { GroupTracker, type Group } from './track';
@@ -42,7 +42,8 @@ export interface GroupHost {
   /** the mouse, in the world */
   readonly cursor: readonly [number, number] | null;
   readonly alerts: Alerts | null;
-  select(units: number[], additive: boolean): void;
+  /** `half`: it's half of a group (a second tap on its label) */
+  select(units: number[], additive: boolean, half?: boolean): void;
   send(x: number, y: number): void;
 }
 
@@ -92,6 +93,9 @@ interface Held {
   units: number[];
   /** pressed on a group already selected */
   own: boolean;
+  /** the cell pressed (a kind, or -1), and whether its dots were just what was selected: a second tap keeps half of them */
+  kind: number;
+  whole: boolean;
   moved: boolean;
   dead: boolean;
   spent: boolean;
@@ -108,6 +112,8 @@ export class GroupMarks {
   private last = { t: -1e9, x: 0, y: 0 };
   /** what the last touch order let go of, and where that tap was (device px), for the second of a double tap */
   private gone = { t: -1e9, x: 0, y: 0, units: [] as number[], nests: [] as number[] };
+  /** the half a second tap kept, by label and cell */
+  private half: { label: number; kind: number; units: Set<number> } | null = null;
   private lookAt = -LOOK;
   private time = 0;
   private hover: Label | null = null;
@@ -179,7 +185,7 @@ export class GroupMarks {
     const cx = x / d, cy = y / d;
     const l = labelAt(this.solid, cx, cy, touch && h.selection.empty ? FINGER : 0);
     if (!l) {
-      if (spent) this.held = { id, touch, label: -1, units: [], own: false, moved: false, dead: false, spent, x, y };
+      if (spent) this.held = { id, touch, label: -1, units: [], own: false, kind: -1, whole: false, moved: false, dead: false, spent, x, y };
       return spent;
     }
     // with dots selected a tap on a nest sends them there, whatever label hangs over it
@@ -188,7 +194,7 @@ export class GroupMarks {
     const units = kind < 0 ? l.g.uids : l.g.uids.filter((u) => this.kind(u) === kind);
     // An untouched opening view is fitted again when the HUD changes size, as it does on selecting: hold it still, so the labels don't slide away from the pointer.
     this.camera.pan(0, 0, false);
-    this.held = { id, touch, label: l.id, units: [...units], own: l.lit > 0, moved: false, dead: false, spent, x, y };
+    this.held = { id, touch, label: l.id, units: [...units], own: l.lit > 0 || (touch && this.halved(l.id)), kind, whole: touch && this.whole(l.id, kind, units), moved: false, dead: false, spent, x, y };
     return true;
   }
 
@@ -219,7 +225,10 @@ export class GroupMarks {
       if (a.spent) return true;
       if (a.moved) return true;
       this.last = { t: performance.now(), x, y };
-      h.select(a.units, additive);
+      // a phone has no Shift+Z: tapping the selected label again keeps half, and once more takes them all back
+      const half = a.whole && !additive ? halfToward(h.world, a.units, ...this.front(a.units)) : null;
+      h.select(half ?? a.units, additive, !!half);
+      this.half = half && { label: a.label, kind: a.kind, units: new Set(half) };
       return true;
     }
     // let go over the HUD's bars: never mind
@@ -266,6 +275,37 @@ export class GroupMarks {
   /** The press turned into something else (the flag wheel): it's no label's any more. */
   letGo(): void {
     this.held = null;
+  }
+
+  /** The selection is still the half kept of this label's group. */
+  private halved(label: number): boolean {
+    const h = this.half, sel = this.h.selection.units;
+    return h?.label === label && sel.size > 0 && [...sel].every((u) => h.units.has(u));
+  }
+
+  /** The selection is these dots and no others, or most of them: newborns join all the time. */
+  private whole(label: number, kind: number, units: readonly number[]): boolean {
+    const sel = this.h.selection.units;
+    if (units.length < 2 || sel.size * 5 <= units.length * 3 || (this.half?.kind === kind && this.halved(label))) return false;
+    const of = new Set(units);
+    return [...sel].every((u) => of.has(u));
+  }
+
+  /** A point past these dots from your nearest nest: the half that goes is the one in front. At home on it, toward the map's middle. */
+  private front(units: readonly number[]): [number, number] {
+    const w = this.h.world;
+    let x = 0, y = 0, n = 0;
+    for (const u of units) {
+      const s = w.uidToSlot.get(u);
+      if (s !== undefined) (x += w.x[s]), (y += w.y[s]), n++;
+    }
+    (x /= n || 1), (y /= n || 1);
+    let home: Nest | null = null, best = Infinity;
+    for (const o of w.nests) {
+      const d = (o.x - x) ** 2 + (o.y - y) ** 2;
+      if (o.owner === this.h.human && d < best) (home = o), (best = d);
+    }
+    return home && best > (home.r * 2) ** 2 ? [2 * x - home.x, 2 * y - home.y] : [w.width / 2, w.height / 2];
   }
 
   // ---- drawing -------------------------------------------------------------
@@ -414,6 +454,8 @@ export class GroupMarks {
       });
       // nor is a half that happens to hold all of a small kind
       if (lit * 2 <= sum) l.lit = 0;
+      const half = this.half?.label === l.id && this.halved(l.id) ? this.half.kind : -2;
+      if (half > -2) l.lit = 0;
       const hot = this.hover === l ? kindAt(l, cur - l.x) : -2;
       const all = l.cells.every((c) => c.kind < 0 || l.lit & (1 << c.kind));
       const held = this.held?.label === l.id && !this.held.dead;
@@ -424,7 +466,7 @@ export class GroupMarks {
           .map((c) => {
             const lit = c.kind < 0 ? all : l.lit & (1 << c.kind);
             const h = hot === c.kind || hot === -1 || (lone && hot > -2);
-            return `<span class="${lit ? 'lit' : ''}${h ? ' hot' : ''}" style="width:${c.w}px">${c.kind < 0 ? '' : KIND_ICON[c.kind]}${c.n}</span>`;
+            return `<span class="${lit ? 'lit' : ''}${h ? ' hot' : ''}${half === c.kind || (lone && half > -2) ? ' half' : ''}" style="width:${c.w}px">${c.kind < 0 ? '' : KIND_ICON[c.kind]}${c.n}</span>`;
           })
           .join(''),
       );
@@ -501,7 +543,7 @@ export function startGroups(view: GameView): void {
     get picking() { return !!view.startPickAt; },
     get cursor() { return view.cursor; },
     get alerts() { return view.alerts?.alerts ?? null; },
-    select: (units, additive) => view.pick(units, 'label', additive),
+    select: (units, additive, half) => view.pick(units, half ? 'half' : 'label', additive),
     send: (x, y) => void view.commandAt(x, y),
   });
 }

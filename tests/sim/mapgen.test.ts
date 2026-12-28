@@ -109,6 +109,26 @@ describe('fair starts', () => {
     }
   });
 
+  // Two starts at the ends of a wide map won twice as many bot matches as two in the middle of its long sides (#456).
+  it('puts four starts in the corners: all as far from the middle, and from each side', () => {
+    let wide = 0;
+    for (const size of ['small', 'medium', 'large'] as MapSize[]) {
+      for (let s = 0; s < 20; s++) {
+        const m = plainMap(300 + s, size, 4);
+        if (m.width > m.height * 1.2) wide++;
+        const off = m.nests.slice(0, 4).map((n) => [n.x - m.width / 2, n.y - m.height / 2]);
+        for (const [dx, dy] of off) {
+          // (to a pixel or so: the sim's sines come from a table)
+          expect(Math.abs(Math.abs(dx) - Math.abs(off[0][0]))).toBeLessThan(1.5);
+          expect(Math.abs(Math.abs(dy) - Math.abs(off[0][1]))).toBeLessThan(1.5);
+        }
+        // one in each corner
+        expect(new Set(off.map(([dx, dy]) => `${dx > 0} ${dy > 0}`)).size).toBe(4);
+      }
+    }
+    expect(wide).toBeGreaterThan(10);
+  });
+
   it("every start's walk to its nearest crystal is about as long", () => {
     const spreads: number[] = [];
     for (const players of [2, 3, 4]) {

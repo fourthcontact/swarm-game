@@ -137,7 +137,11 @@ export function generateMap(p: MapParams): MapSpec {
   const capR = rng.range(0.76, 0.9);
   // Spiral: each sector's nests follow one arm, curling `twist` (radians) from the middle out.
   const arm = spiral ? { dir: rng.next() < 0.5 ? -1 : 1, twist: rng.range(0.55, 0.9) * sector } : null;
-  const base = PI + rng.range(-0.15, 0.15) * sector; // player 0 starts on the left
+  // Player 0 starts on the left, turned a little by the seed. Four starts go in the corners instead (#456):
+  // two at the ends of a wide map won twice as many bot matches as two in the middle of its long sides.
+  // They take no turn: any brings one pair nearer the middle again. The draw stays, so the nests' draws don't shift.
+  const turn = rng.range(-0.15, 0.15);
+  const base = PI + (P === 4 ? 0.5 : turn) * sector;
   // A team's starts (#409): side by side, closer than a sector each apart, so the team holds one side.
   const tight = m > 1 ? rng.range(0.5, 0.7) : 0;
   const slots = Array.from({ length: m }, (_, j) => (j - (m - 1) / 2) * tight * (sector / m));

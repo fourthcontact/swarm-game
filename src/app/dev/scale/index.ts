@@ -4,6 +4,8 @@
  * sim, its hashes and the other players in a room see none of it. Varied rocks
  * and rifts are another map, and spacing, range, zones and paths are rules of
  * the match, so those come with the next match, and never in a room.
+ * Rush takes only the varied shapes and finer paths: it keeps its own sizes and
+ * camera. The campaign and the tutorial take nothing.
  * `?scale=all` starts with the picks so far. The looks have letters, not names, so the one playing judges what they
  * see. A chunk of its own, loaded only with the flag.
  */
@@ -80,9 +82,25 @@ export function parseScale(flag: string): { look: string; close: boolean } & Sta
   };
 }
 
-/** The same match with these trials in it, or null where they change nothing: they are for Tactical skirmishes (Convert is only on in those). */
-export function withTrials(setup: MatchSetup, t: Start): MatchSetup | null {
-  if (!setup.rules?.convert) return null;
+/**
+ * Which trials a match takes: all of them in a Tactical skirmish (Convert is only on in those), the varied
+ * shapes and the paths in a Rush one, and none in the campaign, whose players bring armies, or the tutorial.
+ */
+export function scaleOf(setup: MatchSetup): 'tactical' | 'rush' | 'none' {
+  const r = setup.rules;
+  if (r?.convert) return 'tactical';
+  return r && !r.positioning && !r.formation && !setup.players.some((p) => p.army || p.mods) ? 'rush' : 'none';
+}
+/** The trials of `t` that a match like `setup` takes. */
+const taken = (setup: MatchSetup, t: Start): Start => {
+  const kind = scaleOf(setup);
+  return kind === 'tactical' ? t : kind === 'rush' ? { ...PLAIN, rocks: t.rocks, paths: t.paths } : PLAIN;
+};
+
+/** The same match with the trials it takes, or null where they change nothing. */
+export function withTrials(setup: MatchSetup, picked: Start): MatchSetup | null {
+  if (!setup.rules) return null;
+  const t = taken(setup, picked);
   const s = (t.rocks && withVariedRocks(setup)) || setup;
   if (s === setup && alike(t, PLAIN)) return null;
   const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range, spear: SPEAR }) };
@@ -97,9 +115,9 @@ function copies(setup: MatchSetup, map: MapSpec): number {
   return teams ? teams.length : Math.max(2, setup.players.length);
 }
 
-/** The same match on a map with varied rocks and rifts, or null where they don't go: Rush, the campaign and the tutorial (none has Convert), hand-made maps, and fortresses, whose walls are walls. */
+/** The same match on a map with varied rocks and rifts, or null where they don't go: the campaign and the tutorial, hand-made maps, and fortresses, whose walls are walls. */
 export function withVariedRocks(setup: MatchSetup): MatchSetup | null {
-  if (!setup.rules?.convert || setup.map || setup.siege || setup.stronghold) return null;
+  if (scaleOf(setup) === 'none' || setup.map || setup.siege || setup.stronghold) return null;
   const map = generateMap(mapParamsOf(setup));
   const { walls, fields } = map.terrain, P = copies(setup, map);
   if (!walls.length && !fields.some((f) => f.kind === 'rift')) return null;
@@ -121,6 +139,8 @@ export function startScale(app: AppContext, flag: string): void {
   const cam = app.camera, r = app.renderer;
   const start = parseScale(flag);
   const look: Look = { ...LOOKS[start.look] };
+  /** the Close camera is picked, and the kind of match on screen: only a Tactical one is drawn, and seen, at the new scale */
+  let close = start.close, kind: ReturnType<typeof scaleOf> = 'none';
   const peek = new Peek(cam, r, () => app.state.game);
   /** for matches from here on, and the setups as they were asked for with what they started with */
   const next: Start = { rocks: start.rocks, space: start.space, paths: start.paths, range: start.range, sizes: start.sizes };
@@ -150,22 +170,22 @@ export function startScale(app: AppContext, flag: string): void {
 
   const paint = () => {
     const same = Object.keys(LOOKS).find((k) => MIX.every((m) => LOOKS[k][m.key] === look[m.key]));
-    const now: Record<string, string> = { look: same ?? '', close: peek.on ? '1' : '0', rocks: next.rocks ? '1' : '0', space: String(next.space), paths: next.paths ? '1' : '0', range: String(next.range), sizes: next.sizes };
+    const now: Record<string, string> = { look: same ?? '', close: close ? '1' : '0', rocks: next.rocks ? '1' : '0', space: String(next.space), paths: next.paths ? '1' : '0', range: String(next.range), sizes: next.sizes };
     for (const m of MIX) now[m.key] = String(look[m.key]);
     for (const b of panel.querySelectorAll<HTMLElement>('[data-v]')) b.classList.toggle('on', now[b.parentElement!.dataset.row!] === b.dataset.v);
-    panel.querySelector('[data-a=fold]')!.textContent = `${same ? (same === 'now' ? 'Now' : same.toUpperCase()) : 'Mix'}${peek.on ? ' · Close' : ''}`;
+    panel.dataset.kind = kind;
+    const name = kind === 'rush' ? (next.rocks ? 'Varied' : 'Now') : same ? (same === 'now' ? 'Now' : same.toUpperCase()) : 'Mix';
+    panel.querySelector('[data-a=fold]')!.textContent = name + (kind === 'rush' ? (next.paths ? ' · Fine' : '') : close ? ' · Close' : '');
     const g = app.state.game;
     panel.querySelector('[data-a=freeze]')!.classList.toggle('on', !!g?.session.held);
     // these are part of a match: a new choice waits for the next one, or for Restart
     const has = (g && tried.get(g.setup)?.with) ?? PLAIN;
-    panel.classList.toggle('stale', !!g?.setup.rules?.convert && !g.session.net && !alike(has, next));
+    panel.classList.toggle('stale', !!g && !g.session.net && !alike(has, taken(g.setup, next)));
   };
   const apply = () => {
-    DRAW.dot = look.dot;
-    DRAW.nest = look.nest;
-    DRAW.thin = look.thin;
-    DRAW.wide = look.wide;
-    DRAW.crystal = look.crystal;
+    Object.assign(DRAW, kind === 'tactical' ? look : LOOKS.now);
+    peek.on = close && kind === 'tactical';
+    cam.range = kind !== 'tactical' ? null : close ? peek.range : plain;
     paint();
   };
 
@@ -174,7 +194,11 @@ export function startScale(app: AppContext, flag: string): void {
   app.startGame = (setup, opts = {}, prevEnd) => {
     const asked = tried.get(setup)?.asked ?? setup;
     const trial = opts.match ? null : withTrials(asked, next);
-    if (trial) tried.set(trial, { asked, with: { ...next } });
+    if (trial) tried.set(trial, { asked, with: { ...taken(asked, next) } });
+    // (before the match opens: it sets the opening view)
+    kind = scaleOf(asked);
+    peek.reset();
+    apply();
     // (no recording: a replay would run without the two lines below)
     begin(trial ?? asked, trial ? { ...opts, record: false } : opts, prevEnd);
     const g = app.state.game;
@@ -187,15 +211,14 @@ export function startScale(app: AppContext, flag: string): void {
 
   const setClose = (on: boolean, move: boolean) => {
     peek.reset();
-    peek.on = on;
-    cam.range = on ? peek.range : plain;
+    close = on;
+    apply();
     // keep the point you were looking at, at the zoom that camera opens with
     const g = app.state.game;
     if (move && g) {
       const [x, y] = cam.middle([0, 0]);
-      cam.focus(x, y, cam.range(cam.fitZoom).open);
+      if (cam.range) cam.focus(x, y, cam.range(cam.fitZoom).open);
     }
-    paint();
   };
   const freeze = () => {
     const s = app.state.game?.session;
@@ -233,13 +256,20 @@ export function startScale(app: AppContext, flag: string): void {
     if (app.state.game?.world === w) {
       if (seen !== w) {
         peek.reset();
-        paint();
+        kind = scaleOf(app.state.game.setup);
+        apply();
       }
       peek.update(o.time);
       panel.classList.toggle('peeking', peek.active);
     }
+    else if (kind !== 'none') {
+      // the menu's own battle
+      kind = 'none';
+      peek.reset();
+      apply();
+    }
     seen = w;
-    if (look.nest < 1) yardRings(rr, w, o);
+    if (DRAW.nest < 1) yardRings(rr, w, o);
   };
   setClose(start.close, false);
   apply();

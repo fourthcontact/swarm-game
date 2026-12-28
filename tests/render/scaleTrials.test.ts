@@ -1,6 +1,6 @@
 /** The `?scale` trials (#456): off by default, and what they promise when on. */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, parseScale, SIZES, withTrials, withVariedRocks, type Start } from '../../src/app/dev/scale';
+import { LOOKS, parseScale, scaleOf, SIZES, withTrials, withVariedRocks, type Start } from '../../src/app/dev/scale';
 import { RIFT_STYLES, ROCK_STYLES } from '../../src/render/rockStyle';
 import { ANCHORS, detailTile, rockShader } from '../../src/render/rockLook';
 import { between, CLOSE, closeRange } from '../../src/app/dev/scale/peek';
@@ -8,7 +8,10 @@ import { Camera } from '../../src/render/camera';
 import { DRAW, dotScale, unitShape } from '../../src/render/drawSize';
 import { sceneHooks } from '../../src/render/scene';
 import { BG_FS } from '../../src/render/shaders';
+import { nodeSetup } from '../../src/campaign/battle';
+import { newRun } from '../../src/campaign/run';
 import { matchRules } from '../../src/game/matchSetup';
+import { MISSIONS } from '../../src/game/tutorial';
 import { Kind, NEST_RADIUS } from '../../src/sim/constants';
 import { generateMap } from '../../src/sim/mapgen';
 import { mapParamsOf, type MatchSetup } from '../../src/sim/setup';
@@ -148,17 +151,29 @@ describe('varied rocks', () => {
     expect(odd.length).toBeLessThanOrEqual(1);
   });
 
-  it('put spacing and paths in a match’s own rules, and only in a Tactical skirmish', () => {
+  it('put spacing and paths in a match’s own rules, all of them only in a Tactical skirmish', () => {
     const s = setup(5, 4), plain: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' }, on: Start = { ...plain, space: 0.6, paths: true };
     expect(withTrials(s, on)!.rules).toEqual({ ...s.rules, spacing: 0.6, gaps: true });
     expect(withTrials(s, plain)).toBeNull();
     expect(withTrials(s, { ...plain, range: 0.65, sizes: 's' })!.rules!.sizes).toEqual({ ...SIZES.s, range: 0.65, spear: 0.85 });
-    expect(withTrials({ ...s, rules: matchRules('rush', 'conquest') }, on)).toBeNull();
+    // Rush: the paths, and its own spacing, range and zones
+    const rush = { ...s, rules: matchRules('rush', 'conquest') };
+    expect(withTrials(rush, { ...on, range: 0.65, sizes: 's' })!.rules).toEqual({ ...rush.rules, gaps: true });
+    expect(withTrials(rush, { ...plain, space: 0.45, range: 0.65, sizes: 's' })).toBeNull();
   });
 
-  it('stay out of Rush, the campaign, fortresses and hand-made maps', () => {
+  it('go in Rush too, and stay out of the campaign, the tutorial, fortresses and hand-made maps', () => {
     const s = setup(5, 4);
-    expect(withVariedRocks({ ...s, rules: matchRules('rush', 'conquest') })).toBeNull();
+    // (the same map as Tactical's)
+    expect(withVariedRocks({ ...s, rules: matchRules('rush', 'conquest') })!.map).toEqual(withVariedRocks(s)!.map);
+    for (const name of ['rush', 'tactical'] as const) {
+      const run = newRun('1', 0, 'swarm', 0, 'standard', name);
+      const id = run.nodes.find((n) => n.kind === 'conquest')!.id;
+      const battle = nodeSetup(run, id, run.broods.map((b) => b.id));
+      expect(scaleOf(battle), name).toBe('none');
+      expect(withVariedRocks(battle)).toBeNull();
+    }
+    for (const m of MISSIONS) expect(scaleOf(m.setup()), m.title).toBe('none');
     expect(withVariedRocks({ ...s, stronghold: { player: 1 } } as MatchSetup)).toBeNull();
     expect(withVariedRocks({ ...s, map: generateMap(mapParamsOf(s)) })).toBeNull();
   });

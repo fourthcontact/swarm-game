@@ -1,4 +1,4 @@
-import { sizeOf } from './rules';
+import { rangeOf, sizeOf } from './rules';
 import {
   BALANCE,
   BASTION,
@@ -256,7 +256,7 @@ export function drainNest(w: World, n: Nest, amount: number, by: number): void {
  * and sealed key nests can't be sieged. The renderer draws its shots with it.
  */
 export function siegeNest(w: World, i: number): number {
-  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range * sizeOf(w, 'range');
+  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range * rangeOf(w, Kind.Lancer);
   const team = w.teamOf[w.owner[i]];
   const x = w.x[i], y = w.y[i];
   const sealed = w.keySealUntil > w.tick;

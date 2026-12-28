@@ -66,6 +66,8 @@ export const SIZES = {
   m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8 },
   s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65 },
 } as const satisfies Record<string, Rules['sizes']>;
+/** Spears keep this share of their range at any shorter Range: closer dots and equal cuts had Raiders beating them. */
+const SPEAR = 0.85;
 const RANGES: [number, string][] = [[0.5, 'S'], [0.65, 'M'], [0.8, 'L'], [1, 'Now']];
 const SPACES: [number, string][] = [[0.45, 'S'], [0.6, 'M'], [0.75, 'L'], [1, 'Now']];
 
@@ -83,7 +85,7 @@ export function withTrials(setup: MatchSetup, t: Start): MatchSetup | null {
   if (!setup.rules?.convert) return null;
   const s = (t.rocks && withVariedRocks(setup)) || setup;
   if (s === setup && alike(t, PLAIN)) return null;
-  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range }) };
+  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range, spear: SPEAR }) };
   return { ...s, rules: { ...setup.rules, ...(t.space !== 1 && { spacing: t.space }), ...(t.paths && { gaps: true }), ...(Object.keys(sizes).length && { sizes }) } };
 }
 const PLAIN: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' };

@@ -35,7 +35,7 @@
 //
 // All of it runs only with Rules.walls on; with it off nothing here is reached
 // and no state is created, so such matches hash as before.
-import { sizeOf } from './rules';
+import { rangeOf, sizeOf } from './rules';
 import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from './wallRoute';
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
@@ -869,7 +869,7 @@ export function hitWall(w: World, i: number, tx: number, ty: number, march = fal
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
-  const reach = st.range * sizeOf(w, 'range') + st.size * 0.5 + WALLS.thick + 2;
+  const reach = st.range * rangeOf(w, w.kind[i]) + st.size * 0.5 + WALLS.thick + 2;
   const x = w.x[i], y = w.y[i];
   const rx = tx - x, ry = ty - y, len = hyp(rx, ry);
   const near = len > 0 ? Math.min(1, reach / len) : 0;

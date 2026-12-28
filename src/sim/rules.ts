@@ -1,3 +1,5 @@
+import { Kind } from './constants';
+
 /**
  * Rulesets (#520): which of the #456 rules a match plays with. Each match
  * carries its own in MatchSetup.rules, so rooms and replays run the same
@@ -52,13 +54,16 @@ export interface Rules {
 
 /**
  * turret: how far turrets and a Bastion's armor reach; crystal, drop: the zone to stand on;
- * range: how far dots shoot; clear: how far drawn walls keep from nests; wall: a segment's length
+ * range: how far dots shoot, and spear: how far Spears do, whose reach is their strength; clear: how far drawn walls keep from nests; wall: a segment's length
  * and thickness, and the guards' rows behind it.
  */
-export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'clear' | 'wall';
+export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'spear' | 'clear' | 'wall';
 
 /** This match's share of the usual size for `k`: 1 without the trial. */
 export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => w.rules.sizes?.[k] ?? 1;
+
+/** The same for how far a dot of `kind` shoots. */
+export const rangeOf = (w: { rules: Rules }, kind: number): number => sizeOf(w, kind === Kind.Lancer ? 'spear' : 'range');
 
 /** The optional keys (#534): only ever present as true. */
 export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;

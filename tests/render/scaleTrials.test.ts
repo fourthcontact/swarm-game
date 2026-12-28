@@ -147,7 +147,7 @@ describe('varied rocks', () => {
     const s = setup(5, 4), plain: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' }, on: Start = { ...plain, space: 0.6, paths: true };
     expect(withTrials(s, on)!.rules).toEqual({ ...s.rules, spacing: 0.6, gaps: true });
     expect(withTrials(s, plain)).toBeNull();
-    expect(withTrials(s, { ...plain, range: 0.65, sizes: 's' })!.rules!.sizes).toEqual({ ...SIZES.s, range: 0.65 });
+    expect(withTrials(s, { ...plain, range: 0.65, sizes: 's' })!.rules!.sizes).toEqual({ ...SIZES.s, range: 0.65, spear: 0.85 });
     expect(withTrials({ ...s, rules: matchRules('rush', 'conquest') }, on)).toBeNull();
   });
 

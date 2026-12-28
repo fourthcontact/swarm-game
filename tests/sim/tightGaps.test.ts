@@ -86,7 +86,7 @@ describe('tighter dots', () => {
 });
 
 describe('smaller zones and walls', () => {
-  const sizes = { turret: 0.7, crystal: 0.6, drop: 0.6, range: 0.65, clear: 0.5, wall: 0.65 };
+  const sizes = { turret: 0.7, crystal: 0.6, drop: 0.6, range: 0.65, spear: 0.85, clear: 0.5, wall: 0.65 };
   const world = (on: boolean) => {
     const w = new World(1, 1200, 800);
     w.rules = { ...ruleset('tactical'), walls: true, ...(on && { sizes }) };
@@ -106,14 +106,17 @@ describe('smaller zones and walls', () => {
   });
 
   it('make dots come closer before they fire', () => {
-    const fires = (on: boolean, d: number) => {
+    const fires = (on: boolean, d: number, kind: number) => {
       const w = world(on);
-      spawnUnit(w, 0, Kind.Lancer, 400, 400, 400, 400, 6);
+      spawnUnit(w, 0, kind, 400, 400, 400, 400, 6);
       spawnUnit(w, 1, Kind.Tank, 400 + d, 400, 400 + d, 400, 6);
       step(w, []);
       return w.engaged[0] === 1;
     };
-    expect([fires(false, 45), fires(true, 45), fires(true, 30)]).toEqual([true, false, true]);
+    // a Swarmer reaches 22 px, 14 with the trial
+    expect([fires(false, 18, Kind.Dot), fires(true, 18, Kind.Dot), fires(true, 12, Kind.Dot)]).toEqual([true, false, true]);
+    // a Spear 52, and 44: it loses less of its reach than the rest
+    expect([fires(false, 48, Kind.Lancer), fires(true, 48, Kind.Lancer), fires(true, 42, Kind.Lancer)]).toEqual([true, false, true]);
   });
 
   it('make wall segments shorter, and let a ring stand nearer its nest for about as many Shields', () => {

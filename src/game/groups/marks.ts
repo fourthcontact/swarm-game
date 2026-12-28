@@ -27,7 +27,7 @@ import type { GameView } from '../view';
 import { halfToward, nestAt } from '../view/selection';
 import { beatOf, GLOWS, glowAt, worstOf } from './glow';
 import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
-import { GroupTracker, type Group } from './track';
+import { closer, GroupTracker, type Group } from './track';
 
 /** What the labels need from the game view. */
 export interface GroupHost {
@@ -59,11 +59,13 @@ const BODY = 90;
 const FADE_FROM = 1.5, FADE_TO = 2.1;
 /** And they fade out between these as you zoom out, where they would cover the map: one height above the dots on every map. Higher up on a phone, whose view is narrower. */
 const FAR = { desktop: [1.06, 0.89], phone: [0.5, 0.42] };
+/** With the smaller dots of the `?scale` trials: up until about the closest view, and gone by the Close camera's widest. */
+const SMALL = { near: [5.8, 7], desktop: [1.25, 1.05], phone: [0.95, 0.82] };
 /** How solid the labels are at `px` CSS px per world unit. */
 export const solidAt = (px: number, phone: boolean): number => {
-  const [from, to] = phone ? FAR.phone : FAR.desktop;
-  // (smaller dots in the `?scale` trials read from closer in)
-  return Math.max(0, Math.min(1, (FADE_TO - px * DRAW.dot) / (FADE_TO - FADE_FROM), (px - to) / (from - to)));
+  const small = DRAW.dot < 1, far = small ? SMALL : FAR, [from, to] = phone ? far.phone : far.desktop;
+  const [read, gone] = small ? SMALL.near : [FADE_FROM, FADE_TO];
+  return Math.max(0, Math.min(1, (gone - px) / (gone - read), (px - to) / (from - to)));
 };
 /** World px from a convert machine's middle to its foot, and what the rows of dots under it take. */
 const CONVERT_ROW = 22;
@@ -173,13 +175,18 @@ export class GroupMarks {
     const c = h.cursor, d = this.renderer.dpr;
     this.hover = null;
     this.camera.closest = CLOSEST * d;
-    if (c && !isMobile() && !this.held && !h.busy && !this.onNest(c[0], c[1])) {
-      const p = this.camera.toScreenInto(c[0], c[1], this.pt);
-      this.hover = labelAt(this.solid, p[0] / d, p[1] / d);
+    if (c && !isMobile() && !this.held && !h.busy) {
+      const p = this.camera.toScreenInto(c[0], c[1], this.pt), home = this.homeAt(p[0] / d, p[1] / d);
+      this.hover = home ?? (this.onNest(c[0], c[1]) ? null : labelAt(this.solid, p[0] / d, p[1] / d));
     }
     this.draw();
     if (this.held?.moved && !this.held.dead) this.line(this.held);
     this.glow(on, dt);
+  }
+
+  /** The label at (x, y) (CSS px) of dots at home on a nest: with nests drawn smaller it hangs inside the nest's ground, and is still the label's. */
+  private homeAt(x: number, y: number): Label | null {
+    return DRAW.nest < 1 ? labelAt(this.solid.filter((l) => l.g.nest >= 0), x, y) : null;
   }
 
   /** On a nest of yours, or within `reach` (world px) of its middle: its clicks are the nest's, whatever label hangs over it. */
@@ -196,7 +203,7 @@ export class GroupMarks {
     if (!h.canOrder || h.busy || (touch && this.recent(x, y))) return false;
     const p = this.camera.toWorldInto(x, y, this.pt);
     // a finger's tap on any nest is the nest's, selected or not: a second tap that halves must not turn into an order
-    if (this.onNest(p[0], p[1]) || (touch && nestAt(h.world, p[0], p[1]))) return false;
+    if (!this.homeAt(x / d, y / d) && (this.onNest(p[0], p[1]) || (touch && nestAt(h.world, p[0], p[1])))) return false;
     const since = performance.now() - this.last.t;
     const near = since < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d;
     const cx = x / d, cy = y / d;
@@ -372,7 +379,7 @@ export class GroupMarks {
     }
     let body = slots;
     for (let k = 0; k < 4; k++) {
-      let near = slots.filter((i) => (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 <= BODY ** 2);
+      let near = slots.filter((i) => (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2 <= (BODY * closer(w)) ** 2);
       // nobody there (it split, or it's a ring): start from the nearest dot
       if (!near.length) near = [slots.reduce((a, b) => ((w.x[b] - x) ** 2 + (w.y[b] - y) ** 2 < (w.x[a] - x) ** 2 + (w.y[a] - y) ** 2 ? b : a))];
       body = near;
@@ -420,10 +427,10 @@ export class GroupMarks {
       const nest = g.nest >= 0 ? w.nests[g.nest] : null;
       // at home it hangs from the nest, which stands still
       if (nest) (x = nest.x), (y = nest.y);
-      const mid = x * down[0] + y * down[1], rim = nest ? nest.r * 1.4 : 0;
+      const mid = x * down[0] + y * down[1], rim = nest ? nest.r * 1.4 * DRAW.nest : 0;
       // a nest converting has its machine and the dots to come below it (ui/hud/convert.ts): hang under those
       const work = nest && w.converts?.find((c) => c.nest === nest.id);
-      const foot = work ? Math.max(rim + 14, (work.x - nest.x) * down[0] + (work.y - nest.y) * down[1] + CONVERT_ROW) + CONVERT_ROW : rim;
+      const foot = work ? Math.max(rim + 14 * DRAW.nest, (work.x - nest.x) * down[0] + (work.y - nest.y) * down[1] + CONVERT_ROW * DRAW.nest) + CONVERT_ROW * DRAW.nest : rim;
       const k = Number.isNaN(l.mx) ? 1 : ease;
       if (k === 1) l.mx = l.my = 0;
       l.mx += (x - l.mx) * k;
@@ -433,7 +440,9 @@ export class GroupMarks {
       const p = cam.toScreenInto(l.mx, l.my, this.pt);
       const sx = p[0] / d, sy = p[1] / d, r = Math.max(l.up, l.down) * px;
       if (sx < view.l - r || sx > view.r + r || sy < view.t - r || sy > view.b + r) continue;
-      const at = placeLabel({ x: sx, y: sy, up: l.up * px, down: l.down * px, home: g.nest >= 0 }, l, view, this.spots, out, l.side);
+      // a nest drawn smaller has its label by the building, inside its ground
+      const spots = nest && DRAW.nest < 1 ? this.spots.map((s, k) => (k === g.nest ? { ...s, r: s.r * DRAW.nest } : s)) : this.spots;
+      const at = placeLabel({ x: sx, y: sy, up: l.up * px, down: l.down * px, home: g.nest >= 0 }, l, view, spots, out, l.side);
       if (!at) continue;
       l.x = at.x;
       l.y = at.y;

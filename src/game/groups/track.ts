@@ -37,6 +37,9 @@ export const GROUP = {
   track: 4,
 } as const;
 
+/** Dots that stand closer (the `?scale` trials' spacing) make smaller groups, and a gap between two shows sooner; a march still strings out. */
+export const closer = (w: World): number => Math.max(0.6, w.rules.spacing ?? 1);
+
 /** The grid's cell (world px): dots sharing one are always within GROUP.join. */
 const CELL = 20;
 /** Keeps a cell's two coordinates apart in one number. */
@@ -66,7 +69,7 @@ export class GroupTracker {
   private nextId = 1;
 
   update(w: World, me: number): Group[] {
-    const cells = new Map<number, number[]>();
+    const cells = new Map<number, number[]>(), near = closer(w);
     const mine = w.nests.filter((n) => n.owner === me);
     const home = new Map<number, number[]>();
     // where each of your dots is told to stand: a nest of yours, or not
@@ -81,7 +84,7 @@ export class GroupTracker {
       // a Shield holding a wall (#534) stays on it when the rest are sent, so it isn't in the group
       if (w.owner[i] !== me || !inArmy(w, i) || w.wallHold[i]) continue;
       const at = told(i);
-      if (at && within(at, w.x[i], w.y[i], Math.max(at.r + GROUP.home, GROUP.spread * Math.sqrt(onto.get(at.id)!)))) {
+      if (at && within(at, w.x[i], w.y[i], Math.max(at.r + GROUP.home * near, GROUP.spread * near * Math.sqrt(onto.get(at.id)!)))) {
         const h = home.get(at.id);
         if (h) h.push(i);
         else home.set(at.id, [i]);
@@ -120,7 +123,7 @@ export class GroupTracker {
         for (let dy = dx ? -REACH_STAY : 1; dy <= REACH_STAY; dy++) {
           const o = cores.get(k + dx * ROW + dy);
           if (!o || find(c[0]) === find(o[0])) continue;
-          if (c.some((a) => o.some((b) => near2(w, a, b) <= (old(a) && old(a) === old(b) ? GROUP.stay : GROUP.join) ** 2))) union(c[0], o[0]);
+          if (c.some((a) => o.some((b) => near2(w, a, b) <= ((old(a) && old(a) === old(b) ? GROUP.stay : GROUP.join) * near) ** 2))) union(c[0], o[0]);
         }
       }
     }

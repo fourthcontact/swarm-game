@@ -510,6 +510,45 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('hangs by the building of a nest drawn smaller, inside its ground, and still takes the press', () => {
+    const { w, m, camera, frame } = rig();
+    const n = nest(w, 0, 800, 600, { spawnAcc: -1e9 });
+    for (const u of blob(w, 0, 800, 600, 12)) {
+      const i = w.uidToSlot.get(u)!;
+      w.ox[i] = 800;
+      w.oy[i] = 600;
+    }
+    camera.focus(780, 600, 3);
+    /** how far below the nest's middle, in world px, the first press lands on a label */
+    const first = () => {
+      for (let y = 8; y < 60; y += 0.5) {
+        const p = camera.toScreen(n.x, n.y + y);
+        if (m.press(1, p[0], p[1], false)) return m.up(1, -99, -99, false), y;
+      }
+      return 0;
+    };
+    const settled = () => {
+      for (let k = 0; k < 12; k++) (w.tick += 6), frame();
+      wait();
+      return first();
+    };
+    const DOT = DRAW.dot, NEST = DRAW.nest;
+    try {
+      DRAW.dot = 0.38;
+      DRAW.nest = 0.55;
+      const small = settled();
+      DRAW.nest = 1;
+      const full = settled();
+      expect(small).toBeGreaterThan(n.r * 0.7);
+      expect(small).toBeLessThan(n.r);
+      expect(full).toBeGreaterThan(n.r * 1.4);
+    } finally {
+      DRAW.dot = DOT;
+      DRAW.nest = NEST;
+      vi.restoreAllMocks();
+    }
+  });
+
   it('leaves a press inside your own nest to the nest', () => {
     const { w, m, camera, x, y } = rig();
     wait();
@@ -551,7 +590,9 @@ describe('pressing a label (#456)', () => {
     expect(solidAt(2.1, false)).toBe(0);
     DRAW.dot = 0.38;
     try {
-      expect([solidAt(2.1, false), solidAt(5.6, false)]).toEqual([1, 0]);
+      expect([solidAt(5.6, false), solidAt(7, false)]).toEqual([1, 0]);
+      // and down again by the widest view of the Close camera
+      expect([solidAt(1.35, false), solidAt(1, false), solidAt(1.35, true), solidAt(0.8, true)]).toEqual([1, 0, 1, 0]);
     } finally {
       DRAW.dot = 1;
     }

@@ -67,14 +67,6 @@ export interface PaceSim {
   openingEnd(w: World, f: number): number;
   holdsOff(b: Bot, w: World, n: Nest): boolean;
   startRest(b: Bot, w: World, n: Nest): void;
-  /** what these dots are worth in a fight, in Swarmers; each at least 1 */
-  strength(w: World, slots: Iterable<number>): number;
-  /** the average strength of the bot's free dots */
-  worth(w: World, t: ThinkCtx): number;
-  /** `pre` and the free dots nearest (x, y), up to `want` strength in all, marked used */
-  muster(w: World, t: ThinkCtx, x: number, y: number, want: number, pre: number[]): number[];
-  /** the affordable target is too much farther than the better one, so save up instead */
-  tooFar(dist: number, bestDist: number): boolean;
   /** a look at whether to give up; true once the bot has resigned */
   concede(b: Bot, w: World): boolean;
   /** p's answer to a side of bots asking to resign; false if nobody asked p */

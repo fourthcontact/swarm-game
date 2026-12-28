@@ -1,11 +1,12 @@
-// Bots leave home at the slower pace (#456). In a recorded match three Normal
+// Bots leave home (#456). In a recorded match three Normal
 // bots held one nest each all game: a ring against a wild nest's guards held
 // one's army, and Shields counted as one dot each against defenders counted by weight.
 import { describe, expect, it } from 'vitest';
 import { Bot } from '../../src/sim/ai/bot';
 import { assess } from '../../src/sim/ai/bot/assess';
 import { takeObjective } from '../../src/sim/ai/bot/objectives';
-import { gatherSpot, muster, worth } from '../../src/sim/ai/bot/pace';
+import { gatherSpot } from '../../src/sim/ai/bot/pace';
+import { muster, worth } from '../../src/sim/ai/bot/strength';
 import { PERSONALITIES } from '../../src/sim/ai/bot/config';
 import type { Command } from '../../src/sim/commands';
 import { Kind, NEUTRAL } from '../../src/sim/constants';
@@ -16,6 +17,7 @@ import { step } from '../../src/sim/step';
 import { spawnUnit, type World } from '../../src/sim/world';
 import { arena, nest, runTicks } from '../helpers';
 
+const RUSH = ruleset('rush');
 const TACTICAL = ruleset('tactical');
 const SLOW: Rules = { ...TACTICAL, pace: true };
 const ALL: Rules = { ...SLOW, walls: true, retype: true, convert: true };
@@ -38,7 +40,7 @@ function field(rules: Rules): { w: World; bot: Bot } {
   return { w, bot };
 }
 
-describe('bots expand at the slower pace', () => {
+describe('bots expand', () => {
   it('Normal bots hold several nests by minute 5, and hardly any is still on one', () => {
     // The settings of the recorded match, on four maps where 5 of these 16 bots had one nest and they
     // averaged 4.7. Fixed, one has none and they average 5.8; over 40 maps, 11% stuck became 3%.
@@ -76,7 +78,7 @@ describe('bots expand at the slower pace', () => {
     expect(walls(1)).toBeGreaterThan(0);
   });
 
-  it('weighs its Shields as it weighs the guards: 12 go for a wild Forge held by 4; plain Tactical is as it was', () => {
+  it('weighs its Shields as it weighs the guards: 12 go for a wild Forge held by 4, in every mode', () => {
     const goes = (rules: Rules): boolean => {
       const { w, bot } = field(rules);
       const n = nest(w, NEUTRAL, 600, 400, { spawnAcc: -1e9 });
@@ -89,11 +91,10 @@ describe('bots expand at the slower pace', () => {
       runTicks(w, 10 * 30);
       return sent;
     };
-    expect(goes(SLOW)).toBe(true);
-    expect(goes(TACTICAL)).toBe(false);
+    for (const rules of [SLOW, TACTICAL, RUSH]) expect(goes(rules)).toBe(true);
   });
 
-  it('saves up for the nest next door, not a long walk to a weaker one; plain Tactical is as it was', () => {
+  it('saves up for the nest next door, not a long walk to a weaker one, in every mode', () => {
     const goes = (rules: Rules, dots: number, far: number): number[] => {
       const { w, bot } = field(rules);
       const near = nest(w, NEUTRAL, 450, 400, { spawnAcc: -1e9 }), weak = nest(w, NEUTRAL, far, 400, { spawnAcc: -1e9 });
@@ -108,8 +109,7 @@ describe('bots expand at the slower pace', () => {
       return [...sent];
     };
     // 16 Swarmers can't take the near nest (3 Shields) yet, but could take the weak one
-    expect(goes(SLOW, 16, 900)).toEqual([]);
-    expect(goes(TACTICAL, 16, 900)).toEqual([2]);
+    for (const rules of [SLOW, TACTICAL, RUSH]) expect(goes(rules, 16, 900)).toEqual([]);
     // one about as near is still worth taking first
     expect(goes(SLOW, 16, 100)).toEqual([2]);
     // and once it has the dots, it takes the near one
@@ -157,6 +157,7 @@ describe('bots expand at the slower pace', () => {
     };
     expect(squads(SLOW, 100)).toBe(0);
     expect(squads(SLOW, 40)).toBeGreaterThan(0);
-    expect(squads(TACTICAL, 100)).toBeGreaterThan(0);
+    expect(squads(RUSH, 100)).toBe(0);
+    expect(squads(RUSH, 40)).toBeGreaterThan(0);
   });
 });

@@ -1,13 +1,14 @@
 /**
- * The drawn rock styles, and the rifts that go with them (rockStyle.ts, #456): detail finer than a dot, so there
- * is something on screen that says how small a dot is. The floor is the plain
- * background's. The detail sits in a tiling texture with mipmaps, so it fades out by
+ * The drawn rock styles (rockStyle.ts, #456), with rifts to match (riftLook.ts):
+ * detail finer than a dot, so there is something on screen that says how small a
+ * dot is. The floor is the plain background's. The detail sits in a tiling texture with mipmaps, so it fades out by
  * itself as the view widens.
  *
  * The shader is the game's own background with lines added at a few anchors.
  * Rock is only ever drawn a little inside its true outline, never outside it.
  */
 import type { Renderer } from './renderer';
+import { BURN, RAGGED, RIFT_HELPERS } from './riftLook';
 import type { RockStyle } from './rockStyle';
 import { BG_FS } from './shaders';
 
@@ -109,28 +110,6 @@ const OUTLINE = `    vec4 dt = fine(w), dw = wide(w);
     wd += (vnoise(w * 0.16) * 1.6 + vnoise(w * 0.45) * 1.2 * near) * (1.0 - smoothstep(4.0, 9.0, abs(wd)));
 `;
 
-/** A rift's edge is ragged too, as far as the burn on the ground goes: never more than 2 px off. */
-const RAGGED = `    rd += ((vnoise(w * 0.13 + 7.0) - 0.5) * 3.0 + (vnoise(w * 0.4) - 0.5) * 1.6 * near) * (1.0 - smoothstep(5.0, 11.0, abs(rd)));
-`;
-
-/**
- * Rifts: a dark crust broken into plates, over fire that shows through the
- * cracks and wells up in pools, more of both and hotter toward the core, where
- * it burns longest. Far out the cracks melt into an even red.
- */
-const BURN = `    float heat = smoothstep(2.0, 24.0, depth);
-    vec2 wob = vec2(vnoise(w * 0.09), vnoise(w * 0.09 + 40.0)) * 5.0;
-    float vein = max(texture(u_detail, (w + wob) / 46.0).g, 0.8 * texture(u_detail, vec2(0.6 * w.x + 0.8 * w.y, 0.6 * w.y - 0.8 * w.x) / 88.0).g);
-    // (bent hard, or the noise's square cells show)
-    vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * w + wob * 4.0;
-    float well = vnoise(q * 0.045 + vec2(u_time * 0.03, 0.0)) * 0.6 + vnoise(q * 0.13 - vec2(0.0, u_time * 0.05)) * 0.25 + dt.b * 0.15;
-    float pool = smoothstep(0.70 - 0.16 * heat, 0.86 - 0.16 * heat, well) * smoothstep(3.0, 12.0, depth);
-    float glow = 0.55 + 0.45 * sin(u_time * 0.8 + 6.0 * shimmer);
-    vec3 fire = mix(vec3(0.85, 0.10, 0.05), vec3(1.0, 0.42, 0.12), 0.35 * heat + 0.5 * pool);
-    vec3 crust = vec3(0.115, 0.026, 0.030) * (0.55 + 0.9 * dt.b * near + 0.45 * (1.0 - near) + 0.35 * (dw.b - 0.5));
-    shield = crust + fire * (vein * (0.35 + 0.65 * heat) * (0.7 + 0.3 * glow) + pool * (0.40 + 0.20 * glow)) + vec3(1.0, 0.20, 0.13) * (rimGlow * 0.14 + 0.05 * heat);
-`;
-
 /** Which way the rock faces, against a light from the top left of the screen, whatever the turn. */
 const LIT = `    vec2 e = u_texel.xy * 5.0, at = w * u_texel.xy + u_texel.zw;
     vec2 slope = vec2(texture(u_ter, at + vec2(e.x, 0.0)).r - texture(u_ter, at - vec2(e.x, 0.0)).r,
@@ -195,7 +174,7 @@ export function rockShader(look: RockLook): string {
     if (src.split(at).length !== 2) throw new Error(`rock style: BG_FS has no single "${at.trim()}"`);
     return src.replace(at, () => code + at);
   };
-  let fs = put(BG_FS, ANCHORS.helpers, HELPERS);
+  let fs = put(BG_FS, ANCHORS.helpers, HELPERS + RIFT_HELPERS);
   fs = put(fs, ANCHORS.outline, OUTLINE);
   fs = put(fs, ANCHORS.rift, RAGGED);
   fs = put(fs, ANCHORS.burn, BURN);

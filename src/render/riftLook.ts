@@ -1,9 +1,9 @@
 /**
- * The rifts that go with the drawn rock styles (rockLook.ts, #456): dark crust
+ * Lava rifts (Settings > Rifts, #456), drawn with any rock style (rockLook.ts): dark crust
  * plates adrift on fire. The plates are the cells of moving points, so cracks
  * open, close and wander; heat runs outward through them; and now and then a
  * plate melts through and sets again. Nothing blinks: every change takes a
- * second or more. The outline never moves, because the outline is what burns.
+ * few seconds. The outline never moves, because the outline is what burns.
  */
 
 /** Plates: each point circles in its square of the grid, at its own pace. */
@@ -35,15 +35,15 @@ export const BURN = `    if (rin > 0.0) {
       float heat = smoothstep(2.0, 24.0, depth);
       vec2 wob = vec2(vnoise(w * 0.09), vnoise(w * 0.09 + 40.0));
       // heat comes up in the core and runs out to the rim
-      float beat = 0.5 + 0.5 * sin(u_time * 1.1 + depth * 0.16 + 5.0 * shimmer + 2.0 * wob.x);
+      float beat = 0.5 + 0.5 * sin(u_time * 0.55 + depth * 0.16 + 5.0 * vnoise(w * 0.006 + vec2(u_time * 0.035, -u_time * 0.025)) + 2.0 * wob.x);
       float seen = 1.0 - smoothstep(1.8, 4.5, px);
       vec2 id;
-      float gap = plates(w / 15.0 + wob * 0.55, u_time * 0.4, id);
+      float gap = plates(w / 15.0 + wob * 0.55, u_time * 0.2, id);
       float open = 0.05 + 0.05 * heat + 0.07 * beat * heat;
       float crack = 1.0 - smoothstep(open * 0.35, open + px / 15.0, gap);
       float under = exp(-gap / (0.10 + 0.12 * beat));
       // each plate melts through once in a while, from its edges in
-      float melt = smoothstep(0.90, 1.0, sin(u_time * (0.22 + 0.16 * id.y) + 6.2832 * id.x)) * smoothstep(5.0, 14.0, depth);
+      float melt = smoothstep(0.90, 1.0, sin(u_time * (0.11 + 0.08 * id.y) + 6.2832 * id.x)) * smoothstep(5.0, 14.0, depth);
       float pool = melt * smoothstep(0.75, 0.05, gap - 0.75 * melt);
       crack = mix(0.30, crack, seen);
       under = mix(0.25, under, seen);
@@ -54,5 +54,8 @@ export const BURN = `    if (rin > 0.0) {
         + vec3(1.0, 0.20, 0.13) * rimGlow * (0.10 + 0.08 * beat);
     }
     // heat haze licking off the rim
-    col += vec3(0.55, 0.09, 0.05) * exp(-max(rd, 0.0) / 5.0) * (1.0 - rin) * smoothstep(0.35, 0.9, vnoise(w * 0.10 + vec2(u_time * 0.35, -u_time * 0.55))) * 0.45;
+    col += vec3(0.55, 0.09, 0.05) * exp(-max(rd, 0.0) / 5.0) * (1.0 - rin) * smoothstep(0.35, 0.9, vnoise(w * 0.10 + vec2(u_time * 0.175, -u_time * 0.275))) * 0.45;
 `;
+
+/** The rim, dimmed close in as rock's is (EDGE in rockLook.ts). */
+export const RIM = '    col += mix(1.0, 0.6, near) * vec3(1.0, 0.30, 0.24) * exp';

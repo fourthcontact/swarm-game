@@ -1,6 +1,7 @@
 /** The `?scale` trials (#456): off by default, and what they promise when on. */
 import { describe, expect, it } from 'vitest';
 import { LOOKS, parseScale, SIZES, withTrials, withVariedRocks, type Start } from '../../src/app/dev/scale';
+import { RIFT_STYLES, ROCK_STYLES } from '../../src/render/rockStyle';
 import { ANCHORS, detailTile, rockShader } from '../../src/render/rockLook';
 import { between, CLOSE, closeRange } from '../../src/app/dev/scale/peek';
 import { Camera } from '../../src/render/camera';
@@ -53,10 +54,14 @@ describe('?scale trials', () => {
   it('build the rock shaders from the game’s own, one line at each anchor, and leave the floor alone', () => {
     for (const a of Object.values(ANCHORS)) expect(BG_FS.split(a).length, a).toBe(2);
     const floor = BG_FS.slice(BG_FS.indexOf('  float minor'), BG_FS.indexOf(ANCHORS.outline));
-    for (const look of ['ledges', 'facets'] as const) {
-      const fs = rockShader(look);
-      expect(fs).toContain('rim * vec3(0.28, 0.40, 0.72)');
-      expect(fs).toContain(floor);
+    for (const rock of ROCK_STYLES) {
+      for (const rift of RIFT_STYLES) {
+        const fs = rockShader(rock, rift);
+        expect(fs).toContain(floor);
+        // each style changes its own part only
+        expect(fs.includes('rim * vec3(0.28, 0.40, 0.72)'), rock).toBe(rock !== 'plain');
+        expect(fs.includes('plates(w'), rift).toBe(rift === 'lava');
+      }
     }
   });
 

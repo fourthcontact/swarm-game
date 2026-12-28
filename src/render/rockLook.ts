@@ -8,8 +8,8 @@
  * Rock is only ever drawn a little inside its true outline, never outside it.
  */
 import type { Renderer } from './renderer';
-import { BURN, RAGGED, RIFT_HELPERS } from './riftLook';
-import type { RockStyle } from './rockStyle';
+import { BURN, RAGGED, RIFT_HELPERS, RIM } from './riftLook';
+import type { RiftStyle, RockStyle } from './rockStyle';
 import { BG_FS } from './shaders';
 
 /** texels across the detail tile, and the map units it covers */
@@ -94,8 +94,6 @@ export const ANCHORS = {
   edge: '    col += vec3(0.28, 0.40, 0.72) * exp',
 } as const;
 
-export type RockLook = Exclude<RockStyle, 'plain'>;
-
 const HELPERS = `uniform float u_dpr;
 uniform sampler2D u_detail;
 // The tile at two sizes, turned against each other so its repeat doesn't show.
@@ -103,11 +101,14 @@ vec4 fine(vec2 w){ return texture(u_detail, w / ${TILE_U}.0); }
 vec4 wide(vec2 w){ return texture(u_detail, vec2(0.819 * w.x + 0.574 * w.y, -0.574 * w.x + 0.819 * w.y) / 125.0); }
 `;
 
-/** Rock crumbles a little inside its true outline, so its edge isn't a clean curve. */
-const OUTLINE = `    vec4 dt = fine(w), dw = wide(w);
+/** What rock and rifts both read: the detail tile at this point, and how close in the view is. */
+const DETAIL = `    vec4 dt = fine(w), dw = wide(w);
     // no detail left at this zoom: 0 far out, 1 close in
     float near = 1.0 - smoothstep(0.45, 1.6, px * u_dpr);
-    wd += (vnoise(w * 0.16) * 1.6 + vnoise(w * 0.45) * 1.2 * near) * (1.0 - smoothstep(4.0, 9.0, abs(wd)));
+`;
+
+/** Rock crumbles a little inside its true outline, so its edge isn't a clean curve. */
+const CRUMBLE = `    wd += (vnoise(w * 0.16) * 1.6 + vnoise(w * 0.45) * 1.2 * near) * (1.0 - smoothstep(4.0, 9.0, abs(wd)));
 `;
 
 /** Which way the rock faces, against a light from the top left of the screen, whatever the turn. */
@@ -168,18 +169,22 @@ const LEDGES = `${LIT}    float up = -wd + (vnoise(w * 0.05) - 0.5) * 8.0 + (dw.
 const EDGE = `    float rim = mix(0.8, 0.42, near);
 `;
 
-/** The background's shader with a rock style's lines in it. */
-export function rockShader(look: RockLook): string {
+/** The background's shader with a rock style's lines in it, and a rift style's. */
+export function rockShader(rock: RockStyle, rift: RiftStyle): string {
   const put = (src: string, at: string, code: string): string => {
     if (src.split(at).length !== 2) throw new Error(`rock style: BG_FS has no single "${at.trim()}"`);
     return src.replace(at, () => code + at);
   };
-  let fs = put(BG_FS, ANCHORS.helpers, HELPERS + RIFT_HELPERS);
-  fs = put(fs, ANCHORS.outline, OUTLINE);
-  fs = put(fs, ANCHORS.rift, RAGGED);
-  fs = put(fs, ANCHORS.burn, BURN);
-  fs = put(fs, ANCHORS.rim, '').replace(ANCHORS.rim, '    col += mix(1.0, 0.6, near) * vec3(1.0, 0.30, 0.24) * exp');
-  fs = put(fs, ANCHORS.rock, look === 'facets' ? FACETS : LEDGES);
+  const lava = rift === 'lava', drawn = rock !== 'plain';
+  let fs = put(BG_FS, ANCHORS.helpers, HELPERS + (lava ? RIFT_HELPERS : ''));
+  fs = put(fs, ANCHORS.outline, DETAIL + (drawn ? CRUMBLE : ''));
+  if (lava) {
+    fs = put(fs, ANCHORS.rift, RAGGED);
+    fs = put(fs, ANCHORS.burn, BURN);
+    fs = put(fs, ANCHORS.rim, '').replace(ANCHORS.rim, RIM);
+  }
+  if (!drawn) return fs;
+  fs = put(fs, ANCHORS.rock, rock === 'facets' ? FACETS : LEDGES);
   return put(fs, ANCHORS.edge, EDGE).replace(ANCHORS.edge, '    col += rim * vec3(0.28, 0.40, 0.72) * exp');
 }
 
@@ -199,7 +204,7 @@ export async function makeRock(r: Renderer): Promise<Rock> {
 
 export class Rock {
   private readonly plain: Renderer['bg'];
-  private readonly made = new Map<RockLook, Renderer['bg']>();
+  private readonly made = new Map<string, Renderer['bg']>();
 
   constructor(private readonly r: Renderer, tile: Uint8Array) {
     const gl = r.gl;
@@ -215,18 +220,19 @@ export class Rock {
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  set style(style: RockStyle) {
-    if (style === 'plain') {
+  show(rock: RockStyle, rift: RiftStyle): void {
+    if (rock === 'plain' && rift === 'classic') {
       this.r.bg = this.plain;
       return;
     }
-    let bg = this.made.get(style);
+    const key = `${rock} ${rift}`;
+    let bg = this.made.get(key);
     if (!bg) {
       const gl = this.r.gl;
-      bg = this.r.makeBg(rockShader(style));
+      bg = this.r.makeBg(rockShader(rock, rift));
       gl.useProgram(bg.prog);
       gl.uniform1i(gl.getUniformLocation(bg.prog, 'u_detail'), 1);
-      this.made.set(style, bg);
+      this.made.set(key, bg);
     }
     this.r.bg = bg;
   }

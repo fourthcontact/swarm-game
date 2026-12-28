@@ -3,7 +3,7 @@ import { THEMES } from '../../audio/music/themes';
 import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled, setRecordingEnabled } from '../../game/replay/store';
 import { relayOnly, setRelayOnly, TURN_URL } from '../../net/transport/ice';
 import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';
-import { ROCK_STYLES, rockStyle, setRockStyle, type RockStyle } from '../../render/rockStyle';
+import { RIFT_STYLES, riftStyle, ROCK_STYLES, rockStyle, setRiftStyle, setRockStyle, type RiftStyle, type RockStyle } from '../../render/rockStyle';
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el } from '../common/dom';
@@ -15,6 +15,7 @@ import { sideSwatches } from '../hud/sides';
 const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', desktop: 'Desktop' };
 const RES_LABEL: Record<Resolution, string> = { sharp: 'Sharp', balanced: 'Balanced', fast: 'Fast' };
 const ROCK_LABEL: Record<RockStyle, string> = { ledges: 'Ledges', facets: 'Facets', plain: 'Plain' };
+const RIFT_LABEL: Record<RiftStyle, string> = { lava: 'Lava', classic: 'Classic' };
 const AQ_LABEL: Record<AudioQuality, string> = { auto: 'Auto', high: 'High', low: 'Low' };
 
 /** Interface mode + volume controls, shared by the Settings screen and the pause menu. */
@@ -34,8 +35,10 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
       <h3>Resolution</h3>
       <div class="seg" data-a="res">${RESOLUTIONS.map((v) => `<button data-v="${v}">${RES_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">On a high-resolution screen, Balanced and Fast draw battles and the campaign map with fewer pixels. Try them if either stutters.</p>
-      <h3>Terrain</h3>
+      <h3>Rock</h3>
       <div class="seg" data-a="rock">${ROCK_STYLES.map((v) => `<button data-v="${v}">${ROCK_LABEL[v]}</button>`).join('')}</div>
+      <h3>Rifts</h3>
+      <div class="seg" data-a="rift">${RIFT_STYLES.map((v) => `<button data-v="${v}">${RIFT_LABEL[v]}</button>`).join('')}</div>
       <h3>Sound</h3>
       <div class="vols">
         ${vol('master', 'Master')}${vol('sfx', 'Effects')}${vol('ambience', 'Ambience')}${vol('music', 'Music')}
@@ -99,6 +102,15 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
     }),
   );
   markRocks();
+  const rifts = [...m.querySelectorAll<HTMLButtonElement>('[data-a=rift] button')];
+  const markRifts = () => rifts.forEach((b) => b.classList.toggle('on', b.dataset.v === riftStyle()));
+  rifts.forEach((b) =>
+    b.addEventListener('click', () => {
+      setRiftStyle(b.dataset.v as RiftStyle);
+      markRifts();
+    }),
+  );
+  markRifts();
   const aq = [...m.querySelectorAll<HTMLButtonElement>('[data-a=aq] button')];
   const markAq = () => aq.forEach((b) => b.classList.toggle('on', b.dataset.v === audio.quality));
   aq.forEach((b) =>

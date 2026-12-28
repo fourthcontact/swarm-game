@@ -228,7 +228,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     }
 
     // Level pips under the nest: a row across the screen, below it (#404).
-    const pipY = Math.max(R * (1.25 + 0.13 * lv), DRAW.nest < 1 ? n.r : 0) + 6;
+    const pipY = R * (1.25 + 0.13 * lv) + 6 * DRAW.nest;
     for (let l = 0; l < n.level; l++) {
       const px = (l - (n.level - 1) / 2) * 8 * DRAW.dot;
       r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4 * DRAW.dot, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);

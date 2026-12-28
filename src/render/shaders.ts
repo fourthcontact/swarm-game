@@ -307,7 +307,8 @@ void main(){
     float t = max(v_par.w, v_px * 1.5);
     float d = abs(L - 1.0) - t * 0.5;
     float ring = 1.0 - smoothstep(0.0, aa, d);
-    float glow = exp(-max(d, 0.0) / (t * 2.0 + v_px * 3.0)) * 0.3;
+    // (out before the edge of the square it's drawn in, EXT, or a thick ring shows its box close in)
+    float glow = exp(-max(d, 0.0) / (t * 2.0 + v_px * 3.0)) * 0.3 * (1.0 - smoothstep(1.1, 1.35, L));
     col = v_c1.rgb * (ring + glow) * v_c1.a * arc(v_p, v_par.y);
   } else if (shape == 7) {
     // soft filled disc: used for shockwave flash / selection halos

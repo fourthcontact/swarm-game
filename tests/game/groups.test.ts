@@ -490,6 +490,20 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('takes the labels down once you zoom far out, where they would cover the map', () => {
+    const { camera, frame, drawn } = rig();
+    // the camera's own limit is for this small map
+    const at = (zoom: number) => {
+      camera.fitZoom = zoom;
+      camera.zoom = zoom;
+      frame();
+      return drawn();
+    };
+    expect(at(0.47)).toBe(1);
+    expect(at(0.3)).toBe(0);
+    expect(at(0.47)).toBe(1);
+  });
+
   it('lets a phone zoom in until the labels are gone, in a match that has them', () => {
     const { camera } = rig();
     const c = new Camera();

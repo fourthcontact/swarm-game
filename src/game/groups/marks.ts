@@ -4,7 +4,7 @@
  * dots are not. Click it to select the group, click one shape for that kind,
  * and once selected, drag from it to send the dots. A drag from any other
  * label draws a box, as it would beside it. It fades once you zoom in far enough to
- * read the dots. Also draws the trouble glow (glow.ts).
+ * read the dots, or out until labels would cover the map. Also draws the trouble glow (glow.ts).
  *
  * Labels take no pointer events: the input controller asks `press` first, as
  * it does for flag badges (#439), so a right-click, the wheel or a pinch over
@@ -56,6 +56,10 @@ const LOOK = 6;
 const BODY = 90;
 /** Dots read on their own from here (CSS px per world unit: a Swarmer is 4.4 across): the label fades between these. */
 const FADE_FROM = 1.5, FADE_TO = 2.1;
+/** And they fade out between these as you zoom out: over much of the map they would cover it. A phone's view of a whole map has none. */
+const FAR_FROM = 0.44, FAR_TO = 0.34;
+/** How solid the labels are at `px` CSS px per world unit. */
+const solidAt = (px: number): number => Math.max(0, Math.min(1, (FADE_TO - px) / (FADE_TO - FADE_FROM), (px - FAR_TO) / (FAR_FROM - FAR_TO)));
 /** World px from a convert machine's middle to its foot, and what the rows of dots under it take. */
 const CONVERT_ROW = 22;
 /** In from the edge of the view (CSS px). */
@@ -137,7 +141,7 @@ export class GroupMarks {
 
   /** The labels a press can hit: none once they are more than half faded, so one you can hardly see never takes a click. */
   private get solid(): Label[] {
-    return this.camera.zoom / this.renderer.dpr < (FADE_FROM + FADE_TO) / 2 ? this.shown : [];
+    return solidAt(this.camera.zoom / this.renderer.dpr) > 0.5 ? this.shown : [];
   }
 
   /** Every frame, once the camera has moved: the labels, the line being dragged and the glow, in the HUD's `root`. */
@@ -364,7 +368,7 @@ export class GroupMarks {
     const out: Label[] = [], cam = this.camera, d = this.renderer.dpr, view = this.view();
     const px = cam.zoom / d, picking = this.h.picking;
     for (const l of this.labels.values()) l.on = false;
-    if (px >= FADE_TO) return out;
+    if (!solidAt(px)) return out;
     this.spots = w.nests.map((n) => {
       const p = cam.toScreenInto(n.x, n.y, this.pt);
       return { x: p[0] / d, y: p[1] / d, r: n.r * px };
@@ -430,8 +434,7 @@ export class GroupMarks {
 
   private draw(): void {
     const { selection, world, human } = this.h;
-    const px = this.camera.zoom / this.renderer.dpr;
-    const alpha = Math.min(1, (FADE_TO - px) / (FADE_TO - FADE_FROM));
+    const alpha = solidAt(this.camera.zoom / this.renderer.dpr);
     const cur = this.h.cursor && this.hover ? this.camera.toScreenInto(this.h.cursor[0], this.h.cursor[1], this.pt)[0] / this.renderer.dpr : 0;
     for (const l of this.labels.values()) {
       if (!l.on) {

@@ -143,10 +143,11 @@ describe('labels (#456)', () => {
     expect(kindAt(shapeOf([42, 0, 0, 0], false), 20)).toBe(-1);
   });
 
-  it('is narrow enough on a phone for three side by side with three kinds in each', () => {
+  it('gives a finger room for the total and each kind on a phone, two labels side by side', () => {
     const s = shapeOf([42, 12, 9, 0], true);
-    expect(s.cells).toHaveLength(3);
-    expect(s.w * 3).toBeLessThan(375);
+    expect(s.cells.map((c) => c.kind)).toEqual([-1, 0, 1, 2]);
+    expect(Math.min(...s.cells.map((c) => c.w))).toBeGreaterThanOrEqual(34);
+    expect(s.w * 2).toBeLessThan(375);
   });
 
   it('steps down past labels in its way, and gives up when there is no room', () => {
@@ -371,6 +372,47 @@ describe('pressing a label (#456)', () => {
     frame();
     m.press(1, x, y, false);
     expect(m.move(1, x + 200, y - 150, true, 1)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('takes one kind under a finger, and lets go once a drag has sent it', () => {
+    const { w, m, selection, sent, x, y, frame } = rig();
+    wait();
+    // the desktop label the rig draws: its last cell is the rarest kind, 20 px in from the right
+    let right = x;
+    while (m.press(1, right + 1, y, true)) right++;
+    m.up(1, -99, -99, false);
+    selection.clear();
+    m.press(1, right - 20, y, true);
+    m.up(1, right - 20, y, false);
+    const kinds = new Set([...selection.units].map((u) => w.kind[w.uidToSlot.get(u)!]));
+    expect(kinds.size).toBe(1);
+    const n = selection.units.size;
+    frame();
+    m.press(1, right - 20, y, true);
+    m.move(1, x + 200, y - 150, true, 1);
+    m.up(1, x + 200, y - 150, false);
+    expect(sent.map((s) => s[0])).toEqual([n]);
+    expect(selection.empty).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('takes the same dots back up for the second of a double tap, not for a later tap', () => {
+    const { m, selection, army, x, y } = rig();
+    const t = performance.now() + 5000, now = vi.spyOn(performance, 'now').mockReturnValue(t);
+    selection.set(army, [], false);
+    m.release(x, y);
+    expect(selection.empty).toBe(true);
+    now.mockReturnValue(t + 200);
+    // a label under the second tap doesn't take it
+    expect(m.press(1, x, y, true)).toBe(false);
+    expect(m.regrab(x + 60, y)).toBe(false);
+    expect(m.regrab(x, y)).toBe(true);
+    expect(selection.units.size).toBe(army.length);
+    m.release(x, y);
+    now.mockReturnValue(t + 1000);
+    expect(m.regrab(x, y)).toBe(false);
+    expect(selection.empty).toBe(true);
     vi.restoreAllMocks();
   });
 

@@ -363,7 +363,7 @@ export class InputController {
     if (this.wallPtr === p.id) {
       this.wallPtr = -1;
       this.rightHold = null;
-      this.game.walls.finish();
+      if (this.game.walls.finish() && p.type === 'touch') this.game.groups?.release();
       return;
     }
 
@@ -433,19 +433,26 @@ export class InputController {
     // A tap near a nest lands on it (#115): 24 px past its rim on screen, at any zoom.
     const near = snapNest(g.world.nests, wx, wy, (24 * this.renderer.dpr) / this.camera.zoom);
     if (g.warp.click(wx, wy, sx, sy)) return;
-    if (this.wallClick(near ? near.x : wx, near ? near.y : wy)) return;
+    const ringing = g.walls.armed && near?.owner === g.human;
+    if (this.wallClick(near ? near.x : wx, near ? near.y : wy)) {
+      if (ringing) g.groups?.release();
+      return;
+    }
     // Double-tap your wall (#534): its Shields. Not when the first tap gave an order (it sent guards there).
     const sel = this.dbl(sx, sy) && !this.tapOrder;
-    this.tapOrder = !g.selection.empty;
+    // With group labels (#456) a tap's order lets go of the selection; a second tap at once takes it back up.
+    const order = !g.selection.empty || !!g.groups?.regrab(sx, sy);
+    this.tapOrder = order;
     if (sel && g.walls.guardAt(wx, wy, true)) return;
     if (g.aim) {
       // Ground powers aim where you tapped; Lockdown wants a nest.
       if (g.aim === 'lockdown' && near) g.castAt(g.aim, near.x, near.y);
       else g.castAt(g.aim, wx, wy);
-    } else if (!g.selection.empty) {
+    } else if (order) {
       const loose = this.orderTap.hit(performance.now(), sx, sy);
       if (near) g.commandAt(near.x, near.y, loose);
       else g.commandAt(wx, wy, loose);
+      g.groups?.release(sx, sy);
     } else {
       const r = this.pickRadius() * 1.6;
       // Your dots under the finger still win: only an empty tap snaps to a nest.

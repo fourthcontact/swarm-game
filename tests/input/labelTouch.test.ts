@@ -23,13 +23,15 @@ function rig(flag = false) {
   camera.setMap(1000, 800);
   camera.setView(1000, 800);
   camera.focus(500, 400, 1);
+  const gone: number[] = [];
   const got: string[] = [], w = arena(1, 1000, 800), selection = new Selection();
   const say = (s: string, r?: unknown) => () => (got.push(s), r);
-  const groups = { press: say('press', true), move: () => true, up: say('label', true), drop() {}, letGo: say('letGo'), onNest: (x: number, y: number, reach: number) => Math.hypot(x - 300, y - 300) <= Math.max(26, reach) };
+  const groups = { press: say('press', true), move: () => true, up: say('label', true), drop() {}, letGo: say('letGo'), release: () => (gone.push(...selection.units), selection.clear()), regrab: () => gone.length > 0 && (selection.set(gone.splice(0), [], false), true), onNest: (x: number, y: number, reach: number) => Math.hypot(x - 300, y - 300) <= Math.max(26, reach) };
   const game = {
     world: w, selection, human: 0, groups, canPing: true, canAnswer: true, aim: null, warp: { active: false, click: () => false }, walls: { armed: false, ring: () => false, guardAt: () => false }, convert: null,
     pings: { answerableAt: () => (flag ? 3 : -1), pointer: null },
     ackFlag: say('ack', true), ping: say('ping'), hasOwnUnitsNear: () => true, nestAt: () => null,
+    commandAt: (x: number, y: number, loose: boolean) => void got.push(`${loose ? 'loose' : 'order'} ${x},${y} x${selection.units.size}`),
     selectAt: (x: number, y: number) => void got.push(`select ${x},${y}`),
   };
   const canvas = { ...listen('canvas:'), style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 800 }) };
@@ -39,7 +41,7 @@ function rig(flag = false) {
     const [sx, sy] = camera.toScreen(x, y);
     return { pointerId: 1, pointerType: 'touch', button: 0, buttons: 1, clientX: sx, clientY: sy, preventDefault() {} };
   };
-  return { c, w, got, groups, down: (x: number, y: number) => on['canvas:pointerdown'](at(x, y)), up: (x: number, y: number) => on.pointerup(at(x, y)) };
+  return { c, w, got, selection, groups, down: (x: number, y: number) => on['canvas:pointerdown'](at(x, y)), up: (x: number, y: number) => on.pointerup(at(x, y)) };
 }
 
 describe('a finger on a group label (#456)', () => {
@@ -76,5 +78,18 @@ describe('a finger on a group label (#456)', () => {
     down(345, 300);
     up(345, 300);
     expect(got).toEqual(['select 300,300', 'select 345,300']);
+  });
+
+  it('orders with a tap, lets go, and still re-sends loose on a double tap', () => {
+    const { got, groups, selection, down, up } = rig();
+    groups.press = groups.up = () => false;
+    selection.set([1, 2, 3], [], false);
+    down(500, 400);
+    up(500, 400);
+    expect(selection.empty).toBe(true);
+    down(500, 400);
+    up(500, 400);
+    expect(got).toEqual(['order 500,400 x3', 'loose 500,400 x3']);
+    expect(selection.empty).toBe(true);
   });
 });

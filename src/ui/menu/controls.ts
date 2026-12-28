@@ -70,7 +70,7 @@ const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : '
 /** The `?groups` playtest (#456): group labels, and box drags that leave rally points alone. */
 const GROUPS_KEYS = `<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
     <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
-const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label to select that group, then tap where to send it or drag from the label</dd>
+const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. An order lets go of the group</dd>
     <dt>Tap a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
 
 /** What the list says with no match to follow, from the main menu: all of Tactical's. */

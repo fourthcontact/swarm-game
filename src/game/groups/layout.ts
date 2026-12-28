@@ -19,15 +19,14 @@ export interface Shape {
   h: number;
 }
 
-interface Size { h: number; pad: number; icon: number; digit: number; end: number }
-const DESKTOP: Size = { h: 24, pad: 7, icon: 13, digit: 8, end: 3 };
-/** Smaller on a phone, where a tap takes the whole label and a screen is three labels wide. */
-const PHONE: Size = { h: 24, pad: 4, icon: 11, digit: 7, end: 4 };
+interface Size { h: number; pad: number; icon: number; digit: number; end: number; min: number }
+const DESKTOP: Size = { h: 24, pad: 7, icon: 13, digit: 8, end: 3, min: 0 };
+/** Taller on a phone, and no cell narrower than a fingertip can pick out. */
+const PHONE: Size = { h: 30, pad: 6, icon: 11, digit: 7, end: 4, min: 34 };
 
 /**
- * A label for a group with these counts. On desktop a mixed group's leads
- * with its total, the cell for the whole group. A phone's has no total: every
- * cell is the whole group there.
+ * A label for a group with these counts. A mixed group's leads with its
+ * total, the cell for the whole group.
  */
 export function shapeOf(counts: readonly number[], phone: boolean): Shape {
   const s = phone ? PHONE : DESKTOP;
@@ -36,11 +35,11 @@ export function shapeOf(counts: readonly number[], phone: boolean): Shape {
   const cells: Cell[] = [];
   let x = s.end;
   const add = (kind: number, n: number) => {
-    const w = s.pad * 2 + (kind >= 0 ? s.icon : 0) + s.digit * String(n).length;
+    const w = Math.max(s.min, s.pad * 2 + (kind >= 0 ? s.icon : 0) + s.digit * String(n).length);
     cells.push({ kind, n, x, w });
     x += w;
   };
-  if (kinds.length > 1 && !phone) add(-1, total);
+  if (kinds.length > 1) add(-1, total);
   for (const c of kinds) add(c.kind, c.n);
   return { cells, w: x + s.end, h: s.h };
 }

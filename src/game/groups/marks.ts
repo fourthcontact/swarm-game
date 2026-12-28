@@ -12,6 +12,7 @@
  * view, as ordinary `move`s.
  */
 import './groups.css';
+import { DOUBLE_TAP_MS, DOUBLE_TAP_PX } from '../../input/loose';
 import { snapNest } from '../../input/snap';
 import type { Selection } from '../../input/selection';
 import type { Camera } from '../../render/camera';
@@ -105,6 +106,8 @@ export class GroupMarks {
   private shown: Label[] = [];
   private held: Held | null = null;
   private last = { t: -1e9, x: 0, y: 0 };
+  /** what the last touch order let go of, and where that tap was (device px), for the second of a double tap */
+  private gone = { t: -1e9, x: 0, y: 0, units: [] as number[], nests: [] as number[] };
   private lookAt = -LOOK;
   private time = 0;
   private hover: Label | null = null;
@@ -169,7 +172,7 @@ export class GroupMarks {
   press(id: number, x: number, y: number, touch: boolean): boolean {
     const h = this.h, d = this.renderer.dpr;
     this.held = null;
-    if (!h.canOrder || h.busy) return false;
+    if (!h.canOrder || h.busy || (touch && this.recent(x, y))) return false;
     const p = this.camera.toWorldInto(x, y, this.pt);
     if (this.onNest(p[0], p[1])) return false;
     const spent = performance.now() - this.last.t < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d;
@@ -181,7 +184,7 @@ export class GroupMarks {
     }
     // with dots selected a tap on a nest sends them there, whatever label hangs over it
     if (touch && !h.selection.empty && nestAt(h.world, p[0], p[1])) return false;
-    const kind = touch ? -1 : kindAt(l, cx - l.x);
+    const kind = kindAt(l, cx - l.x);
     const units = kind < 0 ? l.g.uids : l.g.uids.filter((u) => this.kind(u) === kind);
     // An untouched opening view is fitted again when the HUD changes size, as it does on selecting: hold it still, so the labels don't slide away from the pointer.
     this.camera.pan(0, 0, false);
@@ -205,7 +208,7 @@ export class GroupMarks {
     return true;
   }
 
-  /** Released: select, or send. False when the press wasn't a label's, or was a tap on the selected group's own: an order, like any tap. */
+  /** Released: select, or send. False when the press wasn't a label's. */
   up(id: number, x: number, y: number, additive: boolean): boolean {
     const a = this.held, h = this.h;
     if (a?.id !== id) return false;
@@ -214,7 +217,6 @@ export class GroupMarks {
     const d = this.renderer.dpr, l = this.labels.get(a.label);
     if (!a.moved || (l?.on && labelAt([l], x / d, y / d, FINGER))) {
       if (a.spent) return true;
-      if (a.touch && a.own) return a.moved;
       if (a.moved) return true;
       this.last = { t: performance.now(), x, y };
       h.select(a.units, additive);
@@ -225,7 +227,34 @@ export class GroupMarks {
     if (x / d < v.l - INSET || y / d < v.t - INSET || x / d > v.r + INSET || y / d > v.b + INSET) return true;
     const [tx, ty] = this.target(a);
     h.send(tx, ty);
+    if (a.touch) this.release();
     return true;
+  }
+
+  /**
+   * A finger's order went out: let go of what it moved, so the next tap picks
+   * something new: with labels, picking the group again is one tap, where
+   * letting go took the deselect button. (x, y): where it was tapped.
+   */
+  release(x = NaN, y = NaN): void {
+    const s = this.h.selection;
+    if (!this.h.canOrder) return;
+    this.gone = { t: performance.now(), x, y, units: [...s.units], nests: [...s.nests] };
+    s.clear();
+  }
+
+  /** Is a tap here the second of a double one, whose first gave an order? */
+  private recent(x: number, y: number): boolean {
+    const g = this.gone;
+    return performance.now() - g.t < DOUBLE_TAP_MS && Math.hypot(x - g.x, y - g.y) < DOUBLE_TAP_PX;
+  }
+
+  /** The second tap of a double one (#505) is an order for the same dots: take them back up. True if it was. */
+  regrab(x: number, y: number): boolean {
+    if (!this.recent(x, y)) return false;
+    const w = this.h.world;
+    this.h.selection.set(this.gone.units.filter((u) => w.uidToSlot.has(u)), this.gone.nests, false);
+    return !this.h.selection.empty;
   }
 
   /** Cancel a press under way (Esc, a second finger). True if one was. */

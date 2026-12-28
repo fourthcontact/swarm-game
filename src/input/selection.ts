@@ -5,7 +5,7 @@ export class Selection {
   units = new Set<number>();
   nests = new Set<number>();
   /**
-   * With `?groups` (#456) dots lead a mixed selection: its orders leave the nests'
+   * With group labels (#456) dots lead a mixed selection: its orders leave the nests'
    * rally points alone, and the nests go when the dots do (else the next order
    * would move the rally points after all).
    */

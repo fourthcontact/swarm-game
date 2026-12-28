@@ -1,4 +1,4 @@
-/* Group labels and the trouble glow (?groups, #456). Cell widths come from layout.ts. */
+/* Group labels and the trouble glow (#456). Cell widths come from layout.ts. */
 .groups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .grp {
   position: absolute; left: 0; top: 0; height: 24px; box-sizing: border-box; padding: 0 2px; will-change: transform;

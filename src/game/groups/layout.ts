@@ -1,5 +1,5 @@
 /**
- * Group labels' shape and place (`?groups`, #456), in CSS px and free of the
+ * Group labels' shape and place (Tactical, #456), in CSS px and free of the
  * DOM: the cells of a label, what a point on it hits, and where each label
  * goes so they don't cover each other. Cell widths are worked out here, not
  * measured, so a hit test costs no layout.

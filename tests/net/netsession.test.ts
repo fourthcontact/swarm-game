@@ -120,7 +120,8 @@ describe('NetSession (#159)', () => {
     const s = setup([0, 2]);
     const { clock, seq, nets, desyncs } = table(s, [0, 2], {}, {}, (t, f) => chaos(t, f));
     const proxies = [new Proxy(0, { skill: 1 }), new Proxy(2, { skill: 0.6 })];
-    for (let f = 0; f < 50 * 60; f++) {
+    // long enough for each proxy to send over 10 orders (50 s fell to 10 with the bots' new attacks, #456)
+    for (let f = 0; f < 60 * 60; f++) {
       nets.forEach((n, i) => {
         for (const c of proxies[i].think(n.world)) n.issue(c);
       });
@@ -133,7 +134,7 @@ describe('NetSession (#159)', () => {
     }
     expect(desyncs).toEqual([]);
     const [a, b] = nets;
-    expect(Math.min(a.world.tick, b.world.tick)).toBeGreaterThan(45 * TICK_HZ);
+    expect(Math.min(a.world.tick, b.world.tick)).toBeGreaterThan(55 * TICK_HZ);
     const upTo = Math.min(a.world.tick, b.world.tick);
     expect(a.log.filter((e) => e.tick <= upTo)).toEqual(b.log.filter((e) => e.tick <= upTo));
     for (const n of nets) {

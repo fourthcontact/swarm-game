@@ -115,10 +115,10 @@ describe('production build (#534)', () => {
     expect(b).toEqual(touch(source));
   });
 
-  // Seeds whose units run into walls: seed 5 from tick 840, seed 2 from 3324.
+  // Seeds whose units run into walls: seed 5 from tick 1825, seed 19 from 1470 (picked again when bots began sizing attacks by strength and saving up, #456).
   it.each([
-    [5, 4, 1800],
-    [2, 2, 3780],
+    [5, 4, 2100],
+    [19, 2, 1800],
   ])('a bot match with walls on hashes as in the source (seed %i)', (seed, players, ticks) => {
     const b = match(built, seed, players, ticks);
     expect(b.walls).toBeGreaterThan(0);

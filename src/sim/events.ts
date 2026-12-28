@@ -114,7 +114,7 @@ export function releaseSwarm(w: World, sx: number, sy: number, size: number, fx:
     const a = ev.rng.next() * TAU, r = Math.sqrt(ev.rng.next()) * spread;
     const [x, y] = w.terrain.freePoint(sx + dcos(a) * r, sy + dsin(a) * r, 4);
     const kind = mix[k % mix.length];
-    const s = spawnUnit(w, NEUTRAL, kind, x, y, sx, sy, groupArrive(size));
+    const s = spawnUnit(w, NEUTRAL, kind, x, y, sx, sy, groupArrive(size, w));
     if (s < 0) break;
     w.wild[s] = WILD_SWARM;
     sw.uids.push(w.uid[s]);
@@ -154,7 +154,7 @@ export function steerSwarm(w: World, sw: Swarm): void {
       if (d < bd) (bd = d), (sw.tx = nest.x), (sw.ty = nest.y);
     }
     if (bd < Infinity) {
-      const ar = groupArrive(n);
+      const ar = groupArrive(n, w);
       for (const u of sw.uids) {
         const s = w.uidToSlot.get(u);
         if (s === undefined) continue;
@@ -196,7 +196,7 @@ export function steerSwarm(w: World, sw: Swarm): void {
     const spots = w.events!.spec.dropSpots;
     if (spots.length) [sw.tx, sw.ty] = spots[w.events!.rng.int(spots.length)];
   }
-  const ar = groupArrive(n);
+  const ar = groupArrive(n, w);
   for (const u of sw.uids) {
     const s = w.uidToSlot.get(u);
     if (s === undefined) continue;

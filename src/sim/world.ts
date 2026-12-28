@@ -640,13 +640,13 @@ export class World {
    */
   readonly history: number[][] = [];
 
-  constructor(seed: number, width: number, height: number, terrain: TerrainSpec = emptyTerrain()) {
+  constructor(seed: number, width: number, height: number, terrain: TerrainSpec = emptyTerrain(), fine = false) {
     this.seed = seed >>> 0;
     this.width = width;
     this.height = height;
     this.rng = new Rng(seed ^ 0x51f15e);
     this.grid = new Grid(width, height);
-    this.terrain = new Terrain(terrain, width, height);
+    this.terrain = new Terrain(terrain, width, height, fine);
     this.crystals = terrain.crystals.map((c) => ({ x: c.x, y: c.y, r: c.r, value: c.value ?? 1, holder: -1, last: -1 }));
     for (let f = 0; f < NUM_FACTIONS; f++) {
       this.factions.push({

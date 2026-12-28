@@ -152,7 +152,7 @@ export function createWorld(setup: MatchSetup): World {
   // Drawn walls (#534): their code loads on first use; a match that needs it must have it.
   needPlaytest(setup.rules);
   const map = setup.map ?? generateMap(mapParamsOf(setup));
-  const w = new World(setup.seed, map.width, map.height, map.terrain);
+  const w = new World(setup.seed, map.width, map.height, map.terrain, setup.rules?.gaps);
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;
   w.endless = !!setup.endless;
   w.opening = Math.max(0, Math.floor(setup.opening ?? 0));

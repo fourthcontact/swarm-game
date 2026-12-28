@@ -272,7 +272,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   const ax = x - fx * short, ay = y - fy * short;
   // across the facing
   const sx = -fy, sy = fx;
-  const half = groupArrive(slots.length) * FORMATION.width;
+  const half = groupArrive(slots.length, w) * FORMATION.width;
 
   const across = (s: number) => (w.x[s] - cx) * sx + (w.y[s] - cy) * sy;
   /** Split units into k lanes by where they stand across the facing (ties by slot), so few cross over. */
@@ -286,7 +286,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   };
   const laneCount = (m: number) => Math.min(MAX_LANES, Math.max(1, Math.ceil(m / FORMATION.perLane)));
   /** a row's spread: the arrival radius of its biggest lane (0 for an empty row) */
-  const spread = (m: number) => (m ? groupArrive(Math.ceil(m / laneCount(m))) : 0);
+  const spread = (m: number) => (m ? groupArrive(Math.ceil(m / laneCount(m)), w) : 0);
 
   const rM = spread(byKind[Kind.Dot].length);
   const rows: [number, number][] = [
@@ -296,7 +296,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   ];
   const lanes: Lane[] = [];
   const lane = (units: number[], fwd: number, side: number) => {
-    if (units.length) lanes.push({ units, fwd, side, ar: groupArrive(units.length), x: ax, y: ay });
+    if (units.length) lanes.push({ units, fwd, side, ar: groupArrive(units.length, w), x: ax, y: ay });
   };
   for (const [k, fwd] of rows) {
     const m = byKind[k].length;
@@ -307,7 +307,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   }
   const raiders = byKind[Kind.Swift];
   if (raiders.length) {
-    const out = half + FORMATION.wing + groupArrive(Math.ceil(raiders.length / 2));
+    const out = half + FORMATION.wing + groupArrive(Math.ceil(raiders.length / 2), w);
     if (raiders.length === 1) lane(raiders, 0, across(raiders[0]) < 0 ? -out : out);
     else {
       const [l, r] = split(raiders, 2);

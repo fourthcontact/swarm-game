@@ -94,8 +94,19 @@ export function updateMovement(w: World): void {
   const routed = w.wallSegs.length ? wallsSim() : null;
   /** the slower pace: 1 without it */
   const slow = moveOf(w);
-  const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean =>
-    routed ? routed.steer(w, w.owner[i], x, y, tx, ty) : tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
+  // Tighter spacing (#456): more neighbours in the same cells, so the scan goes further to meet the near ones.
+  const tight = w.rules.spacing ?? 1, maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight));
+  const wide = tr.wide;
+  const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean => {
+    // A Colossus keeps to the wide ways (#456). (It goes straight at drawn walls, and breaks them.)
+    if (wide && w.kind[i] === Kind.Colossus) {
+      const go = wide.steer(x, y, tx, ty, w.tick);
+      tr.ox = wide.ox;
+      tr.oy = wide.oy;
+      return go;
+    }
+    return routed ? routed.steer(w, w.owner[i], x, y, tx, ty) : tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
+  };
   for (let i = 0; i < n; i++) {
     // The Bloom's heart is rooted (modes/heart.ts).
     if (!w.alive[i] || w.wild[i] === WILD_HEART) continue;
@@ -244,7 +255,7 @@ export function updateMovement(w: World): void {
     // Separation: push away from close neighbors (any faction) so swarms
     // spread into blobs. Scan is capped so dense crowds stay cheap.
     let sepX = 0, sepY = 0;
-    const sep = st.sep;
+    const sep = st.sep * tight;
     const sep2 = sep * sep;
     // Dots also count nearby friendly Dots for the pack bonus (used next tick),
     // and Shields count Shields for Phalanx.
@@ -286,7 +297,7 @@ export function updateMovement(w: World): void {
               sepX += i < j ? spd : -spd;
             }
           }
-          if (++scanned >= MAX_SEP_SCAN) break outer;
+          if (++scanned >= maxScan) break outer;
         }
       }
     }

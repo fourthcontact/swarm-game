@@ -5,7 +5,7 @@ import { capsuleDist, segSegDist2, type Capsule } from './geom';
 import { connected, cutOff, reachableFrom } from './reach';
 import { rockGrid, ROCK_RES, sampleRock, type RockGrid } from './rock';
 import type { TerrainSpec } from './spec';
-import { nearestFreeTile, rasterCapsule, TILE, T_BLOCK, T_DEEP, T_NEBULA, T_RIFT } from './tiles';
+import { FINE_TILE, nearestFreeTile, rasterCapsule, TILE, T_BLOCK, T_DEEP, T_NEBULA, T_RIFT } from './tiles';
 
 /**
  * Static map terrain: impassable walls plus fields that change how units
@@ -35,6 +35,10 @@ export class Terrain {
   readonly height: number;
   readonly cols: number;
   readonly rows: number;
+  /** side of a path tile, px */
+  readonly tile: number;
+  /** on the finer grid: the usual one, for a Colossus, which doesn't fit through a dot's gaps */
+  readonly wide: Terrain | null;
   readonly flags: Uint8Array;
   readonly hasWalls: boolean;
   /** walls, nebula or rifts: units need flow fields */
@@ -56,12 +60,15 @@ export class Terrain {
   ox = 0;
   oy = 0;
 
-  constructor(spec: TerrainSpec, width: number, height: number) {
+  /** `fine`: path on the finer grid (the `gaps` rule, #456) */
+  constructor(spec: TerrainSpec, width: number, height: number, fine = false) {
+    const tile = (this.tile = fine ? FINE_TILE : TILE), margin = fine ? TERRAIN.fineMargin : TERRAIN.wallMargin;
+    this.wide = fine ? new Terrain(spec, width, height) : null;
     this.spec = spec;
     this.width = width;
     this.height = height;
-    this.cols = Math.ceil(width / TILE);
-    this.rows = Math.ceil(height / TILE);
+    this.cols = Math.ceil(width / tile);
+    this.rows = Math.ceil(height / tile);
     this.flags = new Uint8Array(this.cols * this.rows);
     this.flows = new FlowFields(this);
     this.rock = spec.cave ? rockGrid(spec.cave, width, height) : null;
@@ -69,11 +76,11 @@ export class Terrain {
     this.hasFields = spec.fields.length > 0;
     this.hasPaths = this.hasWalls || this.hasFields;
 
-    for (const c of spec.walls) this.raster(c, TERRAIN.wallMargin, T_BLOCK);
+    for (const c of spec.walls) this.raster(c, margin, T_BLOCK);
     if (this.rock) {
       for (let ty = 0; ty < this.rows; ty++) {
         for (let tx = 0; tx < this.cols; tx++) {
-          if (sampleRock(this.rock, (tx + 0.5) * TILE, (ty + 0.5) * TILE) < TERRAIN.wallMargin) this.flags[ty * this.cols + tx] |= T_BLOCK;
+          if (sampleRock(this.rock, (tx + 0.5) * tile, (ty + 0.5) * tile) < margin) this.flags[ty * this.cols + tx] |= T_BLOCK;
         }
       }
     }
@@ -98,7 +105,7 @@ export class Terrain {
     for (let c = 0; c < nc; c++) this.cellItems.set(lists[c], this.cellStart[c]);
   }
   private raster(c: Capsule, margin: number, bit: number): void {
-    rasterCapsule(this.flags, this.cols, this.rows, c, margin, bit);
+    rasterCapsule(this.flags, this.cols, this.rows, c, margin, bit, this.tile);
   }
 
   private ccx(x: number): number {
@@ -112,7 +119,7 @@ export class Terrain {
   }
 
   tileOf(x: number, y: number): number {
-    let tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    let tx = Math.floor(x / this.tile), ty = Math.floor(y / this.tile);
     tx = tx < 0 ? 0 : tx >= this.cols ? this.cols - 1 : tx;
     ty = ty < 0 ? 0 : ty >= this.rows ? this.rows - 1 : ty;
     return ty * this.cols + tx;
@@ -197,8 +204,8 @@ export class Terrain {
       // Inside cave rock (maybe deeper than the distance grid reaches): start
       // from the nearest open tile instead.
       const t = this.nearestFree(this.tileOf(x, y));
-      x = ((t % this.cols) + 0.5) * TILE;
-      y = (((t / this.cols) | 0) + 0.5) * TILE;
+      x = ((t % this.cols) + 0.5) * this.tile;
+      y = (((t / this.cols) | 0) + 0.5) * this.tile;
     }
     this.collide(x, y, clear);
     return [this.ox, this.oy];

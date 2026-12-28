@@ -224,7 +224,7 @@ const queue: number[] = [];
  */
 function enter(w: World, g: Gate, way: Way, slots: number[], room: number, tx: number, ty: number, ar: number): void {
   if (room <= 0) return;
-  if (ar === HOLD) ar = -groupArrive(Math.min(room, slots.length));
+  if (ar === HOLD) ar = -groupArrive(Math.min(room, slots.length), w);
   const [ex, ey] = entryOf(g, way);
   const d2 = (s: number) => (w.x[s] - ex) ** 2 + (w.y[s] - ey) ** 2;
   if (room < slots.length) slots.sort((a, b) => d2(a) - d2(b) || a - b);

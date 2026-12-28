@@ -37,6 +37,15 @@ export interface Rules {
   pace?: boolean;
   /** Convert (convert.ts): dots walk into a nest and come out as its type */
   convert?: boolean;
+  /**
+   * Trials (`?scale`, #456), set by app/dev/scale only. parseRules refuses
+   * them, so no room or save can carry them; one that is adopted goes through
+   * OPTIONAL_KEYS and a PROTOCOL_VERSION bump.
+   */
+  /** dots keep this share of the usual distance from each other */
+  spacing?: number;
+  /** paths on a finer grid, through any gap a dot fits (FINE_TILE) */
+  gaps?: boolean;
 }
 
 /** The optional keys (#534): only ever present as true. */
@@ -44,7 +53,7 @@ export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
-export const RULE_KEYS: readonly (keyof Rules)[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
+export const RULE_KEYS: readonly Exclude<keyof Rules, 'spacing'>[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
 
 export const RULESETS: Readonly<Record<RulesetName, Readonly<Rules>>> = {
   rush: { positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false },

@@ -727,6 +727,8 @@ export const SURGE = {
 export const TERRAIN = {
   /** pathing keeps tile centers this far from walls */
   wallMargin: 6,
+  /** the same on the finer grid of the `gaps` rule (#456): just over a Shield's radius, so what is open fits every dot */
+  fineMargin: 3.4,
   /** largest unit radius, for bucketing walls by cell */
   maxUnitRadius: 4,
   /** shots may graze this far into a wall's edge */

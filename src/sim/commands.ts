@@ -195,8 +195,9 @@ export const surgeOrderSpend = (w: World, p: number, uids: Iterable<number>): nu
 export const surgePick = (w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] =>
   groupPick(w, p, 'surge', afford, slots, x, y);
 
-export function groupArrive(n: number): number {
-  return 6 + Math.sqrt(n) * 4.2;
+/** How far n dots spread round an order point; in `w`, at its own spacing (#456). */
+export function groupArrive(n: number, w?: World): number {
+  return 6 + Math.sqrt(n) * 4.2 * (w?.rules.spacing ?? 1);
 }
 
 /** dots in the same or touching squares this wide (px) share one Blink effect */
@@ -361,7 +362,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       x = clamp(x, 4, w.width - 4);
       y = clamp(y, 4, w.height - 4);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
-      const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
+      const ar = Math.max(nestR * 0.8, groupArrive(slots.length, w));
       const plain = () => {
         for (const s of slots) {
           // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
@@ -439,7 +440,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);
       for (const s of slots) w.surge[s] = until;
       const [cx, cy] = centroid(w, slots);
-      pushFx(w, 'surge', cx, cy, c.p, groupArrive(slots.length) + 20);
+      pushFx(w, 'surge', cx, cy, c.p, groupArrive(slots.length, w) + 20);
       return null;
     }
 
@@ -490,7 +491,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const until = w.tick + Math.round(POWER.fortifyTicks * powerBoost(w, c.p, 'fortify'));
       for (const s of slots) w.fortify[s] = until;
       const [cx, cy] = centroid(w, slots);
-      pushFx(w, 'fortify', cx, cy, c.p, groupArrive(slots.length) + 14);
+      pushFx(w, 'fortify', cx, cy, c.p, groupArrive(slots.length, w) + 14);
       return null;
     }
 
@@ -526,7 +527,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
         dx *= range / d;
         dy *= range / d;
       }
-      const ar = groupArrive(slots.length);
+      const ar = groupArrive(slots.length, w);
       if (f.mods.echo) echo(w, c.p, slots, cx, cy);
       // Blink jumps walls, but nobody lands inside one.
       const tr = w.terrain;
@@ -550,7 +551,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       }
       for (const k of knots) {
         const [x, y] = centroid(w, k.slots);
-        pushFx(w, 'blink', x, y, c.p, groupArrive(k.slots.length) + 10, -1, -1, k.x, k.y);
+        pushFx(w, 'blink', x, y, c.p, groupArrive(k.slots.length, w) + 10, -1, -1, k.x, k.y);
       }
       return null;
     }

@@ -1,10 +1,10 @@
 /** The `?scale` trials (#456): off by default, and what they promise when on. */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, parseScale, withVariedRocks } from '../../src/app/dev/scale';
-import { ANCHORS, detailTile, rockShader } from '../../src/app/dev/scale/rockLook';
+import { LOOKS, parseScale, withTrials, withVariedRocks } from '../../src/app/dev/scale';
+import { ANCHORS, detailTile, rockShader } from '../../src/render/rockLook';
 import { between, CLOSE, closeRange } from '../../src/app/dev/scale/peek';
 import { Camera } from '../../src/render/camera';
-import { DRAW, dotScale } from '../../src/render/drawSize';
+import { DRAW, dotScale, unitShape } from '../../src/render/drawSize';
 import { sceneHooks } from '../../src/render/scene';
 import { BG_FS } from '../../src/render/shaders';
 import { matchRules } from '../../src/game/matchSetup';
@@ -15,23 +15,33 @@ import { capsuleDist, Terrain } from '../../src/sim/terrain';
 
 describe('?scale trials', () => {
   it('change nothing until the flag starts them', () => {
-    expect(DRAW).toEqual({ dot: 1, nest: 1, thin: 1 });
+    expect(DRAW).toEqual({ dot: 1, nest: 1, thin: 1, wide: 0, crystal: 1 });
+    expect(unitShape(Kind.Lancer)).toBe(Kind.Lancer);
     expect(sceneHooks.scale).toBeNull();
     expect(new Camera().range).toBeNull();
-    expect(LOOKS.now).toEqual({ dot: 1, nest: 1, thin: 1, rock: 0 });
+    expect(LOOKS.now).toEqual({ dot: 1, nest: 1, thin: 1, wide: 0, crystal: 1 });
   });
 
   it('reads the look and the camera from the flag, in any order', () => {
-    expect(parseScale('')).toEqual({ look: 'now', close: false, rocks: false });
-    expect(parseScale('G,close')).toEqual({ look: 'g', close: true, rocks: false });
-    expect(parseScale('rocks,close,f')).toEqual({ look: 'f', close: true, rocks: true });
-    expect(parseScale('nonsense')).toEqual({ look: 'now', close: false, rocks: false });
+    const off = { look: 'now', close: false, rocks: false, space: 1, paths: false };
+    expect(parseScale('')).toEqual(off);
+    expect(parseScale('I,close')).toEqual({ ...off, look: 'i', close: true });
+    expect(parseScale('rocks,paths,tight,j')).toEqual({ look: 'j', close: false, rocks: true, space: 0.6, paths: true });
+    expect(parseScale('nonsense')).toEqual(off);
   });
 
   it('draw Spears and Raiders bigger against the others, and never the Colossus', () => {
     Object.assign(DRAW, { dot: 0.5, thin: 1.4 });
     expect([Kind.Dot, Kind.Tank, Kind.Lancer, Kind.Swift, Kind.Colossus].map(dotScale)).toEqual([0.5, 0.5, 0.7, 0.7, 1]);
     Object.assign(DRAW, { dot: 1, thin: 1 });
+  });
+
+  it('widen a Spear and nothing else, and keep it a Spear', () => {
+    DRAW.wide = 0.2;
+    expect([Kind.Dot, Kind.Tank, Kind.Swift, Kind.Colossus].map(unitShape)).toEqual([Kind.Dot, Kind.Tank, Kind.Swift, Kind.Colossus]);
+    // the shader reads 1.5 to 2.5 as a Spear
+    expect(unitShape(Kind.Lancer)).toBeCloseTo(2.2);
+    DRAW.wide = 0;
   });
 
   it('keep a small nest inside its capture circle at every level', () => {
@@ -42,7 +52,7 @@ describe('?scale trials', () => {
   it('build the rock shaders from the game’s own, one line at each anchor, and leave the floor alone', () => {
     for (const a of Object.values(ANCHORS)) expect(BG_FS.split(a).length, a).toBe(2);
     const floor = BG_FS.slice(BG_FS.indexOf('  float minor'), BG_FS.indexOf(ANCHORS.outline));
-    for (const look of [1, 2] as const) {
+    for (const look of ['ledges', 'facets'] as const) {
       const fs = rockShader(look);
       expect(fs).toContain('rim * vec3(0.28, 0.40, 0.72)');
       expect(fs).toContain(floor);
@@ -120,6 +130,13 @@ describe('varied rocks', () => {
     // (a middle disc is shared, so it is there once)
     const odd = [...by.values()].filter((k) => k % 4);
     expect(odd.length).toBeLessThanOrEqual(1);
+  });
+
+  it('put spacing and paths in a match’s own rules, and only in a Tactical skirmish', () => {
+    const s = setup(5, 4), on = { rocks: false, space: 0.6, paths: true };
+    expect(withTrials(s, on)!.rules).toEqual({ ...s.rules, spacing: 0.6, gaps: true });
+    expect(withTrials(s, { rocks: false, space: 1, paths: false })).toBeNull();
+    expect(withTrials({ ...s, rules: matchRules('rush', 'conquest') }, on)).toBeNull();
   });
 
   it('stay out of Rush, the campaign, fortresses and hand-made maps', () => {

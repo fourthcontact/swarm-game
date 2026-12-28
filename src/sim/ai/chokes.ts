@@ -82,6 +82,29 @@ function mouthOn(t: Terrain, pts: number[], nestR: number): Omit<Mouth, 'from'> 
   return null;
 }
 
+/** The mouth on each nest's path to each other nest, one target at a time: found[target][nest]. */
+const partly = new WeakMap<Terrain, (Omit<Mouth, 'from'> | null)[][]>();
+
+/** One target's column: every path to it shares one flow field. */
+function mouthsToward(w: World, m: number): (Omit<Mouth, 'from'> | null)[] {
+  const t = w.terrain, to = w.nests[m];
+  return w.nests.map((n) => (n === to ? null : mouthOn(t, t.trace(n.x, n.y, to.x, to.y, w.tick, n.r + CHOKE.maxPath + CHOKE.stage + 40), n.r)));
+}
+
+/**
+ * Work some of nestMouths out ahead, a share a tick over the `left` ticks to
+ * GO (#456). All at once in the first bot's first think, it froze a Medium
+ * match for about 0.1 s and a Giant one for a second or more. A cache and
+ * nothing else: what nestMouths returns is the same with it or without.
+ */
+export function warmMouths(w: World, left: number): void {
+  const t = w.terrain;
+  if (!t.hasWalls || cache.has(t)) return;
+  let done = partly.get(t);
+  if (!done) partly.set(t, (done = []));
+  for (let k = Math.ceil((w.nests.length - done.length) / Math.max(1, left)); k > 0; k--) done.push(mouthsToward(w, done.length));
+}
+
 /**
  * Mouths of every nest, by nest id. A pure function of the terrain and the
  * (fixed) nest positions, built once and shared by every bot, so it is
@@ -93,17 +116,18 @@ export function nestMouths(w: World): Mouth[][] {
   if (hit) return hit;
   const out: Mouth[][] = w.nests.map(() => []);
   if (t.hasWalls) {
+    warmMouths(w, 1);
+    const found = partly.get(t)!;
     for (const n of w.nests) {
       for (const m of w.nests) {
-        if (m === n) continue;
-        const pts = t.trace(n.x, n.y, m.x, m.y, w.tick, n.r + CHOKE.maxPath + CHOKE.stage + 40);
-        const found = mouthOn(t, pts, n.r);
-        if (!found) continue;
-        const same = out[n.id].find((o) => (o.x - found.x) ** 2 + (o.y - found.y) ** 2 < CHOKE.merge ** 2);
+        const f = found[m.id][n.id];
+        if (!f) continue;
+        const same = out[n.id].find((o) => (o.x - f.x) ** 2 + (o.y - f.y) ** 2 < CHOKE.merge ** 2);
         if (same) same.from.push(m.id);
-        else out[n.id].push({ ...found, from: [m.id] });
+        else out[n.id].push({ ...f, from: [m.id] });
       }
     }
+    partly.delete(t);
   }
   cache.set(t, out);
   return out;

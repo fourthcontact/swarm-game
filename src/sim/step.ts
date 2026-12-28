@@ -1,3 +1,4 @@
+import { warmMouths } from './ai/chokes';
 import { siegeVictory } from './modes/siege';
 import { VICTORY_EVERY, keyVictory, teamFace } from './modes/keys';
 import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
@@ -40,6 +41,7 @@ export function step(w: World, commands: readonly Command[]): void {
   // except a start pick (#514), made while players look at the map.
   if (w.tick <= w.opening) {
     if (w.startUntil) openingPicks(w, commands);
+    if (w.bots.length) warmMouths(w, w.opening - w.tick + 1);
     return;
   }
 

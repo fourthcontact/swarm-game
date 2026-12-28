@@ -276,9 +276,9 @@ export class Terrain {
     return steer(this, x, y, tx, ty, tick);
   }
 
-  /** Walking distance in px between two points (Infinity if cut off). */
+  /** Walking distance in px between two points (Infinity if cut off). For plans, so on the usual grid even where units walk a finer one. */
   pathDist(fx: number, fy: number, tx: number, ty: number, tick: number): number {
-    return pathDist(this, fx, fy, tx, ty, tick);
+    return pathDist(this.wide ?? this, fx, fy, tx, ty, tick);
   }
 
   /** Distance on foot, for arrival: the line when it is clear, else the path round walls (#481). */
@@ -291,7 +291,7 @@ export class Terrain {
    * a tile apart, stopping once it is maxPx long. For bots reading the map.
    */
   trace(fx: number, fy: number, tx: number, ty: number, tick: number, maxPx = Infinity): number[] {
-    return trace(this, fx, fy, tx, ty, tick, maxPx);
+    return trace(this.wide ?? this, fx, fy, tx, ty, tick, maxPx);
   }
 
   /** Can a walker get from (x, y) to a point? One flood fill, for many checks. */

@@ -21,6 +21,8 @@ type Piece = [x1: number, y1: number, x2: number, y2: number, r: number];
 /** kept clear of a nest's edge and of a crystal's, px (forms.ts asks 34 and 16 of a whole rock) */
 const NEST_GAP = 30, CRYSTAL_GAP = 14, POINT_GAP = 24;
 const TRIES = 8;
+/** a gap narrower than this isn't sure to be a way through, even on the finer path grid: it is closed, so what looks open is open */
+const SLIT = 18;
 
 /** A round-ish rock of radius `r`, one of five ways. */
 function lump(g: Rng, r: number): Piece[] {
@@ -103,11 +105,40 @@ function ridge(g: Rng, half: number, r: number, whole: boolean): Piece[] {
   return out;
 }
 
-/** A few boulders a dot or two across, by the foot of a rock. */
+/** The nearest points of two pieces' spines, and the gap between their edges. */
+function gap(a: Piece, b: Piece): { d: number; x1: number; y1: number; x2: number; y2: number } {
+  let best = { d: Infinity, x1: 0, y1: 0, x2: 0, y2: 0 };
+  const toward = (p: Piece, q: Piece, flip: boolean) => {
+    for (let k = 0; k <= 8; k++) {
+      const x = p[0] + ((p[2] - p[0]) * k) / 8, y = p[1] + ((p[3] - p[1]) * k) / 8;
+      const dx = q[2] - q[0], dy = q[3] - q[1], l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / l2)) : 0;
+      const u = q[0] + dx * t, v = q[1] + dy * t, d = Math.sqrt((x - u) ** 2 + (y - v) ** 2) - a[4] - b[4];
+      if (d < best.d) best = flip ? { d, x1: u, y1: v, x2: x, y2: y } : { d, x1: x, y1: y, x2: u, y2: v };
+    }
+  };
+  toward(a, b, false);
+  toward(b, a, true);
+  return best;
+}
+
+/** Fill the slits between a rock's pieces, and drop loose boulders that would make one. */
+function close(main: Piece[], loose: Piece[]): Piece[] {
+  const out = [...main];
+  for (let i = 0; i < main.length; i++) for (let j = 0; j < i; j++) {
+    const g = gap(main[i], main[j]);
+    if (g.d > 0 && g.d < SLIT) out.push([g.x1, g.y1, g.x2, g.y2, Math.min(main[i][4], main[j][4]) * 0.8]);
+  }
+  for (const p of loose) if (out.every((q) => ((d) => d < -1.5 || d >= SLIT)(gap(p, q).d))) out.push(p);
+  return out;
+}
+
+/** A few boulders a dot or two across: leaning on the foot of a rock, or out where dots pass between. */
 function strewn(g: Rng, half: number, r: number): Piece[] {
-  return Array.from({ length: g.int(4) }, (): Piece => {
-    const x = g.range(-1, 1) * (half + r * 0.6), y = (g.next() < 0.5 ? -1 : 1) * r * g.range(1.1, 1.45);
-    return [x, y, x + g.range(-3, 3), y + g.range(-3, 3), g.range(3.5, 6.5)];
+  return Array.from({ length: 2 + g.int(5) }, (): Piece => {
+    const q = g.range(3.5, 6.5), out = g.next() < 0.5 ? r + SLIT + q + g.range(0, 8) : r * g.range(0.8, 1.05);
+    const x = g.range(-1, 1) * (half + r * 0.6), y = (g.next() < 0.5 ? -1 : 1) * out;
+    return [x, y, x + g.range(-3, 3), y + g.range(-3, 3), q];
   });
 }
 
@@ -127,7 +158,7 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
   const reshape = (was: Capsule[], whole: boolean, g: Rng): Capsule[] => {
     const r = was[0].r, half = len(was[0]) / 2, long = whole || half > r * 0.9;
     const now: Capsule[] = [];
-    for (const [x1, y1, x2, y2, q] of [...(long ? ridge(g, half, r, whole) : lump(g, r * 1.18)), ...strewn(g, half, r)]) {
+    for (const [x1, y1, x2, y2, q] of close(long ? ridge(g, half, r, whole) : lump(g, r * 1.18), strewn(g, half, r))) {
       const caps = was.map((c): Capsule => {
         const l = len(c), mx = (c.x1 + c.x2) / 2, my = (c.y1 + c.y2) / 2;
         // along the rock; a round one takes its bearing from the middle of the map
@@ -186,7 +217,7 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
   const pockets = (t: Terrain) => t.cutOff(...nests[0]).length;
   const ok = (walls: Capsule[]) => {
     const t = terrain(walls);
-    return t.connected(nests) && pockets(t) <= shut;
+    return t.connected(nests) && pockets(t) <= shut && new Terrain({ walls, fields: [], crystals: [], cave: map.terrain.cave }, map.width, map.height, true).connected(nests);
   };
   const shut = pockets(terrain(old));
   const first = groups.flatMap((g) => g.make(0));

@@ -1,0 +1,91 @@
+/** The per-match trials of tighter dots and finer paths (#456). */
+import { describe, expect, it } from 'vitest';
+import { applyCommand } from '../../src/sim/commands';
+import { Kind } from '../../src/sim/constants';
+import { parseRules, ruleset } from '../../src/sim/rules';
+import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
+import { createWorld, type MatchSetup } from '../../src/sim/setup';
+import { step } from '../../src/sim/step';
+import type { Capsule } from '../../src/sim/terrain';
+import { spawnUnit, World } from '../../src/sim/world';
+
+const L = 220, R = 20;
+
+/** Two long rocks end to end across the way, `gap` apart, turned by `a`: did the units go between them? */
+function between(gap: number, a: number, off: number, kind: number, n: number, fine: boolean): boolean {
+  const ux = Math.cos(a), uy = Math.sin(a), cx = 500 + off, cy = 500 + off * 0.7, h = gap / 2 + R;
+  const walls = [1, -1].map((k): Capsule => ({ x1: cx + ux * h * k, y1: cy + uy * h * k, x2: cx + ux * (h + L) * k, y2: cy + uy * (h + L) * k, r: R }));
+  const w = new World(1, 1000, 1000, { walls, fields: [], crystals: [] }, fine);
+  w.rules = ruleset('tactical');
+  w.factions[0].active = w.factions[1].active = true;
+  const at = (along: number, out: number): [number, number] => [cx + ux * along - uy * out, cy + uy * along + ux * out];
+  const [x, y] = at(20, -90), [tx, ty] = at(0, 90);
+  const uids = Array.from({ length: n }, (_, k) => w.uid[spawnUnit(w, 0, kind, x + (k % 4) * 6, y + (k >> 2) * 6, x, y, 6)]);
+  applyCommand(w, { t: 'move', p: 0, units: uids, x: tx, y: ty, nest: -1 });
+  for (let t = 0; t < 900; t++) {
+    step(w, []);
+    w.over = false;
+    if (uids.every((u) => ((s) => (w.x[s] - cx) * -uy + (w.y[s] - cy) * ux > 40)(w.uidToSlot.get(u)!))) {
+      return uids.every((u) => Math.abs((w.x[w.uidToSlot.get(u)!] - cx) * ux + (w.y[w.uidToSlot.get(u)!] - cy) * uy) < 100);
+    }
+  }
+  return false;
+}
+
+describe('finer paths', () => {
+  it('take every gap from 20 px up, however it lies', () => {
+    for (const kind of [Kind.Dot, Kind.Tank]) for (let k = 0; k < 12; k++) expect(between(20, k * 0.26, k, kind, 8, true), `kind ${kind}, turn ${k}`).toBe(true);
+  });
+
+  it('take ones the usual grid walks round', () => {
+    const took = (fine: boolean) => Array.from({ length: 12 }, (_, k) => between(20, k * 0.26, k, Kind.Dot, 1, fine)).filter(Boolean).length;
+    expect(took(false)).toBeLessThan(8);
+    expect(took(true)).toBe(12);
+  });
+
+  it('keep a Colossus out of a gap it does not fit', () => {
+    for (let k = 0; k < 6; k++) {
+      const w = new World(1, 1000, 1000, { walls: [{ x1: 280, y1: 500, x2: 471, y2: 500, r: R }, { x1: 511 + R, y1: 500, x2: 720, y2: 500, r: R }].map((c, i) => (i ? { ...c, x1: 505 + R - 6 + k } : c)), fields: [], crystals: [] }, true);
+      w.rules = ruleset('tactical');
+      w.factions[0].active = w.factions[1].active = true;
+      const u = w.uid[spawnUnit(w, 0, Kind.Colossus, 498, 420, 498, 420, 6)];
+      applyCommand(w, { t: 'move', p: 0, units: [u], x: 498, y: 600, nest: -1 });
+      for (let t = 0; t < 30 * 90; t++) step(w, []), (w.over = false);
+      expect(w.y[w.uidToSlot.get(u)!], `gap ${k}`).toBeGreaterThan(560);
+    }
+  });
+});
+
+describe('tighter dots', () => {
+  it('stand closer together by the match’s spacing, without piling up', () => {
+    const nearest = (spacing?: number) => {
+      const w = new World(1, 1000, 800);
+      w.rules = { ...ruleset('tactical'), ...(spacing && { spacing }) };
+      w.factions[0].active = w.factions[1].active = true;
+      const uids = Array.from({ length: 80 }, (_, k) => w.uid[spawnUnit(w, 0, Kind.Dot, 200 + (k % 10) * 8, 360 + Math.floor(k / 10) * 8, 200, 400, 40)]);
+      applyCommand(w, { t: 'move', p: 0, units: uids, x: 600, y: 400, nest: -1 });
+      for (let t = 0; t < 900; t++) step(w, []), (w.over = false);
+      const s = uids.map((u) => w.uidToSlot.get(u)!);
+      return s.map((i) => Math.min(...s.filter((j) => j !== i).map((j) => Math.hypot(w.x[i] - w.x[j], w.y[i] - w.y[j])))).sort((a, b) => a - b)[40];
+    };
+    const tight = nearest(0.6);
+    expect(tight).toBeGreaterThan(3);
+    expect(tight).toBeLessThan(4.5);
+    expect(nearest()).toBeGreaterThan(5.5);
+  });
+
+  it('and finer paths never come over the wire', () => {
+    expect(parseRules({ ...ruleset('tactical'), spacing: 0.6 })).toBeNull();
+    expect(parseRules({ ...ruleset('tactical'), gaps: true })).toBeNull();
+  });
+});
+
+describe('chokepoints worked out during the countdown', () => {
+  it('are the ones a bot would have found by itself', () => {
+    const setup: MatchSetup = { seed: 7717, size: 'medium', terrain: 'heavy', rules: ruleset('tactical'), players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: false })) };
+    const a = createWorld(setup), b = createWorld(setup);
+    for (let left = 7; left > 0; left--) warmMouths(a, left);
+    expect(nestMouths(a).flat().length).toBeGreaterThan(0);
+    expect(nestMouths(a)).toEqual(nestMouths(b));
+  });
+});

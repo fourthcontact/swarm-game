@@ -10,7 +10,7 @@ import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 import { drawCover } from './cover';
-import { DRAW } from './drawSize';
+import { DRAW, dotScale } from './drawSize';
 import { drawSpearSiege } from './spearSiege';
 import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
@@ -229,8 +229,8 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     // Level pips under the nest: a row across the screen, below it (#404).
     const pipY = Math.max(R * (1.25 + 0.13 * lv), DRAW.nest < 1 ? n.r : 0) + 6;
     for (let l = 0; l < n.level; l++) {
-      const px = (l - (n.level - 1) / 2) * 8;
-      r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
+      const px = (l - (n.level - 1) / 2) * 8 * DRAW.dot;
+      r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4 * DRAW.dot, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
     }
 
     // Feeding meter: solid for dots delivered, faint for dots on the way.
@@ -351,7 +351,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
       continue;
     }
     let c = sel && sel[i] ? lit[owner] : wild ? wildC : MATCH_RGB[owner];
-    let size = UNIT_STATS[kind].size * (kind === Kind.Colossus ? 1 : DRAW.dot);
+    let size = UNIT_STATS[kind].size * dotScale(kind);
     if (wild && kind !== Kind.Colossus) size *= 1 + 0.06 * breath;
     let alpha = owner === NEUTRAL ? 200 : 255;
     const surged = w.surge[i] > w.tick;

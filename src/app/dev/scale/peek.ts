@@ -15,7 +15,7 @@ import type { GameView } from '../../../game/view';
 import { isMobile } from '../../../ui/common/mobile';
 
 /** CSS px per map unit: the opening, the closest view, and the widest on a desktop and a phone */
-export const CLOSE = { open: 1.35, max: 3.2, min: 1.0, minPhone: 0.8 };
+export const CLOSE = { open: 1.35, max: 4.5, min: 1.0, minPhone: 0.8 };
 /** seconds a peek takes to open or close */
 const EASE = 0.2;
 /** pinch this far past the limit to peek, and this far in to leave it */
@@ -54,9 +54,9 @@ export class Peek {
   private readonly downs = new Map<number, { x: number; y: number; sx: number; sy: number }>();
   /** a pinch: its first distance, the view it began at, and whether it already opened or closed the peek */
   private pinch: { d: number; v: View; done: boolean } | null = null;
-  /** a click that may go somewhere: the selection to put back, as a click there would change it */
   /** the key came up mid-drag: leave once the drag is done, so the box keeps its corners */
   private due = false;
+  /** a click that may go somewhere: the selection to put back, as a click there would change it */
   private click: { x: number; y: number; units: number[]; nests: number[] } | null = null;
 
   constructor(private readonly cam: Camera, private readonly r: Renderer, private readonly game: () => GameView | null) {

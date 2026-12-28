@@ -17,7 +17,9 @@ body:has(.hud-top) .scale-panel { display: flex; }
 .scale-panel.peeking [data-a=back] { display: block; }
 .scale-panel .sc-mix { display: none; flex-direction: column; gap: 6px; }
 .scale-panel.mix .sc-mix { display: flex; }
+/* the match on screen has other rocks than the ones picked */
+.scale-panel [data-a=restart] { display: none; }
+.scale-panel.stale [data-a=restart] { display: block; border-color: var(--accent); color: var(--accent); }
 /* a phone: under the top bar, with room for a finger */
 body.mobile .scale-panel { left: 6px; top: 76px; padding: 5px; gap: 4px; }
-body.mobile .scale-panel .sc-row span { display: none; }
 body.mobile .scale-panel button { min-width: 34px; height: 36px; }

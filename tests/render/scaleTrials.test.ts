@@ -1,28 +1,37 @@
 /** The `?scale` trials (#456): off by default, and what they promise when on. */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, parseScale } from '../../src/app/dev/scale';
-import { ANCHORS, detailTile, groundShader, yardMap } from '../../src/app/dev/scale/ground';
+import { LOOKS, parseScale, withVariedRocks } from '../../src/app/dev/scale';
+import { ANCHORS, detailTile, rockShader } from '../../src/app/dev/scale/rockLook';
 import { between, CLOSE, closeRange } from '../../src/app/dev/scale/peek';
 import { Camera } from '../../src/render/camera';
-import { DRAW } from '../../src/render/drawSize';
+import { DRAW, dotScale } from '../../src/render/drawSize';
 import { sceneHooks } from '../../src/render/scene';
 import { BG_FS } from '../../src/render/shaders';
-import { NEST_RADIUS } from '../../src/sim/constants';
-import type { World } from '../../src/sim/world';
+import { matchRules } from '../../src/game/matchSetup';
+import { Kind, NEST_RADIUS } from '../../src/sim/constants';
+import { generateMap } from '../../src/sim/mapgen';
+import { mapParamsOf, type MatchSetup } from '../../src/sim/setup';
+import { capsuleDist, Terrain } from '../../src/sim/terrain';
 
 describe('?scale trials', () => {
   it('change nothing until the flag starts them', () => {
-    expect(DRAW).toEqual({ dot: 1, nest: 1 });
+    expect(DRAW).toEqual({ dot: 1, nest: 1, thin: 1 });
     expect(sceneHooks.scale).toBeNull();
     expect(new Camera().range).toBeNull();
-    expect(LOOKS.now).toEqual({ dot: 1, nest: 1, ground: false });
+    expect(LOOKS.now).toEqual({ dot: 1, nest: 1, thin: 1, rock: 0 });
   });
 
   it('reads the look and the camera from the flag, in any order', () => {
-    expect(parseScale('')).toEqual({ look: 'now', close: false });
-    expect(parseScale('E,close')).toEqual({ look: 'e', close: true });
-    expect(parseScale('close,b')).toEqual({ look: 'b', close: true });
-    expect(parseScale('nonsense')).toEqual({ look: 'now', close: false });
+    expect(parseScale('')).toEqual({ look: 'now', close: false, rocks: false });
+    expect(parseScale('G,close')).toEqual({ look: 'g', close: true, rocks: false });
+    expect(parseScale('rocks,close,f')).toEqual({ look: 'f', close: true, rocks: true });
+    expect(parseScale('nonsense')).toEqual({ look: 'now', close: false, rocks: false });
+  });
+
+  it('draw Spears and Raiders bigger against the others, and never the Colossus', () => {
+    Object.assign(DRAW, { dot: 0.5, thin: 1.4 });
+    expect([Kind.Dot, Kind.Tank, Kind.Lancer, Kind.Swift, Kind.Colossus].map(dotScale)).toEqual([0.5, 0.5, 0.7, 0.7, 1]);
+    Object.assign(DRAW, { dot: 1, thin: 1 });
   });
 
   it('keep a small nest inside its capture circle at every level', () => {
@@ -30,11 +39,14 @@ describe('?scale trials', () => {
     for (const l of Object.values(LOOKS)) if (l.nest < 1) expect(l.nest * 1.2 * (1.12 + 0.26)).toBeLessThan(1);
   });
 
-  it('build the ground shader from the game’s own, one line at each anchor', () => {
+  it('build the rock shaders from the game’s own, one line at each anchor, and leave the floor alone', () => {
     for (const a of Object.values(ANCHORS)) expect(BG_FS.split(a).length, a).toBe(2);
-    const fs = groundShader();
-    expect(fs).toContain('u_detail');
-    expect(fs).toContain('rim * vec3(0.28, 0.40, 0.72)');
+    const floor = BG_FS.slice(BG_FS.indexOf('  float minor'), BG_FS.indexOf(ANCHORS.outline));
+    for (const look of [1, 2] as const) {
+      const fs = rockShader(look);
+      expect(fs).toContain('rim * vec3(0.28, 0.40, 0.72)');
+      expect(fs).toContain(floor);
+    }
   });
 
   it('draw detail that is even on the whole, so it fades to nothing far out', () => {
@@ -43,15 +55,6 @@ describe('?scale trials', () => {
     for (let i = 0; i < t.length; i++) mean[i & 3] += t[i] / (t.length / 4);
     for (const c of [0, 2, 3]) expect(Math.abs(mean[c] - 128)).toBeLessThan(20);
     expect(mean[1]).toBeLessThan(40);
-  });
-
-  it('keep a yard inside the capture edge', () => {
-    const w = { nests: [{ id: 3, x: 100, y: 100, r: NEST_RADIUS[0] }] } as unknown as World;
-    const m = yardMap(w, 51, 51, 4);
-    expect(m[25 * 51 + 25]).toBe(255);
-    m.forEach((v, k) => {
-      if (v) expect(Math.hypot((k % 51) * 4 - 100, Math.floor(k / 51) * 4 - 100)).toBeLessThanOrEqual(NEST_RADIUS[0]);
-    });
   });
 
   it('hold the zoom to the size of a dot, and let a peek show the whole map', () => {
@@ -80,5 +83,49 @@ describe('?scale trials', () => {
     const e = between(a, b, 1);
     expect([e.x, e.y, e.z].map((v) => +v.toFixed(6))).toEqual([100, 50, 0.5]);
     expect(between(a, { ...b, z: 2 }, 0.5).x).toBeCloseTo(50);
+  });
+});
+
+describe('varied rocks', () => {
+  const setup = (seed: number, players: number, over: Partial<MatchSetup> = {}): MatchSetup => ({
+    seed,
+    size: players > 4 ? 'large' : players > 2 ? 'medium' : 'small',
+    terrain: 'standard',
+    rules: matchRules('tactical', 'conquest'),
+    players: Array.from({ length: players }, (_, i) => ({ faction: i, team: i, human: i === 0 })),
+    ...over,
+  });
+
+  it('keep every nest reachable and clear, and change nothing else on the map', () => {
+    let changed = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = setup(seed * 977, [2, 3, 4, 6][seed % 4]);
+      const map = generateMap(mapParamsOf(s)), v = withVariedRocks(s)?.map;
+      if (!v) continue;
+      changed++;
+      expect({ ...v, terrain: { ...v.terrain, walls: [] } }).toEqual({ ...map, terrain: { ...map.terrain, walls: [] } });
+      const t = new Terrain({ ...v.terrain, fields: [] }, v.width, v.height);
+      expect(t.connected(v.nests.map((n) => [n.x, n.y])), `seed ${seed}`).toBe(true);
+      for (const c of v.terrain.walls) for (const n of v.nests) expect(capsuleDist(c, n.x, n.y)).toBeGreaterThan(NEST_RADIUS[n.type] + 25);
+      // the same setup always gives the same rocks
+      expect(withVariedRocks(s)!.map).toEqual(v);
+    }
+    expect(changed).toBeGreaterThan(15);
+  });
+
+  it('give every player the same rocks', () => {
+    const v = withVariedRocks(setup(4242, 4))!.map!;
+    const by = new Map<number, number>();
+    for (const c of v.terrain.walls) by.set(c.r, (by.get(c.r) ?? 0) + 1);
+    // (a middle disc is shared, so it is there once)
+    const odd = [...by.values()].filter((k) => k % 4);
+    expect(odd.length).toBeLessThanOrEqual(1);
+  });
+
+  it('stay out of Rush, the campaign, fortresses and hand-made maps', () => {
+    const s = setup(5, 4);
+    expect(withVariedRocks({ ...s, rules: matchRules('rush', 'conquest') })).toBeNull();
+    expect(withVariedRocks({ ...s, stronghold: { player: 1 } } as MatchSetup)).toBeNull();
+    expect(withVariedRocks({ ...s, map: generateMap(mapParamsOf(s)) })).toBeNull();
   });
 });

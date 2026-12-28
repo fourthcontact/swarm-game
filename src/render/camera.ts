@@ -49,15 +49,25 @@ export class Camera {
     this.viewH = h;
     this.chooseTurn();
     this.computeFit();
-    this.zoom = this.lim(this.zoom);
+    this.zoom = this.within(this.zoom);
     // Rotating a phone keeps a held view (fitted map, opening view) aimed.
     if (this.anchor) this.place(this.anchor.x, this.anchor.y, this.fitZoom * this.anchor.k);
+  }
+
+  /** a match may let the player zoom in to at least this (device px per world unit): group labels do (#456) */
+  closest = 0;
+
+  /** `zoom` within what the player may reach. */
+  private within(zoom: number): number {
+    const f = this.fitZoom, r = this.range?.(f);
+    return clamp(zoom, r ? r.min : f * 0.7, Math.max(r ? r.max : f * 5, this.closest));
   }
 
   setMap(w: number, h: number, home: [number, number] | null = null): void {
     this.mapW = w;
     this.mapH = h;
     this.home = home;
+    this.closest = 0;
     this.chooseTurn();
     this.computeFit();
   }
@@ -110,7 +120,7 @@ export class Camera {
       return true;
     }
     this.computeFit();
-    this.zoom = this.lim(this.zoom);
+    this.zoom = this.within(this.zoom);
     this.clampPos();
     return true;
   }
@@ -122,11 +132,6 @@ export class Camera {
 
   private get visH(): number {
     return Math.max(1, this.viewH - this.inset.top - this.inset.bottom);
-  }
-
-  private lim(z: number): number {
-    const f = this.fitZoom, r = this.range?.(f);
-    return clamp(z, r ? r.min : f * 0.7, r ? r.max : f * 5);
   }
 
   private computeFit(): void {
@@ -169,7 +174,7 @@ export class Camera {
 
   /** Put (x, y) at the middle of the visible area (between the HUD insets), at `zoom`. */
   private place(x: number, y: number, zoom: number): void {
-    this.zoom = this.lim(zoom);
+    this.zoom = this.within(zoom);
     // The visible area's middle, off the view's middle (device px), turned back onto the map.
     const ox = (this.inset.left - this.inset.right) / 2, oy = (this.inset.top - this.inset.bottom) / 2;
     const c = COS[this.turn], s = SIN[this.turn];
@@ -208,7 +213,7 @@ export class Camera {
   zoomAt(sx: number, sy: number, factor: number): void {
     this.anchor = null;
     const [wx, wy] = this.toWorld(sx, sy);
-    this.zoom = this.lim(this.zoom * factor);
+    this.zoom = this.within(this.zoom * factor);
     const [nx, ny] = this.toWorld(sx, sy);
     this.cx += wx - nx;
     this.cy += wy - ny;

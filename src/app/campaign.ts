@@ -5,6 +5,7 @@
  * loads on first use (#197), with the campaign's code and screens.
  */
 
+import { runmapSfx } from '../audio/sfx/runmap';
 import { battleReport, nodeSetup, warlordOf } from '../campaign/battle';
 import { battleType, briefingFor, briefsSeen, markBriefSeen, resetBriefs, type BriefLord } from '../campaign/briefings';
 import type { BattleReport } from '../campaign/broods';
@@ -37,7 +38,10 @@ export class CampaignFlow {
   constructor(
     private readonly app: AppContext,
     private readonly shell: CampaignShell,
-  ) {}
+  ) {
+    // The run map's sounds are only heard here, so they load with it and not with the menu (#456).
+    app.sfx.add(runmapSfx);
+  }
 
   /** Active runs, for the Campaign menu. */
   runCount(): number {

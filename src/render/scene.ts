@@ -22,6 +22,8 @@ export interface SceneOpts {
   /** slot mask of selected units, or null */
   selected: Uint8Array | null;
   selectedNests: ReadonlySet<number>;
+  /** an order now would leave the selected nests' rally points alone (#456): their lines stay dim */
+  dotsLead?: boolean;
   hoverNest: number;
   human: number;
   /** a campaign warlord in this battle (#66, #100): its units wear its trait's look */
@@ -250,9 +252,10 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     }
 
     if (own && (n.rallyX !== n.x || n.rallyY !== n.y)) {
-      const a = selected ? 150 : 45;
+      const lit = selected && !o.dotsLead;
+      const a = lit ? 150 : 45;
       r.beam(n.x, n.y, n.rallyX, n.rallyY, c[0], c[1], c[2], a);
-      r.shape(true, n.rallyX, n.rallyY, 6 * DRAW.nest, 0, 1, o.time, 0.25, c, selected ? 200 : 70);
+      r.shape(true, n.rallyX, n.rallyY, 6 * DRAW.nest, 0, 1, o.time, 0.25, c, lit ? 200 : 70);
     }
 
     // Lockdown: a white ring that drains as the lock runs out.

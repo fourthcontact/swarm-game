@@ -37,6 +37,16 @@ describe('controls help (#505)', () => {
     expect(controlsHtml(true)).toMatch(/plain move/);
   });
 
+  it('explains group labels in Tactical, not in Rush (#456)', () => {
+    const [tactical, rush] = (['tactical', 'rush'] as const).map((m) => controlsHtml(true, ruleset(m)));
+    expect(tactical).toMatch(/Group labels/);
+    expect(tactical).not.toMatch(/empty ground or Z/);
+    expect(rush).not.toMatch(/Group labels/);
+    expect(rush).toMatch(/empty ground or Z/);
+    mobile = true;
+    expect(controlsHtml(true, ruleset('tactical'))).toMatch(/keep half/);
+  });
+
   it('names walls, retype and Convert in a match that has them, and from the menu (#456)', () => {
     for (mobile of [false, true]) {
       for (const html of [controlsHtml(), controlsHtml(true, matchRules('tactical', 'hold'))]) for (const word of [/Walls/, /Retype/, /Convert/]) expect(html).toMatch(word);

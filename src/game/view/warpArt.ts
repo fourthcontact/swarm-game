@@ -154,7 +154,7 @@ export function drawWarp(aim: WarpAim, cursor: [number, number] | null, time: nu
   }
   aim.arrows.length = 0;
   if (!aim.active) return;
-  const ring = WARP.ring * sizeOf(w, 'warp');
+  const ring = WARP.ring * sizeOf(w, 'gate');
   const c = MATCH_RGB[p] ?? WHITE;
   const pick = ARROW_PICK * r.dpr;
   // Every nest you can anchor to: a faint ring of its hop; those off screen, an edge arrow (one per spot on the edge).
@@ -188,7 +188,7 @@ export function warpFeedback(aim: WarpAim, e: FxEvent): void {
   const { world: w, human } = aim.h;
   const { rings, particles, sfx, toast } = aim.s;
   const c = MATCH_RGB[e.f] ?? WHITE;
-  const mine = e.f === human, ring = WARP.ring * sizeOf(w, 'warp');
+  const mine = e.f === human, ring = WARP.ring * sizeOf(w, 'gate');
   switch (e.type) {
     case 'warp':
       sfx.warpHum(e.x0, e.y0, mine, WARP.windup / TICK_HZ);

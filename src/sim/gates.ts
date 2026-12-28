@@ -50,7 +50,7 @@ export interface Gate {
 }
 
 /** A gate's ring radius: a map gate's is bigger (#408). */
-export const ringOf = (w: World, g: Gate): number => (g.fixed ? MAP_GATE.ring : WARP.ring) * sizeOf(w, 'warp');
+export const ringOf = (w: World, g: Gate): number => (g.fixed ? MAP_GATE.ring * sizeOf(w, 'warp') : WARP.ring * sizeOf(w, 'gate'));
 
 /** A fixed gate never closes (#408): its `closes`, an int so the hash takes it as it is. */
 const NEVER = 0x7fffffff;
@@ -115,8 +115,8 @@ export function warpEnd(w: World, p: number, x: number, y: number, fx = x, fy = 
     if (e > best.r) (dx = ex / e), (dy = ey / e), (d = 1);
   }
   if (d < 1e-6) (dx = 1), (dy = 0), (d = 1);
-  const size = sizeOf(w, 'warp'), hop = WARP.hop * size;
-  const min = Math.min(hop, best.r + WARP.ring * size + 4);
+  const hop = WARP.hop * sizeOf(w, 'warp');
+  const min = Math.min(hop, best.r + WARP.ring * sizeOf(w, 'gate') + 4);
   const k = clamp(d, min, hop) / d;
   dx *= k;
   dy *= k;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind } from '../../src/sim/constants';
-import { parseRules, ruleset } from '../../src/sim/rules';
+import { parseRules, ruleset, type Rules } from '../../src/sim/rules';
 import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
@@ -11,7 +11,7 @@ import '../../src/sim/playtestLoad';
 import { bastionRange } from '../../src/sim/nests';
 import { planWall } from '../../src/sim/walls';
 import { ringStroke } from '../../src/game/view/wallArt';
-import { novaHits, zoneAt } from '../../src/sim/commands';
+import { barrageLaunch, novaHits, zoneAt } from '../../src/sim/commands';
 import { NestType } from '../../src/sim/constants';
 import { openGate, ringOf, warpEnd } from '../../src/sim/gates';
 import { arena, nest } from '../helpers';
@@ -197,7 +197,7 @@ describe('smaller zones and walls', () => {
 });
 
 describe('smaller powers', () => {
-  const small = { nova: 0.6, barrage: 0.6, blink: 0.8, warp: 0.6 };
+  const small = { nova: 0.6, barrage: 0.6, blink: 0.8, warp: 0.6, gate: 0.5, launch: 0.75 };
   /** two players, all powers, a nest of each kind for player 0 far from the middle */
   const field = (on: boolean): World => {
     const w = arena(5, 1600, 1000);
@@ -243,6 +243,26 @@ describe('smaller powers', () => {
     expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
   });
 
+  it('Barrage reaches three quarters as far from a nest', () => {
+    const from = (on: boolean, d: number) => barrageLaunch(field(on), 0, 300 + d, 150) !== null;
+    expect([from(false, 440), from(true, 440), from(true, 330)]).toEqual([true, false, true]);
+  });
+
+  it('a wall’s guards reach less far, but a Spear among them never less than its own range', () => {
+    const fires = (sizes: Rules['sizes'], kind: number, d: number) => {
+      const w = field(false);
+      w.rules = { ...w.rules, sizes };
+      const g = spawnUnit(w, 0, kind, 700, 500, 700, 500, 4);
+      w.wallGuard[g] = 1;
+      spawnUnit(w, 1, Kind.Tank, 700 + d, 500, 700 + d, 500, 4);
+      step(w, []);
+      return w.engaged[g] === 1;
+    };
+    const cut = { range: 0.65, spear: 0.85, guard: 0.5 };
+    expect([fires(undefined, Kind.Dot, 70), fires(cut, Kind.Dot, 45), fires(cut, Kind.Dot, 36)]).toEqual([true, false, true]);
+    expect([fires(cut, Kind.Lancer, 42), fires(cut, Kind.Lancer, 50)]).toEqual([true, false]);
+  });
+
   it('Blink jumps four fifths as far', () => {
     const jump = (on: boolean) => {
       const w = field(on);
@@ -260,7 +280,7 @@ describe('smaller powers', () => {
     };
     const a = end(false), b = end(true);
     expect(b.hop).toBeCloseTo(a.hop * 0.6);
-    expect(b.ring).toBeCloseTo(a.ring * 0.6);
+    expect(b.ring).toBeCloseTo(a.ring * 0.5);
   });
 });
 

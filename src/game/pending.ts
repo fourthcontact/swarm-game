@@ -148,7 +148,7 @@ export function drawPending(r: Renderer, w: World, list: Iterable<PendingOrder>,
       case 'warp': {
         // Warp (#407): both ends, dashed between them
         marching(r, cmd.x, cmd.y, cmd.tx, cmd.ty, c, A(90), time, zoom);
-        for (const [x, y] of [[cmd.x, cmd.y], [cmd.tx, cmd.ty]]) r.shape(true, x, y, WARP.ring * sizeOf(w, 'warp'), 0, 1, 0, 0.1, c, A(200 * pulse));
+        for (const [x, y] of [[cmd.x, cmd.y], [cmd.tx, cmd.ty]]) r.shape(true, x, y, WARP.ring * sizeOf(w, 'gate'), 0, 1, 0, 0.1, c, A(200 * pulse));
         break;
       }
       case 'lockdown':

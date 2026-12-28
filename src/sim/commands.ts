@@ -84,7 +84,7 @@ export function powerBoost(w: World, p: number, power: NestPower): number {
 
 /** The nest a Barrage at (x, y) launches from: the nearest one p owns within range, or null. */
 export function barrageLaunch(w: World, p: number, x: number, y: number): Nest | null {
-  let best: Nest | null = null, bd = POWER.barrageRange * POWER.barrageRange;
+  let best: Nest | null = null, bd = (POWER.barrageRange * sizeOf(w, 'launch')) ** 2;
   for (const n of w.nests) {
     if (n.owner !== p) continue;
     const d = (n.x - x) ** 2 + (n.y - y) ** 2;

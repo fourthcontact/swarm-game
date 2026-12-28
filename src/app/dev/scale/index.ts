@@ -65,12 +65,14 @@ export interface Start {
 }
 /** Turrets, crystals, drops, and drawn walls: their shares of today's size. */
 export const SIZES = {
-  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8, home: 0.85, machine: 0.75, nova: 0.8, barrage: 0.8, warp: 0.8, blink: 0.9 },
+  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8, home: 0.85, machine: 0.75, nova: 0.8, barrage: 0.8, warp: 0.8, gate: 0.7, launch: 0.85, blink: 0.9 },
   // (Blink loses the least: nests are a longer way apart at this scale)
-  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65, home: 0.7, machine: 0.5, nova: 0.6, barrage: 0.6, warp: 0.6, blink: 0.8 },
+  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65, home: 0.7, machine: 0.5, nova: 0.6, barrage: 0.6, warp: 0.6, gate: 0.5, launch: 0.75, blink: 0.8 },
 } as const satisfies Record<string, Rules['sizes']>;
 /** Spears keep this share of their range at any shorter Range: closer dots and equal cuts had Raiders beating them. */
 const SPEAR = 0.85;
+/** What is left of the 80 px a wall's guards reach, by Range: a bigger cut, as they stood out against dots in the open. */
+const GUARD: Record<number, number> = { 0.5: 0.4, 0.65: 0.5, 0.8: 0.65 };
 const RANGES: [number, string][] = [[0.5, 'S'], [0.65, 'M'], [0.8, 'L'], [1, 'Now']];
 const SPACES: [number, string][] = [[0.45, 'S'], [0.6, 'M'], [0.75, 'L'], [1, 'Now']];
 
@@ -104,7 +106,7 @@ export function withTrials(setup: MatchSetup, picked: Start): MatchSetup | null 
   const t = taken(setup, picked);
   const s = (t.rocks && withVariedRocks(setup)) || setup;
   if (s === setup && alike(t, PLAIN)) return null;
-  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range, spear: SPEAR }) };
+  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range, spear: SPEAR, guard: GUARD[t.range] }) };
   return { ...s, rules: { ...setup.rules, ...(t.space !== 1 && { spacing: t.space }), ...(t.paths && { gaps: true }), ...(Object.keys(sizes).length && { sizes }) } };
 }
 const PLAIN: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' };

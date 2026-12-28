@@ -59,10 +59,11 @@ export interface Rules {
  * dots, its guards and new dots stand; machine: Convert's machine, and how far out it stands;
  * nova, barrage: their radius; blink: how far it jumps; warp: a map gate's ring,
  * and how far from a nest a cast one stands; gate: a cast one's ring; launch: how far from a nest a Barrage
- * may land; guard: the least a guard behind a drawn wall reaches. With any of them set, an order onto a crystal or a drop
+ * may land; guard: the least a guard behind a drawn wall reaches; speed: how fast every dot walks;
+ * capture: the slower pace's capture speed, until its ending. With any of them set, an order onto a crystal or a drop
  * goes to its middle (zoneAt in commands.ts).
  */
-export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'spear' | 'clear' | 'wall' | 'home' | 'machine' | 'nova' | 'barrage' | 'blink' | 'warp' | 'gate' | 'launch' | 'guard';
+export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'spear' | 'clear' | 'wall' | 'home' | 'machine' | 'nova' | 'barrage' | 'blink' | 'warp' | 'gate' | 'launch' | 'guard' | 'speed' | 'capture';
 
 /** This match's share of the usual size for `k`: 1 without the trial. */
 export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => w.rules.sizes?.[k] ?? 1;

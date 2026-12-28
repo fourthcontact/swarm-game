@@ -7,6 +7,7 @@
 // owner has played it.
 // Reached through playtest.ts, and loaded with the other playtest rules' code.
 import { TICK_HZ } from './constants';
+import { sizeOf } from './rules';
 import type { World } from './world';
 
 export const PACE = {
@@ -83,7 +84,7 @@ export const paceSim = {
   crystal: () => PACE.crystal,
   wall: () => PACE.wall,
   fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
-  capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
+  capture: (w: World) => 1 - (1 - PACE.capture * sizeOf(w, 'capture')) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
   escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,
   // Domination is won on key nests, on its own clock.

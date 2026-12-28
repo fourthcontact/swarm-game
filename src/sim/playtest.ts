@@ -9,6 +9,7 @@
 // any of them on and the code not loaded fails at createWorld, loudly, rather than
 // playing differently from its peers.
 import { escalation } from './constants';
+import { sizeOf } from './rules';
 import type { Command } from './commands';
 import type { ConvertPick } from './convert';
 import type { Concede, Convert, Nest, World } from './world';
@@ -129,7 +130,7 @@ export const convertSim = (): ConvertSim => convert!;
 export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null);
 
 /** Multiplies every dot's speed in this match, for what plans by walking time too. */
-export const moveOf = (w: World): number => paceOf(w)?.move(w) ?? 1;
+export const moveOf = (w: World): number => (paceOf(w)?.move(w) ?? 1) * sizeOf(w, 'speed');
 
 /** Multiplies what dots, turrets and the Colossus deal in this match; powers and rifts aren't slowed. */
 export const fightOf = (w: World): number => paceOf(w)?.fight(w) ?? 1;

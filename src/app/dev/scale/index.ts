@@ -63,6 +63,9 @@ export interface Start {
   paths: boolean;
   range: number;
   sizes: '' | keyof typeof SIZES;
+  /** walking speed, and how fast standing on a nest takes it, against Tactical's slower pace */
+  speed: number;
+  capture: number;
 }
 /** Turrets, crystals, drops, and drawn walls: their shares of today's size. */
 export const SIZES = {
@@ -75,6 +78,8 @@ const SPEAR = 0.85;
 /** What is left of the 80 px a wall's guards reach, by Range: a bigger cut, as they stood out against dots in the open. */
 const GUARD: Record<number, number> = { 0.5: 0.4, 0.65: 0.5, 0.8: 0.65 };
 const RANGES: [number, string][] = [[0.5, 'S'], [0.65, 'M'], [0.8, 'L'], [1, 'Now']];
+const SPEEDS: [number, string][] = [[0.45, 'S'], [0.6, 'M'], [0.75, 'L'], [1, 'Now']];
+const CAPTURES: [number, string][] = [[0.4, 'S'], [0.6, 'M'], [0.8, 'L'], [1, 'Now']];
 const SPACES: [number, string][] = [[0.45, 'S'], [0.6, 'M'], [0.75, 'L'], [1, 'Now']];
 
 /** What `?scale=` asks for: a look, the camera and what matches start with, in any order. */
@@ -82,7 +87,7 @@ export function parseScale(flag: string): { look: string; close: boolean } & Sta
   const parts = flag.toLowerCase().split(','), all = parts.includes('all'), has = (p: string) => all || parts.includes(p);
   return {
     look: parts.find((p) => p in LOOKS) ?? (all ? 'i' : 'now'), close: has('close'),
-    rocks: has('rocks'), space: has('tight') ? 0.45 : 1, paths: has('paths'), range: has('range') ? 0.65 : 1, sizes: has('small') ? 's' : '',
+    rocks: has('rocks'), space: has('tight') ? 0.45 : 1, paths: has('paths'), range: has('range') ? 0.65 : 1, sizes: has('small') ? 's' : '', speed: has('slow') ? 0.6 : 1, capture: has('capture') ? 0.6 : 1,
   };
 }
 
@@ -107,10 +112,10 @@ export function withTrials(setup: MatchSetup, picked: Start): MatchSetup | null 
   const t = taken(setup, picked);
   const s = (t.rocks && withVariedRocks(setup)) || setup;
   if (s === setup && alike(t, PLAIN)) return null;
-  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range, spear: SPEAR, guard: GUARD[t.range] }) };
+  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range, spear: SPEAR, guard: GUARD[t.range] }), ...(t.speed !== 1 && { speed: t.speed }), ...(t.capture !== 1 && { capture: t.capture }) };
   return { ...s, rules: { ...setup.rules, ...(t.space !== 1 && { spacing: t.space }), ...(t.paths && { gaps: true }), ...(Object.keys(sizes).length && { sizes }) } };
 }
-const PLAIN: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' };
+const PLAIN: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '', speed: 1, capture: 1 };
 const alike = (a: Start, b: Start): boolean => (Object.keys(PLAIN) as (keyof Start)[]).every((k) => a[k] === b[k]);
 
 /** Copies of each rock on a setup's map: one a player, or one a team where a layout puts teams together (#409). */
@@ -147,7 +152,7 @@ export function startScale(app: AppContext, flag: string): void {
   let close = start.close, kind: ReturnType<typeof scaleOf> = 'none';
   const peek = new Peek(cam, r, () => app.state.game);
   /** for matches from here on, and the setups as they were asked for with what they started with */
-  const next: Start = { rocks: start.rocks, space: start.space, paths: start.paths, range: start.range, sizes: start.sizes };
+  const next: Start = { rocks: start.rocks, space: start.space, paths: start.paths, range: start.range, sizes: start.sizes, speed: start.speed, capture: start.capture };
   const tried = new WeakMap<MatchSetup, { asked: MatchSetup; with: Start }>();
   let seen: World | null = null;
 
@@ -164,6 +169,8 @@ export function startScale(app: AppContext, flag: string): void {
     ${row('space', 'Spacing', SPACES)}
     ${row('range', 'Range', RANGES)}
     ${row('sizes', 'Zones', [['s', 'S'], ['m', 'M'], ['', 'Now']])}
+    ${row('speed', 'Speed', SPEEDS)}
+    ${row('capture', 'Capture', CAPTURES)}
     ${row('paths', 'Paths', [[0, 'Now'], [1, 'Fine']])}
     <div class="sc-mix">${MIX.map((m) => row(m.key, m.label, m.steps)).join('')}</div>
     <div class="sc-row"><button data-a="mix">Mix</button><button data-a="freeze">Freeze</button><button data-a="restart">Restart</button></div>
@@ -174,7 +181,7 @@ export function startScale(app: AppContext, flag: string): void {
 
   const paint = () => {
     const same = Object.keys(LOOKS).find((k) => MIX.every((m) => LOOKS[k][m.key] === look[m.key]));
-    const now: Record<string, string> = { look: same ?? '', close: close ? '1' : '0', rocks: next.rocks ? '1' : '0', space: String(next.space), paths: next.paths ? '1' : '0', range: String(next.range), sizes: next.sizes };
+    const now: Record<string, string> = { look: same ?? '', close: close ? '1' : '0', rocks: next.rocks ? '1' : '0', space: String(next.space), paths: next.paths ? '1' : '0', range: String(next.range), sizes: next.sizes, speed: String(next.speed), capture: String(next.capture) };
     for (const m of MIX) now[m.key] = String(look[m.key]);
     for (const b of panel.querySelectorAll<HTMLElement>('[data-v]')) b.classList.toggle('on', now[b.parentElement!.dataset.row!] === b.dataset.v);
     panel.dataset.kind = kind;
@@ -249,7 +256,7 @@ export function startScale(app: AppContext, flag: string): void {
     else if (v === undefined) return;
     else if (name === 'close') setClose(v === '1', true);
     else if (name! in next) {
-      Object.assign(next, { [name!]: name === 'sizes' ? v : name === 'space' || name === 'range' ? Number(v) : v === '1' });
+      Object.assign(next, { [name!]: name === 'sizes' ? v : name === 'rocks' || name === 'paths' ? v === '1' : Number(v) });
       paint();
     } else {
       if (name === 'look') Object.assign(look, LOOKS[v]);

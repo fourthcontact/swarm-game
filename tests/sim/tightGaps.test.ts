@@ -6,6 +6,7 @@ import { parseRules, ruleset, type Rules } from '../../src/sim/rules';
 import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { pickStart } from '../../src/sim/starts';
+import { moveOf, paceOf } from '../../src/sim/playtest';
 import { step } from '../../src/sim/step';
 import type { Capsule } from '../../src/sim/terrain';
 import '../../src/sim/playtestLoad';
@@ -242,6 +243,16 @@ describe('smaller powers', () => {
     expect(b.r).toBeCloseTo(a.r * 0.6);
     expect(a.dealt).toBeGreaterThan(100);
     expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
+  });
+
+  it('dots walk slower and take a nest more slowly by their shares, until the ending for capturing', () => {
+    const w = field(false);
+    w.rules = { ...w.rules, pace: true };
+    const move = moveOf(w), take = paceOf(w)!.capture(w);
+    w.rules = { ...w.rules, sizes: { speed: 0.6, capture: 0.6 } };
+    expect([moveOf(w) / move, paceOf(w)!.capture(w) / take]).toEqual([expect.closeTo(0.6), expect.closeTo(0.6)]);
+    w.tick = 1200 * 30;
+    expect(paceOf(w)!.capture(w)).toBe(1);
   });
 
   it('an order onto a gate beside a crystal is for the gate', () => {

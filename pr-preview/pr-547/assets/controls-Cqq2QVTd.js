@@ -1,4 +1,4 @@
-import{ab as l,i as h,ac as b,c,A as e,ad as o,l as g}from"./index-DGko5Fzx.js";const y=`
+import{ab as l,i as h,ac as g,c,A as e,ad as o,l as b}from"./index-BQDZdpe5.js";const y=`
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
@@ -40,9 +40,9 @@ import{ab as l,i as h,ac as b,c,A as e,ad as o,l as g}from"./index-DGko5Fzx.js";
     <dt>Q / E</dt>`):a}const k=`<dt>K</dt><dd>Walls (Tactical): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
     <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`,v=`<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
     <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, the four type buttons change what they make</dd>`,S=t=>`<dt>${t?"Ring button":"J"}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${t?"tap":"click"} next, and come out as its kind</dd>`,T=`<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
-    <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`,$=`<dt>Group labels</dt><dd>Groups (playtest): tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. An order lets go of the group</dd>
-    <dt>Tap a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`,A={walls:!0,convert:!0,positioning:!0};function C(t=l.on,s=A){const a=h(),n=p(a,t),i=(s.walls?a?v:k:"")+(s.convert?S(a):"")+(s.positioning&&b()?a?$:T:"");return i?n.replace("</dl>",`  ${i}
-  </dl>`):n}const d=t=>Math.round(t/g),r=(t,s,a)=>`${t} more per dot${s!==t?` (${s} per ${a})`:""}`,u=`
+    <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`,$=`<dt>Group labels</dt><dd>Groups (playtest): tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. Tap it again to keep half of them, and again for all. An order lets go of the group</dd>
+    <dt>Tap a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`,A={walls:!0,convert:!0,positioning:!0};function C(t=l.on,s=A){const a=h(),n=p(a,t),i=(s.walls?a?v:k:"")+(s.convert?S(a):"")+(s.positioning&&g()?a?$:T:"");return i?n.replace("</dl>",`  ${i}
+  </dl>`):n}const d=t=>Math.round(t/b),r=(t,s,a)=>`${t} more per dot${s!==t?` (${s} per ${a})`:""}`,u=`
   <p>Powers spend <b>energy</b>, which builds up over time and faster from kills and captures. Surge and Nova are always yours; each other power comes with holding a nest of its type, and a <b>level 3</b> nest makes its power last longer or reach farther.</p>
   <dl class="powers">
     <div><dt><b>Surge</b> <kbd>Q</kbd><span class="cost">${e.surgeCost}+</span><span class="from">always</span></dt>

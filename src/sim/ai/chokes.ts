@@ -1,5 +1,6 @@
+import { NEST_RADIUS, NestType } from '../constants';
 import type { Terrain } from '../terrain';
-import type { World } from '../world';
+import type { Nest, World } from '../world';
 
 /**
  * Where a nest's chamber narrows into a tunnel or rock gap, on a path other
@@ -88,10 +89,16 @@ function mouthOn(t: Terrain, pts: number[], nestR: number): Spot | null {
 /** The mouth on each nest's path to each other nest, one target at a time: found[target][nest]. */
 const partly = new WeakMap<Terrain, (Spot | null)[][]>();
 
+/**
+ * The radius a nest's mouths are measured from: a start's stays a Hive's whatever its player picks (#514).
+ * The answers are kept, so with the picked one a peer that rejoined after the pick had other mouths than the rest.
+ */
+const baseR = (w: World, n: Nest): number => (w.startUntil && n.capital ? NEST_RADIUS[NestType.Hive] : n.r);
+
 /** One target's column: every path to it shares one flow field. */
 function mouthsToward(w: World, m: number): (Spot | null)[] {
   const t = w.terrain, to = w.nests[m];
-  return w.nests.map((n) => (n === to ? null : mouthOn(t, t.trace(n.x, n.y, to.x, to.y, w.tick, n.r + CHOKE.maxPath + CHOKE.stage + 40), n.r)));
+  return w.nests.map((n) => (n === to ? null : mouthOn(t, t.trace(n.x, n.y, to.x, to.y, w.tick, baseR(w, n) + CHOKE.maxPath + CHOKE.stage + 40), baseR(w, n))));
 }
 
 /**

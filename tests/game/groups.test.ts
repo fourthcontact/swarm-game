@@ -71,6 +71,25 @@ describe('finding groups (#456)', () => {
     expect(settle(t, w)).toHaveLength(2);
   });
 
+  it('counts dots that stand closer as one group only from nearer by, but an army on its way as one', () => {
+    const w = arena(1, 2000, 800);
+    w.rules = { ...w.rules, spacing: 0.45 };
+    const small = (x: number, tx: number) => Array.from({ length: 15 }, (_, k) => spawnUnit(w, 0, Kind.Dot, x + (k % 5) * 3, 300 + Math.floor(k / 5) * 3, tx, 300, 10));
+    small(300, 306);
+    const b = small(355, 361), t = new GroupTracker();
+    expect(settle(t, w)).toHaveLength(2);
+    const to = (x: number) => { for (const i of b) (w.x[i] += x - w.ox[i]), (w.ox[i] = x); };
+    to(335);
+    expect(settle(t, w)).toHaveLength(1);
+    // told to be elsewhere, they part early; told to be in the same place, late
+    to(365);
+    expect(settle(t, w)).toHaveLength(2);
+    to(335);
+    expect(settle(t, w)).toHaveLength(1);
+    for (const i of b) (w.x[i] += 35), (w.ox[i] = 306);
+    expect(settle(t, w)).toHaveLength(1);
+  });
+
   it('keeps its id with the bigger part of a split', () => {
     const w = arena(1, 2000, 800), t = new GroupTracker();
     blob(w, 0, 300, 300, 24);

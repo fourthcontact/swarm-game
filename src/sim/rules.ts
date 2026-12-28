@@ -46,14 +46,26 @@ export interface Rules {
   spacing?: number;
   /** paths on a finer grid, through any gap a dot fits (FINE_TILE) */
   gaps?: boolean;
+  /** what is smaller than usual, and its share of the usual size (sizeOf) */
+  sizes?: Partial<Record<SizeKey, number>>;
 }
+
+/**
+ * turret: how far turrets and a Bastion's armor reach; crystal, drop: the zone to stand on;
+ * range: how far dots shoot; clear: how far drawn walls keep from nests; wall: a segment's length
+ * and thickness, and the guards' rows behind it.
+ */
+export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'clear' | 'wall';
+
+/** This match's share of the usual size for `k`: 1 without the trial. */
+export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => w.rules.sizes?.[k] ?? 1;
 
 /** The optional keys (#534): only ever present as true. */
 export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
-export const RULE_KEYS: readonly Exclude<keyof Rules, 'spacing'>[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
+export const RULE_KEYS: readonly Exclude<keyof Rules, 'spacing' | 'sizes'>[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
 
 export const RULESETS: Readonly<Record<RulesetName, Readonly<Rules>>> = {
   rush: { positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false },

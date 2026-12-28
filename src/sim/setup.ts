@@ -10,7 +10,7 @@ import { fixedGate } from './gates';
 import { initHeart } from './modes/heart';
 import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
-import { rulesOf, type Rules } from './rules';
+import { rulesOf, sizeOf, type Rules } from './rules';
 import { spawnUnit, World, type HeartRule } from './world';
 
 export interface PlayerSetup {
@@ -157,6 +157,7 @@ export function createWorld(setup: MatchSetup): World {
   w.endless = !!setup.endless;
   w.opening = Math.max(0, Math.floor(setup.opening ?? 0));
   w.rules = rulesOf(setup.rules);
+  for (const c of w.crystals) c.r *= sizeOf(w, 'crystal');
   // Choose your start (#514): not on hand-made maps (the tutorial's), nor in Hold the line, whose start is a fortress
   if ((w.rules.startPick || START_PICK.all) && !setup.map && !setup.siege) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;
   // Warp (#407): Large and Giant generated maps, in skirmish and room matches. Tutorial maps are

@@ -35,6 +35,7 @@
 //
 // All of it runs only with Rules.walls on; with it off nothing here is reached
 // and no state is created, so such matches hash as before.
+import { sizeOf } from './rules';
 import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from './wallRoute';
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
@@ -148,11 +149,15 @@ function nearRock(w: World, x: number, y: number, r: number): [number, number] |
   return d <= 0 ? [x, y] : null;
 }
 
+/** px between posts, and how near a join is, in this match (#456) */
+export const postSpace = (w: World): number => WALLS.space * sizeOf(w, 'wall');
+const snapOf = (w: World): number => WALLS.snap * sizeOf(w, 'wall');
+
 /** Where a stroke's end at (x, y) joins: your wall (anchor 2), rock or the edge (1), or nothing (null). */
 export function joinAt(w: World, p: number, x: number, y: number): { x: number; y: number; anchor: number } | null {
-  const own = nearOwnWall(w, p, x, y, WALLS.snap);
+  const own = nearOwnWall(w, p, x, y, snapOf(w));
   if (own) return { x: own[0], y: own[1], anchor: 2 };
-  const rock = nearRock(w, x, y, WALLS.snap);
+  const rock = nearRock(w, x, y, snapOf(w));
   return rock ? { x: rock[0], y: rock[1], anchor: 1 } : null;
 }
 
@@ -176,9 +181,9 @@ function length(P: number[]): number {
 }
 
 /** Does stroke P [x, y, ...] close on itself (a ring)? */
-export function strokeCloses(P: number[]): boolean {
+export function strokeCloses(w: World, P: number[]): boolean {
   const len = length(P);
-  return P.length >= 6 && len > WALLS.space * 3 && hyp(P[0] - P[P.length - 2], P[1] - P[P.length - 1]) < Math.max(WALLS.snap * 1.5, len * 0.15);
+  return P.length >= 6 && len > postSpace(w) * 3 && hyp(P[0] - P[P.length - 2], P[1] - P[P.length - 1]) < Math.max(snapOf(w) * 1.5, len * 0.15);
 }
 
 /**
@@ -222,7 +227,7 @@ function holdOf(w: World, posts: WallPlan['posts'], closed: boolean): { rock: nu
 }
 
 /** How far from nest n's middle p's walls keep: farther from an enemy's nest, so it can't be jailed (#534). */
-const keepOut = (w: World, p: number, n: Nest): number => n.r + (n.owner >= 0 && n.owner < NEUTRAL && isFoe(w, p, n.owner) ? WALLS.clearFoe : WALLS.clear);
+const keepOut = (w: World, p: number, n: Nest): number => n.r + sizeOf(w, 'clear') * (n.owner >= 0 && n.owner < NEUTRAL && isFoe(w, p, n.owner) ? WALLS.clearFoe : WALLS.clear);
 
 /** Energy per hp a Shield builds or repairs in this match: what planWall quotes is what updateWalls charges. */
 const hpPrice = (w: World): number => WALLS.energy * (paceOf(w)?.wall() ?? 1);
@@ -272,15 +277,16 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     }
     P = Q;
   }
+  const space = postSpace(w);
   let len = length(P);
-  if (len < WALLS.space * 0.5) return null;
+  if (len < space * 0.5) return null;
   const posts: WallPlan['posts'] = [];
   let cut = false;
-  let closed = strokeCloses(P);
+  let closed = strokeCloses(w, P);
   if (closed) {
     P.push(P[0], P[1]);
     len = length(P);
-    let n = Math.max(3, Math.round(len / WALLS.space));
+    let n = Math.max(3, Math.round(len / space));
     if (n > avail) (n = avail), (cut = true);
     if (n < 3) return null;
     const raw: [number, number][] = [];
@@ -289,7 +295,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     for (const [x, y] of raw) (cx += x), (cy += y);
     (cx /= n), (cy /= n);
     // A loop longer than its Shields can hold shrinks round its middle.
-    const sc = Math.min(1, (n * WALLS.space) / len);
+    const sc = Math.min(1, (n * space) / len);
     for (const [x, y] of raw) posts.push({ x: clamp(cx + (x - cx) * sc, 4, w.width - 4), y: clamp(cy + (y - cy) * sc, 4, w.height - 4), anchor: 0 });
     // Shrunk onto a nest: too few Shields for a ring that keeps clear of it. They hold an arc of it instead.
     if (sc < 1 && w.nests.some((n) => posts.some((q) => hyp(q.x - n.x, q.y - n.y) < keepOut(w, p, n) - 1))) {
@@ -304,7 +310,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
     if (a) (P[0] = a.x), (P[1] = a.y);
     if (b) (P[z] = b.x), (P[z + 1] = b.y);
     len = length(P);
-    const m = Math.max(1, Math.ceil(len / WALLS.space - 1e-9));
+    const m = Math.max(1, Math.ceil(len / space - 1e-9));
     for (let k = 0; k <= m; k++) {
       const [x, y] = at(P, (len * k) / m);
       posts.push({ x, y, anchor: k === 0 && a ? a.anchor : k === m && b ? b.anchor : 0 });
@@ -314,7 +320,7 @@ export function planWall(w: World, p: number, pts: number[], shields: number): W
       // Too long for the Shields: cut round its middle, joins dropped.
       cut = true;
       posts.length = 0;
-      const want = avail * WALLS.space, t0 = (len - want) / 2;
+      const want = avail * space, t0 = (len - want) / 2;
       for (let k = 0; k <= avail; k++) {
         const [x, y] = at(P, t0 + (want * k) / avail);
         posts.push({ x, y, anchor: 0 });
@@ -809,7 +815,7 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
-  const th = WALLS.thick + st.size * 0.5;
+  const th = WALLS.thick * sizeOf(w, 'wall') + st.size * 0.5;
   let hit = 0;
   for (let k = 0; k < segs.length; k += SEG) {
     if (!isFoe(w, me, segs[k + 4])) continue;
@@ -863,7 +869,7 @@ export function hitWall(w: World, i: number, tx: number, ty: number, march = fal
   const segs = w.wallSegs;
   const me = w.owner[i];
   const st = UNIT_STATS[w.kind[i]];
-  const reach = st.range + st.size * 0.5 + WALLS.thick + 2;
+  const reach = st.range * sizeOf(w, 'range') + st.size * 0.5 + WALLS.thick + 2;
   const x = w.x[i], y = w.y[i];
   const rx = tx - x, ry = ty - y, len = hyp(rx, ry);
   const near = len > 0 ? Math.min(1, reach / len) : 0;
@@ -986,15 +992,15 @@ export function guardOrder(w: World, p: number, slots: number[], x: number, y: n
     len += l;
   }
   if (!segs.length) return 'target';
-  const G = WALLS.guard;
-  const perRow = Math.max(1, Math.floor(len / G.gap));
+  const G = WALLS.guard, k0 = sizeOf(w, 'wall');
+  const perRow = Math.max(1, Math.floor(len / (G.gap * k0)));
   // Spears in front: they reach farthest past the wall. Then the rest, by slot.
   const spear = (s: number): number => (w.kind[s] === Kind.Lancer ? 0 : 1);
   const free = units.slice().sort((a, b) => spear(a) - spear(b) || a - b);
   const list = (w.guards ??= []);
   for (let row = 0; free.length; row++) {
     const mine = free.splice(0, perRow);
-    const count = mine.length, back = G.back + row * G.row;
+    const count = mine.length, back = (G.back + row * G.row) * k0;
     for (let j = 0; j < count; j++) {
       let t = (len * (j + 0.5)) / count, k = 0;
       while (k + 7 < segs.length && t > segs[k + 6]) (t -= segs[k + 6]), (k += 7);
@@ -1063,7 +1069,7 @@ export function blinkStop(w: World, i: number, x0: number, y0: number, x1: numbe
   }
   if (best >= 1) return;
   const d = hyp(x1 - x0, y1 - y0) || 1;
-  const th = WALLS.thick + UNIT_STATS[w.kind[i]].size * 0.5 + 1 + WALLS.blinkBack;
+  const th = WALLS.thick * sizeOf(w, 'wall') + UNIT_STATS[w.kind[i]].size * 0.5 + 1 + WALLS.blinkBack;
   const back = Math.max(0, best - th / d);
   out[0] = x0 + (x1 - x0) * back;
   out[1] = y0 + (y1 - y0) * back;

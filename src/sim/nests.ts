@@ -1,3 +1,4 @@
+import { sizeOf } from './rules';
 import {
   BALANCE,
   BASTION,
@@ -55,7 +56,7 @@ export function supplyCap(w: World, f: number): number {
 
 /** How far a Bastion's turret and armor aura reach (its owner's mods stretch it). */
 export function bastionRange(w: World, n: Nest): number {
-  return (BASTION.range + BASTION.rangePerLevel * (n.level - 1)) * w.factions[n.owner].mods.bastionRange;
+  return (BASTION.range + BASTION.rangePerLevel * (n.level - 1)) * w.factions[n.owner].mods.bastionRange * sizeOf(w, 'turret');
 }
 
 function capFor(nests: number, levels: number, L: number): number {
@@ -90,9 +91,9 @@ export function updateNests(w: World): void {
         const t = bastionTurret(n.owner, n.level);
         turretFire(w, n, bastionRange(w, n), t.targets, t.dps);
       }
-      if (n.capital && n.owner !== NEUTRAL && n.control >= 1) turretFire(w, n, CAPITAL.range, CAPITAL.targets, CAPITAL.dps);
+      if (n.capital && n.owner !== NEUTRAL && n.control >= 1) turretFire(w, n, CAPITAL.range * sizeOf(w, 'turret'), CAPITAL.targets, CAPITAL.dps);
       else if (n.level >= 2 && n.type !== NestType.Bastion && n.owner !== NEUTRAL && n.control >= 1) {
-        turretFire(w, n, LEVEL.turret.range, LEVEL.turret.targets, LEVEL.turret.dps);
+        turretFire(w, n, LEVEL.turret.range * sizeOf(w, 'turret'), LEVEL.turret.targets, LEVEL.turret.dps);
       }
     }
     spawn(w, n);
@@ -255,7 +256,7 @@ export function drainNest(w: World, n: Nest, amount: number, by: number): void {
  * and sealed key nests can't be sieged. The renderer draws its shots with it.
  */
 export function siegeNest(w: World, i: number): number {
-  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range;
+  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range * sizeOf(w, 'range');
   const team = w.teamOf[w.owner[i]];
   const x = w.x[i], y = w.y[i];
   const sealed = w.keySealUntil > w.tick;

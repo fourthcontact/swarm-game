@@ -7,6 +7,7 @@
 //   so for a bot with many Spears;
 // - spearsFirst and wallAim: an attack on a walled nest takes Spears first,
 //   and goes for the weakest segment of a closed ring.
+import { sizeOf } from '../../rules';
 import { firstWall } from '../../wallRoute';
 import { Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
@@ -45,9 +46,12 @@ function walled(w: World, p: number, n: Nest): boolean {
   return false;
 }
 
+/** The smallest ring round n that keeps clear of it. */
+const tightest = (w: World, n: Nest): number => n.r + WALLS.clear * sizeOf(w, 'clear') + 1;
+
 /** A ring stroke round n for `count` Shields, as the player's ring tap makes it. */
-function ring(n: Nest, count: number): number[] {
-  const r = Math.max(n.r + WALLS.clear + 1, Math.min(130, (Math.min(count, WALL_BOT.max) * WALLS.space) / TAU));
+function ring(w: World, n: Nest, count: number): number[] {
+  const r = Math.max(tightest(w, n), Math.min(130, (Math.min(count, WALL_BOT.max) * WALLS.space * sizeOf(w, 'wall')) / TAU));
   const pts: number[] = [];
   for (let k = 0; k <= 16; k++) pts.push(n.x + r * dcos((k / 16) * TAU), n.y + r * dsin((k / 16) * TAU));
   return pts;
@@ -57,7 +61,7 @@ function ring(n: Nest, count: number): number[] {
 function openMouths(w: World, p: number, n: Nest): Mouth[] {
   if (!w.terrain.hasWalls) return [];
   return nestMouths(w)[n.id].filter((m) => {
-    if ((m.x - n.x) ** 2 + (m.y - n.y) ** 2 < (n.r + WALLS.clear + 12) ** 2) return false;
+    if ((m.x - n.x) ** 2 + (m.y - n.y) ** 2 < (tightest(w, n) + 11) ** 2) return false;
     for (const L of w.walls ?? []) if (L.p === p && L.posts.some((q) => (q.x - m.x) ** 2 + (q.y - m.y) ** 2 <= (m.width / 2 + 20) ** 2)) return false;
     return true;
   });
@@ -182,11 +186,11 @@ export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   const r2 = WALL_BOT.reach * WALL_BOT.reach;
   for (const s of idle) if (!used.has(s) && w.kind[s] === Kind.Tank && !w.wallHold[s] && (w.x[s] - pick.x) ** 2 + (w.y[s] - pick.y) ** 2 <= r2) shields.push(s);
   // enough to close the smallest ring that keeps clear of the nest: an arc defends nothing
-  if (shields.length < Math.max(WALL_BOT.min, Math.ceil((TAU * (pick.r + WALLS.clear + 1)) / WALLS.space))) return;
+  if (shields.length < Math.max(WALL_BOT.min, Math.ceil((TAU * tightest(w, pick)) / (WALLS.space * sizeOf(w, 'wall'))))) return;
   shields.sort((a, c) => (w.x[a] - pick!.x) ** 2 + (w.y[a] - pick!.y) ** 2 - ((w.x[c] - pick!.x) ** 2 + (w.y[c] - pick!.y) ** 2) || a - c);
   const take = shields.slice(0, WALL_BOT.max);
   for (const s of take) used.add(s);
-  b.issue(w, { t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts: ring(pick, take.length) });
+  b.issue(w, { t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts: ring(w, pick, take.length) });
 }
 
 /**

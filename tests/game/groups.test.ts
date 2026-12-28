@@ -499,9 +499,9 @@ describe('pressing a label (#456)', () => {
       frame();
       return drawn();
     };
-    expect(at(0.47)).toBe(1);
-    expect(at(0.3)).toBe(0);
-    expect(at(0.47)).toBe(1);
+    expect(at(0.52)).toBe(1);
+    expect(at(0.4)).toBe(0);
+    expect(at(0.52)).toBe(1);
   });
 
   it('lets a phone zoom in until the labels are gone, in a match that has them', () => {

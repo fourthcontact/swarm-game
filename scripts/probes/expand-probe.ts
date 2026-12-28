@@ -1,6 +1,6 @@
 // Expansion: do bots leave home? How many nests each bot holds at 3, 5 and 8
 // minutes, how many of them never got past one, and what the army they have is
-// doing, in Tactical with the slower pace, drawn walls and Convert switched on
+// doing, in Tactical (or Rush) with the slower pace, drawn walls and Convert switched on
 // one at a time. Bots can win every bots-only game and still sit still, so win
 // rates and match lengths (pace-probe) don't show this.
 // Usage: npx vite-node scripts/probes/expand-probe.ts [games per row] [mode] [size] [difficulties]
@@ -8,6 +8,7 @@
 //   difficulties: bot difficulty indices, a row each (0,1,2,3)
 //   VARS='{"plain":{},"pace":{"rules":{"pace":true}}}' picks the rows: `rules` go on top of Tactical, and `pace`, `walls`
 //   and `bot` change PACE (src/sim/pace.ts), WALL_BOT and the difficulty's own knobs (src/sim/ai/bot/config.ts)
+//   MODE=rush: Rush instead of Tactical (its rows want VARS='{"plain":{}}')
 //   MINS=12: minutes each game runs at most  WORKERS=8  JSON=out.json (every game's numbers)
 // A game that ends early leaves its later columns at the final count.
 // Map options are the shared ones (scripts/env.ts), but default to the skirmish screen's: TERRAIN=standard EVENTS=normal.
@@ -19,16 +20,18 @@ import { writeFileSync } from 'node:fs';
 import { DIFFICULTY, PERSONALITIES, WALL_BOT, type DifficultyKnobs } from '../../src/sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
-import { ruleset, type Rules } from '../../src/sim/rules';
+import { RULESET_NAMES, ruleset, type Rules, type RulesetName } from '../../src/sim/rules';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import { Proxy, preset } from '../../src/proxy/proxy';
 import { avg, median } from './proxy-match';
 
 const N = Number(process.argv[2] ?? 40), MODE = process.argv[3] ?? 'bots', SIZE = (process.argv[4] ?? 'medium') as MatchSetup['size'];
+const BASE = (process.env.MODE ?? 'tactical') as RulesetName;
 const LEVELS = (process.argv[5] ?? '0,1,2,3').split(',').map(Number);
 const CAP = Number(process.env.MINS ?? 12) * 60 * TICK_HZ;
 if (MODE !== 'bots' && MODE !== 'player') throw new Error('mode: bots, player');
+if (!RULESET_NAMES.includes(BASE)) throw new Error(`MODE: ${RULESET_NAMES.join(', ')}`);
 interface Var { rules?: Partial<Rules>; pace?: object; walls?: object; bot?: Partial<DifficultyKnobs> }
 const VARS = JSON.parse(process.env.VARS ?? 'null') as Record<string, Var> | null ?? {
   plain: {},
@@ -57,7 +60,7 @@ function playOne(j: Job): Game {
   const seat = MODE === 'player' ? j.g % 4 : -1;
   const players: MatchSetup['players'] = [0, 1, 2, 3].map((i) =>
     i === seat ? { faction: i, team: i, human: true } : { faction: i, team: i, human: false, bot: { difficulty: j.level, personality: PERSONALITIES[(i + (j.g >> 2)) % 4] } });
-  const w = createWorld({ seed: 5200 + j.g * 7, size: SIZE, terrain: TERRAIN, caves: CAVES, events: EVENTS, layout: LAYOUT, rules: { ...ruleset('tactical'), ...v.rules }, players });
+  const w = createWorld({ seed: 5200 + j.g * 7, size: SIZE, terrain: TERRAIN, caves: CAVES, events: EVENTS, layout: LAYOUT, rules: { ...ruleset(BASE), ...v.rules }, players });
   const proxy = seat < 0 ? null : new Proxy(seat, { skill: 1, knobs: { ...preset('recorded'), counter: 1e9, border: 0 } });
   const bots = players.filter((p) => p.bot).map((p) => p.faction);
   const seats: Seat[] = bots.map(() => ({ out: AT.map(() => true), start: -1, nests: AT.map(() => 0), second: -1, army: 0, idle: 0, wall: 0 }));
@@ -95,7 +98,7 @@ function playOne(j: Job): Game {
 const games = await mapJobs(import.meta.url, jobs, playOne);
 if (mainThread) {
   const f = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
-  console.log(`${MODE}, ${SIZE}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}; ${N} games a row, averages per bot.`);
+  console.log(`${BASE}, ${MODE}, ${SIZE}, terrain ${TERRAIN}, caves ${CAVES}, events ${EVENTS}; ${N} games a row, averages per bot.`);
   console.log('| level | rules | nests at 3:00 | 5:00 | 8:00 | stuck on one % 3/5/8 | out % 5/8 | second nest (s, median) | army at 5:00 | idle % | in walls % | player nests 3/5/8 |');
   console.log(`|${'---|'.repeat(12)}`);
   if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(jobs.map((j, i) => ({ ...j, ...games[i] }))));

@@ -56,10 +56,10 @@ export interface Rules {
  * turret: how far turrets and a Bastion's armor reach; crystal, drop: the zone to stand on;
  * range: how far dots shoot, and spear: how far Spears do, whose reach is their strength; clear: how far drawn walls keep from nests; wall: a segment's length
  * and thickness, and the guards' rows behind it; home: how far from a nest's middle its first
- * dots, its guards and new dots stand. With any of them set, an order onto a crystal or a drop
+ * dots, its guards and new dots stand; machine: Convert's machine, and how far out it stands. With any of them set, an order onto a crystal or a drop
  * goes to its middle (zoneAt in commands.ts).
  */
-export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'spear' | 'clear' | 'wall' | 'home';
+export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'spear' | 'clear' | 'wall' | 'home' | 'machine';
 
 /** This match's share of the usual size for `k`: 1 without the trial. */
 export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => w.rules.sizes?.[k] ?? 1;

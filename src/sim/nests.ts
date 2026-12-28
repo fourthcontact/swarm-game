@@ -377,6 +377,14 @@ export function hatch(w: World, n: Nest, kind: number, from?: { x: number; y: nu
   const atHome = n.rallyX === n.x && n.rallyY === n.y;
   const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28 * (w.rules.spacing ?? 1));
   if (s < 0) return s;
+  if (from && atHome && w.rules.sizes) {
+    // Out of the machine one by one from the same side, they'd stop behind each other in a row (#456):
+    // each takes a place of its own in the nest instead.
+    const t = w.rng.next() * TAU, far = n.r * near * (0.3 + 0.7 * w.rng.next());
+    w.ox[s] = n.x + dcos(t) * far;
+    w.oy[s] = n.y + dsin(t) * far;
+    w.arrive[s] = 6;
+  }
   if (n.level >= w.factions[n.owner].mods.vetLevel) {
     w.vet[s] = 1;
     w.hp[s] *= LEVEL.veteranHp;

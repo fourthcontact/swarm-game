@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOW_AT, glowAt, glowOf, worstOf } from '../../src/game/groups/glow';
-import { GroupMarks, type GroupHost } from '../../src/game/groups/marks';
+import { GroupMarks, type GroupHost, solidAt } from '../../src/game/groups/marks';
 import { covers, kindAt, labelAt, placeLabel, shapeOf, type Placed, type Spot } from '../../src/game/groups/layout';
 import { GROUP, GroupTracker } from '../../src/game/groups/track';
 import { Alerts } from '../../src/game/alerts';
@@ -492,16 +492,16 @@ describe('pressing a label (#456)', () => {
 
   it('takes the labels down once you zoom far out, where they would cover the map', () => {
     const { camera, frame, drawn } = rig();
-    // the camera's own limit is for this small map
     const at = (zoom: number) => {
-      camera.fitZoom = zoom;
-      camera.zoom = zoom;
+      camera.fitZoom = camera.zoom = zoom;
       frame();
       return drawn();
     };
-    expect(at(0.52)).toBe(1);
-    expect(at(0.4)).toBe(0);
-    expect(at(0.52)).toBe(1);
+    expect(at(0.75)).toBe(1);
+    expect(at(0.6)).toBe(0);
+    expect(at(0.75)).toBe(1);
+    // a phone's stay up from a little higher
+    expect([solidAt(0.6, true), solidAt(0.4, true), solidAt(0.6, false)]).toEqual([1, 0, 0]);
   });
 
   it('lets a phone zoom in until the labels are gone, in a match that has them', () => {

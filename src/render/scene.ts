@@ -1,6 +1,7 @@
 import { WHITE, mixRgb, type RGB } from '../content/factions';
 import { MATCH_RGB } from './palette';
 import { bastionRange, keyRates, keyScores, DAMAGE_VS, EVENTS, KEYS, Kind, NEUTRAL, NestType, POWER, TERRAIN, UNIT_FEEDING, UNIT_RETREAT, UNIT_STATS, UPGRADE_COST, VARIANTS } from '../sim/index';
+import { sizeOf } from '../sim/rules';
 import { HEART, heartSlot, standingNests } from '../sim/modes/heart';
 import { SIEGE } from '../sim/modes/siege';
 import { WILD_HEART, type Drop, type Nest, type World } from '../sim/world';
@@ -251,7 +252,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     if (own && (n.rallyX !== n.x || n.rallyY !== n.y)) {
       const a = selected ? 150 : 45;
       r.beam(n.x, n.y, n.rallyX, n.rallyY, c[0], c[1], c[2], a);
-      r.shape(true, n.rallyX, n.rallyY, 6, 0, 1, o.time, 0.25, c, selected ? 200 : 70);
+      r.shape(true, n.rallyX, n.rallyY, 6 * DRAW.nest, 0, 1, o.time, 0.25, c, selected ? 200 : 70);
     }
 
     // Lockdown: a white ring that drains as the lock runs out.
@@ -515,7 +516,7 @@ export const BOON_RGB: RGB = [196, 150, 255];
 
 /** A drop: a falling beacon while `telegraph` runs, then its capture ring. */
 function drawDrop(r: Renderer, w: World, o: SceneOpts, d: Drop, telegraph: number, c: RGB): void {
-  const R = EVENTS.dropRadius;
+  const k = sizeOf(w, 'drop'), R = EVENTS.dropRadius * k;
   const left = (d.lands - w.tick - o.alpha) / telegraph;
   if (left > 0) {
     // Incoming: a ring closing in, and a column of light.
@@ -528,10 +529,10 @@ function drawDrop(r: Renderer, w: World, o: SceneOpts, d: Drop, telegraph: numbe
   }
   const pulse = 0.5 + 0.5 * Math.sin(o.time * 4);
   const hc = d.holder >= 0 ? MATCH_RGB[d.holder] : c;
-  r.shape(false, d.x, d.y, 11, 2, 0, o.time * 1.5, 0.5, c, 240);
+  r.shape(false, d.x, d.y, 11 * k, 2, 0, o.time * 1.5, 0.5, c, 240);
   r.shape(false, d.x, d.y, R, 7, 1, 0, 0, c, Math.round(14 + 14 * pulse));
   r.shape(true, d.x, d.y, R, 0, 1, 0, 0.02, c, Math.round(70 + 60 * pulse));
-  if (d.progress > 0) r.shape(true, d.x, d.y, R + 6, 0, d.progress, 0, 0.07, hc, 235);
+  if (d.progress > 0) r.shape(true, d.x, d.y, R + 6 * k, 0, d.progress, 0, 0.07, hc, 235);
 }
 
 /** The Bloom's heart rings and lobs: its body colour (#94). */

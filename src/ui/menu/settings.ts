@@ -34,7 +34,7 @@ export function settingsFields(audio: AudioEngine, onMode: () => void): HTMLDivE
       <h3>Resolution</h3>
       <div class="seg" data-a="res">${RESOLUTIONS.map((v) => `<button data-v="${v}">${RES_LABEL[v]}</button>`).join('')}</div>
       <p class="hint">On a high-resolution screen, Balanced and Fast draw battles and the campaign map with fewer pixels. Try them if either stutters.</p>
-      <h3>Rock</h3>
+      <h3>Terrain</h3>
       <div class="seg" data-a="rock">${ROCK_STYLES.map((v) => `<button data-v="${v}">${ROCK_LABEL[v]}</button>`).join('')}</div>
       <h3>Sound</h3>
       <div class="vols">

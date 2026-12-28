@@ -1,6 +1,6 @@
 /** The `?scale` trials (#456): off by default, and what they promise when on. */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, parseScale, withTrials, withVariedRocks } from '../../src/app/dev/scale';
+import { LOOKS, parseScale, SIZES, withTrials, withVariedRocks, type Start } from '../../src/app/dev/scale';
 import { ANCHORS, detailTile, rockShader } from '../../src/render/rockLook';
 import { between, CLOSE, closeRange } from '../../src/app/dev/scale/peek';
 import { Camera } from '../../src/render/camera';
@@ -23,10 +23,11 @@ describe('?scale trials', () => {
   });
 
   it('reads the look and the camera from the flag, in any order', () => {
-    const off = { look: 'now', close: false, rocks: false, space: 1, paths: false };
+    const off = { look: 'now', close: false, rocks: false, space: 1, paths: false, range: 1, sizes: '' };
     expect(parseScale('')).toEqual(off);
     expect(parseScale('I,close')).toEqual({ ...off, look: 'i', close: true });
-    expect(parseScale('rocks,paths,tight,j')).toEqual({ look: 'j', close: false, rocks: true, space: 0.6, paths: true });
+    expect(parseScale('rocks,paths,tight,j')).toEqual({ ...off, look: 'j', rocks: true, space: 0.45, paths: true });
+    expect(parseScale('all')).toEqual({ look: 'i', close: true, rocks: true, space: 0.45, paths: true, range: 0.65, sizes: 's' });
     expect(parseScale('nonsense')).toEqual(off);
   });
 
@@ -113,7 +114,17 @@ describe('varied rocks', () => {
       const map = generateMap(mapParamsOf(s)), v = withVariedRocks(s)?.map;
       if (!v) continue;
       changed++;
-      expect({ ...v, terrain: { ...v.terrain, walls: [] } }).toEqual({ ...map, terrain: { ...map.terrain, walls: [] } });
+      const other = (m: typeof map) => ({ ...m, terrain: { ...m.terrain, walls: [], fields: m.terrain.fields.filter((f) => f.kind !== 'rift') } });
+      expect(other(v)).toEqual(other(map));
+      const rifts = v.terrain.fields.filter((f) => f.kind === 'rift');
+      expect(rifts.length % s.players.length).toBe(0);
+      // no nearer a nest than mapgen's own gap, or than the rift it came from
+      const was = map.terrain.fields.filter((f) => f.kind === 'rift');
+      const near = (l: typeof rifts, n: (typeof v.nests)[0]) => Math.min(Infinity, ...l.map((c) => capsuleDist(c, n.x, n.y)));
+      for (const n of v.nests) expect(near(rifts, n)).toBeGreaterThanOrEqual(Math.min(NEST_RADIUS[n.type] + 40, near(was, n)) - 1e-6);
+      // every way stays open without crossing a rift
+      const dry = new Terrain({ ...v.terrain, walls: [...v.terrain.walls, ...rifts], fields: [] }, v.width, v.height);
+      expect(dry.connected(v.nests.map((n) => [n.x, n.y])), `seed ${seed} dry`).toBe(true);
       const t = new Terrain({ ...v.terrain, fields: [] }, v.width, v.height);
       expect(t.connected(v.nests.map((n) => [n.x, n.y])), `seed ${seed}`).toBe(true);
       for (const c of v.terrain.walls) for (const n of v.nests) expect(capsuleDist(c, n.x, n.y)).toBeGreaterThan(NEST_RADIUS[n.type] + 25);
@@ -133,9 +144,10 @@ describe('varied rocks', () => {
   });
 
   it('put spacing and paths in a match’s own rules, and only in a Tactical skirmish', () => {
-    const s = setup(5, 4), on = { rocks: false, space: 0.6, paths: true };
+    const s = setup(5, 4), plain: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' }, on: Start = { ...plain, space: 0.6, paths: true };
     expect(withTrials(s, on)!.rules).toEqual({ ...s.rules, spacing: 0.6, gaps: true });
-    expect(withTrials(s, { rocks: false, space: 1, paths: false })).toBeNull();
+    expect(withTrials(s, plain)).toBeNull();
+    expect(withTrials(s, { ...plain, range: 0.65, sizes: 's' })!.rules!.sizes).toEqual({ ...SIZES.s, range: 0.65 });
     expect(withTrials({ ...s, rules: matchRules('rush', 'conquest') }, on)).toBeNull();
   });
 

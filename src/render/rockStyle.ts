@@ -1,5 +1,5 @@
 /**
- * How rock is drawn (#456): ledges, facets, or plain, the way it was before.
+ * How rock is drawn, and rifts with it (#456): ledges, facets, or plain, the way it was before.
  * Looks only, chosen in Settings, per device. The shaders and their detail
  * texture are a chunk of their own (rockLook.ts): rock is plain until it has
  * loaded, and stays plain if it can't.

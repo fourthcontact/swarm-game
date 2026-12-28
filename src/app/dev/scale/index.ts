@@ -2,9 +2,9 @@
  * `?scale` (#456): trials of the sense of scale, switched live in a running
  * match from a small panel. The looks and the camera only change drawing: the
  * sim, its hashes and the other players in a room see none of it. Varied rocks
- * (rocks.ts) are another map, and tighter dots and finer paths are rules of the
- * match, so those come with the next match, and never in a room.
- * `?scale=i,close,rocks,tight,paths` starts with everything on. The looks have letters, not names, so the one playing judges what they
+ * and rifts are another map, and spacing, range, zones and paths are rules of
+ * the match, so those come with the next match, and never in a room.
+ * `?scale=all` starts with the picks so far. The looks have letters, not names, so the one playing judges what they
  * see. A chunk of its own, loaded only with the flag.
  */
 import './scale.css';
@@ -22,8 +22,10 @@ import { mapParamsOf, type MatchSetup } from '../../../sim/setup';
 import { el } from '../../../ui/common/dom';
 import { isMobile } from '../../../ui/common/mobile';
 import type { AppContext } from '../../context';
+import { variedRifts } from './rifts';
 import { variedRocks } from './rocks';
 import { CLOSE, Peek } from './peek';
+import type { Rules } from '../../../sim/rules';
 
 export interface Look {
   /** drawn size of dots, and of a nest's building, against the sim's */
@@ -51,27 +53,41 @@ const MIX: { key: keyof Look; label: string; steps: [number, string][] }[] = [
   { key: 'crystal', label: 'Crystals', steps: [[0.45, 'S'], [0.6, 'M'], [1, 'Now']] },
 ];
 
-/** What a match starts with, and keeps: varied rocks, the dots' spacing against today's, and the finer path grid. */
+/** What a match starts with, and keeps: varied rocks, the dots' spacing and firing range against today's, the finer path grid, and how small the zones and walls are. */
 export interface Start {
   rocks: boolean;
   space: number;
   paths: boolean;
+  range: number;
+  sizes: '' | keyof typeof SIZES;
 }
+/** Turrets, crystals, drops, and drawn walls: their shares of today's size. */
+export const SIZES = {
+  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8 },
+  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65 },
+} as const satisfies Record<string, Rules['sizes']>;
+const RANGES: [number, string][] = [[0.5, 'S'], [0.65, 'M'], [0.8, 'L'], [1, 'Now']];
 const SPACES: [number, string][] = [[0.45, 'S'], [0.6, 'M'], [0.75, 'L'], [1, 'Now']];
 
 /** What `?scale=` asks for: a look, the camera and what matches start with, in any order. */
 export function parseScale(flag: string): { look: string; close: boolean } & Start {
-  const parts = flag.toLowerCase().split(','), has = (p: string) => parts.includes(p);
-  return { look: parts.find((p) => p in LOOKS) ?? 'now', close: has('close'), rocks: has('rocks'), space: has('tight') ? 0.6 : 1, paths: has('paths') };
+  const parts = flag.toLowerCase().split(','), all = parts.includes('all'), has = (p: string) => all || parts.includes(p);
+  return {
+    look: parts.find((p) => p in LOOKS) ?? (all ? 'i' : 'now'), close: has('close'),
+    rocks: has('rocks'), space: has('tight') ? 0.45 : 1, paths: has('paths'), range: has('range') ? 0.65 : 1, sizes: has('small') ? 's' : '',
+  };
 }
 
 /** The same match with these trials in it, or null where they change nothing: they are for Tactical skirmishes (Convert is only on in those). */
 export function withTrials(setup: MatchSetup, t: Start): MatchSetup | null {
   if (!setup.rules?.convert) return null;
   const s = (t.rocks && withVariedRocks(setup)) || setup;
-  if (s === setup && t.space === 1 && !t.paths) return null;
-  return { ...s, rules: { ...setup.rules, ...(t.space !== 1 && { spacing: t.space }), ...(t.paths && { gaps: true }) } };
+  if (s === setup && alike(t, PLAIN)) return null;
+  const sizes = { ...(t.sizes && SIZES[t.sizes]), ...(t.range !== 1 && { range: t.range }) };
+  return { ...s, rules: { ...setup.rules, ...(t.space !== 1 && { spacing: t.space }), ...(t.paths && { gaps: true }), ...(Object.keys(sizes).length && { sizes }) } };
 }
+const PLAIN: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '' };
+const alike = (a: Start, b: Start): boolean => (Object.keys(PLAIN) as (keyof Start)[]).every((k) => a[k] === b[k]);
 
 /** Copies of each rock on a setup's map: one a player, or one a team where a layout puts teams together (#409). */
 function copies(setup: MatchSetup, map: MapSpec): number {
@@ -79,11 +95,13 @@ function copies(setup: MatchSetup, map: MapSpec): number {
   return teams ? teams.length : Math.max(2, setup.players.length);
 }
 
-/** The same match on a map with varied rocks, or null where they don't go: Rush, the campaign and the tutorial (none has Convert), hand-made maps, and fortresses, whose walls are walls. */
+/** The same match on a map with varied rocks and rifts, or null where they don't go: Rush, the campaign and the tutorial (none has Convert), hand-made maps, and fortresses, whose walls are walls. */
 export function withVariedRocks(setup: MatchSetup): MatchSetup | null {
   if (!setup.rules?.convert || setup.map || setup.siege || setup.stronghold) return null;
   const map = generateMap(mapParamsOf(setup));
-  return map.terrain.walls.length ? { ...setup, map: variedRocks(map, setup.seed, copies(setup, map)) } : null;
+  const { walls, fields } = map.terrain, P = copies(setup, map);
+  if (!walls.length && !fields.some((f) => f.kind === 'rift')) return null;
+  return { ...setup, map: variedRifts(variedRocks(map, setup.seed, P), setup.seed, P) };
 }
 
 /** A small building's ground circle, where dots capture: thin and dim, brighter while it matters. */
@@ -97,15 +115,13 @@ function yardRings(r: Renderer, w: World, o: SceneOpts): void {
   }
 }
 
-const PLAIN: Start = { rocks: false, space: 1, paths: false };
-
 export function startScale(app: AppContext, flag: string): void {
   const cam = app.camera, r = app.renderer;
   const start = parseScale(flag);
   const look: Look = { ...LOOKS[start.look] };
   const peek = new Peek(cam, r, () => app.state.game);
   /** for matches from here on, and the setups as they were asked for with what they started with */
-  const next: Start = { rocks: start.rocks, space: start.space, paths: start.paths };
+  const next: Start = { rocks: start.rocks, space: start.space, paths: start.paths, range: start.range, sizes: start.sizes };
   const tried = new WeakMap<MatchSetup, { asked: MatchSetup; with: Start }>();
   let seen: World | null = null;
 
@@ -120,6 +136,8 @@ export function startScale(app: AppContext, flag: string): void {
     ${row('close', 'Camera', [[0, 'Now'], [1, 'Close']])}
     ${row('rocks', 'Shapes', [[0, 'Now'], [1, 'Varied']])}
     ${row('space', 'Spacing', SPACES)}
+    ${row('range', 'Range', RANGES)}
+    ${row('sizes', 'Zones', [['s', 'S'], ['m', 'M'], ['', 'Now']])}
     ${row('paths', 'Paths', [[0, 'Now'], [1, 'Fine']])}
     <div class="sc-mix">${MIX.map((m) => row(m.key, m.label, m.steps)).join('')}</div>
     <div class="sc-row"><button data-a="mix">Mix</button><button data-a="freeze">Freeze</button><button data-a="restart">Restart</button></div>
@@ -130,7 +148,7 @@ export function startScale(app: AppContext, flag: string): void {
 
   const paint = () => {
     const same = Object.keys(LOOKS).find((k) => MIX.every((m) => LOOKS[k][m.key] === look[m.key]));
-    const now: Record<string, string> = { look: same ?? '', close: peek.on ? '1' : '0', rocks: next.rocks ? '1' : '0', space: String(next.space), paths: next.paths ? '1' : '0' };
+    const now: Record<string, string> = { look: same ?? '', close: peek.on ? '1' : '0', rocks: next.rocks ? '1' : '0', space: String(next.space), paths: next.paths ? '1' : '0', range: String(next.range), sizes: next.sizes };
     for (const m of MIX) now[m.key] = String(look[m.key]);
     for (const b of panel.querySelectorAll<HTMLElement>('[data-v]')) b.classList.toggle('on', now[b.parentElement!.dataset.row!] === b.dataset.v);
     panel.querySelector('[data-a=fold]')!.textContent = `${same ? (same === 'now' ? 'Now' : same.toUpperCase()) : 'Mix'}${peek.on ? ' · Close' : ''}`;
@@ -138,7 +156,7 @@ export function startScale(app: AppContext, flag: string): void {
     panel.querySelector('[data-a=freeze]')!.classList.toggle('on', !!g?.session.held);
     // these are part of a match: a new choice waits for the next one, or for Restart
     const has = (g && tried.get(g.setup)?.with) ?? PLAIN;
-    panel.classList.toggle('stale', !!g?.setup.rules?.convert && !g.session.net && (has.rocks !== next.rocks || has.space !== next.space || has.paths !== next.paths));
+    panel.classList.toggle('stale', !!g?.setup.rules?.convert && !g.session.net && !alike(has, next));
   };
   const apply = () => {
     DRAW.dot = look.dot;
@@ -199,8 +217,8 @@ export function startScale(app: AppContext, flag: string): void {
     }
     else if (v === undefined) return;
     else if (name === 'close') setClose(v === '1', true);
-    else if (name === 'rocks' || name === 'space' || name === 'paths') {
-      Object.assign(next, { [name]: name === 'space' ? Number(v) : v === '1' });
+    else if (name! in next) {
+      Object.assign(next, { [name!]: name === 'sizes' ? v : name === 'space' || name === 'range' ? Number(v) : v === '1' });
       paint();
     } else {
       if (name === 'look') Object.assign(look, LOOKS[v]);

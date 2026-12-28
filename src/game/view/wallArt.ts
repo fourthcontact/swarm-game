@@ -16,9 +16,10 @@ import { WHITE, type RGB } from '../../content/factions';
 import { DRAW } from '../../render/drawSize';
 import { MATCH_RGB } from '../../render/palette';
 import { Kind, WALLS } from '../../sim/constants';
-import { planWall, segCount, shelterRamp } from '../../sim/walls';
+import { sizeOf } from '../../sim/rules';
+import { planWall, postSpace, segCount, shelterRamp } from '../../sim/walls';
 import { WALL_POINTS } from '../../sim/sanitize';
-import type { FxEvent, Nest } from '../../sim/world';
+import type { FxEvent, Nest, World } from '../../sim/world';
 import type { Wall } from '../../sim/walls';
 import type { WallDraw } from './wallDraw';
 
@@ -40,8 +41,8 @@ export function thinStroke(pts: number[], gap: number): number[] {
 }
 
 /** A closed loop round nest n, sized to `shields` Shields standing WALLS.space apart. */
-export function ringStroke(n: Nest, shields: number): number[] {
-  const r = Math.max(n.r + WALLS.clear + 1, Math.min(130, (shields * WALLS.space) / (2 * Math.PI)));
+export function ringStroke(w: World, n: Nest, shields: number): number[] {
+  const r = Math.max(n.r + WALLS.clear * sizeOf(w, 'clear') + 1, Math.min(130, (shields * postSpace(w)) / (2 * Math.PI)));
   const pts: number[] = [];
   for (let k = 0; k <= 16; k++) pts.push(n.x + r * Math.cos((k / 16) * 2 * Math.PI), n.y + r * Math.sin((k / 16) * 2 * Math.PI));
   return pts;
@@ -61,7 +62,7 @@ const hitAt = new Map<number, number[]>();
 export function drawWalls(d: WallDraw, time: number): void {
   if (!d.on) return;
   const w = d.h.world, r = d.s.renderer;
-  const seen = new Set<number>();
+  const seen = new Set<number>(), k0 = sizeOf(w, 'wall');
   for (const L of w.walls ?? []) {
     seen.add(L.id);
     const c = MATCH_RGB[L.p] ?? WHITE;
@@ -81,7 +82,7 @@ export function drawWalls(d: WallDraw, time: number): void {
         const sx = (b.x - a.x) * 0.18, sy = (b.y - a.y) * 0.18;
         r.beam(a.x, a.y, a.x + sx, a.y + sy, c[0], c[1], c[2], 110, 2);
         r.beam(b.x, b.y, b.x - sx, b.y - sy, c[0], c[1], c[2], 110, 2);
-        if (!L.uid[k]) r.shape(true, L.stand[k * 2], L.stand[k * 2 + 1], 5 + 1.5 * Math.sin(time * 5), 0, 1, 0, 0.25, GAP, 170);
+        if (!L.uid[k]) r.shape(true, L.stand[k * 2], L.stand[k * 2 + 1], (5 + 1.5 * Math.sin(time * 5)) * k0, 0, 1, 0, 0.25, GAP, 170);
         continue;
       }
       // 0.18 s. It was written for milliseconds on a clock in seconds, so a struck
@@ -97,7 +98,7 @@ export function drawWalls(d: WallDraw, time: number): void {
     last.set(L.id, L.hp.slice());
     hitAt.set(L.id, hits);
     // joins to rock or another wall
-    for (const q of L.posts) if (q.anchor) r.shape(true, q.x, q.y, 4.5, 4, 1, 0, 0.5, ROCK, 200);
+    for (const q of L.posts) if (q.anchor) r.shape(true, q.x, q.y, 4.5 * k0, 4, 1, 0, 0.5, ROCK, 200);
   }
   for (const id of last.keys()) if (!seen.has(id)) (last.delete(id), hitAt.delete(id));
   // strikes on walls this step: a thin beam from each attacker to where it hits
@@ -123,7 +124,7 @@ export function drawWalls(d: WallDraw, time: number): void {
     const c = MATCH_RGB[d.h.human] ?? WHITE;
     for (let k = 0; k < g.length; k += 5) {
       const s = w.uidToSlot.get(g[k]);
-      if (s !== undefined && w.wallGuard[s] === 1 && w.owner[s] === d.h.human) r.shape(true, w.x[s], w.y[s], 6, 0, 1, 0, 0.18, c, 150);
+      if (s !== undefined && w.wallGuard[s] === 1 && w.owner[s] === d.h.human) r.shape(true, w.x[s], w.y[s], 6 * DRAW.dot, 0, 1, 0, 0.18, c, 150);
     }
   }
   // Shelter: a slow ring on each sheltered nest, filling as it builds up.
@@ -156,9 +157,9 @@ function drawPreview(d: WallDraw): void {
     const a = plan.posts[k], b = plan.posts[(k + 1) % n];
     r.beam(a.x, a.y, b.x, b.y, col[0], col[1], col[2], 150, 2.4);
   }
-  for (const q of plan.posts) if (q.anchor) r.shape(true, q.x, q.y, 7, 4, 1, 0, 0.5, WHITE, 230);
+  for (const q of plan.posts) if (q.anchor) r.shape(true, q.x, q.y, 7 * sizeOf(w, 'wall'), 4, 1, 0, 0.5, WHITE, 230);
   // where each Shield will stand: the middle of its segment
-  for (let k = 0; k < m; k++) if (!plan.rock[k]) r.shape(true, plan.stand[k * 2], plan.stand[k * 2 + 1], 4.5, 2, 1, 0, 1, col, 220);
+  for (let k = 0; k < m; k++) if (!plan.rock[k]) r.shape(true, plan.stand[k * 2], plan.stand[k * 2 + 1], 4.5 * sizeOf(w, 'wall'), 2, 1, 0, 1, col, 220);
 }
 
 export function wallFeedback(d: WallDraw, e: FxEvent): void {
@@ -287,6 +288,6 @@ export function finish(d: WallDraw): boolean {
 export function ring(d: WallDraw, n: Nest | null): boolean {
   if (!d.armed) return false;
   d.cancel();
-  if (n && n.owner === d.h.human) sendWall(d, ringStroke(n, freeShields(d).length));
+  if (n && n.owner === d.h.human) sendWall(d, ringStroke(d.h.world, n, freeShields(d).length));
   return true;
 }

@@ -9,6 +9,7 @@
  */
 import { Kind } from '../sim/constants';
 
+/** (`nest` goes for a rally point's marker too) */
 export const DRAW = { dot: 1, nest: 1, thin: 1, wide: 0, crystal: 1 };
 
 /** The drawn share for a unit's kind (the Colossus never changes). */

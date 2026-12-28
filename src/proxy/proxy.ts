@@ -39,6 +39,7 @@ import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { supplyCap } from '../sim/nests';
 import { convertSim } from '../sim/playtest';
+import { sizeOf } from '../sim/rules';
 import { queryRadius } from '../sim/spatial';
 import { canPickStart } from '../sim/starts';
 import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
@@ -883,7 +884,7 @@ export class Proxy {
     }
     if (!best) return held;
     const take = this.nearest(w, pool, best.x, best.y, this.k.wallSize);
-    const r = Math.max(best.r + 26, Math.min(130, (take.length * WALLS.space) / TAU));
+    const r = Math.max(best.r + 26 * sizeOf(w, 'clear'), Math.min(130, (take.length * WALLS.space * sizeOf(w, 'wall')) / TAU));
     const pts: number[] = [];
     for (let k = 0; k <= 16; k++) pts.push(best.x + dcos((k / 16) * TAU) * r, best.y + dsin((k / 16) * TAU) * r);
     out.push({ t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts });

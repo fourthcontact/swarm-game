@@ -7,7 +7,11 @@ import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { step } from '../../src/sim/step';
 import type { Capsule } from '../../src/sim/terrain';
-import { spawnUnit, World } from '../../src/sim/world';
+import '../../src/sim/playtestLoad';
+import { bastionRange } from '../../src/sim/nests';
+import { planWall } from '../../src/sim/walls';
+import { ringStroke } from '../../src/game/view/wallArt';
+import { spawnUnit, World, type Nest } from '../../src/sim/world';
 
 const L = 220, R = 20;
 
@@ -77,8 +81,62 @@ describe('tighter dots', () => {
   it('and finer paths never come over the wire', () => {
     expect(parseRules({ ...ruleset('tactical'), spacing: 0.6 })).toBeNull();
     expect(parseRules({ ...ruleset('tactical'), gaps: true })).toBeNull();
+    expect(parseRules({ ...ruleset('tactical'), sizes: { range: 0.5 } })).toBeNull();
   });
 });
+
+describe('smaller zones and walls', () => {
+  const sizes = { turret: 0.7, crystal: 0.6, drop: 0.6, range: 0.65, clear: 0.5, wall: 0.65 };
+  const world = (on: boolean) => {
+    const w = new World(1, 1200, 800);
+    w.rules = { ...ruleset('tactical'), walls: true, ...(on && { sizes }) };
+    w.factions[0].active = w.factions[1].active = true;
+    w.setTeam(0, 0);
+    w.setTeam(1, 1);
+    return w;
+  };
+
+  it('shrink a turret’s reach and a crystal’s zone', () => {
+    const n = { level: 1, owner: 0 } as Nest;
+    expect(bastionRange(world(true), n)).toBeCloseTo(bastionRange(world(false), n) * 0.7);
+    const setup: MatchSetup = { seed: 4242, size: 'medium', terrain: 'standard', rules: ruleset('tactical'), players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: false })) };
+    const a = createWorld(setup), b = createWorld({ ...setup, rules: { ...setup.rules!, sizes } });
+    expect(a.crystals.length).toBeGreaterThan(0);
+    b.crystals.forEach((c, k) => expect(c.r).toBeCloseTo(a.crystals[k].r * 0.6));
+  });
+
+  it('make dots come closer before they fire', () => {
+    const fires = (on: boolean, d: number) => {
+      const w = world(on);
+      spawnUnit(w, 0, Kind.Lancer, 400, 400, 400, 400, 6);
+      spawnUnit(w, 1, Kind.Tank, 400 + d, 400, 400 + d, 400, 6);
+      step(w, []);
+      return w.engaged[0] === 1;
+    };
+    expect([fires(false, 45), fires(true, 45), fires(true, 30)]).toEqual([true, false, true]);
+  });
+
+  it('make wall segments shorter, and let a ring stand nearer its nest for about as many Shields', () => {
+    const ring = (on: boolean) => {
+      const w = world(on);
+      const s = generateNest(w);
+      const plan = planWall(w, 0, ringStroke(w, s, 1), 60)!;
+      return { need: plan.need, r: Math.hypot(plan.posts[0].x - s.x, plan.posts[0].y - s.y), seg: Math.hypot(plan.posts[1].x - plan.posts[0].x, plan.posts[1].y - plan.posts[0].y) };
+    };
+    const a = ring(false), b = ring(true);
+    expect(b.r).toBeLessThan(a.r - 10);
+    expect(b.seg).toBeLessThan(a.seg * 0.75);
+    expect(Math.abs(b.need - a.need)).toBeLessThanOrEqual(2);
+  });
+});
+
+/** A Hive of player 0's in the middle. */
+function generateNest(w: World): Nest {
+  const src = createWorld({ seed: 1, size: 'small', rules: ruleset('tactical'), players: [0, 1].map((i) => ({ faction: i, team: i, human: false })) }).nests[0];
+  const n = { ...src, id: 0, x: 600, y: 400, r: 26, owner: 0 };
+  w.nests.push(n);
+  return n;
+}
 
 describe('chokepoints worked out during the countdown', () => {
   it('are the ones a bot would have found by itself', () => {

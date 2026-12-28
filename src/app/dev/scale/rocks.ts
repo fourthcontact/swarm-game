@@ -17,7 +17,19 @@ import { capsuleDist, Terrain, type Capsule } from '../../../sim/terrain';
 import { floodMask } from '../../../sim/util';
 
 /** A piece in its rock's own frame, px: along it, then across it. */
-type Piece = [x1: number, y1: number, x2: number, y2: number, r: number];
+export type Piece = [x1: number, y1: number, x2: number, y2: number, r: number];
+
+export const len = (c: Capsule) => Math.hypot(c.x2 - c.x1, c.y2 - c.y1);
+
+/** A piece in the frame of capsule `c`: along it, `k` times as long; a round one takes its bearing from the middle of the map, (cx, cy). */
+export function place(c: Capsule, [x1, y1, x2, y2, q]: Piece, cx: number, cy: number, k: number): Capsule {
+  const l = len(c), mx = (c.x1 + c.x2) / 2, my = (c.y1 + c.y2) / 2;
+  let ux = l > 1 ? c.x2 - c.x1 : mx - cx, uy = l > 1 ? c.y2 - c.y1 : my - cy;
+  const u = Math.hypot(ux, uy) || 1;
+  ux /= u;
+  uy /= u;
+  return { x1: mx + ux * x1 * k - uy * y1, y1: my + uy * x1 * k + ux * y1, x2: mx + ux * x2 * k - uy * y2, y2: my + uy * x2 * k + ux * y2, r: q };
+}
 
 /** kept clear of a nest's edge and of a crystal's, px (forms.ts asks 34 and 16 of a whole rock) */
 const NEST_GAP = 30, CRYSTAL_GAP = 14, POINT_GAP = 24;
@@ -190,22 +202,14 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
     points.every(([x, y]) => capsuleDist(c, x, y) > Math.min(POINT_GAP, capsuleDist(was, x, y) - 0.01));
 
   const roll = (i: number, go: number) => new Rng((seed ^ 0x51ab7) + i * 977 + go * 104729);
-  const len = (c: Capsule) => Math.hypot(c.x2 - c.x1, c.y2 - c.y1);
   /** one rock, in every copy */
   const reshape = (was: Capsule[], whole: boolean, g: Rng): Capsule[] => {
     const r = was[0].r, half = len(was[0]) / 2, long = whole || half > r * 0.9;
     const now: Capsule[] = [];
     for (const [x1, y1, x2, y2, q] of close(long ? ridge(g, half, r, whole) : lump(g, r * 1.18), strewn(g, half, r))) {
       const caps = was.map((c): Capsule => {
-        const l = len(c), mx = (c.x1 + c.x2) / 2, my = (c.y1 + c.y2) / 2;
-        // along the rock; a round one takes its bearing from the middle of the map
-        let ux = l > 1 ? c.x2 - c.x1 : mx - cx, uy = l > 1 ? c.y2 - c.y1 : my - cy;
-        const u = Math.hypot(ux, uy) || 1;
-        ux /= u;
-        uy /= u;
         // the ellipse makes one copy longer than another: so is what it turns into
-        const k = long && half > 0 ? l / 2 / half : 1;
-        return { x1: mx + ux * x1 * k - uy * y1, y1: my + uy * x1 * k + ux * y1, x2: mx + ux * x2 * k - uy * y2, y2: my + uy * x2 * k + ux * y2, r: q };
+        return place(c, [x1, y1, x2, y2, q], cx, cy, long && half > 0 ? len(c) / 2 / half : 1);
       });
       // all of the copies or none, so no player has a rock the others lack
       if (caps.every((c, s) => clear(c, was[s]))) now.push(...caps);

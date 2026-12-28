@@ -181,10 +181,12 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   let best: Nest | null = null;
   let bestScore = -Infinity;
   let bestNeed = 0;
+  let bestDist = 0;
   // Best target we can afford right now, so small bots still act.
   let fallback: Nest | null = null;
   let fallbackScore = -Infinity;
   let fallbackNeed = 0;
+  let fallbackDist = 0;
   // Supply blocked: a capped army only has value if it's used, so keep a
   // thinner reserve, take riskier fights and reach for more nests.
   const capped = myUnits >= supplyCap(w, me) * SUPPLY_BOT.near;
@@ -269,17 +271,19 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       bestScore = score;
       best = n;
       bestNeed = need;
+      bestDist = dist;
     }
     if (need <= available && score > fallbackScore) {
       fallbackScore = score;
       fallback = n;
       fallbackNeed = need;
+      fallbackDist = dist;
     }
   }
 
   // Prefer the best target; if we can't afford it, take the best
-  // affordable one when it is at least half as good.
-  if (best && available < bestNeed && fallback && fallbackScore >= bestScore * 0.5) {
+  // affordable one when it is at least half as good. At the slower pace, only one about as near: else save up.
+  if (best && available < bestNeed && fallback && fallbackScore >= bestScore * 0.5 && !pace?.tooFar(fallbackDist, bestDist)) {
     best = fallback;
     bestNeed = fallbackNeed;
   }

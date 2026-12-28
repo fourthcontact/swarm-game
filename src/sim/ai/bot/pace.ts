@@ -59,6 +59,13 @@ export function strength(w: World, slots: Iterable<number>): number {
   return sum;
 }
 
+/**
+ * Whether the affordable target is so much farther than the better one the bot can't pay for yet
+ * that it should save up instead. Small bots walked 600 px past the nests beside their start to a
+ * weakly guarded one, lost the squad there and began again, so they never left home (#456).
+ */
+export const tooFar = (dist: number, bestDist: number): boolean => dist > bestDist * PACE.bot.detour;
+
 /** The average strength of the bot's free dots; 1 with none. */
 export function worth(w: World, t: ThinkCtx): number {
   const free = t.idle.filter((s) => !t.used.has(s));
@@ -125,4 +132,4 @@ function gather(b: Bot, w: World, t: ThinkCtx, group: number[], n: Nest): boolea
   return true;
 }
 
-registerPace({ ...paceSim, openingEnd, holdsOff, startRest, strength, worth, muster, gather, concede, answerConcede, askedOf });
+registerPace({ ...paceSim, openingEnd, holdsOff, startRest, strength, worth, muster, tooFar, gather, concede, answerConcede, askedOf });

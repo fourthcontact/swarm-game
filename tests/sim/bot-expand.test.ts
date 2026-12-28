@@ -93,6 +93,29 @@ describe('bots expand at the slower pace', () => {
     expect(goes(TACTICAL)).toBe(false);
   });
 
+  it('saves up for the nest next door, not a long walk to a weaker one; plain Tactical is as it was', () => {
+    const goes = (rules: Rules, dots: number, far: number): number[] => {
+      const { w, bot } = field(rules);
+      const near = nest(w, NEUTRAL, 450, 400, { spawnAcc: -1e9 }), weak = nest(w, NEUTRAL, far, 400, { spawnAcc: -1e9 });
+      crowd(w, NEUTRAL, Kind.Tank, 3, 440, 395);
+      crowd(w, NEUTRAL, Kind.Tank, 2, far - 10, 395);
+      crowd(w, 0, Kind.Dot, dots, 270, 380);
+      w.bots = [bot];
+      const sent = new Set<number>();
+      const issue = bot.issue.bind(bot);
+      bot.issue = (v: World, c: Command) => (c.t === 'move' && [near.id, weak.id].includes(c.nest) && sent.add(c.nest === near.id ? 1 : 2), issue(v, c));
+      runTicks(w, 3 * 30);
+      return [...sent];
+    };
+    // 16 Swarmers can't take the near nest (3 Shields) yet, but could take the weak one
+    expect(goes(SLOW, 16, 900)).toEqual([]);
+    expect(goes(TACTICAL, 16, 900)).toEqual([2]);
+    // one about as near is still worth taking first
+    expect(goes(SLOW, 16, 100)).toEqual([2]);
+    // and once it has the dots, it takes the near one
+    expect(goes(SLOW, 40, 900)).toContain(1);
+  });
+
   it('a dot is worth its weight, and never less than one', () => {
     for (const [kind, want] of [[Kind.Tank, 3], [Kind.Dot, 1], [Kind.Swift, 1]] as const) {
       const { w, bot } = field(SLOW);

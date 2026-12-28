@@ -35,7 +35,6 @@ import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
 import type { AlertMarks } from './alertMarks';
 import type { GroupMarks } from '../groups/marks';
-import { groupsFlag } from '../playtest';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { startPickSpot, type StartPickSpot } from './startPick';
@@ -181,7 +180,7 @@ export class GameView {
   convert: ConvertUi | null = null;
   /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
   alerts: AlertMarks | null = null;
-  /** your groups' labels (`?groups`, #456), in Tactical matches; with them, a box drag's orders leave rally points alone */
+  /** your groups' labels (#456), in Tactical matches; with them, a box drag's orders leave rally points alone */
   groups: GroupMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
   watch: Watch | null = null;
@@ -234,7 +233,7 @@ export class GameView {
         get ringDur() { return view.ringDur(); },
       });
     });
-    if (groupsFlag() && this.world.rules.positioning && this.human >= 0)
+    if (this.world.rules.positioning && this.human >= 0)
       void import('../groups/marks').then((m) => m.startGroups(this));
     this.warp = new WarpAim(s, {
       get world() { return view.world; },
@@ -718,6 +717,12 @@ export class GameView {
     this.pick(this.ownUnitsIn(() => true), 'all');
   }
 
+  /** Shift+Z (#456): keep the half of the selected dots toward the cursor, to send it off on its own. */
+  selectHalf(): void {
+    const units = this.selection.units;
+    if (units.size > 1 && this.cursor) this.pick(sel.halfToward(this.world, units, ...this.cursor), 'half');
+  }
+
   /** Select these dots, and no nests. */
   pick(units: number[], method: SelectMethod, additive = false): void {
     this.selection.set(units, [], additive);
@@ -884,7 +889,7 @@ export class GameView {
       const move: Command = { t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 };
       sent = this.order(loose ? { ...move, loose } : move) || sent;
     }
-    // With `?groups` (#456), nests boxed along with dots keep their rally points: select nests alone to move those.
+    // With group labels (#456), nests boxed along with dots keep their rally points: select nests alone to move those.
     if (sel.rallies) {
       sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;
     }

@@ -647,7 +647,10 @@ export class InputController {
     }
     switch (k) {
       case 'z':
-        g.selectAll();
+        // held: Shift may come up first, and the rest of the press must not take everything
+        if (e.repeat) break;
+        if (e.shiftKey) g.selectHalf();
+        else g.selectAll();
         break;
       case 'q':
         g.surge();

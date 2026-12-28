@@ -1,5 +1,4 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
-import { groupsFlag } from '../../game/playtest';
 import type { Rules } from '../../sim/rules';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
@@ -11,6 +10,7 @@ const CONTROLS_HTML = `
     <dt>Click</dt><dd>Select a blob of dots · click a nest's center to select the nest</dd>
     <dt>Double-click / Z</dt><dd>Double-click a unit: all of that type on screen · empty ground or Z: all your dots</dd>
     <dt>1 / 2 / 3 / 4</dt><dd>Keep only Swarmers / Shields / Spears / Raiders from your group (or grab that type on screen). Shift+number drops the type. The type chips do the same; Tab cycles</dd>
+    <dt>Shift+Z</dt><dd>Split: keep the half of the selected dots nearer the cursor, some of each type. Again: a quarter</dd>
     <dt>Right-click</dt><dd>Send dots / set the rally point of selected nests</dd>
     <dt>Q / E</dt><dd>Surge / Nova on the selected dots</dd>
     <dt>R / F / G / T</dt><dd>Nest powers: Fortify, Barrage, Blink, Lockdown, at the cursor; G aims Blink first, showing its reach (click, or G again). They appear when you hold a Forge, Spire, Den or Bastion</dd>
@@ -66,11 +66,11 @@ const WALLS_TAP = `<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap
 /** Convert: dots into a nest, out as its kind. */
 const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
 
-/** The `?groups` playtest (#456): group labels, and box drags that leave rally points alone. */
-const GROUPS_KEYS = `<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
-    <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
-const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. An order lets go of the group</dd>
-    <dt>Tap a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
+/** Tactical (#456): group labels, and box drags that leave rally points alone. */
+const GROUPS_KEYS = `<dt>Group labels</dt><dd>Tactical: click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
+    <dt>Click a nest</dt><dd>Tactical: select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
+const GROUPS_TAP = `<dt>Group labels</dt><dd>Tactical: tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. Tap it again to keep half of them, and again for all. An order lets go of the group</dd>
+    <dt>Tap a nest</dt><dd>Tactical: select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
 
 /** What the list says with no match to follow, from the main menu: all of Tactical's. */
 const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true };
@@ -78,8 +78,10 @@ const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true };
 /** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's. */
 export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL): string {
   const touch = isMobile();
-  const html = withFormation(touch, formation);
-  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + (rules.positioning && groupsFlag() ? (touch ? GROUPS_TAP : GROUPS_KEYS) : '');
+  let html = withFormation(touch, formation);
+  // With group labels a double click on empty ground only deselects.
+  if (rules.positioning) html = html.replace('empty ground or Z: all', 'Z: all');
+  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + (rules.positioning ? (touch ? GROUPS_TAP : GROUPS_KEYS) : '');
   return play ? html.replace('</dl>', `  ${play}\n  </dl>`) : html;
 }
 

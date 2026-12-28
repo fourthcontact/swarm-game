@@ -8,7 +8,7 @@ import { Kind } from '../../src/sim/constants';
 import { spawnUnit } from '../../src/sim/world';
 import { arena, nest } from '../helpers';
 
-// Fingers on group labels (?groups, #456): what an ally's flag, a long press and a nest take first.
+// Fingers on group labels (#456): what an ally's flag, a long press and a nest take first.
 
 /** The controller over a 1000 x 800 map at 1 px a unit, with a label everywhere, and what reached the game. */
 function rig(flag = false) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOW_AT, glowAt, glowOf, worstOf } from '../../src/game/groups/glow';
-import { GroupMarks, type GroupHost } from '../../src/game/groups/marks';
+import { GroupMarks, type GroupHost, solidAt } from '../../src/game/groups/marks';
 import { covers, kindAt, labelAt, placeLabel, shapeOf, type Placed, type Spot } from '../../src/game/groups/layout';
 import { GROUP, GroupTracker } from '../../src/game/groups/track';
 import { Alerts } from '../../src/game/alerts';
@@ -13,7 +13,7 @@ import { step } from '../../src/sim/step';
 import { removeUnit, spawnUnit, type World } from '../../src/sim/world';
 import { arena, nest } from '../helpers';
 
-// Group labels, steadier rally points and the trouble glow (?groups, #456).
+// Group labels, steadier rally points and the trouble glow (#456).
 
 /** `n` dots of `owner` packed around (x, y), told to stand there; their uids. */
 function blob(w: World, owner: number, x: number, y: number, n: number, kind: number = Kind.Dot): number[] {
@@ -332,6 +332,49 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('stays selected as newborns join, but not as a half that holds all of a small kind', () => {
+    const { w, m, selection, army, x, y, frame } = rig();
+    wait();
+    const drags = () => {
+      frame();
+      m.press(1, x, y, false);
+      const held = m.move(1, x + 200, y - 150, true, 1);
+      m.up(1, -99, -99, false);
+      return held;
+    };
+    const dots = army.slice(0, 20), tanks = army.slice(20);
+    // 20 of 28 Swarmers
+    blob(w, 0, 400, 300, 8);
+    w.tick += 6;
+    frame();
+    selection.set(dots, [], false);
+    expect(drags()).toBe(true);
+    // all but one of the Shields gone: a half with it is still a half
+    for (const u of tanks.slice(1)) removeUnit(w, w.uidToSlot.get(u)!);
+    w.tick += 6;
+    frame();
+    selection.set([...dots.slice(0, 14), tanks[0]], [], false);
+    expect(drags()).toBe(false);
+    selection.set([tanks[0]], [], false);
+    expect(drags()).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('does not count a half-selected group as selected: its drag is a box, and a click takes it all', () => {
+    const { m, selection, sent, army, x, y, frame } = rig();
+    wait();
+    selection.set(army.filter((_, i) => i % 2 === 0), [], false);
+    frame();
+    m.press(1, x, y, false);
+    expect(m.move(1, x + 200, y - 150, true, 1)).toBe(false);
+    expect(sent).toEqual([]);
+    selection.set(army, [], false);
+    frame();
+    m.press(1, x, y, false);
+    expect(m.move(1, x + 200, y - 150, true, 1)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
   it('takes one kind under a finger, and lets go once a drag has sent it', () => {
     const { w, m, selection, sent, x, y, frame } = rig();
     wait();
@@ -351,6 +394,88 @@ describe('pressing a label (#456)', () => {
     m.up(1, x + 200, y - 150, false);
     expect(sent.map((s) => s[0])).toEqual([n]);
     expect(selection.empty).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the front half on a second tap of a finger, and takes all back on a third', () => {
+    const { w, m, selection, sent, army, x, y, frame } = rig();
+    let t = performance.now();
+    const now = vi.spyOn(performance, 'now');
+    nest(w, 0, 400, 700);
+    const tap = (touch = true) => {
+      now.mockReturnValue((t += 1000));
+      frame();
+      m.press(1, x, y, touch);
+      m.up(1, x, y, false);
+      return [...selection.units];
+    };
+    // the rig's press lands on one cell: work from what it takes
+    const all = tap(), half = tap();
+    expect(all.length).toBeGreaterThan(2);
+    expect(half).toHaveLength(Math.ceil(all.length / 2));
+    const yOf = (u: number) => w.y[w.uidToSlot.get(u)!];
+    const rest = all.filter((u) => !half.includes(u));
+    // the nest is below, so the front is above
+    expect(Math.max(...half.map(yOf))).toBeLessThanOrEqual(Math.min(...rest.map(yOf)) + 1e-6);
+    expect(tap()).toHaveLength(all.length);
+    // a drag from the label sends the half
+    tap();
+    now.mockReturnValue((t += 1000));
+    frame();
+    m.press(1, x, y, true);
+    m.move(1, x + 200, y - 150, true, 1);
+    m.up(1, x + 200, y - 150, false);
+    expect(sent.map((s) => s[0])).toEqual([half.length]);
+    // with more than the cell selected, a tap narrows to it first
+    selection.set([...army, 99999], [], false);
+    expect(tap()).toHaveLength(all.length);
+    // the mouse has Shift+Z
+    expect(tap(false)).toHaveLength(all.length);
+    vi.restoreAllMocks();
+  });
+
+  it('halves on a quick second tap, just beside the label too, and forgets a half once sent', () => {
+    const { w, m, selection, army, x, y, frame } = rig();
+    let t = performance.now() + 5000;
+    const now = vi.spyOn(performance, 'now');
+    const tap = (ms: number, py = y) => {
+      now.mockReturnValue((t += ms));
+      frame();
+      const on = m.press(1, x, py, true);
+      m.up(1, x, py, false);
+      return on ? selection.units.size : -1;
+    };
+    const all = tap(1000);
+    // a bounce does nothing; a natural double tap halves
+    expect(tap(50)).toBe(all);
+    expect(tap(200)).toBe(Math.ceil(all / 2));
+    selection.clear();
+    // the slack above the label still finds it once its group is selected
+    let top = y;
+    now.mockReturnValue((t += 1000));
+    frame();
+    while (m.press(1, x, top - 1, true)) top--;
+    m.letGo();
+    expect(tap(1000, top + 2)).toBe(all);
+    expect(tap(1000, top + 2)).toBe(Math.ceil(all / 2));
+    // sent off, and the rest gone: what was a half is a whole group, and splits again
+    const half = [...selection.units];
+    m.release();
+    for (const u of army) if (!half.includes(u)) removeUnit(w, w.uidToSlot.get(u)!);
+    w.tick += 6;
+    frame();
+    selection.set(half, [], false);
+    expect(tap(1000)).toBe(Math.ceil(half.length / 2));
+    vi.restoreAllMocks();
+  });
+
+  it('leaves a finger on any nest to the nest, with nothing selected too', () => {
+    const { w, m, camera, x, y } = rig();
+    wait();
+    const [wx, wy] = camera.toWorld(x, y);
+    nest(w, -1, wx, wy);
+    expect(m.press(1, x, y, true)).toBe(false);
+    expect(m.press(1, x, y, false)).toBe(true);
     vi.restoreAllMocks();
   });
 
@@ -408,6 +533,20 @@ describe('pressing a label (#456)', () => {
     expect(at(1.6)).toBe(true);
     expect(at(2)).toBe(false);
     vi.restoreAllMocks();
+  });
+
+  it('takes the labels down once you zoom far out, where they would cover the map', () => {
+    const { camera, frame, drawn } = rig();
+    const at = (zoom: number) => {
+      camera.fitZoom = camera.zoom = zoom;
+      frame();
+      return drawn();
+    };
+    expect(at(1.1)).toBe(1);
+    expect(at(0.85)).toBe(0);
+    expect(at(1.1)).toBe(1);
+    // a phone's stay up from a little higher
+    expect([solidAt(0.6, true), solidAt(0.4, true), solidAt(0.6, false)]).toEqual([1, 0, 0]);
   });
 
   it('lets a phone zoom in until the labels are gone, in a match that has them', () => {

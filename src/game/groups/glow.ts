@@ -1,5 +1,5 @@
 /**
- * The trouble glow (`?groups`, #456): the edge of the screen glows red toward
+ * The trouble glow (Tactical, #456): the edge of the screen glows red toward
  * a nest of yours off screen that is losing control, stronger the nearer it is
  * to falling. It reads the attack alerts (#523), whose markers say where; this
  * says how long you have. The camera never moves for it.

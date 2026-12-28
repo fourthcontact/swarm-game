@@ -1,10 +1,10 @@
 /**
- * Groups on screen (`?groups`, #456): a small label of fixed size under each
+ * Groups on screen (Tactical, #456): a small label of fixed size under each
  * of your groups, saying how many of each kind it holds, readable when the
  * dots are not. Click it to select the group, click one shape for that kind,
  * and once selected, drag from it to send the dots. A drag from any other
  * label draws a box, as it would beside it. It fades once you zoom in far enough to
- * read the dots. Also draws the trouble glow (glow.ts).
+ * read the dots, or out until labels would cover the map. Also draws the trouble glow (glow.ts).
  *
  * Labels take no pointer events: the input controller asks `press` first, as
  * it does for flag badges (#439), so a right-click, the wheel or a pinch over
@@ -23,7 +23,7 @@ import { setHtml, setStyle } from '../../ui/common/patch';
 import { KIND_ICON } from '../../ui/hud/cards';
 import { ALERT, type Alerts } from '../alerts';
 import type { GameView } from '../view';
-import { nestAt } from '../view/selection';
+import { halfToward, nestAt } from '../view/selection';
 import { beatOf, GLOWS, glowAt, worstOf } from './glow';
 import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
 import { GroupTracker, type Group } from './track';
@@ -42,7 +42,8 @@ export interface GroupHost {
   /** the mouse, in the world */
   readonly cursor: readonly [number, number] | null;
   readonly alerts: Alerts | null;
-  select(units: number[], additive: boolean): void;
+  /** `half`: it's half of a group (a second tap on its label) */
+  select(units: number[], additive: boolean, half?: boolean): void;
   send(x: number, y: number): void;
 }
 
@@ -55,6 +56,13 @@ const LOOK = 6;
 const BODY = 90;
 /** Dots read on their own from here (CSS px per world unit: a Swarmer is 4.4 across): the label fades between these. */
 const FADE_FROM = 1.5, FADE_TO = 2.1;
+/** And they fade out between these as you zoom out, where they would cover the map: one height above the dots on every map. Higher up on a phone, whose view is narrower. */
+const FAR = { desktop: [1.06, 0.89], phone: [0.5, 0.42] };
+/** How solid the labels are at `px` CSS px per world unit. */
+export const solidAt = (px: number, phone: boolean): number => {
+  const [from, to] = phone ? FAR.phone : FAR.desktop;
+  return Math.max(0, Math.min(1, (FADE_TO - px) / (FADE_TO - FADE_FROM), (px - to) / (from - to)));
+};
 /** World px from a convert machine's middle to its foot, and what the rows of dots under it take. */
 const CONVERT_ROW = 22;
 /** In from the edge of the view (CSS px). */
@@ -65,6 +73,8 @@ const CLOSEST = 2.2;
 const FINGER = 9;
 /** A second click this soon (ms) and near (device px) after one on a label is spent, wherever the label has moved. */
 const AGAIN = 320, AGAIN_PX = 20;
+/** A finger's second tap on a label halves it, so only a bounce this soon (ms) is spent. */
+const BOUNCE = 100;
 
 interface Label extends Placed {
   g: Group;
@@ -92,6 +102,9 @@ interface Held {
   units: number[];
   /** pressed on a group already selected */
   own: boolean;
+  /** the cell pressed (a kind, or -1), and whether its dots were just what was selected: a second tap keeps half of them */
+  kind: number;
+  whole: boolean;
   moved: boolean;
   dead: boolean;
   spent: boolean;
@@ -107,7 +120,9 @@ export class GroupMarks {
   private held: Held | null = null;
   private last = { t: -1e9, x: 0, y: 0 };
   /** what the last touch order let go of, and where that tap was (device px), for the second of a double tap */
-  private gone = { t: -1e9, x: 0, y: 0, units: [] as number[], nests: [] as number[] };
+  private gone = { t: -1e9, x: 0, y: 0, units: [] as number[], nests: [] as number[], half: null as GroupMarks['half'] };
+  /** the half a second tap kept, by label and cell */
+  private half: { label: number; kind: number; units: Set<number> } | null = null;
   private lookAt = -LOOK;
   private time = 0;
   private hover: Label | null = null;
@@ -131,7 +146,11 @@ export class GroupMarks {
 
   /** The labels a press can hit: none once they are more than half faded, so one you can hardly see never takes a click. */
   private get solid(): Label[] {
-    return this.camera.zoom / this.renderer.dpr < (FADE_FROM + FADE_TO) / 2 ? this.shown : [];
+    return this.alpha > 0.5 ? this.shown : [];
+  }
+
+  private get alpha(): number {
+    return solidAt(this.camera.zoom / this.renderer.dpr, isMobile());
   }
 
   /** Every frame, once the camera has moved: the labels, the line being dragged and the glow, in the HUD's `root`. */
@@ -174,21 +193,23 @@ export class GroupMarks {
     this.held = null;
     if (!h.canOrder || h.busy || (touch && this.recent(x, y))) return false;
     const p = this.camera.toWorldInto(x, y, this.pt);
-    if (this.onNest(p[0], p[1])) return false;
-    const spent = performance.now() - this.last.t < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d;
+    // a finger's tap on any nest is the nest's, selected or not: a second tap that halves must not turn into an order
+    if (this.onNest(p[0], p[1]) || (touch && nestAt(h.world, p[0], p[1]))) return false;
+    const since = performance.now() - this.last.t;
+    const near = since < AGAIN && Math.hypot(x - this.last.x, y - this.last.y) < AGAIN_PX * d;
     const cx = x / d, cy = y / d;
-    const l = labelAt(this.solid, cx, cy, touch && h.selection.empty ? FINGER : 0);
+    // the selected group's own label keeps its slack, so a second tap in the same place finds it too
+    const l = labelAt(this.solid, cx, cy, touch && h.selection.empty ? FINGER : 0) ?? (touch ? labelAt(this.solid.filter((o) => this.own(o, true)), cx, cy, FINGER) : null);
     if (!l) {
-      if (spent) this.held = { id, touch, label: -1, units: [], own: false, moved: false, dead: false, spent, x, y };
-      return spent;
+      if (near) this.held = { id, touch, label: -1, units: [], own: false, kind: -1, whole: false, moved: false, dead: false, spent: true, x, y };
+      return near;
     }
-    // with dots selected a tap on a nest sends them there, whatever label hangs over it
-    if (touch && !h.selection.empty && nestAt(h.world, p[0], p[1])) return false;
+    const spent = near && (!touch || since < BOUNCE);
     const kind = kindAt(l, cx - l.x);
     const units = kind < 0 ? l.g.uids : l.g.uids.filter((u) => this.kind(u) === kind);
     // An untouched opening view is fitted again when the HUD changes size, as it does on selecting: hold it still, so the labels don't slide away from the pointer.
     this.camera.pan(0, 0, false);
-    this.held = { id, touch, label: l.id, units: [...units], own: l.lit > 0, moved: false, dead: false, spent, x, y };
+    this.held = { id, touch, label: l.id, units: [...units], own: this.own(l, touch), kind, whole: touch && this.whole(l.id, kind, units), moved: false, dead: false, spent, x, y };
     return true;
   }
 
@@ -219,7 +240,10 @@ export class GroupMarks {
       if (a.spent) return true;
       if (a.moved) return true;
       this.last = { t: performance.now(), x, y };
-      h.select(a.units, additive);
+      // a phone has no Shift+Z: tapping the selected label again keeps half, and once more takes them all back
+      const half = a.whole && !additive ? halfToward(h.world, a.units, ...this.front(a.units)) : null;
+      h.select(half ?? a.units, additive, !!half);
+      this.half = half && { label: a.label, kind: a.kind, units: new Set(half) };
       return true;
     }
     // let go over the HUD's bars: never mind
@@ -239,7 +263,10 @@ export class GroupMarks {
   release(x = NaN, y = NaN): void {
     const s = this.h.selection;
     if (!this.h.canOrder) return;
-    this.gone = { t: performance.now(), x, y, units: [...s.units], nests: [...s.nests] };
+    this.gone = { t: performance.now(), x, y, units: [...s.units], nests: [...s.nests], half: this.half };
+    this.half = null;
+    // the HUD shrinks as the selection goes: hold an untouched opening view still, as `press` does
+    this.camera.pan(0, 0, false);
     s.clear();
   }
 
@@ -254,6 +281,7 @@ export class GroupMarks {
     if (!this.recent(x, y)) return false;
     const w = this.h.world;
     this.h.selection.set(this.gone.units.filter((u) => w.uidToSlot.has(u)), this.gone.nests, false);
+    this.half = this.gone.half;
     return !this.h.selection.empty;
   }
 
@@ -266,6 +294,44 @@ export class GroupMarks {
   /** The press turned into something else (the flag wheel): it's no label's any more. */
   letGo(): void {
     this.held = null;
+  }
+
+  /** Its group is selected, or (`touch`) the half kept of it is. */
+  private own(l: Label, touch: boolean): boolean {
+    return l.lit > 0 || (touch && this.halved(l.id));
+  }
+
+  /** The selection is still the half kept of this label's group, and the rest is still there: once sent off, the half may be all of it. */
+  private halved(label: number): boolean {
+    const h = this.half, sel = this.h.selection.units;
+    if (h?.label !== label) return false;
+    const g = this.labels.get(label)?.g, all = !g ? 0 : h.kind < 0 ? g.uids.length : g.counts[h.kind];
+    return sel.size > 0 && sel.size < all && [...sel].every((u) => h.units.has(u));
+  }
+
+  /** The selection is these dots and no others, or most of them: newborns join all the time. */
+  private whole(label: number, kind: number, units: readonly number[]): boolean {
+    const sel = this.h.selection.units;
+    if (units.length < 2 || sel.size * 5 <= units.length * 3 || (this.half?.kind === kind && this.halved(label))) return false;
+    const of = new Set(units);
+    return [...sel].every((u) => of.has(u));
+  }
+
+  /** A point past these dots from your nearest nest: the half that goes is the one in front. At home on it, toward the map's middle. */
+  private front(units: readonly number[]): [number, number] {
+    const w = this.h.world;
+    let x = 0, y = 0, n = 0;
+    for (const u of units) {
+      const s = w.uidToSlot.get(u);
+      if (s !== undefined) (x += w.x[s]), (y += w.y[s]), n++;
+    }
+    (x /= n || 1), (y /= n || 1);
+    let home: Nest | null = null, best = Infinity;
+    for (const o of w.nests) {
+      const d = (o.x - x) ** 2 + (o.y - y) ** 2;
+      if (o.owner === this.h.human && d < best) (home = o), (best = d);
+    }
+    return home && best > (home.r * 2) ** 2 ? [2 * x - home.x, 2 * y - home.y] : [w.width / 2, w.height / 2];
   }
 
   // ---- drawing -------------------------------------------------------------
@@ -324,7 +390,7 @@ export class GroupMarks {
     const out: Label[] = [], cam = this.camera, d = this.renderer.dpr, view = this.view();
     const px = cam.zoom / d, picking = this.h.picking;
     for (const l of this.labels.values()) l.on = false;
-    if (px >= FADE_TO) return out;
+    if (!this.alpha) return out;
     this.spots = w.nests.map((n) => {
       const p = cam.toScreenInto(n.x, n.y, this.pt);
       return { x: p[0] / d, y: p[1] / d, r: n.r * px };
@@ -390,8 +456,7 @@ export class GroupMarks {
 
   private draw(): void {
     const { selection, world, human } = this.h;
-    const px = this.camera.zoom / this.renderer.dpr;
-    const alpha = Math.min(1, (FADE_TO - px) / (FADE_TO - FADE_FROM));
+    const alpha = this.alpha;
     const cur = this.h.cursor && this.hover ? this.camera.toScreenInto(this.h.cursor[0], this.h.cursor[1], this.pt)[0] / this.renderer.dpr : 0;
     for (const l of this.labels.values()) {
       if (!l.on) {
@@ -406,8 +471,16 @@ export class GroupMarks {
       const got = [0, 0, 0, 0];
       if (selection.units.size) for (const u of l.g.uids) if (selection.units.has(u)) got[world.kind[world.uidToSlot.get(u) ?? 0]]++;
       l.lit = 0;
-      // mostly: a newborn joining a selected group doesn't put its cell out
-      got.forEach((n, k) => n > 0 && n * 2 >= l.g.counts[k] && (l.lit |= 1 << k));
+      // mostly: newborns joining a selected group don't put its cell out, but half of it, as Shift+Z leaves, isn't the group
+      let lit = 0, sum = 0;
+      got.forEach((n, k) => {
+        sum += n;
+        if (n > 0 && n * 5 > l.g.counts[k] * 3) (l.lit |= 1 << k), (lit += n);
+      });
+      // nor is a half that happens to hold all of a small kind
+      if (lit * 2 <= sum) l.lit = 0;
+      const half = this.half?.label === l.id && this.halved(l.id) ? this.half.kind : -2;
+      if (half > -2) l.lit = 0;
       const hot = this.hover === l ? kindAt(l, cur - l.x) : -2;
       const all = l.cells.every((c) => c.kind < 0 || l.lit & (1 << c.kind));
       const held = this.held?.label === l.id && !this.held.dead;
@@ -418,7 +491,7 @@ export class GroupMarks {
           .map((c) => {
             const lit = c.kind < 0 ? all : l.lit & (1 << c.kind);
             const h = hot === c.kind || hot === -1 || (lone && hot > -2);
-            return `<span class="${lit ? 'lit' : ''}${h ? ' hot' : ''}" style="width:${c.w}px">${c.kind < 0 ? '' : KIND_ICON[c.kind]}${c.n}</span>`;
+            return `<span class="${lit ? 'lit' : ''}${h ? ' hot' : ''}${half === c.kind || (lone && half > -2) ? ' half' : ''}" style="width:${c.w}px">${c.kind < 0 ? '' : KIND_ICON[c.kind]}${c.n}</span>`;
           })
           .join(''),
       );
@@ -495,7 +568,7 @@ export function startGroups(view: GameView): void {
     get picking() { return !!view.startPickAt; },
     get cursor() { return view.cursor; },
     get alerts() { return view.alerts?.alerts ?? null; },
-    select: (units, additive) => view.pick(units, 'label', additive),
+    select: (units, additive, half) => view.pick(units, half ? 'half' : 'label', additive),
     send: (x, y) => void view.commandAt(x, y),
   });
 }

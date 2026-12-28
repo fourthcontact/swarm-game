@@ -1,4 +1,4 @@
-/* Group labels and the trouble glow (?groups, #456). Cell widths come from layout.ts. */
+/* Group labels and the trouble glow (#456). Cell widths come from layout.ts. */
 .groups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .grp {
   position: absolute; left: 0; top: 0; height: 24px; box-sizing: border-box; padding: 0 2px; will-change: transform;
@@ -10,6 +10,8 @@
 .grp svg .hollow { fill: none; stroke: currentColor; stroke-width: 3; }
 /* selected: filled in, as the dots on the map are */
 .grp span.lit { background: var(--c); color: #080a16; }
+/* a second tap on a phone kept half of them */
+.grp span.half { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--c); }
 .grp span.hot { box-shadow: inset 0 0 0 1.5px #fff; }
 .grp.held { border-color: #fff; }
 body.mobile .grp { height: 30px; padding: 0 3px; border-radius: 15px; }

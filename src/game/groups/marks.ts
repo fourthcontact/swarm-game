@@ -57,7 +57,7 @@ const BODY = 90;
 /** Dots read on their own from here (CSS px per world unit: a Swarmer is 4.4 across): the label fades between these. */
 const FADE_FROM = 1.5, FADE_TO = 2.1;
 /** And they fade out between these as you zoom out, where they would cover the map: one height above the dots on every map. Higher up on a phone, whose view is narrower. */
-const FAR = { desktop: [0.74, 0.62], phone: [0.5, 0.42] };
+const FAR = { desktop: [1.06, 0.89], phone: [0.5, 0.42] };
 /** How solid the labels are at `px` CSS px per world unit. */
 export const solidAt = (px: number, phone: boolean): number => {
   const [from, to] = phone ? FAR.phone : FAR.desktop;

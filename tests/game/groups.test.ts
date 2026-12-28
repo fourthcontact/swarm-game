@@ -497,9 +497,9 @@ describe('pressing a label (#456)', () => {
       frame();
       return drawn();
     };
-    expect(at(0.75)).toBe(1);
-    expect(at(0.6)).toBe(0);
-    expect(at(0.75)).toBe(1);
+    expect(at(1.1)).toBe(1);
+    expect(at(0.85)).toBe(0);
+    expect(at(1.1)).toBe(1);
     // a phone's stay up from a little higher
     expect([solidAt(0.6, true), solidAt(0.4, true), solidAt(0.6, false)]).toEqual([1, 0, 0]);
   });

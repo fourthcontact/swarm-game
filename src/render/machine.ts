@@ -10,7 +10,7 @@
 import { WHITE, type RGB } from '../content/factions';
 import { MATCH_RGB } from './palette';
 import type { Particles } from './particles';
-import { dotScale } from './drawSize';
+import { dotScale, unitShape } from './drawSize';
 import type { Renderer } from './renderer';
 import { UNIT_STATS } from '../sim/constants';
 import { convertWorth, MACHINE, outlet } from '../sim/convert';
@@ -129,7 +129,7 @@ export class Machines {
     const wait = Math.min(WAITING, Math.ceil(Math.max(0, c.bank - (working ? each : 0)) / worth - 1e-6));
     for (let k = 0; k < wait; k++) {
       const t = -m.spin * 0.9 + (k / Math.max(6, wait)) * TAU;
-      r.unit(c.x + Math.cos(t) * R * 0.74, c.y + Math.sin(t) * R * 0.74, Math.min(3.4, UNIT_STATS[c.kind].size * 0.6) * dotScale(c.kind), 255, 255, 255, Math.round(215 * a), c.kind, t);
+      r.unit(c.x + Math.cos(t) * R * 0.74, c.y + Math.sin(t) * R * 0.74, Math.min(3.4, UNIT_STATS[c.kind].size * 0.6) * dotScale(c.kind), 255, 255, 255, Math.round(215 * a), unitShape(c.kind), t);
     }
 
     // In the core the old ones spiral in and shrink as the new dot grows.
@@ -139,10 +139,10 @@ export class Machines {
         const f = grown * eat - k;
         if (f <= 0 || f >= 1) continue;
         const t = -m.spin * 0.9 + (k / eat) * TAU + f * 5, q = R * 0.74 * (1 - f);
-        r.unit(c.x + Math.cos(t) * q, c.y + Math.sin(t) * q, 3.4 * (1 - f * 0.6) * dotScale(c.kind), 255, 255, 255, 255, c.kind, t);
+        r.unit(c.x + Math.cos(t) * q, c.y + Math.sin(t) * q, 3.4 * (1 - f * 0.6) * dotScale(c.kind), 255, 255, 255, 255, unitShape(c.kind), t);
       }
       const size = UNIT_STATS[c.out].size * (0.5 + 1.1 * grown) * dotScale(c.out);
-      r.unit(c.x, c.y, size, col[0], col[1], col[2], 255, c.out, Math.atan2(out.dy, out.dx));
+      r.unit(c.x, c.y, size, col[0], col[1], col[2], 255, unitShape(c.out), Math.atan2(out.dy, out.dx));
     }
   }
 }

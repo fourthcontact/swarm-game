@@ -1,14 +1,15 @@
 /**
- * The Rock trials (`?scale`, #456): rock with detail finer than a dot, so there
- * is something on screen that says how small a dot is. The floor is the game's
- * own. The detail sits in a tiling texture with mipmaps, so it fades out by
+ * The drawn rock styles (rockStyle.ts, #456): detail finer than a dot, so there
+ * is something on screen that says how small a dot is. The floor is the plain
+ * background's. The detail sits in a tiling texture with mipmaps, so it fades out by
  * itself as the view widens.
  *
  * The shader is the game's own background with lines added at a few anchors.
  * Rock is only ever drawn a little inside its true outline, never outside it.
  */
-import type { Renderer } from '../../../render/renderer';
-import { BG_FS } from '../../../render/shaders';
+import type { Renderer } from './renderer';
+import type { RockStyle } from './rockStyle';
+import { BG_FS } from './shaders';
 
 /** texels across the detail tile, and the map units it covers */
 const TILE = 512, TILE_U = 64;
@@ -50,17 +51,16 @@ function cells(u: number, v: number, n: number, k: number, out: { d1: number; d2
 }
 
 /**
- * The detail tile, RGBA: small facets (128: flat), cracks (0: none), big
+ * One row of the detail tile, RGBA: small facets (128: flat), cracks (0: none), big
  * facets (128: flat) and fine grain (128: even).
  */
-export function detailTile(): Uint8Array {
-  const data = new Uint8Array(TILE * TILE * 4);
+function detailRow(data: Uint8Array, y: number): void {
   const c = { d1: 0, d2: 0, x: 0, y: 0 };
   const CHIPS = 22, CRACKS = 5, FACETS = 9;
   const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
   /** each cell its own tone, with a dark seam round it */
   const facet = (k: number) => byte(134 + 150 * (rnd(c.x, c.y, k) - 0.5) - 80 * Math.max(0, 1 - (c.d2 - c.d1) / 0.09));
-  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+  for (let x = 0; x < TILE; x++) {
     const u = x / TILE, v = y / TILE, o = (y * TILE + x) * 4;
     const bx = (noise(u * 16, v * 16, 16, 20) - 0.5) * 0.35, by = (noise(u * 16, v * 16, 16, 21) - 0.5) * 0.35;
     cells(u * CHIPS + bx, v * CHIPS + by, CHIPS, 1, c);
@@ -73,6 +73,12 @@ export function detailTile(): Uint8Array {
     data[o + 2] = facet(11);
     data[o + 3] = byte(128 + 150 * (noise(u * 128, v * 128, 128, 30) - 0.5) + 60 * (noise(u * 32, v * 32, 32, 31) - 0.5));
   }
+}
+
+/** The whole tile at once, for tests. */
+export function detailTile(): Uint8Array {
+  const data = new Uint8Array(TILE * TILE * 4);
+  for (let y = 0; y < TILE; y++) detailRow(data, y);
   return data;
 }
 
@@ -84,8 +90,7 @@ export const ANCHORS = {
   edge: '    col += vec3(0.28, 0.40, 0.72) * exp',
 } as const;
 
-/** The rock's looks: 1 facets, 2 ledges. */
-export type RockLook = 1 | 2;
+export type RockLook = Exclude<RockStyle, 'plain'>;
 
 const HELPERS = `uniform float u_dpr;
 uniform sampler2D u_detail;
@@ -109,7 +114,7 @@ const LIT = `    vec2 e = u_texel.xy * 5.0, at = w * u_texel.xy + u_texel.zw;
     float face = clamp(dot(slope * 6.4, lit), -1.0, 1.0);
 `;
 
-/** 1: lit from one side, so it stands up; broken into facets, with grain. */
+/** Facets: lit from one side, so it stands up; broken into facets, with grain. */
 const FACETS = `${LIT}    float broken = (dt.b - 0.5) * 0.65 * near + (dw.b - 0.5) * 1.1;
     float bank = smoothstep(-22.0, -1.0, wd);
     vec3 stone = vec3(0.074, 0.084, 0.118) + vec3(0.135, 0.156, 0.210) * (0.70 * face * bank + broken * 0.95 + 0.12 * bank);
@@ -118,7 +123,12 @@ const FACETS = `${LIT}    float broken = (dt.b - 0.5) * 0.65 * near + (dw.b - 0.
     rock = max(stone, vec3(0.006, 0.007, 0.012));
 `;
 
-/** 2: ledges, one above the other toward the middle, each with a lit or a shaded lip. The tops are calm. */
+/**
+ * Ledges, one above the other toward the middle, each with a lit or a shaded
+ * lip. The wall distance stops 24 px in, so past the last ledge a big rock's
+ * top would be one flat plateau: there, noise raises terraces and sinks
+ * hollows, with the same lips.
+ */
 const LEDGES = `${LIT}    float up = -wd + (vnoise(w * 0.05) - 0.5) * 8.0 + (dw.b - 0.5) * 3.0 + (dt.b - 0.5) * 2.5 * near;
     float level = 0.0, lip = 0.0;
     for (int k = 0; k < 3; k++) {
@@ -130,6 +140,22 @@ const LEDGES = `${LIT}    float up = -wd + (vnoise(w * 0.05) - 0.5) * 8.0 + (dw.
     vec3 stone = vec3(0.040, 0.047, 0.072) + vec3(0.030, 0.035, 0.047) * level;
     stone += vec3(0.20, 0.23, 0.31) * max(face, 0.0) * lip;
     stone *= 1.0 - 0.75 * max(0.25 - face, 0.0) * lip;
+    float hill = vnoise(w * 0.019 + 31.0) * 0.62 + vnoise(w * 0.047) * 0.30 + (dw.b - 0.5) * 0.10 + (dt.b - 0.5) * 0.05 * near;
+    // its slope on the screen, where the light comes from the top left
+    vec2 fall = vec2(dFdx(hill), dFdy(hill));
+    float steep = max(length(fall), 1e-5);
+    float sun = dot(fall / steep, vec2(0.707, -0.707));
+    float top = smoothstep(17.0, 23.0, -wd), tier = 0.0, brow = 0.0;
+    for (int k = 0; k < 4; k++) {
+      // how far (px) inside this terrace's edge
+      float to = (hill - (0.27 + 0.13 * float(k))) / steep * px;
+      tier += smoothstep(-px, px, to);
+      brow = max(brow, smoothstep(-2.4 - px, -px, to) * (1.0 - smoothstep(-px, px, to)));
+    }
+    stone *= 1.0 + top * (tier - 2.0) * 0.17;
+    stone += top * brow * vec3(0.13, 0.15, 0.20) * max(sun, 0.0);
+    stone *= 1.0 - top * brow * 0.6 * max(0.2 - sun, 0.0);
+    stone *= 1.0 - top * 0.35 * dt.g * near;
     stone *= 1.0 + (dw.b - 0.5) * 0.30 + ((dt.r - 0.5) * 0.22 + (dt.a - 0.5) * 0.45) * near;
     rock = max(stone, vec3(0.006, 0.007, 0.012));
 `;
@@ -138,60 +164,63 @@ const LEDGES = `${LIT}    float up = -wd + (vnoise(w * 0.05) - 0.5) * 8.0 + (dw.
 const EDGE = `    float rim = mix(0.8, 0.42, near);
 `;
 
-/** The background's shader with a rock trial's lines in it. */
+/** The background's shader with a rock style's lines in it. */
 export function rockShader(look: RockLook): string {
   const put = (src: string, at: string, code: string): string => {
-    if (src.split(at).length !== 2) throw new Error(`scale trial: BG_FS has no single "${at.trim()}"`);
+    if (src.split(at).length !== 2) throw new Error(`rock style: BG_FS has no single "${at.trim()}"`);
     return src.replace(at, () => code + at);
   };
   let fs = put(BG_FS, ANCHORS.helpers, HELPERS);
   fs = put(fs, ANCHORS.outline, OUTLINE);
-  fs = put(fs, ANCHORS.rock, look === 1 ? FACETS : LEDGES);
+  fs = put(fs, ANCHORS.rock, look === 'facets' ? FACETS : LEDGES);
   return put(fs, ANCHORS.edge, EDGE).replace(ANCHORS.edge, '    col += rim * vec3(0.28, 0.40, 0.72) * exp');
 }
 
-/** The trials' backgrounds: each look's program made the first time it's on. */
+/**
+ * The styles' backgrounds, each one's program made the first time it's on.
+ * The detail tile takes a fifth of a second on a fast computer, so it is made
+ * a few rows at a time, between frames.
+ */
+export async function makeRock(r: Renderer): Promise<Rock> {
+  const data = new Uint8Array(TILE * TILE * 4);
+  for (let y = 0; y < TILE; ) {
+    for (const end = performance.now() + 5; y < TILE && performance.now() < end; y++) detailRow(data, y);
+    await new Promise((go) => setTimeout(go));
+  }
+  return new Rock(r, data);
+}
+
 export class Rock {
   private readonly plain: Renderer['bg'];
-  private readonly made = new Map<RockLook, { bg: Renderer['bg']; dpr: WebGLUniformLocation | null }>();
-  private now: RockLook | 0 = 0;
+  private readonly made = new Map<RockLook, Renderer['bg']>();
 
-  constructor(private readonly r: Renderer) {
+  constructor(private readonly r: Renderer, tile: Uint8Array) {
     const gl = r.gl;
     this.plain = r.bg;
     // Unit 1 is nobody else's (the game binds only 0), so binding once is enough.
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, TILE, TILE, 0, gl.RGBA, gl.UNSIGNED_BYTE, detailTile());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, TILE, TILE, 0, gl.RGBA, gl.UNSIGNED_BYTE, tile);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  set look(look: RockLook | 0) {
-    this.now = look;
-    if (!look) {
+  set style(style: RockStyle) {
+    if (style === 'plain') {
       this.r.bg = this.plain;
       return;
     }
-    let m = this.made.get(look);
-    if (!m) {
-      const gl = this.r.gl, bg = this.r.makeBg(rockShader(look));
+    let bg = this.made.get(style);
+    if (!bg) {
+      const gl = this.r.gl;
+      bg = this.r.makeBg(rockShader(style));
       gl.useProgram(bg.prog);
       gl.uniform1i(gl.getUniformLocation(bg.prog, 'u_detail'), 1);
-      m = { bg, dpr: gl.getUniformLocation(bg.prog, 'u_dpr') };
-      this.made.set(look, m);
+      this.made.set(style, bg);
     }
-    this.r.bg = m.bg;
-  }
-
-  /** Each frame: the screen's pixel ratio, which can change when the window moves. */
-  update(): void {
-    const m = this.now && this.made.get(this.now);
-    if (!m) return;
-    this.r.gl.useProgram(m.bg.prog);
-    this.r.gl.uniform1f(m.dpr, this.r.dpr);
+    this.r.bg = bg;
   }
 }

@@ -15,7 +15,7 @@ import type { GameView } from '../../../game/view';
 import { isMobile } from '../../../ui/common/mobile';
 
 /** CSS px per map unit: the opening, the closest view, and the widest on a desktop and a phone */
-export const CLOSE = { open: 1.35, max: 4.5, min: 1.0, minPhone: 0.8 };
+export const CLOSE = { open: 1.35, max: 7, min: 1.0, minPhone: 0.8 };
 /** seconds a peek takes to open or close */
 const EASE = 0.2;
 /** pinch this far past the limit to peek, and this far in to leave it */

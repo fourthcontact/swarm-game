@@ -1,6 +1,5 @@
 import type { AudioEngine } from '../../audio/engine';
 import { el } from '../common/dom';
-import { settingsFields } from './settings';
 import { speedSeg } from './speed';
 import { applySpeed } from '../../game/speed';
 import type { Session } from '../../game/session';
@@ -9,6 +8,9 @@ import { formationOn } from '../../sim/formation';
 type Controls = typeof import('./controls');
 /** the controls list's module, once a pause menu has loaded it */
 let controls: Controls | null = null;
+type Settings = typeof import('./settings');
+/** the settings' module, the same way */
+let settings: Settings | null = null;
 
 /**
  * The pause menu. In a networked match (#162) there's no restart, the title
@@ -48,6 +50,7 @@ export function pauseMenu(h: {
         ${h.hosting?.length ? `<h3>Hosting</h3><div class="menu-buttons hosting">${h.hosting.map((b, i) => `<button data-host="${i}">${b.label}</button>`).join('')}</div>` : ''}
         ${h.players ? `<h3>Players</h3>${h.players}` : ''}
         ${h.teams ? `<h3>Teams</h3>${h.teams}` : ''}
+        <div class="settings speed"></div>
         <div class="fields"></div>
         <h3 class="ctl-title">Controls</h3>
         <div class="ctl"></div>
@@ -64,11 +67,14 @@ export function pauseMenu(h: {
       () => m.querySelectorAll('.ctl, .ctl-title').forEach((e) => ((e as HTMLElement).hidden = true)),
     );
   };
-  const fields = settingsFields(h.audio, showControls);
-  m.querySelector('.fields')!.replaceWith(fields);
+  // The settings are a chunk too (#456); game speed doesn't wait for it.
+  const fields = m.querySelector('.fields')!;
+  const showSettings = (s: Settings) => fields.replaceWith(s.settingsFields(h.audio, showControls));
+  if (settings) showSettings(settings);
+  else import('./settings').then((s) => showSettings((settings = s)), () => {});
   // first among the settings: the one a single-player match changes most (#458)
   const sp = h.session;
-  if (sp && !sp.net) fields.prepend(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
+  if (sp && !sp.net) m.querySelector('.speed')!.append(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
   showControls();
   m.querySelector('[data-a=resume]')!.addEventListener('click', h.resume);
   if (h.restart) m.querySelector('[data-a=restart]')!.addEventListener('click', h.restart);

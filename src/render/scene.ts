@@ -10,7 +10,7 @@ import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 import { drawCover } from './cover';
-import { DRAW, dotScale } from './drawSize';
+import { DRAW, dotScale, unitShape } from './drawSize';
 import { drawSpearSiege } from './spearSiege';
 import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
@@ -101,12 +101,12 @@ function drawCrystals(r: Renderer, w: World, o: SceneOpts): void {
     r.shape(false, c.x, c.y, c.r, 0, 1, 0, 0.025, col, Math.round(dim * (held ? 110 + 70 * pulse : 55)));
     r.shape(false, c.x, c.y, c.r, 7, 1, 0, 0, col, held ? 22 : 10);
     // Core: a slow hex with shards orbiting it, more of them the more it pays (#114).
-    r.shape(false, c.x, c.y, 9, 1, 0, o.time * 0.6 + k, 0.6, col, 230);
+    r.shape(false, c.x, c.y, 9 * DRAW.crystal, 1, 0, o.time * 0.6 + k, 0.6, col, 230);
     const shards = c.value > 1 ? 4 : c.value < 1 ? 2 : 3;
     for (let s = 0; s < shards; s++) {
       const a = o.time * (held ? 1.6 : 0.5) + (s * Math.PI * 2) / shards + k;
-      const d = 14 + 2 * Math.sin(o.time * 2 + s);
-      r.unit(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 4.2, col[0], col[1], col[2], 235, 2, a + Math.PI / 2);
+      const d = (14 + 2 * Math.sin(o.time * 2 + s)) * DRAW.crystal;
+      r.unit(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 4.2 * DRAW.crystal, col[0], col[1], col[2], 235, 2, a + Math.PI / 2);
     }
   }
 }
@@ -407,7 +407,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     // Every Bloom unit but the Colossus adds its share of the swarm's liquid body (#94),
     // sized by how far apart its kind keeps, so Shields, Spears and Raiders merge too.
     if (wild !== 0 && kind !== Kind.Colossus) r.gooBlob(x, y, UNIT_STATS[kind].sep * 2.05);
-    const shape = (blob ? 5 : kind) + (w.fortify[i] > w.tick ? 10 : 0);
+    const shape = (blob ? 5 : unitShape(kind)) + (w.fortify[i] > w.tick ? 10 : 0);
     // Counter hits (#470): a countered unit flinches, flashes and sheds chips; a resisted hit glances off.
     if (flinch(hits, w, i, x, y, size, c, o.time, fl)) {
       x += fl.dx;

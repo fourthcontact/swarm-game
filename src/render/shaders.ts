@@ -162,7 +162,7 @@ void main(){
   } else if (shape > 2.5) {
     d = max(abs(r.y) * 1.8 + r.x, -r.x / 0.8);
   } else if (shape > 1.5) {
-    d = abs(r.x) / 1.45 + abs(r.y) / 0.38;
+    d = abs(r.x) / 1.45 + abs(r.y) / (shape - 1.62); // 0.38, plus the shape's fraction (drawSize.ts)
   } else if (shape > 0.5) {
     inner = sq < 0.42 ? 0.22 : 1.0;
   }

@@ -92,7 +92,7 @@ export class Renderer {
   readonly overlay: InstanceBuffer;
 
   private quad: WebGLBuffer;
-  /** the background's program; the `?scale` trials (#456) swap in one of their own */
+  /** the background's program; a rock style (rockLook.ts, #456) swaps in its own */
   bg: ReturnType<Renderer['makeBg']>;
   private terTex: WebGLTexture;
   private terSource: Terrain | null = null;
@@ -172,6 +172,8 @@ export class Renderer {
       uMap: gl.getUniformLocation(bgProg, 'u_map'),
       uRot: gl.getUniformLocation(bgProg, 'u_rot'),
       uTime: gl.getUniformLocation(bgProg, 'u_time'),
+      /** only a rock style's has it */
+      uDpr: gl.getUniformLocation(bgProg, 'u_dpr'),
       uTer: gl.getUniformLocation(bgProg, 'u_ter'),
       uTerOn: gl.getUniformLocation(bgProg, 'u_terOn'),
       uTexel: gl.getUniformLocation(bgProg, 'u_texel'),
@@ -325,6 +327,7 @@ export class Renderer {
     gl.uniform2f(this.bg.uMap, cam.mapW, cam.mapH);
     gl.uniform2fv(this.bg.uRot, rot);
     gl.uniform1f(this.bg.uTime, time);
+    gl.uniform1f(this.bg.uDpr, this.dpr);
     gl.uniform1f(this.bg.uTerOn, this.terOn ? 1 : 0);
     if (this.terOn) {
       gl.activeTexture(gl.TEXTURE0);

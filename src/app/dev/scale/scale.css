@@ -5,7 +5,7 @@
 }
 body:has(.hud-top) .scale-panel { display: flex; }
 .scale-panel .sc-row { display: flex; gap: 4px; align-items: center; }
-.scale-panel .sc-row span { width: 48px; color: #8a94b8; }
+.scale-panel .sc-row span { width: 54px; color: #8a94b8; }
 .scale-panel button { min-width: 28px; height: 28px; padding: 0 7px; font-size: 12px; border-radius: 6px; }
 .scale-panel button.on { border-color: var(--accent); color: var(--accent); }
 .scale-panel.fold { padding: 0; border: 0; background: none; }
@@ -17,7 +17,7 @@ body:has(.hud-top) .scale-panel { display: flex; }
 .scale-panel.peeking [data-a=back] { display: block; }
 .scale-panel .sc-mix { display: none; flex-direction: column; gap: 6px; }
 .scale-panel.mix .sc-mix { display: flex; }
-/* the match on screen has other rocks than the ones picked */
+/* the match on screen started with other trials than the ones picked */
 .scale-panel [data-a=restart] { display: none; }
 .scale-panel.stale [data-a=restart] { display: block; border-color: var(--accent); color: var(--accent); }
 /* a phone: under the top bar, with room for a finger */

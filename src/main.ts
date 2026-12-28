@@ -18,6 +18,7 @@ import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
+import { useRocks } from './render/rockStyle';
 import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
@@ -27,7 +28,7 @@ import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen } from './ui/menu';
+import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu } from './ui/menu';
 import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
@@ -91,6 +92,8 @@ class App implements DevContext {
   private readonly devPart = new Lazy(() => import('./app/dev/start'));
   /** How to play and the controls list (ui/menu/controls.ts, #493): text a first visit may never open */
   private readonly helpPart = new Lazy(() => import('./ui/menu/controls'));
+  /** the settings (ui/menu/settings.ts, #456) */
+  private readonly settingsPart = new Lazy(() => import('./ui/menu/settings'));
   /** a skirmish's first briefing for its match type (app/skirmishBrief.ts, #493) */
   private readonly briefPart = new Lazy(() => import('./app/skirmishBrief'));
   /** the custom skirmish screen (#520: loads on first use, to keep the main chunk in budget) */
@@ -127,6 +130,7 @@ class App implements DevContext {
 
   constructor() {
     this.renderer = new Renderer(this.canvas);
+    useRocks(this.renderer);
     this.input = new InputController(this.canvas, this.camera, this.renderer);
     this.input.onPause = () => this.togglePause();
     this.services = {
@@ -199,7 +203,7 @@ class App implements DevContext {
       // a room link: straight into that room
       this.joinFromHash();
       // The campaign, the tutorial, How to play, a skirmish's briefing and a Tactical match are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart, this.setupPart, tacticalPart]);
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, tacticalPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -262,7 +266,7 @@ class App implements DevContext {
       multiplayer: () => this.withPart(this.netPart, (n) => void n.showMultiplayer()),
       campaign: () => this.showCampaign(),
       howto: () => this.withPart(this.helpPart, (h) => this.setModal(h.howToPlay(() => this.setModal(null)))),
-      settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
+      settings: () => this.withPart(this.settingsPart, (s) => this.setModal(s.settingsScreen(this.sfx, () => this.setModal(null)))),
     });
     const card = this.menuSuggestion();
     if (shouldShowMobileNotice()) {

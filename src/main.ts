@@ -429,7 +429,8 @@ class App implements DevContext {
       nova: () => this.game?.nova(),
       upgrade: () => this.game?.upgrade(),
       clear: () => this.game?.clearSelection(),
-      nearest: () => this.game?.toNearestNest(),
+      // the touch button: like a tap's order, it lets go with group labels on (#456)
+      nearest: () => void (this.game?.toNearestNest() && this.game.groups?.release()),
       home: () => this.game?.rallyHome(),
       pause: () => this.togglePause(),
       mute: () => this.toggleMute(),

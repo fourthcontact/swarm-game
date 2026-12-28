@@ -1,4 +1,5 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
+import { groupsFlag } from '../../game/playtest';
 import type { Rules } from '../../sim/rules';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
@@ -65,14 +66,20 @@ const WALLS_TAP = `<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap
 /** Convert: dots into a nest, out as its kind. */
 const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
 
+/** The `?groups` playtest (#456): group labels, and box drags that leave rally points alone. */
+const GROUPS_KEYS = `<dt>Group labels</dt><dd>Groups (playtest): click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
+    <dt>Click a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
+const GROUPS_TAP = `<dt>Group labels</dt><dd>Groups (playtest): tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. An order lets go of the group</dd>
+    <dt>Tap a nest</dt><dd>Groups (playtest): select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
+
 /** What the list says with no match to follow, from the main menu: all of Tactical's. */
-const ALL: Partial<Rules> = { walls: true, convert: true };
+const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true };
 
 /** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's. */
 export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL): string {
   const touch = isMobile();
   const html = withFormation(touch, formation);
-  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '');
+  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + (rules.positioning && groupsFlag() ? (touch ? GROUPS_TAP : GROUPS_KEYS) : '');
   return play ? html.replace('</dl>', `  ${play}\n  </dl>`) : html;
 }
 

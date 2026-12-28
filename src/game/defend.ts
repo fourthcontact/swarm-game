@@ -85,23 +85,30 @@ export function pool(w: World, p: number, skip = -1, busy: readonly number[] = [
   return out;
 }
 
-/** Faster than any dot (world px/s): groups farther than DEFEND.secs of it in a straight line aren't routed, which saves path lookups. */
+/**
+ * How long (s) quick defend's dots may take to get there now: the walk that
+ * takes DEFEND.secs at the usual speed. So 17 s at the slower pace (#456),
+ * where dots walk at 60%, and back to 10 s as its ending brings them up to speed.
+ */
+export const defendSecs = (w: World): number => Math.round(DEFEND.secs / moveOf(w));
+
+/** Faster than any dot (world px/s): groups farther than `secs` of it in a straight line aren't routed, which saves path lookups. */
 const FASTEST = Math.max(...UNIT_STATS.map((s) => s.speed)) * 1.5;
 
 /**
- * Up to `need` of the pool's dots that get to (tx, ty) within DEFEND.secs,
+ * Up to `need` of the pool's dots that get to (tx, ty) within `secs`,
  * walking or through a warp gate: the nearest group first and its dots
  * nearest the target first, so it takes what's asked and not a whole far
  * group. Unit slots, by group then distance; ties go to the lower uid, so the
  * pick is the same on every machine. Doesn't change the pool.
  */
-export function pick(w: World, p: number, pl: Pool, tx: number, ty: number, need: number): number[] {
+export function pick(w: World, p: number, pl: Pool, tx: number, ty: number, need: number, secs: number): number[] {
   const out: number[] = [];
   if (need <= 0) return out;
   // a warp gate can bring a far group in time: then every group is routed
   const team = w.teamOf[p];
   const gate = w.gates.some((g) => canEnter(w, g, team, 1) || canEnter(w, g, team, -1));
-  const reach = gate ? Infinity : (FASTEST * DEFEND.secs) ** 2;
+  const reach = gate ? Infinity : (FASTEST * secs) ** 2;
   const near = pl.groups
     .map((g, k) => ({ g, k, d: (g.x - tx) ** 2 + (g.y - ty) ** 2 > reach ? Infinity : route(w, p, g.x, g.y, tx, ty) }))
     .filter((c) => c.d < Infinity)
@@ -112,7 +119,7 @@ export function pick(w: World, p: number, pl: Pool, tx: number, ty: number, need
     const slots = g.slots.slice().sort((a, b) => dist(a) - dist(b) || w.uid[a] - w.uid[b]);
     for (const s of slots) {
       if (out.length >= need) return out;
-      if (d / pace(w, s) > DEFEND.secs) continue;
+      if (d / pace(w, s) > secs) continue;
       const h = pl.home.get(s) ?? -1;
       if (h >= 0) {
         const left = spare.get(h) ?? 0;
@@ -134,14 +141,14 @@ function moveTo(w: World, p: number, slots: number[], nest: number): MoveCommand
 /**
  * The order that sends p's nearest idle dots to nest `nest`: DEFEND.per per
  * attacker, at least DEFEND.min, less the dots already on it. Null when it
- * needs none or none can come. Only dots that get there within DEFEND.secs
+ * needs none or none can come. Only dots that get there within defendSecs
  * come (see `pool` and `pick`).
  */
 export function defendOrder(w: World, p: number, nest: number, attackers: number, busy: readonly number[] = []): MoveCommand | null {
   const n = w.nests[nest];
   if (!n || n.owner !== p) return null;
   const pl = pool(w, p, nest, busy);
-  const units = pick(w, p, pl, n.x, n.y, Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per)) - pl.there);
+  const units = pick(w, p, pl, n.x, n.y, Math.max(DEFEND.min, Math.ceil(attackers * DEFEND.per)) - pl.there, defendSecs(w));
   return units.length ? moveTo(w, p, units, nest) : null;
 }
 
@@ -165,6 +172,8 @@ export const WEAK = {
   min: 12,
   /** defenders count within the nest's radius plus this */
   guard: 90,
+  /** and its dots get there within this (s), at either pace */
+  secs: 10,
 } as const;
 
 /** A weak spot: the enemy nest, and the strike that could take it now. */
@@ -176,7 +185,7 @@ export interface Weak {
 /**
  * The weak spot assist (#523, playtest): an enemy player's nest (not a wild
  * one) that p's idle dots could strike now, with WEAK.ratio times its
- * defenders (at least WEAK.min), all of them there within DEFEND.secs. The
+ * defenders (at least WEAK.min), all of them there within WEAK.secs. The
  * same rules as quick defend pick the dots, so a strike doesn't strip a nest
  * of yours, nor one under attack (`busy`). The fewest defenders win, then the
  * lower id. Null: none.
@@ -209,6 +218,6 @@ function strikeFrom(w: World, p: number, pl: Pool, nest: number, under: number, 
   for (const j of scratch) if (!w.hostile(w.owner[j], n.owner)) def++;
   const need = Math.max(WEAK.min, Math.ceil(def * WEAK.ratio));
   if (def >= under || need > idle) return null;
-  const units = pick(w, p, pl, n.x, n.y, need);
+  const units = pick(w, p, pl, n.x, n.y, need, WEAK.secs);
   return units.length < need ? null : { def, order: moveTo(w, p, units, nest) };
 }

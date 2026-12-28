@@ -181,7 +181,15 @@ export class InputController {
       }
     }
 
-    if (e.pointerType === 'touch') {
+    // A press on a group's label (#456) is the label's: a click selects the group, a drag sends it. A second finger drops it.
+    const touch = e.pointerType === 'touch', labels = this.game.groups;
+    if (touch && this.touches().length > 1) labels?.drop();
+    else if (touch) {
+      // an ally's flag over it comes first, as for a click; and held still, it opens the flag wheel like any touch
+      if (this.flagAt(x, y, true) < 0) labels?.press(e.pointerId, x, y, true);
+    } else if (e.button === 0 && !this.keyPing && labels?.press(e.pointerId, x, y, false)) return;
+
+    if (touch) {
       if (this.touches().length === 2) {
         this.endBox(false);
         // a wall being drawn (#534) is dropped like the box: lifting the first finger must not send it
@@ -276,6 +284,7 @@ export class InputController {
       return;
     }
 
+    if (this.game.groups?.move(p.id, x, y, p.moved, e.buttons)) return;
     if (this.panning) {
       this.camera.pan(dx, dy);
       return;
@@ -350,10 +359,11 @@ export class InputController {
       return;
     }
     if (pg && pg.id === p.id) this.pinger = null;
+    if (this.game.groups?.up(p.id, p.x, p.y, additive)) return;
     if (this.wallPtr === p.id) {
       this.wallPtr = -1;
       this.rightHold = null;
-      this.game.walls.finish();
+      if (this.game.walls.finish() && p.type === 'touch') this.game.groups?.release();
       return;
     }
 
@@ -397,10 +407,10 @@ export class InputController {
       // Double-click your wall (#534): its Shields.
       if (this.game.walls.guardAt(wx, wy, true)) return;
       // Double-click a unit: all of that type on screen. Empty ground: everything.
-      const kind = this.game.kindAt(wx, wy, this.pickRadius());
-      if (kind >= 0) this.game.selectKindOnScreen(kind);
-      else this.game.selectAll();
-      return;
+      // With group labels (#456) empty ground only deselects: everything would take every nest's guard along. On your nest, it's still the nest's.
+      const kind = this.game.groups?.onNest(wx, wy) ? -1 : this.game.kindAt(wx, wy, this.pickRadius());
+      if (kind >= 0) return this.game.selectKindOnScreen(kind);
+      if (!this.game.groups) return this.game.selectAll();
     }
     this.game.selectAt(wx, wy, this.pickRadius(), additive);
   }
@@ -423,24 +433,32 @@ export class InputController {
     // A tap near a nest lands on it (#115): 24 px past its rim on screen, at any zoom.
     const near = snapNest(g.world.nests, wx, wy, (24 * this.renderer.dpr) / this.camera.zoom);
     if (g.warp.click(wx, wy, sx, sy)) return;
-    if (this.wallClick(near ? near.x : wx, near ? near.y : wy)) return;
+    const ringing = g.walls.armed && near?.owner === g.human;
+    if (this.wallClick(near ? near.x : wx, near ? near.y : wy)) {
+      if (ringing) g.groups?.release();
+      return;
+    }
     // Double-tap your wall (#534): its Shields. Not when the first tap gave an order (it sent guards there).
     const sel = this.dbl(sx, sy) && !this.tapOrder;
-    this.tapOrder = !g.selection.empty;
+    // With group labels (#456) a tap's order lets go of the selection; a second tap at once takes it back up.
+    const order = !g.selection.empty || !!g.groups?.regrab(sx, sy);
+    this.tapOrder = order;
     if (sel && g.walls.guardAt(wx, wy, true)) return;
     if (g.aim) {
       // Ground powers aim where you tapped; Lockdown wants a nest.
       if (g.aim === 'lockdown' && near) g.castAt(g.aim, near.x, near.y);
       else g.castAt(g.aim, wx, wy);
-    } else if (!g.selection.empty) {
+    } else if (order) {
       const loose = this.orderTap.hit(performance.now(), sx, sy);
       if (near) g.commandAt(near.x, near.y, loose);
       else g.commandAt(wx, wy, loose);
+      g.groups?.release(sx, sy);
     } else {
       const r = this.pickRadius() * 1.6;
       // Your dots under the finger still win: only an empty tap snaps to a nest.
       // Watching (#443): the tap point itself, so an Echo goes where the finger went, not onto a nearby nest.
-      if (near && !g.spectating && !g.hasOwnUnitsNear(wx, wy, r)) g.selectAt(near.x, near.y, r, false);
+      // With group labels (#456) the label picks the dots, so your nest wins over the dots standing on it.
+      if (near && !g.spectating && ((near.owner === g.human && g.groups?.onNest(wx, wy, this.pickRadius())) || !g.hasOwnUnitsNear(wx, wy, r))) g.selectAt(near.x, near.y, r, false);
       else g.selectAt(wx, wy, r, false);
     }
   }
@@ -458,6 +476,7 @@ export class InputController {
     const pg = this.pinger;
     if (!pg || pg.wheel) return;
     pg.wheel = true;
+    this.game?.groups?.letGo();
     const r = this.canvas.getBoundingClientRect(), d = this.renderer.dpr;
     this.flagWheel.show(p.sx / d + r.left, p.sy / d + r.top);
     this.flagWheel.hover(cx, cy);
@@ -515,6 +534,7 @@ export class InputController {
 
   private cancel(e: PointerEvent): void {
     if (this.pinger?.id === e.pointerId) this.endPing(false);
+    this.game?.groups?.drop();
     if (this.wallPtr === e.pointerId) {
       this.wallPtr = -1;
       this.game?.walls.cancel();
@@ -538,7 +558,7 @@ export class InputController {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (k === 'escape') {
-      if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld()) return;
+      if (this.endPing(false) || this.endKeyPing(false) || this.dropHeld() || this.game.groups?.drop()) return;
       // an emote picked while watching (#453)
       if (this.game.watch?.disarm()) return;
       if (this.game.convert?.armed) this.game.convert.cancel();
@@ -595,7 +615,7 @@ export class InputController {
       if (mod) {
         g.selection.saveGroup(n);
         e.preventDefault();
-      } else if (g.selection.recallGroup(n)) {
+      } else if (g.selection.recallGroup(n, g.world)) {
         g.selection.prune(g.world, g.human);
         g.noteSelection('group');
         // double-tap the number to jump to it
@@ -753,7 +773,7 @@ export class InputController {
       const n = this.game.nestAt(wx, wy);
       this.game.hoverNest = n ? n.id : -1;
       // armed to draw a wall (#534): a cell cursor, so the next drag reads as drawing, not a box
-      this.canvas.style.cursor = this.game.walls.armed ? 'cell' : n ? 'pointer' : 'crosshair';
+      this.canvas.style.cursor = this.game.walls.armed ? 'cell' : n || this.game.groups?.over ? 'pointer' : 'crosshair';
     }
   }
 
@@ -765,6 +785,7 @@ export class InputController {
     this.rightHold = null;
     this.stopPaint();
     this.wallPtr = -1;
+    this.game?.groups?.drop();
     this.ptrs.clear();
     this.keys.clear();
     this.codes.clear();

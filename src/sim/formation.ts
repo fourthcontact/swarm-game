@@ -70,12 +70,15 @@ const MAX_LANES = 3;
 /** Step (px) when measuring the room around an order point. A step no longer than the clearance at each point can't cross a wall. */
 const ROOM_STEP = 4;
 
+/** What an order settles on: a nest, or a crystal's or a drop's zone (zoneAt). */
+type Goal = Pick<Nest, 'x' | 'y' | 'r'>;
+
 /**
  * Can a lane of arrival radius r stand at (x, y)? On the map, and clear of
  * walls and of every nest's ring but the order's own target by r·FORMATION.clear
  * (at least a room step from walls) (#505).
  */
-function fits(w: World, x: number, y: number, r: number, target: Nest | null): boolean {
+function fits(w: World, x: number, y: number, r: number, target: Goal | null): boolean {
   if (x < 4 || y < 4 || x > w.width - 4 || y > w.height - 4) return false;
   const gap = r * FORMATION.clear;
   for (const n of w.nests) if (n !== target && (n.x - x) ** 2 + (n.y - y) ** 2 < (n.r + gap) ** 2) return false;
@@ -87,7 +90,7 @@ function fits(w: World, x: number, y: number, r: number, target: Nest | null): b
  * can stand, up to `want`: the walk stops at the first step that doesn't fit
  * (a wall, the map's edge, another nest).
  */
-function room(w: World, ax: number, ay: number, dx: number, dy: number, want: number, r: number, target: Nest | null): number {
+function room(w: World, ax: number, ay: number, dx: number, dy: number, want: number, r: number, target: Goal | null): number {
   let got = 0;
   const steps = Math.ceil(want / ROOM_STEP);
   for (let k = 1; k <= steps; k++) {
@@ -221,7 +224,7 @@ export function paceMove(w: World, p: number, slots: number[], x: number, y: num
  * lane off the order point, a nest whose staging point is blocked, or a nest
  * order whose group has started its final settle.
  */
-export function formationMove(w: World, slots: number[], x: number, y: number, target: Nest | null = null, finalAr = 0): boolean {
+export function formationMove(w: World, slots: number[], x: number, y: number, target: Goal | null = null, finalAr = 0): boolean {
   if (!formationOn(w) || slots.length < 2) return false;
   const byKind: number[][] = [];
   for (let k = 0; k < PLAYER_KINDS; k++) byKind.push([]);
@@ -259,8 +262,10 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
       break;
     }
   }
+  // tighter dots, tighter rows (#456)
+  const tight = w.rules.spacing ?? 1;
   /** how far short of a nest the formation stops before its final settle */
-  const short = target ? target.r + FORMATION.stage : 0;
+  const short = target ? target.r + FORMATION.stage * tight : 0;
   if (!kept) {
     const dx = x - cx, dy = y - cy;
     const L = Math.sqrt(dx * dx + dy * dy);
@@ -291,8 +296,8 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   const rM = spread(byKind[Kind.Dot].length);
   const rows: [number, number][] = [
     [Kind.Dot, 0],
-    [Kind.Tank, FORMATION.shieldAhead + (rM + spread(byKind[Kind.Tank].length)) / 2],
-    [Kind.Lancer, -(FORMATION.spearBehind + (rM + spread(byKind[Kind.Lancer].length)) / 2)],
+    [Kind.Tank, FORMATION.shieldAhead * tight + (rM + spread(byKind[Kind.Tank].length)) / 2],
+    [Kind.Lancer, -(FORMATION.spearBehind * tight + (rM + spread(byKind[Kind.Lancer].length)) / 2)],
   ];
   const lanes: Lane[] = [];
   const lane = (units: number[], fwd: number, side: number) => {
@@ -307,7 +312,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
   }
   const raiders = byKind[Kind.Swift];
   if (raiders.length) {
-    const out = half + FORMATION.wing + groupArrive(Math.ceil(raiders.length / 2), w);
+    const out = half + FORMATION.wing * tight + groupArrive(Math.ceil(raiders.length / 2), w);
     if (raiders.length === 1) lane(raiders, 0, across(raiders[0]) < 0 ? -out : out);
     else {
       const [l, r] = split(raiders, 2);

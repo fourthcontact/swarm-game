@@ -4,6 +4,7 @@ import { openGate, routeMove, sendInto, warpPlan } from './gates';
 import { attuneBlock, attuneNest } from './doctrine';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
+import { dropR } from './events';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
 import { sanitizeCommand } from './sanitize';
@@ -200,6 +201,24 @@ export function groupArrive(n: number, w?: World): number {
   return 6 + Math.sqrt(n) * 4.2 * (w?.rules.spacing ?? 1);
 }
 
+/**
+ * The crystal or supply drop an order to (x, y) is for (#456): the nearest
+ * whose zone, or just outside it, the point is in. Only where zones are
+ * smaller than usual: a group then goes to the middle of one, as it does to a
+ * nest's, or half of it stops outside.
+ */
+export function zoneAt(w: World, x: number, y: number): { x: number; y: number; r: number } | null {
+  if (!w.rules.sizes) return null;
+  let best: { x: number; y: number; r: number } | null = null, bd = Infinity;
+  const look = (z: { x: number; y: number }, r: number) => {
+    const d = Math.sqrt((z.x - x) ** 2 + (z.y - y) ** 2);
+    if (d <= r * 1.25 && d < bd) (bd = d), (best = { x: z.x, y: z.y, r });
+  };
+  for (const c of w.crystals) look(c, c.r);
+  for (const d of w.events?.drops ?? []) look(d, dropR(w));
+  return best;
+}
+
 /** dots in the same or touching squares this wide (px) share one Blink effect */
 const KNOT = 48;
 
@@ -361,8 +380,11 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       }
       x = clamp(x, 4, w.width - 4);
       y = clamp(y, 4, w.height - 4);
+      const zone = nest ? null : zoneAt(w, x, y);
+      if (zone) ({ x, y, r: nestR } = zone);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
-      const ar = Math.max(nestR * 0.8, groupArrive(slots.length, w));
+      // onto a small zone, a big group packs closer rather than stand outside it (#456)
+      const ar = Math.max(nestR * 0.8, groupArrive(slots.length, w) * (zone ? 0.7 : 1));
       const plain = () => {
         for (const s of slots) {
           // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
@@ -375,7 +397,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       };
       // A mixed group takes a formation (#505) unless the order is loose; onto a nest, it marches in
       // formation to a staging point, then settles on the nest.
-      const formed = !c.loose && formationMove(w, slots, x, y, nest ?? null, ar);
+      const formed = !c.loose && formationMove(w, slots, x, y, nest ?? zone, ar);
       if (!formed) {
         plain();
         // part of a timed flank: arrive with the dots already marching there
@@ -401,7 +423,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
           n.rallyY = n.y;
           continue;
         }
-        [n.rallyX, n.rallyY] = w.terrain.freePoint(clamp(c.x, 4, w.width - 4), clamp(c.y, 4, w.height - 4));
+        const to = zoneAt(w, c.x, c.y) ?? c;
+        [n.rallyX, n.rallyY] = w.terrain.freePoint(clamp(to.x, 4, w.width - 4), clamp(to.y, 4, w.height - 4));
       }
       return null;
     }

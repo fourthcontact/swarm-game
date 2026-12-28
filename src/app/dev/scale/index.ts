@@ -63,8 +63,8 @@ export interface Start {
 }
 /** Turrets, crystals, drops, and drawn walls: their shares of today's size. */
 export const SIZES = {
-  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8 },
-  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65 },
+  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8, home: 0.85 },
+  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65, home: 0.7 },
 } as const satisfies Record<string, Rules['sizes']>;
 /** Spears keep this share of their range at any shorter Range: closer dots and equal cuts had Raiders beating them. */
 const SPEAR = 0.85;

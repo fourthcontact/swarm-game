@@ -117,9 +117,10 @@ function regarrisonKeys(w: World): void {
       if (dx * dx + dy * dy <= r2) guards++;
     }
     const kind = NEST_KIND[n.type] < 0 ? Kind.Dot : NEST_KIND[n.type];
+    const out = n.r * 0.7 * sizeOf(w, 'home');
     for (let g = guards; g < n.garrison; g++) {
       const a = (g / n.garrison) * TAU;
-      const x = n.x + dcos(a) * n.r * 0.7, y = n.y + dsin(a) * n.r * 0.7;
+      const x = n.x + dcos(a) * out, y = n.y + dsin(a) * out;
       spawnUnit(w, NEUTRAL, kind, x, y, x, y, 6);
     }
   }
@@ -369,10 +370,11 @@ function spawn(w: World, n: Nest): void {
 export function hatch(w: World, n: Nest, kind: number, from?: { x: number; y: number; dx: number; dy: number }): number {
   const a = from ? 0 : w.rng.next() * TAU;
   const dx = from ? from.dx : dcos(a), dy = from ? from.dy : dsin(a);
-  const sx = from ? from.x : n.x + dx * n.r * 0.7;
-  const sy = from ? from.y : n.y + dy * n.r * 0.7;
+  const out = n.r * 0.7 * sizeOf(w, 'home');
+  const sx = from ? from.x : n.x + dx * out;
+  const sy = from ? from.y : n.y + dy * out;
   const atHome = n.rallyX === n.x && n.rallyY === n.y;
-  const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28);
+  const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28 * (w.rules.spacing ?? 1));
   if (s < 0) return s;
   if (n.level >= w.factions[n.owner].mods.vetLevel) {
     w.vet[s] = 1;

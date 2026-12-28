@@ -95,7 +95,7 @@ export function updateMovement(w: World): void {
   /** the slower pace: 1 without it */
   const slow = moveOf(w);
   // Tighter spacing (#456): more neighbours in the same cells, so the scan goes further to meet the near ones.
-  const tight = w.rules.spacing ?? 1, maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight));
+  const tight = w.rules.spacing ?? 1, maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight)), settleIn = SETTLE_IN * tight;
   const wide = tr.wide;
   const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean => {
     // A Colossus keeps to the wide ways (#456). (It goes straight at drawn walls, and breaks them.)
@@ -202,17 +202,17 @@ export function updateMovement(w: World): void {
       const line = Math.sqrt(dx * dx + dy * dy);
       const ar = w.arrive[i];
       // Arrival goes by distance on foot (#481): across a wall from the order point is not there yet.
-      const stop = Math.min(ar, SETTLE_IN);
+      const stop = Math.min(ar, settleIn);
       // Only where it can matter: past the steering, chase and slow-down radii the line already decides.
-      const near = line > SETTLE_IN && line <= Math.max(ar + 8, ar * 1.6 + 8, stop + 12);
+      const near = line > settleIn && line <= Math.max(ar + 8, ar * 1.6 + 8, stop + 12);
       const d = !near ? line : routed ? routed.walkDist(w, w.owner[i], x, y, w.ox[i], w.oy[i]) : tr.hasWalls ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
       const walled = d > line + 1;
       // A big group's arrive radius is how far it spreads, not where each unit stops (#481): inside it
       // a unit keeps closing in until it reaches the middle or meets the group packed ahead of it.
-      settle = d <= ar && ar > SETTLE_IN;
+      settle = d <= ar && ar > settleIn;
       home = d <= stop;
       // A formation's march pace (#505): travel only, so the chase below and a fight keep full speed.
-      const go = marchSpeed(w, i, spd, d, ar, SETTLE_IN);
+      const go = marchSpeed(w, i, spd, d, ar, settleIn);
       if (d > stop) {
         const f = Math.min(1, (d - stop) / 12);
         // Route around walls and bad ground; straight when nothing is in the way. A Shield rooted in a

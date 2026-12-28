@@ -151,7 +151,7 @@ function standDown(w: World, s: number, n: Nest): void {
   w.feedNest[s] = -1;
   w.ox[s] = home ? n.x : w.x[s];
   w.oy[s] = home ? n.y : w.y[s];
-  w.arrive[s] = home ? n.r + 14 : 20;
+  w.arrive[s] = home ? n.r + 14 : 20 * (w.rules.spacing ?? 1);
   w.settled[s] = 0;
 }
 

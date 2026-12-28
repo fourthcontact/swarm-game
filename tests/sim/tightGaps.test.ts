@@ -11,7 +11,8 @@ import '../../src/sim/playtestLoad';
 import { bastionRange } from '../../src/sim/nests';
 import { planWall } from '../../src/sim/walls';
 import { ringStroke } from '../../src/game/view/wallArt';
-import { spawnUnit, World, type Nest } from '../../src/sim/world';
+import { zoneAt } from '../../src/sim/commands';
+import { removeUnit, spawnUnit, World, type Nest } from '../../src/sim/world';
 
 const L = 220, R = 20;
 
@@ -86,7 +87,7 @@ describe('tighter dots', () => {
 });
 
 describe('smaller zones and walls', () => {
-  const sizes = { turret: 0.7, crystal: 0.6, drop: 0.6, range: 0.65, spear: 0.85, clear: 0.5, wall: 0.65 };
+  const sizes = { turret: 0.7, crystal: 0.6, drop: 0.6, range: 0.65, spear: 0.85, clear: 0.5, wall: 0.65, home: 0.7 };
   const world = (on: boolean) => {
     const w = new World(1, 1200, 800);
     w.rules = { ...ruleset('tactical'), walls: true, ...(on && { sizes }) };
@@ -130,6 +131,40 @@ describe('smaller zones and walls', () => {
     expect(b.r).toBeLessThan(a.r - 10);
     expect(b.seg).toBeLessThan(a.seg * 0.75);
     expect(Math.abs(b.need - a.need)).toBeLessThanOrEqual(2);
+  });
+
+  const seats = (): MatchSetup => ({ seed: 4242, size: 'medium', terrain: 'standard', rules: { ...ruleset('tactical'), startPick: false, spacing: 0.45, sizes }, players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: true })) });
+
+  it('start every dot well inside its nest', () => {
+    const w = createWorld(seats());
+    for (let i = 0; i < w.n; i++) expect(Math.min(...w.nests.map((n) => Math.hypot(w.x[i] - n.x, w.y[i] - n.y) / n.r))).toBeLessThan(0.8);
+  });
+
+  it('gather a group sent to a crystal inside its zone, wherever in it the order lands, and new dots rallied there too', () => {
+    const at = (w: World, u: number[], c: { x: number; y: number; r: number }) => u.map((id) => w.uidToSlot.get(id)!).map((i) => Math.hypot(w.x[i] - c.x, w.y[i] - c.y) / c.r);
+    for (const mixed of [false, true]) {
+      const w = createWorld(seats());
+      const c = w.crystals[0];
+      // only this group about
+      for (let i = 0; i < w.n; i++) if (w.alive[i]) removeUnit(w, i);
+      for (const n of w.nests) n.garrison = 0;
+      const [x, y] = w.terrain.freePoint(c.x + 120, c.y, 20);
+      const ids = Array.from({ length: 40 }, (_, k) => w.uid[spawnUnit(w, 0, mixed ? k % 4 : 0, x + (k % 8) * 4, y + (k >> 3) * 4, x, y, 20)]);
+      step(w, [{ t: 'move', p: 0, units: ids, x: c.x + c.r * 0.9, y: c.y, nest: -1 }]);
+      for (let k = 0; k < 900; k++) step(w, []);
+      const d = at(w, ids.filter((id) => w.uidToSlot.has(id) && !w.outNest[w.uidToSlot.get(id)!]), c);
+      expect(d.length, 'mixed ' + mixed).toBeGreaterThan(30);
+      expect(Math.max(...d), 'mixed ' + mixed).toBeLessThan(1);
+    }
+    const w = createWorld(seats());
+    const n = w.nests.find((q) => q.owner === 0)!, c = w.crystals[0];
+    step(w, [{ t: 'rally', p: 0, nests: [n.id], x: c.x + c.r * 0.6, y: c.y }]);
+    expect([n.rallyX, n.rallyY]).toEqual([c.x, c.y]);
+  });
+
+  it('leave an order near a crystal where it was given when no size is set', () => {
+    const w = createWorld({ ...seats(), rules: { ...ruleset('tactical'), startPick: false } });
+    expect(zoneAt(w, w.crystals[0].x + 3, w.crystals[0].y)).toBeNull();
   });
 });
 

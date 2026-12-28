@@ -227,7 +227,7 @@ export function createWorld(setup: MatchSetup): World {
     if (s.player < 0) w.nests[id].garrison = count;
     for (let k = 0; k < count; k++) {
       const a = (k / count) * TAU + w.rng.next() * 0.4;
-      const rr = r * (0.5 + w.rng.next() * 0.6);
+      const rr = r * (0.5 + w.rng.next() * 0.6) * sizeOf(w, 'home');
       const x = s.x + dcos(a) * rr, y = s.y + dsin(a) * rr;
       const ar = s.player >= 0 ? r + 14 : 6;
       const u = spawnUnit(w, owner, army ? kinds[k].kind : gk, x, y, s.player >= 0 ? s.x : x, s.player >= 0 ? s.y : y, ar);

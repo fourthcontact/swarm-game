@@ -11,6 +11,7 @@ import type { ThinkCtx } from './context';
 import type { Bot } from './index';
 import { isPlayer, playerMask } from './gentle';
 import { answerConcede, askedOf, concede } from './resign';
+import { strength } from './strength';
 import { warpFor } from './warp';
 
 const isRival = (n: Nest): boolean => n.owner >= 0 && n.owner !== NEUTRAL;
@@ -51,7 +52,7 @@ export function startRest(b: Bot, w: World, n: Nest): void {
 /** Where `group` gathers in the open before attacking `n`, on its way there; null to go straight in. */
 export function gatherSpot(w: World, group: number[], n: Nest): [number, number] | null {
   const g = PACE.bot.gather;
-  if (!isRival(n) || g.min <= 0 || group.length < g.min) return null;
+  if (!isRival(n) || g.min <= 0 || strength(w, group) < g.min) return null;
   let cx = 0, cy = 0;
   for (const s of group) {
     cx += w.x[s];

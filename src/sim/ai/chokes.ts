@@ -5,7 +5,7 @@ import type { World } from '../world';
  * Where a nest's chamber narrows into a tunnel or rock gap, on a path other
  * nests walk in by (#25). Bots hold these and stage attacks outside them.
  */
-export interface Mouth {
+interface Spot {
   /** center of the gap */
   x: number;
   y: number;
@@ -17,6 +17,9 @@ export interface Mouth {
   sy: number;
   /** gap width, px */
   width: number;
+}
+
+export interface Mouth extends Spot {
   /** nests whose walk here runs through this mouth */
   from: number[];
 }
@@ -48,7 +51,7 @@ function cast(t: Terrain, x: number, y: number, dx: number, dy: number, max: num
 }
 
 /** The mouth on one path out of a nest (pts start at the nest), or null if it stays open. */
-function mouthOn(t: Terrain, pts: number[], nestR: number): Omit<Mouth, 'from'> | null {
+function mouthOn(t: Terrain, pts: number[], nestR: number): Spot | null {
   let len = 0;
   for (let k = 2; k < pts.length; k += 2) {
     const x = pts[k], y = pts[k + 1];
@@ -83,10 +86,10 @@ function mouthOn(t: Terrain, pts: number[], nestR: number): Omit<Mouth, 'from'> 
 }
 
 /** The mouth on each nest's path to each other nest, one target at a time: found[target][nest]. */
-const partly = new WeakMap<Terrain, (Omit<Mouth, 'from'> | null)[][]>();
+const partly = new WeakMap<Terrain, (Spot | null)[][]>();
 
 /** One target's column: every path to it shares one flow field. */
-function mouthsToward(w: World, m: number): (Omit<Mouth, 'from'> | null)[] {
+function mouthsToward(w: World, m: number): (Spot | null)[] {
   const t = w.terrain, to = w.nests[m];
   return w.nests.map((n) => (n === to ? null : mouthOn(t, t.trace(n.x, n.y, to.x, to.y, w.tick, n.r + CHOKE.maxPath + CHOKE.stage + 40), n.r)));
 }

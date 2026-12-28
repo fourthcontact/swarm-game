@@ -65,9 +65,9 @@ export interface Start {
 }
 /** Turrets, crystals, drops, and drawn walls: their shares of today's size. */
 export const SIZES = {
-  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8, home: 0.85, machine: 0.75, nova: 0.8, barrage: 0.8, warp: 0.8, gate: 0.7, launch: 0.85, blink: 0.9 },
+  m: { turret: 0.85, crystal: 0.8, drop: 0.8, clear: 0.75, wall: 0.8, home: 0.85, machine: 0.75, nova: 0.8, barrage: 0.8, warp: 0.8, gate: 0.7, launch: 0.64, blink: 0.9 },
   // (Blink loses the least: nests are a longer way apart at this scale)
-  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65, home: 0.7, machine: 0.5, nova: 0.6, barrage: 0.6, warp: 0.6, gate: 0.5, launch: 0.75, blink: 0.8 },
+  s: { turret: 0.7, crystal: 0.6, drop: 0.6, clear: 0.5, wall: 0.65, home: 0.7, machine: 0.5, nova: 0.6, barrage: 0.6, warp: 0.6, gate: 0.5, launch: 0.5625, blink: 0.8 },
 } as const satisfies Record<string, Rules['sizes']>;
 /** Spears keep this share of their range at any shorter Range: closer dots and equal cuts had Raiders beating them. */
 const SPEAR = 0.85;

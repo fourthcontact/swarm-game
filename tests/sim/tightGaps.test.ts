@@ -197,7 +197,7 @@ describe('smaller zones and walls', () => {
 });
 
 describe('smaller powers', () => {
-  const small = { nova: 0.6, barrage: 0.6, blink: 0.8, warp: 0.6, gate: 0.5, launch: 0.75 };
+  const small = { nova: 0.6, barrage: 0.6, blink: 0.8, warp: 0.6, gate: 0.5, launch: 0.5625 };
   /** two players, all powers, a nest of each kind for player 0 far from the middle */
   const field = (on: boolean): World => {
     const w = arena(5, 1600, 1000);
@@ -243,9 +243,9 @@ describe('smaller powers', () => {
     expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
   });
 
-  it('Barrage reaches three quarters as far from a nest', () => {
+  it('Barrage lands nearer the nest that fires it', () => {
     const from = (on: boolean, d: number) => barrageLaunch(field(on), 0, 300 + d, 150) !== null;
-    expect([from(false, 440), from(true, 440), from(true, 330)]).toEqual([true, false, true]);
+    expect([from(false, 440), from(true, 260), from(true, 245)]).toEqual([true, false, true]);
   });
 
   it('a wall’s guards reach less far, but a Spear among them never less than its own range', () => {

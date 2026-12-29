@@ -123,10 +123,10 @@ export function mapParamsOf(setup: MatchSetup): MapParams {
   };
 }
 
-/** The map a setup without its own plays on. A fortress's walls are walls, so those are never varied. */
+/** The map a setup without its own plays on. */
 export function mapOf(setup: MatchSetup, rules = rulesOf(setup.rules)): MapSpec {
   const map = generateMap(mapParamsOf(setup));
-  return rules.varied && !setup.siege && !setup.stronghold ? variedMap(map, setup) : map;
+  return rules.varied ? variedMap(map, setup) : map;
 }
 
 /** A siege's defenders (#228): every human seat (the first seat if there are none, as in campaign probes). */

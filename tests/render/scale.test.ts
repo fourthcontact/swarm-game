@@ -19,6 +19,7 @@ import { MISSIONS } from '../../src/game/tutorial';
 import { Kind, NEST_RADIUS } from '../../src/sim/constants';
 import { generateMap } from '../../src/sim/mapgen';
 import { createWorld, mapOf, mapParamsOf, type MatchSetup } from '../../src/sim/setup';
+import { siegeAt } from '../../src/sim/modes/siege';
 import { capsuleDist, Terrain } from '../../src/sim/terrain';
 
 describe('the smaller scale', () => {
@@ -190,7 +191,7 @@ describe('varied rocks', () => {
     expect(odd.length).toBeLessThanOrEqual(1);
   });
 
-  it('go in Rush too, and stay out of the campaign, the tutorial, fortresses and hand-made maps', () => {
+  it('go in Rush too, and stay out of the campaign, the tutorial and hand-made maps', () => {
     const s = setup(5, 4), plain = generateMap(mapParamsOf(s));
     expect(mapOf(s)).not.toEqual(plain);
     expect(mapOf({ ...s, rules: matchRules('rush', 'conquest') })).toEqual(mapOf(s));
@@ -200,9 +201,23 @@ describe('varied rocks', () => {
       expect(nodeSetup(run, id, run.broods.map((b) => b.id)).rules, name).not.toHaveProperty('varied');
     }
     for (const m of MISSIONS) expect(m.setup().rules, m.title).not.toHaveProperty('varied');
-    const fort = { ...s, stronghold: { player: 1 } } as MatchSetup;
-    expect(mapOf(fort)).toEqual(generateMap(mapParamsOf(fort)));
     expect(createWorld({ ...s, map: plain }).terrain.spec.walls).toEqual(plain.terrain.walls);
+  });
+
+  it('vary the rocks round a fortress, and leave its walls as built and everyone a way in', () => {
+    const key = (c: { x1: number; y1: number; x2: number; y2: number; r: number }) => [c.x1, c.y1, c.x2, c.y2, c.r].join();
+    for (const over of [{ siege: siegeAt(0.5), players: [{ faction: 0, team: 0, human: true }] }, { stronghold: { player: 1, scale: 1 } }]) {
+      for (const seed of [31, 62, 93]) {
+        const s = setup(seed, 3, over), params = mapParamsOf(s), was = generateMap(params), v = mapOf(s);
+        const natural = new Set(generateMap({ ...params, fortress: undefined }).terrain.walls.map(key)), now = new Set(v.terrain.walls.map(key));
+        const [rocks, fort] = [was.terrain.walls.filter((c) => natural.has(key(c))), was.terrain.walls.filter((c) => !natural.has(key(c)))];
+        expect(fort.length).toBeGreaterThan(5);
+        expect(fort.every((c) => now.has(key(c)))).toBe(true);
+        if (rocks.length) expect(rocks.some((c) => !now.has(key(c)))).toBe(true);
+        const t = new Terrain({ ...v.terrain, fields: [] }, v.width, v.height), home = v.nests.find((n) => n.player >= 0)!;
+        for (const [x, y] of [...v.nests.map((n) => [n.x, n.y]), ...v.events.swarmSpawns]) expect(Number.isFinite(t.pathDist(x, y, home.x, home.y, 0))).toBe(true);
+      }
+    }
   });
 
   it('leave a varied map its start picker and Warp', () => {

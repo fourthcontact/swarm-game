@@ -192,9 +192,19 @@ function strewn(g: Rng, half: number, r: number): Piece[] {
   });
 }
 
-/** The generated map with its pills turned into rocks. `P`: how many copies of each rock it has. */
-export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
-  const old = map.terrain.walls;
+const key = (c: Capsule) => `${c.x1},${c.y1},${c.x2},${c.y2},${c.r}`;
+/** Splits `on` into what `all` has too, as a test, and the rest: a fortress's walls. */
+export function standing<C extends Capsule>(on: C[], all: C[]): { has: (c: C) => boolean; built: C[] } {
+  const here = new Set(on.map(key)), natural = new Set(all.map(key));
+  return { has: (c) => here.has(key(c)), built: on.filter((c) => !natural.has(key(c))) };
+}
+
+/**
+ * The generated map with its pills turned into rocks. `P`: how many copies of
+ * each rock `old` has, the walls before a fortress cleared some and put up its own.
+ */
+export function variedRocks(map: MapSpec, seed: number, P: number, old = map.terrain.walls): MapSpec {
+  const { has, built } = standing(map.terrain.walls, old);
   const cx = map.width / 2, cy = map.height / 2;
   const points: [number, number][] = [...map.events.swarmSpawns, ...map.events.dropSpots, ...map.events.colossusPaths.flat(), ...(map.gates ?? []).flatMap((g): [number, number][] => [[g.ax, g.ay], [g.bx, g.by]])];
   const clear = (c: Capsule, was: Capsule) =>
@@ -204,8 +214,8 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
 
   const roll = (i: number, go: number) => new Rng((seed ^ 0x51ab7) + i * 977 + go * 104729);
   /** one rock, in every copy */
-  const reshape = (was: Capsule[], whole: boolean, g: Rng): Capsule[] => {
-    const r = was[0].r, half = len(was[0]) / 2, long = whole || half > r * 0.9;
+  const reshape = (all: Capsule[], whole: boolean, g: Rng): Capsule[] => {
+    const was = all.filter(has), r = all[0].r, half = len(all[0]) / 2, long = whole || half > r * 0.9;
     const now: Capsule[] = [];
     for (const [x1, y1, x2, y2, q] of close(long ? ridge(g, half, r, whole) : lump(g, r * 1.18), strewn(g, half, r))) {
       const caps = was.map((c): Capsule => {
@@ -229,6 +239,7 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
       // the ring form's disc in the middle: the same spurs toward every player
       for (; i < end; i++) {
         const c = old[i], id = i;
+        if (!has(c)) continue;
         groups.push({
           was: [c],
           make: (go) => {
@@ -248,7 +259,7 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
     }
     for (let part = 0; part < parts; part++, i += P) {
       const was = old.slice(i, i + P), id = i;
-      groups.push({ was, make: (go) => reshape(was, parts > 1, roll(id, go)) });
+      groups.push({ was: was.filter(has), make: (go) => reshape(was, parts > 1, roll(id, go)) });
     }
   }
 
@@ -261,19 +272,19 @@ export function variedRocks(map: MapSpec, seed: number, P: number): MapSpec {
     const t = terrain(walls);
     return t.connected(nests) && pockets(t) <= shut && new Terrain({ walls, fields: [], crystals: [], cave: map.terrain.cave }, map.width, map.height, true).connected(nests);
   };
-  const shut = pockets(terrain(old));
-  const first = groups.flatMap((g) => g.make(0));
+  const shut = pockets(terrain(map.terrain.walls));
+  const first = [...groups.flatMap((g) => g.make(0)), ...built];
   let walls = first;
   if (!ok(first)) {
     const kept = groups.map((g) => g.was);
     groups.forEach((g, k) => {
       for (let go = 0; go < TRIES; go++) {
         kept[k] = g.make(go);
-        if (ok(kept.flat())) return;
+        if (ok([...kept.flat(), ...built])) return;
       }
       kept[k] = g.was;
     });
-    walls = kept.flat();
+    walls = [...kept.flat(), ...built];
   }
   return { ...map, terrain: { ...map.terrain, walls } };
 }

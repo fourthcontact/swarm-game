@@ -1,8 +1,8 @@
 // The `varied` rule (#456): a generated map's rocks become crags, split rocks and ridges, and its rifts
 // burns with ragged edges, in the same places. A chunk of its own: importing it registers it (playtest.ts).
 import { registerVaried } from '../playtest';
-import type { MatchSetup } from '../setup';
-import { teamSectors, type MapSpec } from '.';
+import { mapParamsOf, type MatchSetup } from '../setup';
+import { generateMap, teamSectors, type MapSpec } from '.';
 import { variedRifts } from './rifts';
 import { variedRocks } from './rocks';
 
@@ -12,9 +12,16 @@ function copies(setup: MatchSetup, map: MapSpec): number {
   return teams ? teams.length : Math.max(2, setup.players.length);
 }
 
+/**
+ * A map with fortresses (Stronghold, Hold the line) is the same map with some
+ * of its ground cleared and their walls put up last (index.ts). So the shapes
+ * come from the map without them, where every player still has a copy of each
+ * rock, and only what is still standing gets one. The fortress's own walls stay as built.
+ */
 export function varied(map: MapSpec, setup: MatchSetup): MapSpec {
-  const P = copies(setup, map);
-  return variedRifts(variedRocks(map, setup.seed, P), setup.seed, P);
+  const P = copies(setup, map), params = mapParamsOf(setup);
+  const whole = params.fortress === undefined ? map : generateMap({ ...params, fortress: undefined });
+  return variedRifts(variedRocks(map, setup.seed, P, whole.terrain.walls), setup.seed, P, whole.terrain.fields);
 }
 
 registerVaried(varied);

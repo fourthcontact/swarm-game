@@ -41,7 +41,7 @@ export interface Rules {
   convert?: boolean;
   /** paths on a finer grid, through any gap a dot fits (FINE_TILE); on in Rush too */
   gaps?: boolean;
-  /** rocks and rifts of many shapes (mapgen/varied.ts), except on fortresses and hand-made maps; on in Rush too */
+  /** rocks and rifts of many shapes (mapgen/varied.ts), except on hand-made maps; on in Rush too */
   varied?: boolean;
   /**
    * The smaller scale (small.ts): dots stand closer and shoot less far, and what

@@ -9,7 +9,7 @@ import type { MapSpec } from '.';
 import { TAU, dcos, dsin } from '../mathx';
 import { Rng } from '../rng';
 import { capsuleDist, Terrain, type Capsule, type FieldSpec } from '../terrain';
-import { len, place, type Piece } from './rocks';
+import { len, place, standing, type Piece } from './rocks';
 
 /** kept clear of a nest's edge, px, as mapgen does (rift.ts) */
 const NEST_GAP = 40;
@@ -49,9 +49,9 @@ function burn(g: Rng, half: number, r: number): Piece[] {
   return out;
 }
 
-/** The map with its rifts reshaped. `P`: how many copies of each it has. */
-export function variedRifts(map: MapSpec, seed: number, P: number): MapSpec {
-  const old = map.terrain.fields.filter((f) => f.kind === 'rift'), rest = map.terrain.fields.filter((f) => f.kind !== 'rift');
+/** The map with its rifts reshaped. `P`: how many copies of each `all` has, the fields before a fortress cleared some. */
+export function variedRifts(map: MapSpec, seed: number, P: number, all = map.terrain.fields): MapSpec {
+  const { has } = standing(map.terrain.fields, all), old = all.filter((f) => f.kind === 'rift'), rest = map.terrain.fields.filter((f) => f.kind !== 'rift');
   if (!old.length || old.length % P) return map;
   const cx = map.width / 2, cy = map.height / 2;
   const { crystals } = map.terrain;
@@ -65,13 +65,13 @@ export function variedRifts(map: MapSpec, seed: number, P: number): MapSpec {
   // mapgen's rule: everything still connects with every rift treated as rock
   const dry = (rifts: Capsule[]) => new Terrain({ walls: [...map.terrain.walls, ...rifts], fields: [], crystals: [], cave: map.terrain.cave }, map.width, map.height).connected(points);
   const now: FieldSpec[][] = [];
-  for (let i = 0; i < old.length; i += P) now.push(old.slice(i, i + P));
-  if (!dry(old)) return map;
+  for (let i = 0; i < old.length; i += P) now.push(old.slice(i, i + P).filter(has));
+  if (!dry(now.flat())) return map;
   now.forEach((was, i) => {
-    const half = len(was[0]) / 2;
+    const { r } = old[i * P], half = len(old[i * P]) / 2;
     for (let go = 0; go < 4; go++) {
       const made: FieldSpec[] = [];
-      for (const p of burn(new Rng((seed ^ 0x71f7) + i * 977 + go * 104729), half, was[0].r)) {
+      for (const p of burn(new Rng((seed ^ 0x71f7) + i * 977 + go * 104729), half, r)) {
         const caps = was.map((c) => place(c, p, cx, cy, half > 0 ? len(c) / 2 / half : 1));
         if (caps.every((c, s) => clear(c, was[s]))) made.push(...caps.map((c) => ({ ...c, kind: 'rift' as const })));
       }

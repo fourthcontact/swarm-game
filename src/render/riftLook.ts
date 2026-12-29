@@ -1,5 +1,5 @@
 /**
- * Lava rifts (Settings > Rifts, #456), drawn with any rock style (rockLook.ts): dark crust
+ * Lava rifts (Settings > Display, #456), drawn with any rock style (rockLook.ts): dark crust
  * plates adrift on fire. The plates are the cells of moving points, so cracks
  * open, close and wander; heat runs outward through them; and now and then a
  * plate melts through and sets again. Nothing blinks: every change takes a

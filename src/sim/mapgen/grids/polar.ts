@@ -27,25 +27,33 @@ export interface FieldGrid {
   height?: Float64Array;
 }
 
+/** What a polar grid reads of the frame (warrens lay theirs before there is a whole one). */
+export type GridFrame = Pick<Frame, 'sector' | 'pos' | 'w' | 'h' | 'knee'>;
+
 /**
  * An empty polar cell grid over player 0's sector, from the middle out to
  * polar radius `r1`, sized by the ellipse's long axis so no cell is wider
- * than `cell` px anywhere (#98).
+ * than `cell` px anywhere (#98). Beyond a frame's knee, where the ground runs
+ * outward faster (#456), the rows are closer in polar terms to match.
  */
-export function polarGrid(f: Pick<Frame, 'sector' | 'pos' | 'w' | 'h'>, r0: number, r1: number, cell: number): FieldGrid {
-  const { sector, pos, w, h } = f;
+export function polarGrid(f: GridFrame, r0: number, r1: number, cell: number): FieldGrid {
+  const { sector, pos, w, h, knee } = f;
   const [ex, ey] = pos(1, 0), [fx, fy] = pos(1, PI / 2);
-  const uMax = Math.max(Math.abs(ex - w / 2), Math.abs(fy - h / 2), Math.abs(ey - h / 2), Math.abs(fx - w / 2));
-  const rows = Math.ceil(((r1 - r0) * uMax) / cell);
+  const uMax = knee ? knee.wide : Math.max(Math.abs(ex - w / 2), Math.abs(fy - h / 2), Math.abs(ey - h / 2), Math.abs(fx - w / 2));
+  // Rows from r0 to the knee, then from there out.
+  const inner = knee ? Math.ceil(((knee.r - r0) * knee.inner) / cell) : 0, mid = knee ? knee.r : r0;
+  const rows = inner + Math.ceil(((r1 - mid) * (knee ? knee.outer : uMax)) / cell);
   const cols = Math.max(8, Math.round((sector * uMax) / cell));
+  const rowAt = (r: number) => (inner && r < mid ? Math.floor(((r - r0) / (mid - r0)) * inner) : inner + Math.floor(((r - mid) / (r1 - mid)) * (rows - inner)));
+  const rAt = (i: number) => (i < inner ? r0 + ((i + 0.5) * (mid - r0)) / inner : mid + ((i - inner + 0.5) * (r1 - mid)) / (rows - inner));
   const cellAt = (r: number, a: number) => {
-    const i = Math.floor(((r - r0) / (r1 - r0)) * rows);
+    const i = rowAt(r);
     if (i < 0 || i >= rows) return -1;
     let t = a / sector + 0.5;
     t -= Math.floor(t);
     return i * cols + (Math.floor(t * cols) % cols);
   };
-  return { rows, cols, rock: new Uint8Array(rows * cols), rAt: (i) => r0 + ((i + 0.5) * (r1 - r0)) / rows, aAt: (j) => ((j + 0.5) / cols - 0.5) * sector, cellAt };
+  return { rows, cols, rock: new Uint8Array(rows * cols), rAt, aAt: (j) => ((j + 0.5) / cols - 0.5) * sector, cellAt };
 }
 
 /** The open cells 4-connected to any of `seeds` (cell indices), wrapping round the angle. */

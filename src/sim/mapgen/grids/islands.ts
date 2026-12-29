@@ -71,12 +71,19 @@ export function seaOfRift(spec: TerrainSpec, f: Frame, scale: number): void {
     for (let j = 0; j < cols; j++) {
       const r = rAt(i), a = aAt(j);
       if (isl.some((o) => islandDist(o, r, a, sector) < o.R)) continue;
-      const [x, y] = pos(r, base + a);
-      if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
-      // A whole sea capsule off each bridge, so the bridge keeps its width (and never pinches shut).
-      if (bridges.some((c) => capsuleDist(c, x, y) < c.r + 0.72 * cell)) continue;
-      if (nests.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (NEST_RADIUS[n.type] + 40) ** 2)) continue;
-      if (spec.crystals.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.r + 30) ** 2)) continue;
+      const [x0, y0] = pos(r, base + a);
+      if (x0 < -cell || y0 < -cell || x0 > w + cell || y0 > h + cell) continue;
+      // Every sector's copy: a wide map stretches each its own way, so one can sit nearer its nest than another (#456).
+      let dry = false;
+      for (let k = 0; k < P && !dry; k++) {
+        const [x, y] = pos(r, base + a + k * sector);
+        // A whole sea capsule off each bridge, so the bridge keeps its width (and never pinches shut).
+        dry =
+          bridges.some((c) => capsuleDist(c, x, y) < c.r + 0.72 * cell) ||
+          nests.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < (NEST_RADIUS[n.type] + 40) ** 2) ||
+          spec.crystals.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.r + 30) ** 2);
+      }
+      if (dry) continue;
       wet[i * cols + j] = 1;
     }
   }

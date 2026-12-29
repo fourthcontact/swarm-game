@@ -137,28 +137,52 @@ export function generateMap(p: MapParams): MapSpec {
   const capR = rng.range(0.76, 0.9);
   // Spiral: each sector's nests follow one arm, curling `twist` (radians) from the middle out.
   const arm = spiral ? { dir: rng.next() < 0.5 ? -1 : 1, twist: rng.range(0.55, 0.9) * sector } : null;
-  // Player 0 starts on the left, turned a little by the seed. Four starts go in the corners instead (#456):
-  // two at the ends of a wide map won twice as many bot matches as two in the middle of its long sides.
-  // They take no turn: any brings one pair nearer the middle again. The draw stays, so the nests' draws don't shift.
+  // Two sectors: player 0 starts on the left, turned a little by the seed; opposite sides are always alike.
+  // Four starts go in the corners (#456): two at the ends of a wide map won twice as many bot matches as two
+  // in the middle of its long sides. They take no turn: any brings one pair nearer the middle again.
+  // Other counts have no even places on a wide ellipse, so they stand on a circle (`round`, below). Six turn a
+  // quarter sector, so none sits at an end with the spare ground behind it. The draw stays, so later ones don't shift.
   const turn = rng.range(-0.15, 0.15);
-  const base = PI + (P === 4 ? 0.5 : turn) * sector;
+  const round = P !== 2 && P !== 4;
+  const base = PI + (P === 2 ? turn : P === 4 ? 0.5 : P === 6 ? 0.25 : 0) * sector;
   // A team's starts (#409): side by side, closer than a sector each apart, so the team holds one side.
   const tight = m > 1 ? rng.range(0.5, 0.7) : 0;
   const slots = Array.from({ length: m }, (_, j) => (j - (m - 1) / 2) * tight * (sector / m));
   const ax = w * 0.5 * 0.88 * rng.range(0.96, 1.04), ay = h * 0.5 * 0.84 * rng.range(0.96, 1.04);
-  const pos = (r: number, a: number): [number, number] => [cx + dcos(a) * r * ax, cy + dsin(a) * r * ay];
+  // The starts farthest from the middle win most (#456), so `round` puts them all as far from it: a circle as
+  // wide as the map's height allows. Only the ground beyond the starts stretches, to fill a wide map.
+  let R = 0;
+  if (round) {
+    let top = 0;
+    for (let k = 0; k < P; k++) for (const a of slots) top = Math.max(top, Math.abs(dsin(base + a + k * sector)));
+    R = Math.min(ax, ay / top);
+  }
+  /** how much faster the ground beyond the starts runs outward, by direction */
+  const stretch = (c: number, s: number) => Math.max(0, 1 / Math.sqrt((c / ax) ** 2 + (s / ay) ** 2) - R) / (1 - capR);
+  const pos = (r: number, a: number): [number, number] => {
+    const c = dcos(a), s = dsin(a);
+    if (!round) return [cx + c * r * ax, cy + s * r * ay];
+    const d = r * R + (r > capR ? (r - capR) * stretch(c, s) : 0);
+    return [cx + c * d, cy + s * d];
+  };
   /** pos's inverse: polar radius and angle from `base`, in [-PI, PI) */
   const polarOf = (x: number, y: number): [number, number] => {
-    const u = (x - cx) / ax, v = (y - cy) / ay;
+    const u = (x - cx) / (round ? 1 : ax), v = (y - cy) / (round ? 1 : ay);
     let a = datan2(v, u) - base;
     a -= TAU * Math.floor((a + PI) / TAU);
-    return [Math.sqrt(u * u + v * v), a];
+    const d = Math.sqrt(u * u + v * v);
+    if (!round) return [d, a];
+    if (d <= capR * R) return [d / R, a];
+    const k = stretch(u / d, v / d);
+    return [(d + capR * k) / (R + k), a];
   };
+  const steep = Math.max(stretch(1, 0), stretch(0, 1));
+  const knee: Frame['knee'] = round ? { r: capR, inner: R, outer: R + steep, wide: 1.1 * R + (1.1 - capR) * steep } : null;
   const ctx: LayoutCtx = { sector, capR, unit: Math.min(w * 0.44, h * 0.42), river: form === 'river', base };
   const minDist = (p.size === 'small' ? 100 : 110) * spacing;
   const islands = form === 'islands';
   // Warrens: grow the caverns first, so nests can spread through them out to the edges.
-  const caverns = cp?.mode === 'ca' ? fieldGrid(new Rng(p.seed ^ 0x2c4a77), cp, { sector, pos, w, h }) : null;
+  const caverns = cp?.mode === 'ca' ? fieldGrid(new Rng(p.seed ^ 0x2c4a77), cp, { sector, pos, w, h, knee }) : null;
   const hollows: number[] = [];
   if (caverns) {
     // Cells well inside a cavern: open, with most of their neighbors open too.
@@ -203,7 +227,7 @@ export function generateMap(p: MapParams): MapSpec {
   const { nests, polar, isl } = best;
 
   // Terrain gets its own stream so tuning it never reshuffles the nests.
-  const frame: Frame = { w, h, P, m, caps, sector, base, pos, polarOf, nests, polar, size: p.size, centerCrystal: L.center === 'crystal' && !ring, form, arm, unit: ctx.unit, islands: isl, caverns, density };
+  const frame: Frame = { w, h, P, m, caps, sector, base, pos, polarOf, knee, nests, polar, size: p.size, centerCrystal: L.center === 'crystal' && !ring, form, arm, unit: ctx.unit, islands: isl, caverns, density };
   const terrain = generateTerrain(new Rng(p.seed ^ 0x7e4a1c), tp, cp, frame);
   const events = generateEvents(new Rng(p.seed ^ 0x3c9d17), eventParams(p.events), terrain, frame);
   const spec: MapSpec = { width: w, height: h, nests, terrain, events, layout, aspect: w / h, density, form, topology: cp?.topology, fill };

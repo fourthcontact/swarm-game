@@ -225,7 +225,7 @@ export function zoneAt(w: World, x: number, y: number): { x: number; y: number; 
     if (d <= r * 1.25 && d < bd) (bd = d), (best = { x: z.x, y: z.y, r });
   };
   for (const c of w.crystals) look(c, c.r);
-  for (const d of w.events?.drops ?? []) look(d, dropR(w));
+  for (const from of [w.events, w.siege]) for (const d of from?.drops ?? []) look(d, dropR(w));
   return best;
 }
 

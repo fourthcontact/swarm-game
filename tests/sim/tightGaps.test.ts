@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind } from '../../src/sim/constants';
-import { parseRules, ruleset } from '../../src/sim/rules';
+import { moveOf } from '../../src/sim/playtest';
+import { parseRules, RULES_DEFAULT, ruleset } from '../../src/sim/rules';
 import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
-import { createWorld, type MatchSetup } from '../../src/sim/setup';
+import { createWorld, mapOf, type MatchSetup } from '../../src/sim/setup';
 import { pickStart } from '../../src/sim/starts';
 import { step } from '../../src/sim/step';
 import type { Capsule } from '../../src/sim/terrain';
@@ -240,6 +241,24 @@ describe('smaller powers', () => {
     expect(b.r).toBeCloseTo(a.r * 0.6);
     expect(a.dealt).toBeGreaterThan(100);
     expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
+  });
+
+  it('dots walk slower without the slower pace too, as in Hold the line, and its boons are zones as well', () => {
+    const w = field(true);
+    expect([moveOf(field(false)), moveOf(w)]).toEqual([1, 0.6]);
+    w.siege = { drops: [{ x: 500, y: 300 }] } as unknown as World['siege'];
+    expect(zoneAt(w, 510, 300)).toMatchObject({ x: 500, y: 300 });
+  });
+
+  it('rules a setup doesn’t name shape its map as well', () => {
+    const setup: MatchSetup = { seed: 5, size: 'medium', terrain: 'standard', players: [0, 1].map((i) => ({ faction: i, team: i, human: true })) };
+    const plain = mapOf(setup);
+    RULES_DEFAULT.varied = true;
+    try {
+      expect(mapOf(setup)).not.toEqual(plain);
+    } finally {
+      delete RULES_DEFAULT.varied;
+    }
   });
 
   it('an order onto a gate beside a crystal is for the gate', () => {

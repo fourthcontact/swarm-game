@@ -40,8 +40,12 @@ export function fitScale(app: AppContext, rules?: Rules): void {
   peek.reset();
   peek.on = small;
   cam.range = small ? peek.range : null;
-  if (!small) return void (sceneHooks.small = null);
-  const p = peek, back = (document.querySelector('.peek-back') as HTMLElement | null) ?? document.body.appendChild(el('<button class="peek-back">Back</button>'));
+  const old = document.querySelector<HTMLElement>('.peek-back');
+  if (!small) {
+    sceneHooks.small = null;
+    return old?.classList.remove('on');
+  }
+  const p = peek, back = old ?? document.body.appendChild(el('<button class="peek-back">Back</button>'));
   back.onclick = () => p.leave();
   sceneHooks.small = (r, w, o) => {
     p.update(o.time);

@@ -59,7 +59,22 @@ export class Peek {
   /** a click that may go somewhere: the selection to put back, as a click there would change it */
   private click: { x: number; y: number; units: number[]; nests: number[] } | null = null;
 
+  /** Move the view without it counting as the player's own pan, which would end a spectator's follow (#406). */
+  private readonly show: (v: View) => void;
+
   constructor(private readonly cam: Camera, private readonly r: Renderer, private readonly game: () => GameView | null) {
+    const focus = cam.focus.bind(cam);
+    this.show = (v) => {
+      const own = cam.moves;
+      focus(v.x, v.y, v.z);
+      cam.moves = own;
+    };
+    // A jump elsewhere (an alert, home, a group) while the map is up closes it there; wrapped here, as only this mode needs it.
+    cam.focus = (x, y, zoom) => {
+      if (this.active) return this.leave({ x, y });
+      this.t = 1;
+      focus(x, y, zoom);
+    };
     // Capture: ahead of the game's own listeners. The last one isn't, so it runs after them.
     window.addEventListener('keydown', (e) => this.key(e, true), true);
     window.addEventListener('keyup', (e) => this.key(e, false), true);
@@ -102,7 +117,10 @@ export class Peek {
   leave(at?: { x: number; y: number }): void {
     if (!this.active) return;
     this.active = this.due = false;
-    if (at) this.back = { ...at, z: this.back.z };
+    if (at) {
+      this.back = { ...at, z: this.back.z };
+      this.cam.moves++;
+    }
     this.go(this.back);
   }
 
@@ -121,7 +139,7 @@ export class Peek {
     this.t = Math.min(1, this.t + dt / EASE);
     const v = between(this.from, this.to, this.t * this.t * (3 - 2 * this.t));
     // (while the map is up it holds still: a pinch's rest and the pan keys don't move it)
-    this.cam.focus(v.x, v.y, v.z);
+    this.show(v);
   }
 
   private key(e: KeyboardEvent, down: boolean): void {

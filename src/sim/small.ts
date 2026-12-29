@@ -4,6 +4,8 @@ import { registerSmall } from './rules';
 export const SMALL = {
   /** the distance dots keep from each other */
   spacing: 0.45,
+  /** how fast dots walk in Hold the line, which has no slower pace: PACE.move has its own share of this */
+  walk: 0.6,
   /** how far dots shoot, and Spears, whose reach is their strength: with equal cuts Raiders beat them */
   range: 0.65,
   spear: 0.85,

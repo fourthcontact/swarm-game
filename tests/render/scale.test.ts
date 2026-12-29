@@ -1,11 +1,13 @@
 /** The smaller scale (#456): what a Tactical match draws, and the varied maps of a skirmish. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fitScale, SMALL_DRAW } from '../../src/game/scale';
 import type { AppContext } from '../../src/app/context';
 import '../../src/sim/playtestLoad';
 import { RIFT_STYLES, ROCK_STYLES } from '../../src/render/rockStyle';
 import { ANCHORS, detailTile, rockShader } from '../../src/render/rockLook';
-import { between, CLOSE, closeRange } from '../../src/game/scale/peek';
+import type { GameView } from '../../src/game/view';
+import type { Renderer } from '../../src/render/renderer';
+import { between, CLOSE, closeRange, Peek } from '../../src/game/scale/peek';
 import { Camera } from '../../src/render/camera';
 import { DRAW, dotScale, unitShape } from '../../src/render/drawSize';
 import { sceneHooks } from '../../src/render/scene';
@@ -93,6 +95,35 @@ describe('the smaller scale', () => {
     expect(c.zoom).toBeCloseTo(CLOSE.open * 2);
     c.zoomAt(300, 300, 0.01);
     expect(c.zoom).toBeCloseTo(CLOSE.minPhone * 2);
+  });
+
+  it('a peek is no pan of the player’s own, and a jump to an alert closes it there', () => {
+    vi.stubGlobal('window', { addEventListener() {} });
+    vi.stubGlobal('document', { body: { classList: { contains: () => false } } });
+    const c = new Camera();
+    c.setView(1000, 800);
+    c.setMap(2000, 1600);
+    const p = new Peek(c, { dpr: 1 } as Renderer, () => ({ waiting: false }) as GameView);
+    p.on = true;
+    c.range = p.range;
+    c.focus(500, 400, 2);
+    const moves = c.moves;
+    let t = 0;
+    const run = () => { for (let k = 0; k < 20; k++) p.update((t += 0.05)); };
+    p.enter();
+    run();
+    expect(c.zoom).toBeCloseTo(c.fitZoom);
+    p.leave();
+    run();
+    expect([c.zoom.toFixed(6), c.moves]).toEqual(['2.000000', moves]);
+    p.enter();
+    run();
+    c.focus(1200, 900);
+    run();
+    const [x, y] = c.middle([0, 0]);
+    expect([Math.round(x), Math.round(y), Math.round(c.zoom), p.active]).toEqual([1200, 900, 2, false]);
+    expect(c.moves).toBeGreaterThan(moves);
+    vi.unstubAllGlobals();
   });
 
   it('move between two views from one to the other', () => {

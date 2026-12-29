@@ -124,9 +124,9 @@ export function mapParamsOf(setup: MatchSetup): MapParams {
 }
 
 /** The map a setup without its own plays on. A fortress's walls are walls, so those are never varied. */
-export function mapOf(setup: MatchSetup): MapSpec {
+export function mapOf(setup: MatchSetup, rules = rulesOf(setup.rules)): MapSpec {
   const map = generateMap(mapParamsOf(setup));
-  return setup.rules?.varied && !setup.siege && !setup.stronghold ? variedMap(map, setup) : map;
+  return rules.varied && !setup.siege && !setup.stronghold ? variedMap(map, setup) : map;
 }
 
 /** A siege's defenders (#228): every human seat (the first seat if there are none, as in campaign probes). */
@@ -156,13 +156,14 @@ function teamDomShares(w: World, setup: MatchSetup): void {
 export function createWorld(setup: MatchSetup): World {
   validateSetup(setup);
   // Drawn walls (#534): their code loads on first use; a match that needs it must have it.
-  needPlaytest(setup.rules);
-  const map = setup.map ?? mapOf(setup);
-  const w = new World(setup.seed, map.width, map.height, map.terrain, setup.rules?.gaps);
+  const rules = rulesOf(setup.rules);
+  needPlaytest(rules);
+  const map = setup.map ?? mapOf(setup, rules);
+  const w = new World(setup.seed, map.width, map.height, map.terrain, rules.gaps);
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;
   w.endless = !!setup.endless;
   w.opening = Math.max(0, Math.floor(setup.opening ?? 0));
-  w.rules = rulesOf(setup.rules);
+  w.rules = rules;
   for (const c of w.crystals) c.r *= sizeOf(w, 'crystal');
   // Choose your start (#514): not on hand-made maps (the tutorial's), nor in Hold the line, whose start is a fortress
   if ((w.rules.startPick || START_PICK.all) && !setup.map && !setup.siege) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;

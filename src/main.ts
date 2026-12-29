@@ -376,6 +376,7 @@ class App implements DevContext {
   private startDemo(varied = true): void {
     const rules = varied ? { ...RULES_DEFAULT, gaps: true, varied } : undefined;
     if (lacksPlaytest(rules)) {
+      this.demo = null;
       const go = (ok: boolean) => this.game || this.startDemo(ok);
       return void variedPart.get().then(() => go(true), () => go(false));
     }

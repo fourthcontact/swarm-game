@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEST_RADIUS } from '../../src/sim/constants';
+import { CAPITAL, NEST_RADIUS } from '../../src/sim/constants';
 import { T_RIFT, Terrain, capsuleDist, segDist2, type FieldSpec } from '../../src/sim/terrain';
 import { CAVE_LEVELS, CLASSIC_LAYOUTS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapParams, type MapSize, type MapSpec } from '../../src/sim/mapgen';
 import { fbm, ridged, vnoise } from '../../src/sim/mathx';
@@ -151,6 +151,18 @@ describe('fair starts', () => {
     }
     expect(wide).toBeGreaterThan(20);
     expect(beyond).toBeGreaterThan(3);
+  });
+
+  it('islands keep neutral nests out of the starts\' turret reach, without losing any (#456)', () => {
+    // In reach, the guards and a start's dots shot each other from the first second, and some matches never got going.
+    for (const [players, size] of [[2, 'small'], [4, 'small'], [3, 'medium'], [5, 'medium'], [6, 'medium']] as [number, MapSize][]) {
+      for (let s = 0; s < 15; s++) {
+        const m = generateMap({ seed: s, size, players, form: 'islands', terrain: 'standard' });
+        const caps = m.nests.slice(0, players), rest = m.nests.slice(players);
+        for (const c of caps) for (const n of rest) expect(Math.hypot(n.x - c.x, n.y - c.y)).toBeGreaterThan(CAPITAL.range);
+        expect(m.nests.length / players).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it("every start's walk to its nearest crystal is about as long", () => {

@@ -1,6 +1,6 @@
 // Where the nests go (#342): the layouts, the form and layout pickers, one
 // placement attempt, the fairness measure between attempts, and key nests.
-import { KEYS, NestType } from '../constants';
+import { CAPITAL, KEYS, NestType } from '../constants';
 import { PI, TAU, dcos, dsin } from '../mathx';
 import type { Rng } from '../rng';
 import { weightedIndex } from '../util';
@@ -27,6 +27,9 @@ export const ASPECTS: Record<number, readonly number[]> = {
 const LAYOUT_ODDS: readonly number[] = [3, 2, 2, 2, 2];
 /** Large and Giant (#409): sides only with even teams, strip only with two sides */
 const BIG_ODDS = (teamed: boolean, two: boolean): readonly number[] => [3, 2, 2, 2, 2, teamed ? 3 : 0, two ? 2 : 0, 2, 2];
+
+/** px an islands map keeps its neutral nests from a start: just past the turret's reach (CAPITAL.range) */
+const START_REACH = CAPITAL.range + 8;
 
 export interface LayoutCtx {
   sector: number;
@@ -220,7 +223,9 @@ export function attempt(rng: Rng, c: AttemptCtx) {
 
   // Islands: the home island round the start, one in the middle if there's
   // a center nest, and more spread through the sector with sea between.
-  const isl: Island[] | null = islands ? slots.map((a) => ({ r: capR, a, R: rng.range(0.22, 0.27) })) : null;
+  // The home island is big enough to hold nests out of the start's reach (nests go up to 0.8 of the way to its edge).
+  const home = (START_REACH * 1.5) / ctx.unit;
+  const isl: Island[] | null = islands ? slots.map((a) => ({ r: capR, a, R: Math.max(home, rng.range(0.22, 0.27)) })) : null;
   if (isl) {
     if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
     const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
@@ -242,11 +247,15 @@ export function attempt(rng: Rng, c: AttemptCtx) {
     if (form === 'river' && 0.5 * sector - Math.abs(da) < 75 / (r * ctx.unit)) return false;
     // Islands pack their nests close, but never closer than 70 px.
     const md = Math.max(L.minGap ?? 0, isl ? Math.max(70, minDist * tight * 0.72) : minDist * tight);
+    // ...and never in a start's reach: its dots and the guards would shoot each other from the first second.
+    // About 1 islands match in 20 never got going, everyone stuck on one nest with a dot or two (#456).
+    const ms = isl ? Math.max(md, START_REACH) : md;
     for (let k = 0; k < P; k++) {
       const [x, y] = pos(r, base + da + k * sector);
       if (x < 60 || x > w - 60 || y < 60 || y > h - 60) return false;
-      for (const n of nests) {
-        if ((n.x - x) ** 2 + (n.y - y) ** 2 < md * md) return false;
+      for (const [i, n] of nests.entries()) {
+        const far = i < P * m ? ms : md;
+        if ((n.x - x) ** 2 + (n.y - y) ** 2 < far * far) return false;
       }
     }
     // Clear of the open middle, kept for its crystal.

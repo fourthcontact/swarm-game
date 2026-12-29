@@ -2,8 +2,8 @@ classic classic small 2p: 71dc8a5b 1195x919 nests 11 fill noise
 classic classic small 2p fortress: 2272750f 1596x798 nests 11 fill noise
 classic classic small 2p keys 3: a393d050 1521x950 nests 9 fill sprinkle
 classic classic small 2p keys 3 fortress: 9ed3a120 1218x1218 nests 11 fill noise
-classic classic small 3p: d74fc1f5 1256x785 nests 16 fill noise
-classic classic small 3p fortress: 3872a0f3 1250x781 nests 18 fill sprinkle
+classic classic small 3p: 4ecb9d6f 1132x871 nests 16 fill noise
+classic classic small 3p fortress: b141b658 1127x867 nests 19 fill sprinkle
 classic classic small 3p keys 3: d6b9a1fb 1102x1102 nests 13 fill sprinkle
 classic classic small 3p keys 3 fortress: cb57a91c 1153x887 nests 19 fill sprinkle
 classic classic small 4p: bd64b727 1066x1066 nests 21 fill sprinkle
@@ -22,10 +22,10 @@ classic classic medium 2p: f141be65 1555x1196 nests 13 fill sprinkle
 classic classic medium 2p fortress: 1928d0df 1991x996 nests 12 fill sprinkle
 classic classic medium 2p keys 3: 6eebb918 1508x1508 nests 11 fill noise
 classic classic medium 2p keys 3 fortress: 4aa5b12c 1806x1129 nests 13 fill sprinkle
-classic classic medium 3p: d4bc7c64 1964x1227 nests 13 fill sprinkle
-classic classic medium 3p fortress: 9f0bbed7 1718x1321 nests 15 fill sprinkle
+classic classic medium 3p: 459b62a9 1770x1362 nests 13 fill sprinkle
+classic classic medium 3p fortress: 537181d7 1506x1506 nests 15 fill sprinkle
 classic classic medium 3p keys 3: 64accd5c 1317x1317 nests 19 fill noise
-classic classic medium 3p keys 3 fortress: 88d48248 1561x975 nests 19 fill sprinkle
+classic classic medium 3p keys 3 fortress: 7d094a4e 1407x1082 nests 20 fill sprinkle
 classic classic medium 4p: 15db58ad 1426x1426 nests 21 fill sprinkle
 classic classic medium 4p fortress: f7230029 1276x1276 nests 28 fill sprinkle
 classic classic medium 4p keys 3: 3b5f7e66 1844x1153 nests 21 fill sprinkle
@@ -63,7 +63,7 @@ classic open small 2p fortress: ac59a117 1247x780 nests 12 fill sprinkle
 classic open small 2p keys 3: 981027da 1092x1092 nests 10 fill sprinkle
 classic open small 2p keys 3 fortress: 42753386 1071x1071 nests 11 fill sprinkle
 classic open small 3p: b619dec0 1138x1138 nests 12 fill noise
-classic open small 3p fortress: f176d660 1370x856 nests 14 fill noise
+classic open small 3p fortress: 66bd70da 1235x950 nests 15 fill noise
 classic open small 3p keys 3: 37ffb893 1003x1003 nests 15 fill sprinkle
 classic open small 3p keys 3 fortress: 9eb6dc9f 1084x1084 nests 15 fill sprinkle
 classic open small 4p: f9eeb072 1309x1007 nests 16 fill sprinkle
@@ -83,7 +83,7 @@ classic open medium 2p fortress: 2c63413c 1662x1278 nests 10 fill sprinkle
 classic open medium 2p keys 3: 67749b5c 1678x1049 nests 12 fill sprinkle
 classic open medium 2p keys 3 fortress: 7bbb1a02 1910x955 nests 15 fill sprinkle
 classic open medium 3p: 91cad327 1421x1421 nests 15 fill noise
-classic open medium 3p fortress: 8d0bb722 1541x963 nests 19 fill sprinkle
+classic open medium 3p fortress: 13f245e0 1389x1068 nests 20 fill sprinkle
 classic open medium 3p keys 3: 94d2878a 1467x1129 nests 18 fill sprinkle
 classic open medium 3p keys 3 fortress: 6867ec2d 1729x1330 nests 14 fill sprinkle
 classic open medium 4p: 4e963637 1483x1483 nests 16 fill sprinkle
@@ -102,9 +102,9 @@ classic open large 2p: 33639046 2268x1417 nests 14 fill sprinkle
 classic open large 2p fortress: a73d674e 2158x1660 nests 14 fill noise
 classic open large 2p keys 3: 945dee81 2609x1304 nests 14 fill sprinkle
 classic open large 2p keys 3 fortress: eb452fea 2449x1224 nests 15 fill sprinkle
-classic open large 3p: 6701fcf3 1769x1360 nests 21 fill sprinkle
+classic open large 3p: 20652985 1551x1551 nests 21 fill sprinkle
 classic open large 3p fortress: 36df7754 1548x1548 nests 24 fill sprinkle
-classic open large 3p keys 3: 9fde173a 2308x1442 nests 18 fill sprinkle
+classic open large 3p keys 3: 90927118 2080x1600 nests 18 fill sprinkle
 classic open large 3p keys 3 fortress: 9f9d0d75 1853x1853 nests 20 fill sprinkle
 classic open large 4p: 25b123d8 1865x1865 nests 20 fill sprinkle
 classic open large 4p fortress: 185cff57 1891x1455 nests 26 fill sprinkle
@@ -123,9 +123,9 @@ classic core small 2p fortress: 2ed25a1e 1353x1041 nests 10 fill noise
 classic core small 2p keys 3: d56addf8 1411x882 nests 9 fill noise
 classic core small 2p keys 3 fortress: 7ffa3742 1110x853 nests 14 fill sprinkle
 classic core small 3p: caeee1b2 1186x913 nests 16 fill sprinkle
-classic core small 3p fortress: c39735c3 1349x843 nests 17 fill sprinkle
+classic core small 3p fortress: b3788469 1216x936 nests 17 fill sprinkle
 classic core small 3p keys 3: 101076b4 1228x944 nests 13 fill noise
-classic core small 3p keys 3 fortress: 3dfa1af4 1222x940 nests 16 fill noise
+classic core small 3p keys 3 fortress: 8f06e9f3 1072x1072 nests 16 fill noise
 classic core small 4p: 623d4577 1244x957 nests 17 fill noise
 classic core small 4p fortress: e086e15f 1398x874 nests 21 fill sprinkle
 classic core small 4p keys 3: 2dbaacce 1305x1004 nests 17 fill sprinkle
@@ -143,9 +143,9 @@ classic core medium 2p fortress: 2ad41be8 1700x1062 nests 15 fill sprinkle
 classic core medium 2p keys 3: 9b39cd89 1568x1206 nests 11 fill sprinkle
 classic core medium 2p keys 3 fortress: 57decff4 1561x976 nests 15 fill sprinkle
 classic core medium 3p: 02d8b947 1373x1373 nests 16 fill noise
-classic core medium 3p fortress: 743184e7 1673x1045 nests 16 fill sprinkle
+classic core medium 3p fortress: 0bae8b9c 1508x1160 nests 17 fill sprinkle
 classic core medium 3p keys 3: d245b269 1389x1389 nests 16 fill sprinkle
-classic core medium 3p keys 3 fortress: 9b6465fa 1631x1019 nests 21 fill sprinkle
+classic core medium 3p keys 3 fortress: 9100237a 1470x1131 nests 22 fill sprinkle
 classic core medium 4p: 9f9f44fa 1401x1078 nests 25 fill sprinkle
 classic core medium 4p fortress: d9d41851 1472x1472 nests 18 fill noise
 classic core medium 4p keys 3: 1a0756af 1593x995 nests 29 fill noise
@@ -163,8 +163,8 @@ classic core large 2p fortress: 66a81c5e 2764x1382 nests 15 fill noise
 classic core large 2p keys 3: 03d84077 2264x1415 nests 13 fill sprinkle
 classic core large 2p keys 3 fortress: 5917290f 1848x1848 nests 14 fill noise
 classic core large 3p: 86613c5c 1980x1523 nests 22 fill sprinkle
-classic core large 3p fortress: c2cf0fc9 2140x1338 nests 23 fill sprinkle
-classic core large 3p keys 3: fa977f7e 1960x1225 nests 25 fill sprinkle
+classic core large 3p fortress: e3904d81 1929x1484 nests 23 fill sprinkle
+classic core large 3p keys 3: d7f730e2 1767x1359 nests 25 fill sprinkle
 classic core large 3p keys 3 fortress: 22924366 1933x1487 nests 21 fill noise
 classic core large 4p: 04949786 2438x1524 nests 25 fill sprinkle
 classic core large 4p fortress: f35bc54c 2105x1316 nests 29 fill noise
@@ -184,7 +184,7 @@ classic clusters small 2p keys 3: 0f2508b5 991x991 nests 12 fill sprinkle
 classic clusters small 2p keys 3 fortress: f6a8c688 1593x796 nests 12 fill sprinkle
 classic clusters small 3p: fd11e891 1025x1025 nests 18 fill sprinkle
 classic clusters small 3p fortress: 118af054 1009x1009 nests 19 fill sprinkle
-classic clusters small 3p keys 3: fbdd8772 1468x917 nests 15 fill sprinkle
+classic clusters small 3p keys 3: 57525c9f 1323x1018 nests 15 fill sprinkle
 classic clusters small 3p keys 3 fortress: 745976f5 1136x1136 nests 13 fill noise
 classic clusters small 4p: 088e857c 1245x778 nests 28 fill sprinkle
 classic clusters small 4p fortress: 40793798 1098x1098 nests 21 fill sprinkle
@@ -202,10 +202,10 @@ classic clusters medium 2p: 4a1091b9 1510x1162 nests 14 fill sprinkle
 classic clusters medium 2p fortress: 42165730 1287x1287 nests 15 fill noise
 classic clusters medium 2p keys 3: abea4fd3 1558x974 nests 16 fill sprinkle
 classic clusters medium 2p keys 3 fortress: 568458b5 1347x1347 nests 15 fill sprinkle
-classic clusters medium 3p: 64cc0e28 1818x1136 nests 18 fill sprinkle
+classic clusters medium 3p: dcdf680f 1638x1260 nests 18 fill sprinkle
 classic clusters medium 3p fortress: 083c8c49 1647x1267 nests 19 fill noise
-classic clusters medium 3p keys 3: 8bdc301a 1905x1191 nests 18 fill noise
-classic clusters medium 3p keys 3 fortress: d03d529c 1686x1054 nests 22 fill sprinkle
+classic clusters medium 3p keys 3: 16ba4c30 1718x1321 nests 18 fill noise
+classic clusters medium 3p keys 3 fortress: 6ac8a3d6 1520x1169 nests 22 fill sprinkle
 classic clusters medium 4p: f7333b67 1212x1212 nests 32 fill sprinkle
 classic clusters medium 4p fortress: 15ed6105 1863x1165 nests 20 fill noise
 classic clusters medium 4p keys 3: 3767f64a 1682x1051 nests 28 fill sprinkle
@@ -222,10 +222,10 @@ classic clusters large 2p: 870d9c62 2273x1421 nests 14 fill noise
 classic clusters large 2p fortress: 961c18e6 2323x1452 nests 16 fill sprinkle
 classic clusters large 2p keys 3: 89d164f7 2595x1297 nests 14 fill sprinkle
 classic clusters large 2p keys 3 fortress: 9e6e463c 1599x1599 nests 20 fill sprinkle
-classic clusters large 3p: a4c3d43c 2049x1281 nests 24 fill sprinkle
+classic clusters large 3p: 6ce248a7 1847x1421 nests 24 fill sprinkle
 classic clusters large 3p fortress: 0f26e442 1791x1791 nests 26 fill sprinkle
-classic clusters large 3p keys 3: a414f8d0 2046x1279 nests 27 fill sprinkle
-classic clusters large 3p keys 3 fortress: 163f0449 2363x1477 nests 19 fill noise
+classic clusters large 3p keys 3: 7e704389 1844x1419 nests 27 fill sprinkle
+classic clusters large 3p keys 3 fortress: 0cc1e157 2130x1638 nests 20 fill noise
 classic clusters large 4p: 41414338 1812x1812 nests 28 fill sprinkle
 classic clusters large 4p fortress: dcb52342 1958x1958 nests 29 fill sprinkle
 classic clusters large 4p keys 3: 88e3bb4c 2148x1652 nests 28 fill noise
@@ -243,9 +243,9 @@ classic lanes small 2p fortress: 8b187484 1344x1034 nests 10 fill sprinkle
 classic lanes small 2p keys 3: 2665a2ab 1664x832 nests 11 fill sprinkle
 classic lanes small 2p keys 3 fortress: 95880be9 1673x836 nests 10 fill sprinkle
 classic lanes small 3p: eb40407c 1203x926 nests 19 fill sprinkle
-classic lanes small 3p fortress: 0ae7a779 1247x960 nests 19 fill noise
+classic lanes small 3p fortress: 0627dbbd 1094x1094 nests 19 fill noise
 classic lanes small 3p keys 3: 36b64b17 1105x1105 nests 16 fill sprinkle
-classic lanes small 3p keys 3 fortress: e92229b5 1466x916 nests 13 fill sprinkle
+classic lanes small 3p keys 3 fortress: 2f2da911 1322x1017 nests 12 fill sprinkle
 classic lanes small 4p: eeea899d 1511x945 nests 17 fill noise
 classic lanes small 4p fortress: de0ef5cc 1536x960 nests 17 fill sprinkle
 classic lanes small 4p keys 3: 7e6d8831 1373x858 nests 25 fill sprinkle
@@ -263,9 +263,9 @@ classic lanes medium 2p fortress: f7975146 1820x910 nests 18 fill sprinkle
 classic lanes medium 2p keys 3: 0a5f60cf 1277x1277 nests 17 fill noise
 classic lanes medium 2p keys 3 fortress: c6f8ca6d 1511x1162 nests 15 fill sprinkle
 classic lanes medium 3p: 40291528 1704x1311 nests 19 fill noise
-classic lanes medium 3p fortress: 2363d1ea 1737x1085 nests 20 fill sprinkle
+classic lanes medium 3p fortress: 10a0ef08 1565x1204 nests 21 fill sprinkle
 classic lanes medium 3p keys 3: ae3dc229 1324x1324 nests 22 fill noise
-classic lanes medium 3p keys 3 fortress: 7888ac8d 1510x1162 nests 21 fill noise
+classic lanes medium 3p keys 3 fortress: 5098063c 1325x1325 nests 20 fill noise
 classic lanes medium 4p: dcbd4266 1514x1165 nests 29 fill sprinkle
 classic lanes medium 4p fortress: 8c4693b9 1408x1408 nests 24 fill noise
 classic lanes medium 4p keys 3: c7ceb053 1722x1076 nests 29 fill sprinkle
@@ -282,10 +282,10 @@ classic lanes large 2p: 4a8d64cf 1887x1887 nests 13 fill noise
 classic lanes large 2p fortress: e402cc31 2624x1312 nests 17 fill sprinkle
 classic lanes large 2p keys 3: 424e84bd 2315x1157 nests 17 fill sprinkle
 classic lanes large 2p keys 3 fortress: 97ba77cb 2356x1178 nests 17 fill sprinkle
-classic lanes large 3p: 920ea4d5 2061x1288 nests 25 fill noise
+classic lanes large 3p: 3e0ea5d0 1857x1429 nests 25 fill noise
 classic lanes large 3p fortress: cbd8e3a9 1717x1717 nests 23 fill noise
-classic lanes large 3p keys 3: b1a31d15 1954x1503 nests 25 fill sprinkle
-classic lanes large 3p keys 3 fortress: af086e6b 2117x1323 nests 23 fill noise
+classic lanes large 3p keys 3: 65728cd8 1714x1714 nests 25 fill sprinkle
+classic lanes large 3p keys 3 fortress: ef7a220f 1909x1468 nests 24 fill noise
 classic lanes large 4p: af48e81d 1968x1514 nests 33 fill noise
 classic lanes large 4p fortress: d37c76e9 2044x1572 nests 29 fill sprinkle
 classic lanes large 4p keys 3: 85519e08 2285x1428 nests 25 fill sprinkle
@@ -303,8 +303,8 @@ ring classic small 2p fortress: e3570675 1536x768 nests 12 fill noise
 ring classic small 2p keys 3: 7448e78c 1540x770 nests 10 fill sprinkle
 ring classic small 2p keys 3 fortress: 90fc5c50 1365x682 nests 11 fill noise
 ring classic small 3p: d80d4731 1092x1092 nests 12 fill sprinkle
-ring classic small 3p fortress: 5497e93c 1132x871 nests 17 fill sprinkle
-ring classic small 3p keys 3: 0c7f4a76 1208x755 nests 18 fill noise
+ring classic small 3p fortress: 649990db 993x993 nests 17 fill sprinkle
+ring classic small 3p keys 3: 81d6931e 1089x837 nests 18 fill noise
 ring classic small 3p keys 3 fortress: 06dbcd4f 1137x1137 nests 10 fill noise
 ring classic small 4p: a0d7ab52 1060x1060 nests 20 fill sprinkle
 ring classic small 4p fortress: 644a4378 1179x907 nests 19 fill noise
@@ -323,9 +323,9 @@ ring classic medium 2p fortress: 2b5a371b 1540x963 nests 14 fill noise
 ring classic medium 2p keys 3: 63c28c1d 2131x1065 nests 10 fill sprinkle
 ring classic medium 2p keys 3 fortress: bb0f46ac 1640x1262 nests 10 fill sprinkle
 ring classic medium 3p: 1a86ad6a 1542x1542 nests 12 fill sprinkle
-ring classic medium 3p fortress: 6ff16164 1870x1169 nests 13 fill noise
+ring classic medium 3p fortress: a4c0f1f5 1686x1297 nests 13 fill noise
 ring classic medium 3p keys 3: 8d328c65 1511x1511 nests 12 fill noise
-ring classic medium 3p keys 3 fortress: 65f7e461 1500x1154 nests 16 fill sprinkle
+ring classic medium 3p keys 3 fortress: 844278a3 1316x1316 nests 16 fill sprinkle
 ring classic medium 4p: 08d1d889 1370x1370 nests 20 fill sprinkle
 ring classic medium 4p fortress: f188a62a 1460x1460 nests 20 fill noise
 ring classic medium 4p keys 3: 29d9db39 1739x1087 nests 24 fill noise
@@ -343,7 +343,7 @@ ring classic large 2p fortress: 0f1b8717 1751x1751 nests 15 fill sprinkle
 ring classic large 2p keys 3: 5d30d30c 2080x1600 nests 12 fill sprinkle
 ring classic large 2p keys 3 fortress: b96a43a4 2437x1523 nests 13 fill sprinkle
 ring classic large 3p: 46a89f8a 1838x1838 nests 18 fill sprinkle
-ring classic large 3p fortress: 9be21dc5 2308x1443 nests 19 fill noise
+ring classic large 3p fortress: ab6e845f 2081x1601 nests 20 fill noise
 ring classic large 3p keys 3: f893f62d 1593x1593 nests 24 fill noise
 ring classic large 3p keys 3 fortress: fb649b3c 2078x1599 nests 18 fill sprinkle
 ring classic large 4p: 0fd9f6c3 2065x1291 nests 32 fill sprinkle
@@ -363,7 +363,7 @@ ring open small 2p fortress: bca54e0b 1325x1019 nests 11 fill noise
 ring open small 2p keys 3: 1c9681cf 1194x918 nests 12 fill sprinkle
 ring open small 2p keys 3 fortress: 12eaaaa4 997x997 nests 10 fill noise
 ring open small 3p: fce95680 1174x903 nests 18 fill sprinkle
-ring open small 3p fortress: b1dfd419 1305x816 nests 14 fill noise
+ring open small 3p fortress: 038341aa 1176x905 nests 14 fill noise
 ring open small 3p keys 3: d7b2fd82 1183x1183 nests 9 fill sprinkle
 ring open small 3p keys 3 fortress: a57dfdf3 1189x1189 nests 12 fill sprinkle
 ring open small 4p: ba55bc9d 1283x987 nests 16 fill sprinkle
@@ -382,9 +382,9 @@ ring open medium 2p: ec34ec1d 1418x1418 nests 12 fill sprinkle
 ring open medium 2p fortress: 78d9fc52 1406x1082 nests 17 fill sprinkle
 ring open medium 2p keys 3: 02b33054 1704x1310 nests 12 fill sprinkle
 ring open medium 2p keys 3 fortress: 19c6ba58 1752x1095 nests 11 fill noise
-ring open medium 3p: 796e569c 1375x1058 nests 21 fill sprinkle
+ring open medium 3p: fcfa9a1c 1206x1206 nests 21 fill sprinkle
 ring open medium 3p fortress: 09c0980a 1366x1366 nests 14 fill sprinkle
-ring open medium 3p keys 3: b52d6295 1796x1123 nests 15 fill sprinkle
+ring open medium 3p keys 3: e77c8f54 1619x1246 nests 15 fill sprinkle
 ring open medium 3p keys 3 fortress: 4032fcbe 1482x1482 nests 15 fill sprinkle
 ring open medium 4p: fc7956e0 1466x1466 nests 16 fill sprinkle
 ring open medium 4p fortress: 7ee5c116 1622x1014 nests 25 fill sprinkle
@@ -403,9 +403,9 @@ ring open large 2p fortress: 6f474ce6 1844x1418 nests 16 fill noise
 ring open large 2p keys 3: 97c5af5c 2201x1100 nests 18 fill sprinkle
 ring open large 2p keys 3 fortress: dde975c0 1851x1851 nests 14 fill sprinkle
 ring open large 3p: 1479202d 1800x1800 nests 18 fill sprinkle
-ring open large 3p fortress: 428ad990 2301x1438 nests 18 fill sprinkle
+ring open large 3p fortress: 778539f6 2074x1596 nests 18 fill sprinkle
 ring open large 3p keys 3: 8802f71e 2004x1542 nests 21 fill noise
-ring open large 3p keys 3 fortress: a5b3fab4 2100x1615 nests 19 fill noise
+ring open large 3p keys 3 fortress: aad097df 1842x1842 nests 19 fill noise
 ring open large 4p: d67ee1a0 2236x1397 nests 28 fill sprinkle
 ring open large 4p fortress: 5e03afb8 1749x1345 nests 25 fill sprinkle
 ring open large 4p keys 3: d2d97f9c 2325x1453 nests 24 fill sprinkle
@@ -423,9 +423,9 @@ ring core small 2p fortress: 70f67672 1078x1078 nests 12 fill sprinkle
 ring core small 2p keys 3: b011d105 1197x1197 nests 8 fill sprinkle
 ring core small 2p keys 3 fortress: 1f40517e 1029x1029 nests 11 fill sprinkle
 ring core small 3p: bebd0b1a 1052x1052 nests 15 fill noise
-ring core small 3p fortress: c5893665 1411x882 nests 12 fill sprinkle
+ring core small 3p fortress: 761a36b4 1272x979 nests 12 fill sprinkle
 ring core small 3p keys 3: 7801fded 1116x1116 nests 15 fill sprinkle
-ring core small 3p keys 3 fortress: 5bf83d4f 1340x1030 nests 9 fill sprinkle
+ring core small 3p keys 3 fortress: d3dae637 1175x1175 nests 10 fill sprinkle
 ring core small 4p: 9a0adf4e 1506x941 nests 16 fill sprinkle
 ring core small 4p fortress: 5736fb3a 1345x1034 nests 13 fill sprinkle
 ring core small 4p keys 3: 4cdb9785 1237x952 nests 16 fill sprinkle
@@ -442,10 +442,10 @@ ring core medium 2p: e5d2c751 1409x1409 nests 10 fill sprinkle
 ring core medium 2p fortress: 11aa5fb3 1327x1327 nests 13 fill sprinkle
 ring core medium 2p keys 3: a61aabac 1965x983 nests 10 fill sprinkle
 ring core medium 2p keys 3 fortress: ce0e2898 1342x1342 nests 13 fill noise
-ring core medium 3p: 3886005b 1818x1136 nests 15 fill sprinkle
-ring core medium 3p fortress: 52374ae6 1735x1084 nests 15 fill sprinkle
-ring core medium 3p keys 3: 11aa80e7 1634x1021 nests 18 fill sprinkle
-ring core medium 3p keys 3 fortress: 5756abcd 1681x1293 nests 13 fill sprinkle
+ring core medium 3p: 1741b021 1639x1260 nests 15 fill sprinkle
+ring core medium 3p fortress: 86b7c0df 1564x1203 nests 15 fill sprinkle
+ring core medium 3p keys 3: 17a36fac 1473x1133 nests 18 fill sprinkle
+ring core medium 3p keys 3 fortress: 8bb9f2fa 1474x1474 nests 13 fill sprinkle
 ring core medium 4p: 0d8c46c5 1606x1235 nests 24 fill sprinkle
 ring core medium 4p fortress: 7ffad476 1518x1168 nests 23 fill sprinkle
 ring core medium 4p keys 3: 2ece4592 1606x1236 nests 20 fill sprinkle
@@ -463,8 +463,8 @@ ring core large 2p fortress: e9054fea 2487x1243 nests 13 fill sprinkle
 ring core large 2p keys 3: ea53aa91 1866x1866 nests 12 fill noise
 ring core large 2p keys 3 fortress: bdae0be8 2649x1324 nests 13 fill sprinkle
 ring core large 3p: 3bab24c8 1692x1692 nests 21 fill sprinkle
-ring core large 3p fortress: ac1dc37c 2299x1437 nests 17 fill sprinkle
-ring core large 3p keys 3: 506bcf39 2072x1295 nests 21 fill noise
+ring core large 3p fortress: d83d185b 2072x1594 nests 17 fill sprinkle
+ring core large 3p keys 3: 84ff88aa 1868x1437 nests 21 fill noise
 ring core large 3p keys 3 fortress: 539ebd39 1952x1952 nests 16 fill sprinkle
 ring core large 4p: 5711fef8 2059x1287 nests 32 fill sprinkle
 ring core large 4p fortress: 5e1bd4d1 1872x1872 nests 22 fill sprinkle
@@ -483,8 +483,8 @@ ring clusters small 2p fortress: 6f264599 1355x1043 nests 12 fill noise
 ring clusters small 2p keys 3: 9db282ea 1635x817 nests 10 fill sprinkle
 ring clusters small 2p keys 3 fortress: 13a283cb 1688x844 nests 12 fill noise
 ring clusters small 3p: 491c58a8 1038x1038 nests 18 fill sprinkle
-ring clusters small 3p fortress: 23d4fb0e 1391x869 nests 15 fill sprinkle
-ring clusters small 3p keys 3: d363dc6f 1211x932 nests 18 fill noise
+ring clusters small 3p fortress: b26dd425 1254x965 nests 17 fill sprinkle
+ring clusters small 3p keys 3: d04326fe 1062x1062 nests 18 fill noise
 ring clusters small 3p keys 3 fortress: 2d302c9d 1038x1038 nests 16 fill sprinkle
 ring clusters small 4p: 8aa1e581 1366x1051 nests 16 fill noise
 ring clusters small 4p fortress: 6e34f310 1309x1007 nests 17 fill sprinkle
@@ -503,8 +503,8 @@ ring clusters medium 2p fortress: 4c362ed5 1871x1169 nests 14 fill sprinkle
 ring clusters medium 2p keys 3: e839d134 1843x921 nests 14 fill sprinkle
 ring clusters medium 2p keys 3 fortress: cab9c9c9 1407x1407 nests 13 fill sprinkle
 ring clusters medium 3p: 4113a16e 1527x1527 nests 15 fill sprinkle
-ring clusters medium 3p fortress: eee9c0e6 1727x1079 nests 22 fill sprinkle
-ring clusters medium 3p keys 3: 5f7f193e 1560x975 nests 24 fill noise
+ring clusters medium 3p fortress: 53c456ca 1556x1197 nests 22 fill sprinkle
+ring clusters medium 3p keys 3: 3e798511 1406x1082 nests 24 fill noise
 ring clusters medium 3p keys 3 fortress: 7e27d425 1412x1412 nests 19 fill noise
 ring clusters medium 4p: 8f4b1d72 1396x1396 nests 28 fill sprinkle
 ring clusters medium 4p fortress: 7ac97c74 1853x1158 nests 25 fill sprinkle
@@ -522,10 +522,10 @@ ring clusters large 2p: 03396528 2491x1557 nests 14 fill sprinkle
 ring clusters large 2p fortress: febe72fd 1821x1821 nests 16 fill noise
 ring clusters large 2p keys 3: c1ba12ad 2225x1112 nests 18 fill sprinkle
 ring clusters large 2p keys 3 fortress: 6e09d7b4 2640x1320 nests 16 fill sprinkle
-ring clusters large 3p: c2f2527b 2313x1445 nests 21 fill noise
+ring clusters large 3p: bf1e3d81 2085x1604 nests 21 fill noise
 ring clusters large 3p fortress: 9c31fd09 1617x1617 nests 25 fill noise
-ring clusters large 3p keys 3: 470ed775 2332x1457 nests 21 fill sprinkle
-ring clusters large 3p keys 3 fortress: 17509aa1 2219x1387 nests 25 fill noise
+ring clusters large 3p keys 3: 4c77f4c2 2102x1617 nests 21 fill sprinkle
+ring clusters large 3p keys 3 fortress: d3ca49fa 2000x1539 nests 25 fill noise
 ring clusters large 4p: 14052a91 2060x1287 nests 32 fill noise
 ring clusters large 4p fortress: 6c0f8506 1910x1194 nests 36 fill sprinkle
 ring clusters large 4p keys 3: aa805878 1898x1898 nests 24 fill noise
@@ -542,10 +542,10 @@ ring lanes small 2p: 6de6c126 1545x772 nests 10 fill sprinkle
 ring lanes small 2p fortress: 24e2177d 1177x1177 nests 10 fill sprinkle
 ring lanes small 2p keys 3: d0621fe2 1278x799 nests 12 fill sprinkle
 ring lanes small 2p keys 3 fortress: b88fe569 1386x866 nests 10 fill noise
-ring lanes small 3p: cfbcc894 1267x792 nests 21 fill sprinkle
+ring lanes small 3p: b907a055 1142x879 nests 21 fill sprinkle
 ring lanes small 3p fortress: a3a6dfd4 1210x931 nests 15 fill sprinkle
-ring lanes small 3p keys 3: 723e5519 1227x767 nests 18 fill sprinkle
-ring lanes small 3p keys 3 fortress: 015fdfcf 1246x778 nests 16 fill sprinkle
+ring lanes small 3p keys 3: fff31380 1106x851 nests 18 fill sprinkle
+ring lanes small 3p keys 3 fortress: e2bd596c 1123x864 nests 18 fill sprinkle
 ring lanes small 4p: 0ecac413 1200x750 nests 20 fill noise
 ring lanes small 4p fortress: 2618935a 1361x1047 nests 16 fill sprinkle
 ring lanes small 4p keys 3: ca494b28 1080x830 nests 28 fill sprinkle
@@ -585,7 +585,7 @@ ring lanes large 2p keys 3 fortress: 44d239b2 2196x1098 nests 16 fill sprinkle
 ring lanes large 3p: 4c420c46 1769x1769 nests 18 fill sprinkle
 ring lanes large 3p fortress: 89e092d6 1579x1579 nests 24 fill sprinkle
 ring lanes large 3p keys 3: 807732e3 2161x1663 nests 18 fill sprinkle
-ring lanes large 3p keys 3 fortress: dcc00608 2069x1592 nests 20 fill sprinkle
+ring lanes large 3p keys 3 fortress: 5d3db491 1815x1815 nests 20 fill sprinkle
 ring lanes large 4p: 777212dd 2361x1476 nests 28 fill noise
 ring lanes large 4p fortress: d5099c33 2336x1460 nests 25 fill sprinkle
 ring lanes large 4p keys 3: b5d73e9d 2017x1261 nests 32 fill sprinkle
@@ -603,7 +603,7 @@ river classic small 2p fortress: 65a4925a 1243x777 nests 13 fill sprinkle
 river classic small 2p keys 3: 91cffbe5 964x964 nests 13 fill sprinkle
 river classic small 2p keys 3 fortress: 2089a6b8 1276x982 nests 11 fill sprinkle
 river classic small 3p: 908242b5 1345x1035 nests 13 fill sprinkle
-river classic small 3p fortress: bebc0ebd 1243x956 nests 14 fill noise
+river classic small 3p fortress: e935f865 1090x1090 nests 14 fill noise
 river classic small 3p keys 3: d775ff99 989x989 nests 16 fill noise
 river classic small 3p keys 3 fortress: 29297b15 1058x1058 nests 16 fill noise
 river classic small 4p: a13c5fad 1479x924 nests 17 fill sprinkle
@@ -622,7 +622,7 @@ river classic medium 2p: ff897ded 1818x1137 nests 11 fill sprinkle
 river classic medium 2p fortress: 1e9d177c 1853x1158 nests 13 fill sprinkle
 river classic medium 2p keys 3: 98f9574d 1729x864 nests 13 fill noise
 river classic medium 2p keys 3 fortress: 183aebcd 2076x1038 nests 13 fill noise
-river classic medium 3p: 9e5772de 1721x1324 nests 13 fill noise
+river classic medium 3p: 14f398be 1510x1510 nests 13 fill noise
 river classic medium 3p fortress: 7cae6cc3 1416x1416 nests 18 fill sprinkle
 river classic medium 3p keys 3: 81579fa7 1663x1279 nests 13 fill noise
 river classic medium 3p keys 3 fortress: 6c622018 1609x1237 nests 17 fill sprinkle
@@ -663,7 +663,7 @@ river open small 2p fortress: 0bb7313c 1406x703 nests 14 fill noise
 river open small 2p keys 3: 5ea7ab2a 1296x810 nests 12 fill sprinkle
 river open small 2p keys 3 fortress: 8a991b0d 1531x957 nests 11 fill sprinkle
 river open small 3p: a746542e 1074x1074 nests 12 fill sprinkle
-river open small 3p fortress: 58ef533f 1232x770 nests 15 fill sprinkle
+river open small 3p fortress: a4a259c4 1111x854 nests 15 fill sprinkle
 river open small 3p keys 3: d1fab24f 1148x883 nests 15 fill sprinkle
 river open small 3p keys 3 fortress: 146208e2 1144x880 nests 14 fill sprinkle
 river open small 4p: b6942373 1406x879 nests 16 fill sprinkle
@@ -682,10 +682,10 @@ river open medium 2p: 334bc628 1773x1108 nests 12 fill noise
 river open medium 2p fortress: 061e3e98 1756x1098 nests 14 fill sprinkle
 river open medium 2p keys 3: bdb45c12 1703x1064 nests 14 fill noise
 river open medium 2p keys 3 fortress: 55af19b5 1770x1106 nests 13 fill noise
-river open medium 3p: ff1fe623 1686x1297 nests 12 fill sprinkle
+river open medium 3p: 5646efac 1479x1479 nests 12 fill sprinkle
 river open medium 3p fortress: a4acaedf 1419x1419 nests 18 fill noise
 river open medium 3p keys 3: a6b23ed0 1405x1405 nests 15 fill noise
-river open medium 3p keys 3 fortress: f6880fb8 1661x1038 nests 16 fill noise
+river open medium 3p keys 3 fortress: b4192af7 1497x1151 nests 16 fill noise
 river open medium 4p: 4e936ee8 1749x1346 nests 16 fill sprinkle
 river open medium 4p fortress: ad6ef7b8 1641x1262 nests 20 fill sprinkle
 river open medium 4p keys 3: c16211de 1481x1481 nests 16 fill noise
@@ -702,10 +702,10 @@ river open large 2p: 6c9294b3 2206x1379 nests 16 fill sprinkle
 river open large 2p fortress: 67958fb7 1881x1447 nests 16 fill sprinkle
 river open large 2p keys 3: b1aff297 2041x1276 nests 16 fill sprinkle
 river open large 2p keys 3 fortress: 5e3e5e72 1574x1574 nests 18 fill noise
-river open large 3p: ff048e1b 2010x1256 nests 24 fill noise
-river open large 3p fortress: 1404c062 1940x1493 nests 19 fill sprinkle
+river open large 3p: 8c3087f3 1812x1394 nests 24 fill noise
+river open large 3p fortress: fcc076b0 1702x1702 nests 21 fill sprinkle
 river open large 3p keys 3: 4c3553a0 1759x1759 nests 18 fill sprinkle
-river open large 3p keys 3 fortress: a8781e6d 2072x1594 nests 19 fill noise
+river open large 3p keys 3 fortress: 389eac7d 1817x1817 nests 18 fill noise
 river open large 4p: 17e52457 1884x1450 nests 28 fill sprinkle
 river open large 4p fortress: c1e4f88b 1807x1390 nests 27 fill sprinkle
 river open large 4p keys 3: b4a45352 2007x1254 nests 28 fill sprinkle
@@ -722,10 +722,10 @@ river core small 2p: ded55488 1343x839 nests 11 fill noise
 river core small 2p fortress: b462c622 1034x1034 nests 12 fill noise
 river core small 2p keys 3: 60ed7426 1097x1097 nests 9 fill sprinkle
 river core small 2p keys 3 fortress: 3af004a2 1477x739 nests 12 fill noise
-river core small 3p: 9ac0ecef 1218x761 nests 19 fill sprinkle
-river core small 3p fortress: b1571528 1273x795 nests 18 fill sprinkle
+river core small 3p: 379d00ba 1098x845 nests 19 fill sprinkle
+river core small 3p fortress: ee549b15 1147x882 nests 17 fill sprinkle
 river core small 3p keys 3: f739d638 1061x1061 nests 13 fill sprinkle
-river core small 3p keys 3 fortress: 83cba01f 1342x839 nests 15 fill noise
+river core small 3p keys 3 fortress: d1d2c900 1210x931 nests 16 fill noise
 river core small 4p: 3d5239ae 1329x1022 nests 17 fill sprinkle
 river core small 4p fortress: 92b82237 1178x906 nests 20 fill noise
 river core small 4p keys 3: afc5aae3 1217x936 nests 21 fill sprinkle
@@ -744,8 +744,8 @@ river core medium 2p keys 3: 65c32bbf 1708x1067 nests 13 fill noise
 river core medium 2p keys 3 fortress: c7f73f5b 1338x1338 nests 11 fill sprinkle
 river core medium 3p: e590f56e 1350x1350 nests 19 fill sprinkle
 river core medium 3p fortress: 2357e9f8 1244x1244 nests 21 fill sprinkle
-river core medium 3p keys 3: 6adf3964 1783x1114 nests 16 fill noise
-river core medium 3p keys 3 fortress: f7708596 1744x1342 nests 14 fill sprinkle
+river core medium 3p keys 3: c784a62e 1607x1236 nests 16 fill noise
+river core medium 3p keys 3 fortress: 0acefad9 1530x1530 nests 14 fill sprinkle
 river core medium 4p: 900c06c0 1635x1258 nests 21 fill noise
 river core medium 4p fortress: 5770211c 1822x1139 nests 16 fill noise
 river core medium 4p keys 3: a95b44fb 1313x1313 nests 25 fill noise
@@ -763,9 +763,9 @@ river core large 2p fortress: a62ba468 1883x1883 nests 14 fill noise
 river core large 2p keys 3: 476cfe05 2398x1499 nests 13 fill noise
 river core large 2p keys 3 fortress: 78a3ff2b 2580x1290 nests 15 fill noise
 river core large 3p: 51ebb9bb 1898x1898 nests 16 fill noise
-river core large 3p fortress: 3bff24f4 1847x1421 nests 22 fill sprinkle
+river core large 3p fortress: 3c2e9bb9 1620x1620 nests 22 fill sprinkle
 river core large 3p keys 3: 37b611ea 1754x1754 nests 19 fill sprinkle
-river core large 3p keys 3 fortress: 774edf38 1991x1245 nests 22 fill noise
+river core large 3p keys 3 fortress: a9b7dbee 1795x1381 nests 26 fill noise
 river core large 4p: 366dcac0 1970x1970 nests 21 fill sprinkle
 river core large 4p fortress: c4460dc4 1848x1422 nests 29 fill sprinkle
 river core large 4p keys 3: 2e332fe3 1944x1495 nests 29 fill sprinkle
@@ -785,7 +785,7 @@ river clusters small 2p keys 3 fortress: 25b863f3 1579x789 nests 10 fill sprinkl
 river clusters small 3p: 9c74f53e 1115x1115 nests 15 fill sprinkle
 river clusters small 3p fortress: 43348e03 1277x982 nests 14 fill noise
 river clusters small 3p keys 3: c7b3957e 1193x1193 nests 15 fill sprinkle
-river clusters small 3p keys 3 fortress: cbdba696 1236x951 nests 14 fill sprinkle
+river clusters small 3p keys 3 fortress: d65ea0eb 1084x1084 nests 15 fill sprinkle
 river clusters small 4p: 685fc32b 977x977 nests 28 fill noise
 river clusters small 4p fortress: 431adb4f 1329x1022 nests 19 fill noise
 river clusters small 4p keys 3: aa3602dc 1481x926 nests 20 fill sprinkle
@@ -802,9 +802,9 @@ river clusters medium 2p: 1b48d0a4 1679x1292 nests 12 fill sprinkle
 river clusters medium 2p fortress: fd7837d5 1376x1058 nests 15 fill sprinkle
 river clusters medium 2p keys 3: a773c765 1620x1013 nests 16 fill sprinkle
 river clusters medium 2p keys 3 fortress: 51b0a511 2068x1034 nests 14 fill sprinkle
-river clusters medium 3p: 42ef7860 1630x1019 nests 24 fill noise
-river clusters medium 3p fortress: 6790745b 1775x1109 nests 17 fill sprinkle
-river clusters medium 3p keys 3: 14d6b0b8 1736x1085 nests 21 fill sprinkle
+river clusters medium 3p: 892af588 1469x1130 nests 24 fill noise
+river clusters medium 3p fortress: a31aa587 1600x1231 nests 18 fill sprinkle
+river clusters medium 3p keys 3: afac07d2 1565x1204 nests 21 fill sprinkle
 river clusters medium 3p keys 3 fortress: 6aa392f7 1738x1337 nests 16 fill noise
 river clusters medium 4p: 1d9991a2 1657x1275 nests 24 fill noise
 river clusters medium 4p fortress: 169927c4 1883x1177 nests 18 fill sprinkle
@@ -823,7 +823,7 @@ river clusters large 2p fortress: 351f93e3 2324x1162 nests 20 fill sprinkle
 river clusters large 2p keys 3: 07d7d70c 1731x1332 nests 18 fill sprinkle
 river clusters large 2p keys 3 fortress: b676bbef 2029x1268 nests 19 fill sprinkle
 river clusters large 3p: 4f8940ab 1887x1451 nests 24 fill sprinkle
-river clusters large 3p fortress: 72bfe96b 2234x1396 nests 20 fill noise
+river clusters large 3p fortress: 59246585 2013x1549 nests 21 fill noise
 river clusters large 3p keys 3: 07de2536 1639x1639 nests 24 fill noise
 river clusters large 3p keys 3 fortress: fbd67791 2231x1717 nests 20 fill sprinkle
 river clusters large 4p: a3537bd2 1719x1719 nests 32 fill sprinkle
@@ -843,9 +843,9 @@ river lanes small 2p fortress: 8c3be2cf 1446x723 nests 16 fill noise
 river lanes small 2p keys 3: 4a1198ba 1400x700 nests 13 fill sprinkle
 river lanes small 2p keys 3 fortress: 7cf22849 1380x862 nests 12 fill sprinkle
 river lanes small 3p: 7fe87574 971x971 nests 19 fill sprinkle
-river lanes small 3p fortress: 8418a051 1204x753 nests 16 fill sprinkle
+river lanes small 3p fortress: b3b9b72a 1086x835 nests 17 fill sprinkle
 river lanes small 3p keys 3: d6567700 974x974 nests 19 fill sprinkle
-river lanes small 3p keys 3 fortress: 5c214a2d 1338x836 nests 14 fill sprinkle
+river lanes small 3p keys 3 fortress: eab49a89 1206x928 nests 15 fill sprinkle
 river lanes small 4p: e5b30e83 1398x874 nests 17 fill sprinkle
 river lanes small 4p fortress: 1f69aa03 1484x927 nests 20 fill sprinkle
 river lanes small 4p keys 3: 3893f93a 1378x861 nests 21 fill sprinkle
@@ -862,8 +862,8 @@ river lanes medium 2p: eb811c6a 2035x1017 nests 13 fill noise
 river lanes medium 2p fortress: 9c1a4f56 1454x1118 nests 15 fill noise
 river lanes medium 2p keys 3: 2266251b 1753x1096 nests 15 fill noise
 river lanes medium 2p keys 3 fortress: 6eb74300 1773x887 nests 16 fill noise
-river lanes medium 3p: d21442ff 1795x1122 nests 19 fill noise
-river lanes medium 3p fortress: 217e920f 1762x1355 nests 16 fill sprinkle
+river lanes medium 3p: 8b6f1413 1618x1245 nests 19 fill noise
+river lanes medium 3p fortress: b5f2c96e 1545x1545 nests 16 fill sprinkle
 river lanes medium 3p keys 3: ebab954d 1507x1507 nests 16 fill noise
 river lanes medium 3p keys 3 fortress: 0e54bf64 1394x1394 nests 19 fill sprinkle
 river lanes medium 4p: a8570228 1445x1445 nests 21 fill sprinkle
@@ -882,8 +882,8 @@ river lanes large 2p: 7d38c6f8 2069x1592 nests 15 fill sprinkle
 river lanes large 2p fortress: 48512ae2 2396x1498 nests 17 fill sprinkle
 river lanes large 2p keys 3: d9513e4b 1691x1691 nests 17 fill sprinkle
 river lanes large 2p keys 3 fortress: c2e8dd07 2316x1447 nests 16 fill sprinkle
-river lanes large 3p: 9b0ebff1 2059x1287 nests 22 fill sprinkle
-river lanes large 3p fortress: bc608bae 1761x1354 nests 26 fill sprinkle
+river lanes large 3p: c1692c25 1856x1428 nests 25 fill sprinkle
+river lanes large 3p fortress: 88f0ebb9 1544x1544 nests 26 fill sprinkle
 river lanes large 3p keys 3: 904e6a7f 1898x1898 nests 19 fill noise
 river lanes large 3p keys 3 fortress: 6ec5802b 1822x1402 nests 24 fill sprinkle
 river lanes large 4p: 5188a028 2097x1311 nests 33 fill sprinkle
@@ -902,8 +902,8 @@ spiral classic small 2p: d3171314 1279x799 nests 11 fill sprinkle
 spiral classic small 2p fortress: e5b01cd8 1456x910 nests 11 fill sprinkle
 spiral classic small 2p keys 3: 10d7619c 1312x1009 nests 9 fill sprinkle
 spiral classic small 2p keys 3 fortress: 18c64ce3 1328x1022 nests 11 fill sprinkle
-spiral classic small 3p: 2470ee34 1437x898 nests 13 fill sprinkle
-spiral classic small 3p fortress: e10ab4de 1289x806 nests 15 fill sprinkle
+spiral classic small 3p: a44c651a 1296x997 nests 13 fill sprinkle
+spiral classic small 3p fortress: 55b8489c 1162x894 nests 15 fill sprinkle
 spiral classic small 3p keys 3: 8f892ac3 1198x922 nests 16 fill sprinkle
 spiral classic small 3p keys 3 fortress: efd64bce 1034x1034 nests 12 fill noise
 spiral classic small 4p: 4e26a227 1325x828 nests 21 fill noise
@@ -922,10 +922,10 @@ spiral classic medium 2p: b5e4f2f8 1627x1251 nests 11 fill sprinkle
 spiral classic medium 2p fortress: 6bad9e05 1452x1117 nests 16 fill noise
 spiral classic medium 2p keys 3: 99ede869 1793x1121 nests 11 fill sprinkle
 spiral classic medium 2p keys 3 fortress: 5ad66cbe 1793x1121 nests 11 fill noise
-spiral classic medium 3p: e97900b0 1917x1198 nests 13 fill noise
-spiral classic medium 3p fortress: bd4ef5dc 1693x1058 nests 18 fill sprinkle
-spiral classic medium 3p keys 3: 4e4d616e 1839x1149 nests 16 fill sprinkle
-spiral classic medium 3p keys 3 fortress: 9e5f58ed 1654x1034 nests 18 fill sprinkle
+spiral classic medium 3p: 18d5a727 1728x1329 nests 13 fill noise
+spiral classic medium 3p fortress: 0aeade99 1526x1174 nests 17 fill sprinkle
+spiral classic medium 3p keys 3: 7105f03f 1657x1275 nests 16 fill sprinkle
+spiral classic medium 3p keys 3 fortress: b1da9e86 1491x1147 nests 18 fill sprinkle
 spiral classic medium 4p: 1e710779 1513x1513 nests 21 fill sprinkle
 spiral classic medium 4p fortress: 638aaa37 1722x1076 nests 22 fill sprinkle
 spiral classic medium 4p keys 3: aa28903e 1235x1235 nests 29 fill sprinkle
@@ -944,7 +944,7 @@ spiral classic large 2p keys 3: 0e96d571 2274x1421 nests 13 fill sprinkle
 spiral classic large 2p keys 3 fortress: 0628643d 2761x1380 nests 14 fill sprinkle
 spiral classic large 3p: a3d088bc 1791x1791 nests 19 fill noise
 spiral classic large 3p fortress: 3e2c8cf8 1784x1372 nests 20 fill noise
-spiral classic large 3p keys 3: d773622a 2142x1339 nests 22 fill sprinkle
+spiral classic large 3p keys 3: 73151566 1931x1485 nests 22 fill sprinkle
 spiral classic large 3p keys 3 fortress: 889ce05a 1783x1371 nests 23 fill sprinkle
 spiral classic large 4p: fe44b28b 2439x1525 nests 21 fill sprinkle
 spiral classic large 4p fortress: f71ad38b 2320x1450 nests 25 fill sprinkle
@@ -965,7 +965,7 @@ spiral open small 2p keys 3 fortress: 4f33d10a 1578x789 nests 11 fill sprinkle
 spiral open small 3p: de816d0d 1092x1092 nests 12 fill noise
 spiral open small 3p fortress: 501298c9 1316x1012 nests 12 fill sprinkle
 spiral open small 3p keys 3: 4bd0b213 1174x1174 nests 12 fill noise
-spiral open small 3p keys 3 fortress: fabc16c2 1374x859 nests 14 fill noise
+spiral open small 3p keys 3 fortress: 40904126 1238x952 nests 14 fill noise
 spiral open small 4p: 1b126d09 1545x966 nests 12 fill noise
 spiral open small 4p fortress: 2fe60891 979x979 nests 18 fill sprinkle
 spiral open small 4p keys 3: 8b38ce3c 1469x918 nests 12 fill noise
@@ -983,9 +983,9 @@ spiral open medium 2p fortress: 197f36b0 1627x1251 nests 11 fill sprinkle
 spiral open medium 2p keys 3: 641f0b3d 1770x1106 nests 12 fill sprinkle
 spiral open medium 2p keys 3 fortress: 790c5d1f 1903x1190 nests 12 fill sprinkle
 spiral open medium 3p: aba91b5c 1250x1250 nests 21 fill noise
-spiral open medium 3p fortress: c257af53 1890x1181 nests 12 fill sprinkle
+spiral open medium 3p fortress: 613ded4f 1704x1311 nests 12 fill sprinkle
 spiral open medium 3p keys 3: fab4394b 1650x1270 nests 15 fill sprinkle
-spiral open medium 3p keys 3 fortress: 7cace182 1436x1105 nests 19 fill sprinkle
+spiral open medium 3p keys 3 fortress: 4cb89806 1260x1260 nests 20 fill sprinkle
 spiral open medium 4p: c4398208 1568x980 nests 28 fill sprinkle
 spiral open medium 4p fortress: 70d2b6a5 1558x1199 nests 19 fill noise
 spiral open medium 4p keys 3: 73b043ab 1527x1174 nests 24 fill noise
@@ -1023,8 +1023,8 @@ spiral core small 2p fortress: 043d78df 1500x937 nests 10 fill noise
 spiral core small 2p keys 3: 54ca00d4 1417x709 nests 11 fill sprinkle
 spiral core small 2p keys 3 fortress: 088d6b82 1002x1002 nests 11 fill noise
 spiral core small 3p: 2ec622e3 971x971 nests 19 fill sprinkle
-spiral core small 3p fortress: 68c90183 1378x1060 nests 11 fill noise
-spiral core small 3p keys 3: a11e2ed2 1280x985 nests 13 fill noise
+spiral core small 3p fortress: d1255c45 1208x1208 nests 11 fill noise
+spiral core small 3p keys 3: ab627156 1123x1123 nests 13 fill noise
 spiral core small 3p keys 3 fortress: b427f5ff 1243x956 nests 12 fill sprinkle
 spiral core small 4p: d617de1b 1422x889 nests 17 fill sprinkle
 spiral core small 4p fortress: 4dcdb603 1231x947 nests 20 fill sprinkle
@@ -1043,8 +1043,8 @@ spiral core medium 2p fortress: 29a20d15 1323x1323 nests 13 fill noise
 spiral core medium 2p keys 3: 63f0e12c 1497x1497 nests 11 fill sprinkle
 spiral core medium 2p keys 3 fortress: 17f54d7c 1918x1199 nests 12 fill noise
 spiral core medium 3p: abd9b1b2 1262x1262 nests 19 fill sprinkle
-spiral core medium 3p fortress: 7c3d2c60 1861x1163 nests 16 fill noise
-spiral core medium 3p keys 3: c5461b38 1759x1099 nests 16 fill noise
+spiral core medium 3p fortress: b7805f3a 1677x1290 nests 16 fill noise
+spiral core medium 3p keys 3: 5f448ec9 1586x1220 nests 16 fill noise
 spiral core medium 3p keys 3 fortress: c9c93366 1521x1521 nests 13 fill noise
 spiral core medium 4p: 3956a033 1866x1166 nests 17 fill noise
 spiral core medium 4p fortress: d16bec2c 1701x1063 nests 24 fill noise
@@ -1062,10 +1062,10 @@ spiral core large 2p: 5226f012 1751x1347 nests 15 fill sprinkle
 spiral core large 2p fortress: 8b98d2d1 2185x1366 nests 14 fill sprinkle
 spiral core large 2p keys 3: 436b0d37 1823x1823 nests 13 fill noise
 spiral core large 2p keys 3 fortress: e75c6f05 1988x1529 nests 16 fill sprinkle
-spiral core large 3p: 5e622762 1883x1449 nests 22 fill noise
-spiral core large 3p fortress: 738d0f43 2300x1438 nests 18 fill sprinkle
-spiral core large 3p keys 3: e34f7da6 1968x1514 nests 22 fill sprinkle
-spiral core large 3p keys 3 fortress: c0912cfa 2205x1378 nests 19 fill sprinkle
+spiral core large 3p: 98ba711f 1652x1652 nests 22 fill noise
+spiral core large 3p fortress: bd08e2c1 2073x1595 nests 19 fill sprinkle
+spiral core large 3p keys 3: 955dedad 1726x1726 nests 22 fill sprinkle
+spiral core large 3p keys 3 fortress: 20b0515f 1988x1529 nests 22 fill sprinkle
 spiral core large 4p: c89f4cbe 2031x1269 nests 33 fill sprinkle
 spiral core large 4p fortress: 8271adf9 1728x1728 nests 24 fill noise
 spiral core large 4p keys 3: 188492d8 2494x1559 nests 21 fill noise
@@ -1082,10 +1082,10 @@ spiral clusters small 2p: 1f9cc4c5 1194x746 nests 12 fill noise
 spiral clusters small 2p fortress: 6a09b586 1197x920 nests 12 fill sprinkle
 spiral clusters small 2p keys 3: c1b4a7ae 1295x996 nests 10 fill sprinkle
 spiral clusters small 2p keys 3 fortress: 22f3865f 1106x1106 nests 8 fill noise
-spiral clusters small 3p: add5dd05 1241x955 nests 15 fill sprinkle
-spiral clusters small 3p fortress: b463b77a 1521x951 nests 12 fill sprinkle
-spiral clusters small 3p keys 3: ec4d1d32 1350x1039 nests 12 fill sprinkle
-spiral clusters small 3p keys 3 fortress: b80c5a59 1259x968 nests 14 fill sprinkle
+spiral clusters small 3p: 2e8ac493 1089x1089 nests 15 fill sprinkle
+spiral clusters small 3p fortress: d5eef4e9 1371x1055 nests 12 fill sprinkle
+spiral clusters small 3p keys 3: bb6b37ce 1184x1184 nests 12 fill sprinkle
+spiral clusters small 3p keys 3 fortress: 84576220 1104x1104 nests 14 fill sprinkle
 spiral clusters small 4p: 810f0a1e 1472x920 nests 16 fill sprinkle
 spiral clusters small 4p fortress: 06fcdacf 1310x1008 nests 19 fill sprinkle
 spiral clusters small 4p keys 3: 8913122d 1242x955 nests 20 fill noise
@@ -1103,8 +1103,8 @@ spiral clusters medium 2p fortress: 722b63f1 1544x1188 nests 14 fill noise
 spiral clusters medium 2p keys 3: c9ccf421 1513x1164 nests 14 fill sprinkle
 spiral clusters medium 2p keys 3 fortress: ee330750 1541x1185 nests 14 fill noise
 spiral clusters medium 3p: 52c07a19 1585x1219 nests 18 fill sprinkle
-spiral clusters medium 3p fortress: a5df5be2 1735x1084 nests 18 fill sprinkle
-spiral clusters medium 3p keys 3: 1dec1b10 1831x1144 nests 15 fill noise
+spiral clusters medium 3p fortress: 0523ec79 1564x1203 nests 19 fill sprinkle
+spiral clusters medium 3p keys 3: 6f6d171b 1650x1269 nests 15 fill noise
 spiral clusters medium 3p keys 3 fortress: 50e188e8 1419x1419 nests 16 fill noise
 spiral clusters medium 4p: ae9a2c21 1504x1504 nests 20 fill sprinkle
 spiral clusters medium 4p fortress: 49229156 1465x1465 nests 23 fill sprinkle
@@ -1123,7 +1123,7 @@ spiral clusters large 2p fortress: 07422ebd 2584x1292 nests 15 fill sprinkle
 spiral clusters large 2p keys 3: 2d43bef9 1754x1349 nests 18 fill sprinkle
 spiral clusters large 2p keys 3 fortress: fd8cf3cc 2301x1438 nests 14 fill noise
 spiral clusters large 3p: ba8d398d 1756x1756 nests 24 fill sprinkle
-spiral clusters large 3p fortress: 499aeb75 2446x1529 nests 21 fill sprinkle
+spiral clusters large 3p fortress: bf57d27d 2205x1696 nests 21 fill sprinkle
 spiral clusters large 3p keys 3: 37dee676 1697x1697 nests 24 fill sprinkle
 spiral clusters large 3p keys 3 fortress: 84a2bf38 1717x1717 nests 23 fill noise
 spiral clusters large 4p: 7f8862cf 1630x1630 nests 32 fill noise
@@ -1143,9 +1143,9 @@ spiral lanes small 2p fortress: ea10b73a 1380x690 nests 13 fill sprinkle
 spiral lanes small 2p keys 3: 9a9cea75 1172x1172 nests 9 fill sprinkle
 spiral lanes small 2p keys 3 fortress: 738ba4e6 1264x790 nests 15 fill sprinkle
 spiral lanes small 3p: 068720aa 1030x1030 nests 19 fill sprinkle
-spiral lanes small 3p fortress: 365d1797 1298x811 nests 17 fill sprinkle
+spiral lanes small 3p fortress: ea3a118f 1170x900 nests 16 fill sprinkle
 spiral lanes small 3p keys 3: d54168e9 961x961 nests 19 fill sprinkle
-spiral lanes small 3p keys 3 fortress: 112d54d8 1376x860 nests 18 fill sprinkle
+spiral lanes small 3p keys 3 fortress: cb137535 1240x954 nests 17 fill sprinkle
 spiral lanes small 4p: 0d4f9f49 1366x854 nests 25 fill noise
 spiral lanes small 4p fortress: ee121bf7 1226x766 nests 27 fill sprinkle
 spiral lanes small 4p keys 3: f7e02954 978x978 nests 25 fill sprinkle
@@ -1162,10 +1162,10 @@ spiral lanes medium 2p: f7c7ff8d 1294x1294 nests 15 fill noise
 spiral lanes medium 2p fortress: af548b98 2130x1065 nests 11 fill sprinkle
 spiral lanes medium 2p keys 3: e6c84410 1935x968 nests 13 fill sprinkle
 spiral lanes medium 2p keys 3 fortress: 8cb23a55 1798x899 nests 14 fill sprinkle
-spiral lanes medium 3p: ddf5eb80 1797x1123 nests 19 fill sprinkle
-spiral lanes medium 3p fortress: 2272deef 1842x1151 nests 18 fill sprinkle
-spiral lanes medium 3p keys 3: 50ce4fa8 1779x1112 nests 22 fill sprinkle
-spiral lanes medium 3p keys 3 fortress: 4bcf6bc9 1872x1170 nests 15 fill sprinkle
+spiral lanes medium 3p: 6ba1a855 1620x1246 nests 19 fill sprinkle
+spiral lanes medium 3p fortress: dabf05b5 1661x1277 nests 19 fill sprinkle
+spiral lanes medium 3p keys 3: 6cb08fcb 1603x1233 nests 22 fill sprinkle
+spiral lanes medium 3p keys 3 fortress: 6a6a92e6 1688x1298 nests 15 fill sprinkle
 spiral lanes medium 4p: de6af8fa 1731x1082 nests 29 fill sprinkle
 spiral lanes medium 4p fortress: f64eaba1 1764x1102 nests 24 fill sprinkle
 spiral lanes medium 4p keys 3: ac73f306 1763x1102 nests 25 fill sprinkle
@@ -1184,7 +1184,7 @@ spiral lanes large 2p keys 3: 07024f06 1845x1419 nests 19 fill noise
 spiral lanes large 2p keys 3 fortress: e27befa3 2207x1379 nests 16 fill sprinkle
 spiral lanes large 3p: 6e416cbc 1823x1402 nests 25 fill sprinkle
 spiral lanes large 3p fortress: 280ef27f 1709x1709 nests 20 fill sprinkle
-spiral lanes large 3p keys 3: 199d7602 1811x1393 nests 28 fill sprinkle
+spiral lanes large 3p keys 3: 363120ff 1588x1588 nests 28 fill sprinkle
 spiral lanes large 3p keys 3 fortress: 24a73e2f 1707x1707 nests 22 fill sprinkle
 spiral lanes large 4p: 927d57ae 1713x1713 nests 29 fill sprinkle
 spiral lanes large 4p fortress: 6020c0e0 2170x1356 nests 32 fill sprinkle
@@ -1202,9 +1202,9 @@ caves classic small 2p: 3eb0ac7d 1106x851 nests 13 fill -
 caves classic small 2p fortress: e4807ccb 1406x879 nests 11 fill -
 caves classic small 2p keys 3: 0f453a95 1230x769 nests 13 fill -
 caves classic small 2p keys 3 fortress: 39c62ecf 1689x844 nests 9 fill -
-caves classic small 3p: b053ac14 1430x894 nests 13 fill -
-caves classic small 3p fortress: e376aa84 1255x966 nests 16 fill -
-caves classic small 3p keys 3: 2f4120c8 1301x1001 nests 13 fill -
+caves classic small 3p: 52a1ff50 1289x991 nests 13 fill -
+caves classic small 3p fortress: 33649e2f 1101x1101 nests 16 fill -
+caves classic small 3p keys 3: a28bdf55 1141x1141 nests 13 fill -
 caves classic small 3p keys 3 fortress: 9f211ce0 1136x1136 nests 14 fill -
 caves classic small 4p: 329c3919 1433x896 nests 17 fill -
 caves classic small 4p fortress: ad24c1fc 1416x885 nests 17 fill -
@@ -1224,8 +1224,8 @@ caves classic medium 2p keys 3: 894ca7c6 1466x1466 nests 11 fill -
 caves classic medium 2p keys 3 fortress: d21d5a37 1873x936 nests 15 fill -
 caves classic medium 3p: 718ebec2 1334x1334 nests 16 fill -
 caves classic medium 3p fortress: b7dc20fc 1488x1488 nests 15 fill -
-caves classic medium 3p keys 3: 5a4d9e17 1886x1179 nests 16 fill -
-caves classic medium 3p keys 3 fortress: 56519823 1622x1014 nests 17 fill -
+caves classic medium 3p keys 3: 0ec3e2c6 1700x1308 nests 16 fill -
+caves classic medium 3p keys 3 fortress: 44e1ba14 1462x1125 nests 18 fill -
 caves classic medium 4p: 6d1bf189 1572x982 nests 29 fill -
 caves classic medium 4p fortress: 5fef3609 1687x1298 nests 16 fill -
 caves classic medium 4p keys 3: 036b4e89 1677x1048 nests 25 fill -
@@ -1242,8 +1242,8 @@ caves classic large 2p: 31269686 1952x1220 nests 17 fill -
 caves classic large 2p fortress: 7ced86fb 1953x1502 nests 16 fill -
 caves classic large 2p keys 3: 3dc26176 2601x1300 nests 13 fill -
 caves classic large 2p keys 3 fortress: d1f7ff89 1832x1832 nests 14 fill -
-caves classic large 3p: 786050ca 2247x1404 nests 19 fill -
-caves classic large 3p fortress: ec771227 2183x1364 nests 21 fill -
+caves classic large 3p: 8c4489da 2025x1558 nests 19 fill -
+caves classic large 3p fortress: ad807028 1967x1513 nests 22 fill -
 caves classic large 3p keys 3: 523ec53d 1600x1600 nests 22 fill -
 caves classic large 3p keys 3 fortress: ea3bc4c7 1863x1863 nests 16 fill -
 caves classic large 4p: 1323b169 1884x1449 nests 29 fill -
@@ -1262,10 +1262,10 @@ caves open small 2p: 99e649c2 1183x910 nests 12 fill -
 caves open small 2p fortress: c932ca87 1020x1020 nests 11 fill -
 caves open small 2p keys 3: 82a172a0 1160x1160 nests 10 fill -
 caves open small 2p keys 3 fortress: 680dd67a 1651x826 nests 11 fill -
-caves open small 3p: 7eea38ca 1506x941 nests 9 fill -
-caves open small 3p fortress: 251ab474 1128x868 nests 14 fill -
+caves open small 3p: e599eae2 1358x1044 nests 9 fill -
+caves open small 3p fortress: 6e45501f 989x989 nests 15 fill -
 caves open small 3p keys 3: 2cddf608 1128x1128 nests 12 fill -
-caves open small 3p keys 3 fortress: 8116e40d 1242x777 nests 15 fill -
+caves open small 3p keys 3 fortress: 14324de0 1120x861 nests 15 fill -
 caves open small 4p: 2d5f5d31 1171x1171 nests 12 fill -
 caves open small 4p fortress: f83c0a2c 1339x1030 nests 12 fill -
 caves open small 4p keys 3: 2d32a7b9 1180x1180 nests 12 fill -
@@ -1282,10 +1282,10 @@ caves open medium 2p: d3383b2e 2087x1043 nests 12 fill -
 caves open medium 2p fortress: 68f9add8 1545x1189 nests 13 fill -
 caves open medium 2p keys 3: ee02aa08 1712x1070 nests 14 fill -
 caves open medium 2p keys 3 fortress: 6dd2a5c7 1810x1131 nests 13 fill -
-caves open medium 3p: 9fcc52fa 1693x1058 nests 18 fill -
+caves open medium 3p: af41766d 1526x1174 nests 18 fill -
 caves open medium 3p fortress: 096f70af 1478x1137 nests 17 fill -
 caves open medium 3p keys 3: c8d4c6b6 1363x1048 nests 21 fill -
-caves open medium 3p keys 3 fortress: 3b70d245 1447x1113 nests 18 fill -
+caves open medium 3p keys 3 fortress: 6eb5185f 1269x1269 nests 18 fill -
 caves open medium 4p: 6395a4d2 1263x1263 nests 24 fill -
 caves open medium 4p fortress: 6cd23484 1282x1282 nests 25 fill -
 caves open medium 4p keys 3: f5882e6e 1420x1420 nests 20 fill -
@@ -1322,10 +1322,10 @@ caves core small 2p: 1a2017cd 1371x686 nests 13 fill -
 caves core small 2p fortress: 60f5bc9d 1044x1044 nests 12 fill -
 caves core small 2p keys 3: e87e2dec 1507x942 nests 9 fill -
 caves core small 2p keys 3 fortress: 287b9971 1656x828 nests 10 fill -
-caves core small 3p: deaeb5d4 1437x898 nests 13 fill -
+caves core small 3p: 3899d893 1296x997 nests 13 fill -
 caves core small 3p fortress: 762f12bb 1166x1166 nests 12 fill -
 caves core small 3p keys 3: 1a57af30 1082x832 nests 19 fill -
-caves core small 3p keys 3 fortress: 50859e4b 1435x897 nests 13 fill -
+caves core small 3p keys 3 fortress: 2db8a3d4 1294x995 nests 14 fill -
 caves core small 4p: f2550f8e 1327x1021 nests 17 fill -
 caves core small 4p fortress: 99c66c95 1277x982 nests 17 fill -
 caves core small 4p keys 3: 524a1dc0 1266x791 nests 21 fill -
@@ -1343,9 +1343,9 @@ caves core medium 2p fortress: 6b41a15e 1290x1290 nests 15 fill -
 caves core medium 2p keys 3: dcb2b7c4 1593x1225 nests 11 fill -
 caves core medium 2p keys 3 fortress: 09e12245 1932x1208 nests 13 fill -
 caves core medium 3p: 849328c5 1524x1172 nests 19 fill -
-caves core medium 3p fortress: 651da775 1599x1230 nests 16 fill -
-caves core medium 3p keys 3: 1c1ec3ab 1582x1217 nests 16 fill -
-caves core medium 3p keys 3 fortress: a737c2cb 1537x960 nests 19 fill -
+caves core medium 3p fortress: ad7b6e26 1403x1403 nests 16 fill -
+caves core medium 3p keys 3: 6e7f880d 1388x1388 nests 16 fill -
+caves core medium 3p keys 3 fortress: 730c23e7 1385x1066 nests 21 fill -
 caves core medium 4p: 21fd5618 1471x1471 nests 17 fill -
 caves core medium 4p fortress: 008327c5 1239x1239 nests 27 fill -
 caves core medium 4p keys 3: a8a538c0 1773x1108 nests 21 fill -
@@ -1382,9 +1382,9 @@ caves clusters small 2p: 12c3e447 1312x1010 nests 10 fill -
 caves clusters small 2p fortress: ed076544 1432x716 nests 13 fill -
 caves clusters small 2p keys 3: e42ca005 1423x890 nests 10 fill -
 caves clusters small 2p keys 3 fortress: 1a8e5de0 1403x701 nests 13 fill -
-caves clusters small 3p: 26b56672 1281x801 nests 18 fill -
-caves clusters small 3p fortress: b4cb0a94 1286x804 nests 19 fill -
-caves clusters small 3p keys 3: e1dbb9b9 1348x843 nests 15 fill -
+caves clusters small 3p: d0e773c4 1155x888 nests 18 fill -
+caves clusters small 3p fortress: 36787f8e 1159x892 nests 19 fill -
+caves clusters small 3p keys 3: d79166b6 1215x935 nests 15 fill -
 caves clusters small 3p keys 3 fortress: 3a62314e 1052x1052 nests 19 fill -
 caves clusters small 4p: 29940e37 1367x854 nests 24 fill -
 caves clusters small 4p fortress: 332c3306 1212x1212 nests 17 fill -
@@ -1402,10 +1402,10 @@ caves clusters medium 2p: f425f27c 1267x1267 nests 14 fill -
 caves clusters medium 2p fortress: 16a2d573 1642x1026 nests 16 fill -
 caves clusters medium 2p keys 3: deb94887 1609x1238 nests 12 fill -
 caves clusters medium 2p keys 3 fortress: e2d53b55 1919x960 nests 16 fill -
-caves clusters medium 3p: c728a424 1423x1095 nests 24 fill -
-caves clusters medium 3p fortress: 37fcda60 1459x1123 nests 22 fill -
-caves clusters medium 3p keys 3: 955ddde0 1606x1004 nests 24 fill -
-caves clusters medium 3p keys 3 fortress: 3d96e2bf 1459x1122 nests 25 fill -
+caves clusters medium 3p: a45ee7c9 1248x1248 nests 24 fill -
+caves clusters medium 3p fortress: d581cb08 1280x1280 nests 22 fill -
+caves clusters medium 3p keys 3: 50ed1d3d 1448x1114 nests 24 fill -
+caves clusters medium 3p keys 3 fortress: f9deba85 1279x1279 nests 25 fill -
 caves clusters medium 4p: 7d2aa11a 1562x1201 nests 28 fill -
 caves clusters medium 4p fortress: f0a67392 1305x1305 nests 27 fill -
 caves clusters medium 4p keys 3: 31392cc2 1509x1509 nests 20 fill -
@@ -1423,9 +1423,9 @@ caves clusters large 2p fortress: 00831bcf 2581x1291 nests 16 fill -
 caves clusters large 2p keys 3: 9a9a26f1 2307x1153 nests 18 fill -
 caves clusters large 2p keys 3 fortress: 42958227 2128x1637 nests 16 fill -
 caves clusters large 3p: a835855b 1898x1898 nests 18 fill -
-caves clusters large 3p fortress: cddc65bf 2275x1422 nests 22 fill -
-caves clusters large 3p keys 3: 81948ef3 2220x1388 nests 21 fill -
-caves clusters large 3p keys 3 fortress: 738b2e65 2137x1336 nests 22 fill -
+caves clusters large 3p fortress: 4c50768f 2050x1577 nests 22 fill -
+caves clusters large 3p keys 3: a0f6edbd 2001x1539 nests 21 fill -
+caves clusters large 3p keys 3 fortress: f29907aa 1926x1482 nests 22 fill -
 caves clusters large 4p: bc5b47de 1696x1696 nests 32 fill -
 caves clusters large 4p fortress: 90f8eee8 1887x1887 nests 30 fill -
 caves clusters large 4p keys 3: ae0839a9 1753x1753 nests 28 fill -
@@ -1445,7 +1445,7 @@ caves lanes small 2p keys 3 fortress: bc4d02cf 1119x861 nests 15 fill -
 caves lanes small 3p: 5acb462d 1176x1176 nests 16 fill -
 caves lanes small 3p fortress: 57383cba 1133x1133 nests 16 fill -
 caves lanes small 3p keys 3: eae94a40 1099x1099 nests 16 fill -
-caves lanes small 3p keys 3 fortress: 5e6e4177 1280x985 nests 14 fill -
+caves lanes small 3p keys 3 fortress: 9b865431 1123x1123 nests 14 fill -
 caves lanes small 4p: 14438764 1291x807 nests 25 fill -
 caves lanes small 4p fortress: 5c68f854 1425x890 nests 20 fill -
 caves lanes small 4p keys 3: e2dc891d 1308x818 nests 25 fill -
@@ -1462,8 +1462,8 @@ caves lanes medium 2p: 5de88951 1513x1164 nests 15 fill -
 caves lanes medium 2p fortress: 86464e1c 2133x1067 nests 11 fill -
 caves lanes medium 2p keys 3: a7349e47 2100x1050 nests 11 fill -
 caves lanes medium 2p keys 3 fortress: 66c20491 1197x1197 nests 17 fill -
-caves lanes medium 3p: fb27db56 1369x1053 nests 25 fill -
-caves lanes medium 3p fortress: 3712d96f 1755x1097 nests 18 fill -
+caves lanes medium 3p: f2c7a3ad 1201x1201 nests 25 fill -
+caves lanes medium 3p fortress: e99b6478 1582x1217 nests 19 fill -
 caves lanes medium 3p keys 3: 38407856 1665x1281 nests 19 fill -
 caves lanes medium 3p keys 3 fortress: 515d8263 1433x1102 nests 19 fill -
 caves lanes medium 4p: f970298a 1728x1330 nests 25 fill -
@@ -1482,10 +1482,10 @@ caves lanes large 2p: 7efa10cb 2473x1236 nests 15 fill -
 caves lanes large 2p fortress: a7da0658 1909x1193 nests 19 fill -
 caves lanes large 2p keys 3: 25a6dff6 2100x1313 nests 17 fill -
 caves lanes large 2p keys 3 fortress: 607c33ae 2003x1252 nests 20 fill -
-caves lanes large 3p: e42d5a8d 2229x1393 nests 22 fill -
+caves lanes large 3p: 76d59eb7 2009x1545 nests 22 fill -
 caves lanes large 3p fortress: e532c2e1 1693x1693 nests 25 fill -
-caves lanes large 3p keys 3: 6d8a853c 2100x1312 nests 22 fill -
-caves lanes large 3p keys 3 fortress: 85e8affc 2059x1584 nests 23 fill -
+caves lanes large 3p keys 3: 2ac19ef5 1893x1456 nests 25 fill -
+caves lanes large 3p keys 3 fortress: d84aecff 1806x1806 nests 22 fill -
 caves lanes large 4p: 0191a671 2151x1345 nests 33 fill -
 caves lanes large 4p fortress: 691e6903 1851x1851 nests 28 fill -
 caves lanes large 4p keys 3: 14344e5c 1915x1915 nests 25 fill -
@@ -1502,10 +1502,10 @@ regions classic small 2p: db91049a 1480x925 nests 9 fill -
 regions classic small 2p fortress: cf26ba16 1523x762 nests 9 fill -
 regions classic small 2p keys 3: 878aad09 1445x903 nests 9 fill -
 regions classic small 2p keys 3 fortress: 5224abce 1464x915 nests 10 fill -
-regions classic small 3p: ac2f4383 1230x769 nests 19 fill -
+regions classic small 3p: 8ce1fc4d 1109x853 nests 19 fill -
 regions classic small 3p fortress: a090c987 1133x1133 nests 14 fill -
 regions classic small 3p keys 3: c8d0a89e 1119x1119 nests 13 fill -
-regions classic small 3p keys 3 fortress: b14b62db 1254x784 nests 15 fill -
+regions classic small 3p keys 3 fortress: 5a5b5b7e 1130x869 nests 15 fill -
 regions classic small 4p: 3d760036 1365x1050 nests 13 fill -
 regions classic small 4p fortress: c4e8149c 1254x964 nests 17 fill -
 regions classic small 4p keys 3: a58054f2 1324x1018 nests 17 fill -
@@ -1523,9 +1523,9 @@ regions classic medium 2p fortress: 9197f047 1836x1148 nests 12 fill -
 regions classic medium 2p keys 3: f9279d99 1604x1233 nests 11 fill -
 regions classic medium 2p keys 3 fortress: fe1f313a 1669x1283 nests 12 fill -
 regions classic medium 3p: 34941ec8 1430x1430 nests 16 fill -
-regions classic medium 3p fortress: c994f978 1388x1067 nests 19 fill -
-regions classic medium 3p keys 3: 66c8633d 1670x1285 nests 13 fill -
-regions classic medium 3p keys 3 fortress: d103f585 1847x1154 nests 15 fill -
+regions classic medium 3p fortress: a280a476 1217x1217 nests 21 fill -
+regions classic medium 3p keys 3: 96d18f24 1465x1465 nests 13 fill -
+regions classic medium 3p keys 3 fortress: 82cc45b0 1664x1280 nests 15 fill -
 regions classic medium 4p: a61b2446 1448x1114 nests 29 fill -
 regions classic medium 4p fortress: 64aee544 1742x1340 nests 17 fill -
 regions classic medium 4p keys 3: 774df916 1740x1087 nests 21 fill -
@@ -1542,10 +1542,10 @@ regions classic large 2p: 0ff520bc 1955x1504 nests 13 fill -
 regions classic large 2p fortress: 6c1a4f54 2294x1434 nests 15 fill -
 regions classic large 2p keys 3: 1f403951 1742x1340 nests 15 fill -
 regions classic large 2p keys 3 fortress: b730bff4 1974x1234 nests 18 fill -
-regions classic large 3p: b5d77f74 2251x1407 nests 19 fill -
+regions classic large 3p: 193ded23 2029x1561 nests 19 fill -
 regions classic large 3p fortress: d42aedfa 1763x1763 nests 19 fill -
-regions classic large 3p keys 3: 96914794 1969x1515 nests 19 fill -
-regions classic large 3p keys 3 fortress: d92b64c0 2289x1431 nests 21 fill -
+regions classic large 3p keys 3: 1900d224 1727x1727 nests 19 fill -
+regions classic large 3p keys 3 fortress: 7d951886 2064x1587 nests 21 fill -
 regions classic large 4p: 74868d7c 1852x1852 nests 25 fill -
 regions classic large 4p fortress: 4335576b 1735x1735 nests 24 fill -
 regions classic large 4p keys 3: 010be9ae 2184x1680 nests 21 fill -
@@ -1563,9 +1563,9 @@ regions open small 2p fortress: b9d0f374 1439x899 nests 12 fill -
 regions open small 2p keys 3: 70998a62 1558x779 nests 12 fill -
 regions open small 2p keys 3 fortress: cc05195a 1009x1009 nests 16 fill -
 regions open small 3p: a8679aea 1134x1134 nests 12 fill -
-regions open small 3p fortress: 767052a0 1113x856 nests 17 fill -
+regions open small 3p fortress: 0324dfc1 976x976 nests 17 fill -
 regions open small 3p keys 3: 1bebf7fd 1316x1012 nests 9 fill -
-regions open small 3p keys 3 fortress: 174d0aa9 1449x906 nests 9 fill -
+regions open small 3p keys 3 fortress: 8ebb42c0 1306x1005 nests 9 fill -
 regions open small 4p: 89ef0226 1330x831 nests 20 fill -
 regions open small 4p fortress: e1f26323 992x992 nests 22 fill -
 regions open small 4p keys 3: bc0c0e4c 1492x932 nests 16 fill -
@@ -1582,8 +1582,8 @@ regions open medium 2p: 2a2a39a9 1711x1070 nests 12 fill -
 regions open medium 2p fortress: f7515eb3 1813x1133 nests 12 fill -
 regions open medium 2p keys 3: f9d59610 1601x1001 nests 16 fill -
 regions open medium 2p keys 3 fortress: 2d56d16d 1847x924 nests 14 fill -
-regions open medium 3p: a4a7214d 1837x1148 nests 15 fill -
-regions open medium 3p fortress: 4c9c5a8c 1806x1129 nests 15 fill -
+regions open medium 3p: 02cdd784 1656x1274 nests 15 fill -
+regions open medium 3p fortress: b2db6f07 1628x1252 nests 16 fill -
 regions open medium 3p keys 3: 7e199d08 1442x1442 nests 15 fill -
 regions open medium 3p keys 3 fortress: f510962c 1646x1266 nests 11 fill -
 regions open medium 4p: 93d96ee8 1381x1381 nests 20 fill -
@@ -1603,9 +1603,9 @@ regions open large 2p fortress: 32b0b066 1688x1688 nests 16 fill -
 regions open large 2p keys 3: aeb2967f 1790x1790 nests 14 fill -
 regions open large 2p keys 3 fortress: 5017e643 2012x1257 nests 18 fill -
 regions open large 3p: f72022a6 1925x1925 nests 18 fill -
-regions open large 3p fortress: 32311953 2022x1555 nests 18 fill -
+regions open large 3p fortress: f0548100 1773x1773 nests 18 fill -
 regions open large 3p keys 3: 63142037 1582x1582 nests 24 fill -
-regions open large 3p keys 3 fortress: 3d23f1b2 2248x1405 nests 17 fill -
+regions open large 3p keys 3 fortress: e45dd6c9 2027x1559 nests 17 fill -
 regions open large 4p: 7acf6586 1967x1230 nests 32 fill -
 regions open large 4p fortress: df2a43fa 1513x1513 nests 29 fill -
 regions open large 4p keys 3: 52b03a30 2371x1482 nests 24 fill -
@@ -1622,10 +1622,10 @@ regions core small 2p: 25a60f3e 1260x969 nests 11 fill -
 regions core small 2p fortress: f1273ca5 1350x844 nests 12 fill -
 regions core small 2p keys 3: 53b8ff76 1435x718 nests 13 fill -
 regions core small 2p keys 3 fortress: 68d19cf1 1668x834 nests 10 fill -
-regions core small 3p: c92d8bb1 1273x979 nests 16 fill -
-regions core small 3p fortress: 74892856 1181x909 nests 16 fill -
-regions core small 3p keys 3: cd736785 1221x939 nests 16 fill -
-regions core small 3p keys 3 fortress: 54ec0c1a 1431x894 nests 12 fill -
+regions core small 3p: 59ee5eb2 1117x1117 nests 16 fill -
+regions core small 3p fortress: bbe59cb8 1036x1036 nests 16 fill -
+regions core small 3p keys 3: 83f24feb 1071x1071 nests 16 fill -
+regions core small 3p keys 3 fortress: 19f82b34 1290x992 nests 12 fill -
 regions core small 4p: 4595c37a 1063x1063 nests 21 fill -
 regions core small 4p fortress: 1da80857 1078x1078 nests 18 fill -
 regions core small 4p keys 3: 4dd5d269 1415x884 nests 13 fill -
@@ -1643,9 +1643,9 @@ regions core medium 2p fortress: e2043dcd 1234x1234 nests 17 fill -
 regions core medium 2p keys 3: e3b033e6 1595x997 nests 13 fill -
 regions core medium 2p keys 3 fortress: f2177a80 1856x1160 nests 12 fill -
 regions core medium 3p: d3c1ef03 1617x1244 nests 19 fill -
-regions core medium 3p fortress: 0e4d9bec 1650x1269 nests 14 fill -
-regions core medium 3p keys 3: 38dfc4ac 1760x1100 nests 19 fill -
-regions core medium 3p keys 3 fortress: b3b54d8b 1876x1172 nests 16 fill -
+regions core medium 3p fortress: e6767e85 1447x1447 nests 14 fill -
+regions core medium 3p keys 3: ca2c067b 1587x1221 nests 19 fill -
+regions core medium 3p keys 3 fortress: 0b3d75ed 1691x1301 nests 17 fill -
 regions core medium 4p: d880671f 1718x1074 nests 25 fill -
 regions core medium 4p fortress: 21442145 1481x1139 nests 25 fill -
 regions core medium 4p keys 3: c59a1105 1632x1255 nests 21 fill -
@@ -1664,7 +1664,7 @@ regions core large 2p keys 3: 3844d62b 2481x1240 nests 13 fill -
 regions core large 2p keys 3 fortress: b4acce7f 2178x1361 nests 16 fill -
 regions core large 3p: e37dbf4a 1753x1348 nests 25 fill -
 regions core large 3p fortress: 4063b391 1748x1748 nests 19 fill -
-regions core large 3p keys 3: e7d2e969 2003x1252 nests 25 fill -
+regions core large 3p keys 3: 2c5437ee 1805x1389 nests 25 fill -
 regions core large 3p keys 3 fortress: d27f7eff 1897x1897 nests 18 fill -
 regions core large 4p: 18060772 2117x1628 nests 21 fill -
 regions core large 4p fortress: 02a02b52 2027x1267 nests 33 fill -
@@ -1683,9 +1683,9 @@ regions clusters small 2p fortress: f329a620 1120x1120 nests 12 fill -
 regions clusters small 2p keys 3: 62c2cd5e 1204x1204 nests 10 fill -
 regions clusters small 2p keys 3 fortress: 4fd40f2b 1308x817 nests 13 fill -
 regions clusters small 3p: d2e8552e 1119x1119 nests 15 fill -
-regions clusters small 3p fortress: cef01502 1417x886 nests 14 fill -
+regions clusters small 3p fortress: 9fa6564e 1278x983 nests 14 fill -
 regions clusters small 3p keys 3: a55a0396 1377x1059 nests 15 fill -
-regions clusters small 3p keys 3 fortress: 9a0329ab 1357x848 nests 16 fill -
+regions clusters small 3p keys 3 fortress: a67b39a5 1223x941 nests 16 fill -
 regions clusters small 4p: 0f0f5004 1349x1038 nests 16 fill -
 regions clusters small 4p fortress: 92f15e5d 1114x857 nests 24 fill -
 regions clusters small 4p keys 3: f4c87692 1295x996 nests 16 fill -
@@ -1704,8 +1704,8 @@ regions clusters medium 2p keys 3: e13aad22 1936x968 nests 12 fill -
 regions clusters medium 2p keys 3 fortress: cac728fa 1795x1122 nests 14 fill -
 regions clusters medium 3p: 8010c89c 1491x1491 nests 15 fill -
 regions clusters medium 3p fortress: 1fa06e58 1504x1504 nests 16 fill -
-regions clusters medium 3p keys 3: c087cb3a 1807x1129 nests 21 fill -
-regions clusters medium 3p keys 3 fortress: b959d8ef 1579x987 nests 23 fill -
+regions clusters medium 3p keys 3: f5912778 1629x1253 nests 21 fill -
+regions clusters medium 3p keys 3 fortress: 4231cd2b 1423x1095 nests 24 fill -
 regions clusters medium 4p: 7be56209 1653x1272 nests 24 fill -
 regions clusters medium 4p fortress: f2b1cf93 1641x1026 nests 26 fill -
 regions clusters medium 4p keys 3: c9d9e79b 1669x1284 nests 24 fill -
@@ -1724,7 +1724,7 @@ regions clusters large 2p keys 3: 5e7765d1 2155x1658 nests 14 fill -
 regions clusters large 2p keys 3 fortress: 212ea6e4 1705x1705 nests 18 fill -
 regions clusters large 3p: 7061d95e 1737x1737 nests 24 fill -
 regions clusters large 3p fortress: 773cb9e5 1637x1637 nests 28 fill -
-regions clusters large 3p keys 3: cf256ab4 2006x1543 nests 21 fill -
+regions clusters large 3p keys 3: 8fe21518 1759x1759 nests 21 fill -
 regions clusters large 3p keys 3 fortress: f2726c26 1538x1538 nests 28 fill -
 regions clusters large 4p: c917cda6 2400x1500 nests 24 fill -
 regions clusters large 4p fortress: 96ff311a 2405x1503 nests 28 fill -
@@ -1743,9 +1743,9 @@ regions lanes small 2p fortress: 0494d9be 1196x920 nests 14 fill -
 regions lanes small 2p keys 3: ad7921b0 1501x938 nests 11 fill -
 regions lanes small 2p keys 3 fortress: 3fe0aefa 1396x872 nests 13 fill -
 regions lanes small 3p: cb24070a 1332x1025 nests 13 fill -
-regions lanes small 3p fortress: 45bbb742 1169x899 nests 18 fill -
-regions lanes small 3p keys 3: a0c0ec28 1247x780 nests 22 fill -
-regions lanes small 3p keys 3 fortress: 2444b9d4 1165x896 nests 19 fill -
+regions lanes small 3p fortress: c1d1153b 1025x1025 nests 17 fill -
+regions lanes small 3p keys 3: ded8d0be 1124x865 nests 22 fill -
+regions lanes small 3p keys 3 fortress: 9be166c9 1022x1022 nests 20 fill -
 regions lanes small 4p: 4f7a362e 979x979 nests 25 fill -
 regions lanes small 4p fortress: 4e0fb4e4 1114x1114 nests 20 fill -
 regions lanes small 4p keys 3: 88912c32 1144x880 nests 25 fill -
@@ -1762,8 +1762,8 @@ regions lanes medium 2p: 0d1fbc58 2061x1030 nests 11 fill -
 regions lanes medium 2p fortress: b79a28e7 1777x1111 nests 15 fill -
 regions lanes medium 2p keys 3: 19b70d2a 2019x1009 nests 13 fill -
 regions lanes medium 2p keys 3 fortress: 67df857d 1875x1172 nests 11 fill -
-regions lanes medium 3p: db86834d 1431x1101 nests 22 fill -
-regions lanes medium 3p fortress: 9b01eb50 1612x1240 nests 19 fill -
+regions lanes medium 3p: 039b8664 1255x1255 nests 22 fill -
+regions lanes medium 3p fortress: 4fb67133 1414x1414 nests 20 fill -
 regions lanes medium 3p keys 3: 36fcfddb 1340x1340 nests 22 fill -
 regions lanes medium 3p keys 3 fortress: 27d2b092 1721x1324 nests 16 fill -
 regions lanes medium 4p: aeae9f63 1482x1482 nests 25 fill -
@@ -1783,7 +1783,7 @@ regions lanes large 2p fortress: 78d562cb 2401x1500 nests 17 fill -
 regions lanes large 2p keys 3: e43a4786 1981x1524 nests 17 fill -
 regions lanes large 2p keys 3 fortress: 888e1e4d 2253x1126 nests 18 fill -
 regions lanes large 3p: 979a089d 1953x1953 nests 22 fill -
-regions lanes large 3p fortress: 7d02f03a 1870x1439 nests 23 fill -
+regions lanes large 3p fortress: e19f6598 1640x1640 nests 23 fill -
 regions lanes large 3p keys 3: 9ec1607c 1825x1404 nests 25 fill -
 regions lanes large 3p keys 3 fortress: c1060e93 1712x1712 nests 25 fill -
 regions lanes large 4p: 9d24625e 1885x1885 nests 25 fill -
@@ -1802,9 +1802,9 @@ islands classic small 2p: ba75386c 1659x830 nests 9 fill -
 islands classic small 2p fortress: dd389842 1508x942 nests 9 fill -
 islands classic small 2p keys 3: 4b81693d 1252x783 nests 13 fill -
 islands classic small 2p keys 3 fortress: 5c83aba9 1215x759 nests 14 fill -
-islands classic small 3p: 5af77fa4 1382x1063 nests 10 fill -
+islands classic small 3p: 58682f7c 1212x1212 nests 10 fill -
 islands classic small 3p fortress: 4dcea9e0 980x980 nests 14 fill -
-islands classic small 3p keys 3: 1a1a48b2 1303x814 nests 16 fill -
+islands classic small 3p keys 3: 250547e7 1174x903 nests 16 fill -
 islands classic small 3p keys 3 fortress: d6ab5ab6 1237x952 nests 12 fill -
 islands classic small 4p: da7a76e0 1056x1056 nests 21 fill -
 islands classic small 4p fortress: 435b11a2 1338x1030 nests 13 fill -
@@ -1822,10 +1822,10 @@ islands classic medium 2p: c02ef0cd 1591x1224 nests 13 fill -
 islands classic medium 2p fortress: 957e3e53 1929x965 nests 13 fill -
 islands classic medium 2p keys 3: e8fcb2ba 1677x1290 nests 11 fill -
 islands classic medium 2p keys 3 fortress: 84cbb15b 1573x983 nests 16 fill -
-islands classic medium 3p: 42c8d49c 1671x1045 nests 19 fill -
-islands classic medium 3p fortress: 8ccb6539 1936x1210 nests 17 fill -
-islands classic medium 3p keys 3: 97de5ba8 1637x1023 nests 22 fill -
-islands classic medium 3p keys 3 fortress: f05e593f 1511x945 nests 19 fill -
+islands classic medium 3p: a9e708b7 1507x1159 nests 19 fill -
+islands classic medium 3p fortress: 2fc90704 1745x1342 nests 17 fill -
+islands classic medium 3p keys 3: fb9cf43a 1476x1135 nests 22 fill -
+islands classic medium 3p keys 3 fortress: a4c3a51f 1362x1048 nests 22 fill -
 islands classic medium 4p: b4143305 1270x1270 nests 29 fill -
 islands classic medium 4p fortress: a061ebd8 1475x1475 nests 17 fill -
 islands classic medium 4p keys 3: c9ded827 1568x1206 nests 21 fill -
@@ -1842,7 +1842,7 @@ islands classic large 2p: c1e0f8f6 1840x1840 nests 13 fill -
 islands classic large 2p fortress: 2ab9608f 1896x1458 nests 15 fill -
 islands classic large 2p keys 3: 37f14741 2736x1368 nests 13 fill -
 islands classic large 2p keys 3 fortress: a2f2bc0d 1631x1631 nests 18 fill -
-islands classic large 3p: b5536159 2374x1484 nests 19 fill -
+islands classic large 3p: e3164c3d 2140x1646 nests 19 fill -
 islands classic large 3p fortress: c5aa04ac 1529x1529 nests 25 fill -
 islands classic large 3p keys 3: d2517deb 1767x1767 nests 19 fill -
 islands classic large 3p keys 3 fortress: 7f57d66c 2039x1568 nests 20 fill -
@@ -1862,10 +1862,10 @@ islands open small 2p: 965105c0 1496x748 nests 10 fill -
 islands open small 2p fortress: df6c1ed1 1147x882 nests 12 fill -
 islands open small 2p keys 3: eed6d50c 1475x737 nests 12 fill -
 islands open small 2p keys 3 fortress: 7fd4c799 1127x1127 nests 11 fill -
-islands open small 3p: 3a33fde2 1403x877 nests 15 fill -
-islands open small 3p fortress: 554f3544 1356x848 nests 13 fill -
+islands open small 3p: e45cfa30 1265x973 nests 15 fill -
+islands open small 3p fortress: f23a7ed1 1223x941 nests 16 fill -
 islands open small 3p keys 3: 9ebad592 1182x1182 nests 9 fill -
-islands open small 3p keys 3 fortress: c9ce6c01 1287x990 nests 13 fill -
+islands open small 3p keys 3 fortress: d451080f 1129x1129 nests 14 fill -
 islands open small 4p: 94a17836 1248x960 nests 16 fill -
 islands open small 4p fortress: 8cd38e86 1103x1103 nests 18 fill -
 islands open small 4p keys 3: b3ccfd56 1213x933 nests 16 fill -
@@ -1882,8 +1882,8 @@ islands open medium 2p: c8133650 1533x1179 nests 14 fill -
 islands open medium 2p fortress: 5da25f93 1380x1062 nests 17 fill -
 islands open medium 2p keys 3: 8fcc7915 1684x1296 nests 12 fill -
 islands open medium 2p keys 3 fortress: 6bb8c042 1341x1341 nests 14 fill -
-islands open medium 3p: 5ca51657 1577x986 nests 21 fill -
-islands open medium 3p fortress: 3029e083 1529x1176 nests 18 fill -
+islands open medium 3p: c3f1320d 1422x1094 nests 21 fill -
+islands open medium 3p fortress: 4d6e81cc 1341x1341 nests 20 fill -
 islands open medium 3p keys 3: ff154ed4 1268x1268 nests 21 fill -
 islands open medium 3p keys 3 fortress: 544a2825 1508x1508 nests 16 fill -
 islands open medium 4p: 5941987f 1547x1190 nests 24 fill -
@@ -1903,7 +1903,7 @@ islands open large 2p fortress: c382d402 2121x1326 nests 15 fill -
 islands open large 2p keys 3: 8151f950 2361x1181 nests 16 fill -
 islands open large 2p keys 3 fortress: b4f91d4c 2472x1236 nests 15 fill -
 islands open large 3p: a9e7e30c 1615x1615 nests 21 fill -
-islands open large 3p fortress: d6f08de8 1734x1334 nests 22 fill -
+islands open large 3p fortress: 644a18cb 1521x1521 nests 22 fill -
 islands open large 3p keys 3: 1f21803f 2172x1671 nests 15 fill -
 islands open large 3p keys 3 fortress: 66835f19 1702x1702 nests 20 fill -
 islands open large 4p: f48239ee 1790x1790 nests 24 fill -
@@ -1922,9 +1922,9 @@ islands core small 2p: 8ad707a2 1441x901 nests 9 fill -
 islands core small 2p fortress: 33227ca9 1465x733 nests 12 fill -
 islands core small 2p keys 3: fc92b1d6 1455x909 nests 9 fill -
 islands core small 2p keys 3 fortress: 873e6da6 1289x992 nests 10 fill -
-islands core small 3p: d4893753 1320x825 nests 16 fill -
+islands core small 3p: f2254fde 1190x915 nests 16 fill -
 islands core small 3p fortress: b67fb0b5 1017x1017 nests 17 fill -
-islands core small 3p keys 3: 3edfd727 1503x939 nests 10 fill -
+islands core small 3p keys 3: 686091da 1355x1042 nests 10 fill -
 islands core small 3p keys 3 fortress: b4bc93f0 1342x1032 nests 11 fill -
 islands core small 4p: cc49caf5 981x981 nests 21 fill -
 islands core small 4p fortress: 463a1033 1434x896 nests 16 fill -
@@ -1943,8 +1943,8 @@ islands core medium 2p fortress: df294376 1869x1168 nests 13 fill -
 islands core medium 2p keys 3: 5836a04f 1672x836 nests 15 fill -
 islands core medium 2p keys 3 fortress: 0595ec59 1533x1179 nests 13 fill -
 islands core medium 3p: f0df4cb5 1651x1270 nests 16 fill -
-islands core medium 3p fortress: 05535541 1472x1132 nests 18 fill -
-islands core medium 3p keys 3: 238909ff 1893x1183 nests 13 fill -
+islands core medium 3p fortress: 70077615 1291x1291 nests 20 fill -
+islands core medium 3p keys 3: 4aa0d573 1707x1313 nests 13 fill -
 islands core medium 3p keys 3 fortress: 473cb70a 1591x1224 nests 17 fill -
 islands core medium 4p: 6c19ebd1 1683x1052 nests 25 fill -
 islands core medium 4p fortress: 299ee419 1750x1094 nests 20 fill -
@@ -1965,7 +1965,7 @@ islands core large 2p keys 3 fortress: 8b4deecb 2340x1463 nests 14 fill -
 islands core large 3p: 9f539e98 1821x1821 nests 22 fill -
 islands core large 3p fortress: ddf011ef 1815x1815 nests 20 fill -
 islands core large 3p keys 3: cf4bb51c 1639x1639 nests 22 fill -
-islands core large 3p keys 3 fortress: e44525aa 2192x1370 nests 21 fill -
+islands core large 3p keys 3 fortress: b529b721 1976x1520 nests 21 fill -
 islands core large 4p: b540a5e9 1709x1315 nests 33 fill -
 islands core large 4p fortress: 4c385bcc 1868x1868 nests 23 fill -
 islands core large 4p keys 3: 9f5e82c9 2133x1641 nests 25 fill -
@@ -1982,9 +1982,9 @@ islands clusters small 2p: 251f818f 1381x691 nests 14 fill -
 islands clusters small 2p fortress: 09e67b7a 1479x740 nests 11 fill -
 islands clusters small 2p keys 3: ccb83fa6 1367x1052 nests 10 fill -
 islands clusters small 2p keys 3 fortress: c2fdc139 1476x738 nests 14 fill -
-islands clusters small 3p: e468c586 1263x789 nests 21 fill -
-islands clusters small 3p fortress: 50473022 1300x1000 nests 12 fill -
-islands clusters small 3p keys 3: a0086424 1138x875 nests 21 fill -
+islands clusters small 3p: 6fe08dc9 1138x876 nests 21 fill -
+islands clusters small 3p fortress: da86f8c5 1140x1140 nests 12 fill -
+islands clusters small 3p keys 3: 59809f16 998x998 nests 21 fill -
 islands clusters small 3p keys 3 fortress: f1305be0 1039x1039 nests 18 fill -
 islands clusters small 4p: 0f91bc5a 1147x1147 nests 20 fill -
 islands clusters small 4p fortress: f4857aab 1466x917 nests 18 fill -
@@ -2042,10 +2042,10 @@ islands lanes small 2p: d64dfaa8 1366x854 nests 11 fill -
 islands lanes small 2p fortress: 7a80ca66 1136x1136 nests 11 fill -
 islands lanes small 2p keys 3: 6273c02a 1603x801 nests 11 fill -
 islands lanes small 2p keys 3 fortress: f34f705e 1447x724 nests 13 fill -
-islands lanes small 3p: 824a7ca0 1445x903 nests 16 fill -
-islands lanes small 3p fortress: 6556d5fc 1184x911 nests 17 fill -
+islands lanes small 3p: ae6e6949 1303x1002 nests 16 fill -
+islands lanes small 3p fortress: d270500c 1038x1038 nests 18 fill -
 islands lanes small 3p keys 3: 265af387 1142x1142 nests 16 fill -
-islands lanes small 3p keys 3 fortress: c0bf3595 1414x884 nests 14 fill -
+islands lanes small 3p keys 3 fortress: f3b6ef1e 1274x980 nests 14 fill -
 islands lanes small 4p: 7d98b491 1297x810 nests 25 fill -
 islands lanes small 4p fortress: 7ffe3b4d 1351x845 nests 22 fill -
 islands lanes small 4p keys 3: 9720e5c0 1345x840 nests 21 fill -
@@ -2064,8 +2064,8 @@ islands lanes medium 2p keys 3: f77c874e 1972x986 nests 13 fill -
 islands lanes medium 2p keys 3 fortress: 513d6888 1412x1412 nests 15 fill -
 islands lanes medium 3p: 206838cf 1330x1330 nests 22 fill -
 islands lanes medium 3p fortress: 3fee126b 1461x1461 nests 20 fill -
-islands lanes medium 3p keys 3: e7245a94 1785x1116 nests 19 fill -
-islands lanes medium 3p keys 3 fortress: 031ff2ac 1557x1198 nests 19 fill -
+islands lanes medium 3p keys 3: 83360d0b 1609x1238 nests 19 fill -
+islands lanes medium 3p keys 3 fortress: c5d0d843 1365x1365 nests 19 fill -
 islands lanes medium 4p: 836f313c 1604x1234 nests 25 fill -
 islands lanes medium 4p fortress: 5713aab2 1340x1340 nests 26 fill -
 islands lanes medium 4p keys 3: b3980fac 1513x1164 nests 29 fill -
@@ -2102,10 +2102,10 @@ warrens classic small 2p: 4b54bbdf 1011x1011 nests 13 fill -
 warrens classic small 2p fortress: b65de38b 1343x840 nests 10 fill -
 warrens classic small 2p keys 3: fb6e9651 1444x722 nests 13 fill -
 warrens classic small 2p keys 3 fortress: c5c874ae 1173x1173 nests 9 fill -
-warrens classic small 3p: 0c414870 1495x934 nests 10 fill -
-warrens classic small 3p fortress: 36e5064b 1242x955 nests 15 fill -
-warrens classic small 3p keys 3: c06e04bc 1183x740 nests 19 fill -
-warrens classic small 3p keys 3 fortress: 80886b70 1196x748 nests 16 fill -
+warrens classic small 3p: 9cb47164 1348x1037 nests 10 fill -
+warrens classic small 3p fortress: 93b5ce24 1089x1089 nests 17 fill -
+warrens classic small 3p keys 3: 84146028 1067x821 nests 19 fill -
+warrens classic small 3p keys 3 fortress: 38fd228d 1078x829 nests 15 fill -
 warrens classic small 4p: 586ee67c 947x947 nests 25 fill -
 warrens classic small 4p fortress: fcd847ae 1232x947 nests 20 fill -
 warrens classic small 4p keys 3: 0fc9d83a 1016x1016 nests 21 fill -
@@ -2122,8 +2122,8 @@ warrens classic medium 2p: 31b3b92c 1421x1421 nests 11 fill -
 warrens classic medium 2p fortress: 37d24179 1792x1120 nests 11 fill -
 warrens classic medium 2p keys 3: a77d71fd 1781x891 nests 15 fill -
 warrens classic medium 2p keys 3 fortress: 2d37028d 1618x1011 nests 13 fill -
-warrens classic medium 3p: 10962d52 1492x1148 nests 19 fill -
-warrens classic medium 3p fortress: 75cbc70a 1667x1042 nests 19 fill -
+warrens classic medium 3p: c34e5f30 1309x1309 nests 19 fill -
+warrens classic medium 3p fortress: afa1d280 1503x1156 nests 18 fill -
 warrens classic medium 3p keys 3: c101e0f5 1217x1217 nests 19 fill -
 warrens classic medium 3p keys 3 fortress: 6a6f17bd 1402x1402 nests 17 fill -
 warrens classic medium 4p: bd70a6bc 1485x1485 nests 21 fill -
@@ -2144,7 +2144,7 @@ warrens classic large 2p keys 3: be1282ec 2197x1099 nests 15 fill -
 warrens classic large 2p keys 3 fortress: 65faf624 2124x1327 nests 15 fill -
 warrens classic large 3p: a22d449f 1797x1797 nests 19 fill -
 warrens classic large 3p fortress: 73e5dafc 1796x1796 nests 20 fill -
-warrens classic large 3p keys 3: 9ff9ba08 2172x1671 nests 16 fill -
+warrens classic large 3p keys 3: b20f1fb6 1905x1905 nests 16 fill -
 warrens classic large 3p keys 3 fortress: f85e2b31 1900x1900 nests 21 fill -
 warrens classic large 4p: 0b5b1ffc 2124x1634 nests 21 fill -
 warrens classic large 4p fortress: 7a67d314 2100x1313 nests 30 fill -
@@ -2163,9 +2163,9 @@ warrens open small 2p fortress: 59a093f2 1204x1204 nests 10 fill -
 warrens open small 2p keys 3: b8bc129a 1476x923 nests 10 fill -
 warrens open small 2p keys 3 fortress: 2593ce15 1121x1121 nests 11 fill -
 warrens open small 3p: 23fea521 1344x1034 nests 12 fill -
-warrens open small 3p fortress: bb66d74c 1322x1017 nests 11 fill -
+warrens open small 3p fortress: ba32949c 1159x1159 nests 11 fill -
 warrens open small 3p keys 3: 1c7cb604 1107x1107 nests 12 fill -
-warrens open small 3p keys 3 fortress: 4b714a50 1210x931 nests 15 fill -
+warrens open small 3p keys 3 fortress: fae1b703 1061x1061 nests 15 fill -
 warrens open small 4p: 94d313d4 1073x825 nests 24 fill -
 warrens open small 4p fortress: 80c9b62d 998x998 nests 19 fill -
 warrens open small 4p keys 3: 4e5efd34 1338x1029 nests 12 fill -
@@ -2183,9 +2183,9 @@ warrens open medium 2p fortress: da777a4c 1838x919 nests 13 fill -
 warrens open medium 2p keys 3: 75e991cb 1691x1300 nests 12 fill -
 warrens open medium 2p keys 3 fortress: fdb90e70 1432x1432 nests 13 fill -
 warrens open medium 3p: 8ea95130 1269x1269 nests 18 fill -
-warrens open medium 3p fortress: 98d175d5 1854x1158 nests 15 fill -
+warrens open medium 3p fortress: 389a0036 1671x1285 nests 16 fill -
 warrens open medium 3p keys 3: da30cc4d 1443x1110 nests 18 fill -
-warrens open medium 3p keys 3 fortress: 76de1dd4 1602x1001 nests 19 fill -
+warrens open medium 3p keys 3 fortress: 651fbfa5 1444x1110 nests 21 fill -
 warrens open medium 4p: f67ae1a7 1298x1298 nests 24 fill -
 warrens open medium 4p fortress: 6e6f9302 1521x950 nests 22 fill -
 warrens open medium 4p keys 3: 930ba174 1549x1192 nests 24 fill -
@@ -2202,10 +2202,10 @@ warrens open large 2p: 7f95c704 1775x1775 nests 14 fill -
 warrens open large 2p fortress: bb507034 2351x1175 nests 17 fill -
 warrens open large 2p keys 3: 6659a09e 1931x1486 nests 16 fill -
 warrens open large 2p keys 3 fortress: 503700a3 2343x1465 nests 14 fill -
-warrens open large 3p: da52f946 2220x1388 nests 18 fill -
-warrens open large 3p fortress: 2d1f8272 2168x1667 nests 19 fill -
-warrens open large 3p keys 3: 85324964 2465x1541 nests 15 fill -
-warrens open large 3p keys 3 fortress: 9915fcde 2319x1449 nests 19 fill -
+warrens open large 3p: 82f88c97 2001x1539 nests 18 fill -
+warrens open large 3p fortress: 80e86030 1901x1901 nests 19 fill -
+warrens open large 3p keys 3: 0de006b0 2222x1709 nests 15 fill -
+warrens open large 3p keys 3 fortress: 626afbd6 2090x1608 nests 18 fill -
 warrens open large 4p: 106f8332 2143x1339 nests 28 fill -
 warrens open large 4p fortress: df7b73f4 2426x1516 nests 21 fill -
 warrens open large 4p keys 3: 45bff9fb 2138x1336 nests 28 fill -
@@ -2244,7 +2244,7 @@ warrens core medium 2p keys 3: 2d7c02a0 1499x1499 nests 11 fill -
 warrens core medium 2p keys 3 fortress: e5f404ce 1540x1185 nests 15 fill -
 warrens core medium 3p: 864e84d6 1331x1331 nests 19 fill -
 warrens core medium 3p fortress: 51270918 1254x1254 nests 20 fill -
-warrens core medium 3p keys 3: 292e9ae6 1550x1192 nests 19 fill -
+warrens core medium 3p keys 3: e25a07e6 1359x1359 nests 19 fill -
 warrens core medium 3p keys 3 fortress: 4cbdee97 1574x1211 nests 20 fill -
 warrens core medium 4p: 65f17cec 1455x1455 nests 17 fill -
 warrens core medium 4p fortress: c0d8c77c 1763x1102 nests 21 fill -
@@ -2262,8 +2262,8 @@ warrens core large 2p: 3c9d9843 1951x1501 nests 15 fill -
 warrens core large 2p fortress: 19f9f20a 1862x1433 nests 16 fill -
 warrens core large 2p keys 3: 127c365b 2346x1467 nests 13 fill -
 warrens core large 2p keys 3 fortress: 3f2f57b1 1655x1655 nests 16 fill -
-warrens core large 3p: 10d79ab6 2097x1311 nests 25 fill -
-warrens core large 3p fortress: 99abd1c3 2304x1440 nests 20 fill -
+warrens core large 3p: 274743f9 1890x1454 nests 25 fill -
+warrens core large 3p fortress: aaf26f85 2076x1597 nests 20 fill -
 warrens core large 3p keys 3: bde7b73a 2241x1724 nests 16 fill -
 warrens core large 3p keys 3 fortress: 1da480c6 1858x1858 nests 17 fill -
 warrens core large 4p: 6daebbd1 1725x1725 nests 29 fill -
@@ -2282,7 +2282,7 @@ warrens clusters small 2p: 8931fc51 1335x835 nests 10 fill -
 warrens clusters small 2p fortress: ad863a7d 1498x936 nests 11 fill -
 warrens clusters small 2p keys 3: 2c04ff90 1205x927 nests 12 fill -
 warrens clusters small 2p keys 3 fortress: 09b64aee 1195x1195 nests 11 fill -
-warrens clusters small 3p: 963c0ec4 1080x831 nests 21 fill -
+warrens clusters small 3p: d49456f2 947x947 nests 21 fill -
 warrens clusters small 3p fortress: f5c3c8f6 974x974 nests 21 fill -
 warrens clusters small 3p keys 3: edb05d3b 1041x1041 nests 21 fill -
 warrens clusters small 3p keys 3 fortress: 983a329e 1106x1106 nests 17 fill -
@@ -2302,8 +2302,8 @@ warrens clusters medium 2p: 1784af90 1256x1256 nests 16 fill -
 warrens clusters medium 2p fortress: f5b7159d 1576x1213 nests 12 fill -
 warrens clusters medium 2p keys 3: 09b2fe74 2009x1004 nests 12 fill -
 warrens clusters medium 2p keys 3 fortress: d7e300d9 1611x1240 nests 12 fill -
-warrens clusters medium 3p: 73c6bbec 1709x1315 nests 15 fill -
-warrens clusters medium 3p fortress: 4a45185a 1761x1100 nests 17 fill -
+warrens clusters medium 3p: 08990018 1499x1499 nests 15 fill -
+warrens clusters medium 3p fortress: 722c11c8 1587x1221 nests 17 fill -
 warrens clusters medium 3p keys 3: 2e5abd36 1517x1517 nests 15 fill -
 warrens clusters medium 3p keys 3 fortress: 20519e90 1416x1416 nests 16 fill -
 warrens clusters medium 4p: 366678f2 1586x991 nests 28 fill -
@@ -2322,10 +2322,10 @@ warrens clusters large 2p: 0f91df26 1870x1870 nests 14 fill -
 warrens clusters large 2p fortress: 68b3d3e5 2321x1451 nests 14 fill -
 warrens clusters large 2p keys 3: 2b0d26db 2010x1256 nests 18 fill -
 warrens clusters large 2p keys 3 fortress: 87a45a74 2184x1680 nests 14 fill -
-warrens clusters large 3p: bccd7a63 2278x1424 nests 21 fill -
+warrens clusters large 3p: 7228a82a 2054x1580 nests 21 fill -
 warrens clusters large 3p fortress: cfee8b82 2162x1663 nests 18 fill -
-warrens clusters large 3p keys 3: 5ec48861 2243x1402 nests 21 fill -
-warrens clusters large 3p keys 3 fortress: de5654ce 2317x1448 nests 21 fill -
+warrens clusters large 3p keys 3: cbaa5b27 2022x1556 nests 21 fill -
+warrens clusters large 3p keys 3 fortress: 1b343afa 2088x1606 nests 21 fill -
 warrens clusters large 4p: 2c9f18c0 1858x1429 nests 32 fill -
 warrens clusters large 4p fortress: b8399eac 1699x1699 nests 25 fill -
 warrens clusters large 4p keys 3: 3315050d 1616x1616 nests 32 fill -
@@ -2342,8 +2342,8 @@ warrens lanes small 2p: 486dda6d 1552x776 nests 11 fill -
 warrens lanes small 2p fortress: 0f545660 1569x784 nests 13 fill -
 warrens lanes small 2p keys 3: 633a3d3b 1100x1100 nests 11 fill -
 warrens lanes small 2p keys 3 fortress: 44479a2c 1049x1049 nests 14 fill -
-warrens lanes small 3p: 908736c0 1220x762 nests 19 fill -
-warrens lanes small 3p fortress: 2773a1ad 1487x930 nests 15 fill -
+warrens lanes small 3p: 23eb20a6 1099x846 nests 19 fill -
+warrens lanes small 3p fortress: 7651ce9b 1341x1031 nests 13 fill -
 warrens lanes small 3p keys 3: 5c4250fb 977x977 nests 22 fill -
 warrens lanes small 3p keys 3 fortress: e6f9f3c6 1197x920 nests 19 fill -
 warrens lanes small 4p: 825edd6d 1130x869 nests 25 fill -
@@ -2364,8 +2364,8 @@ warrens lanes medium 2p keys 3: d6bceee9 2006x1003 nests 13 fill -
 warrens lanes medium 2p keys 3 fortress: f537a376 1634x1021 nests 15 fill -
 warrens lanes medium 3p: bd1e3a46 1452x1452 nests 19 fill -
 warrens lanes medium 3p fortress: 7b5b30af 1251x1251 nests 26 fill -
-warrens lanes medium 3p keys 3: e5ed304b 1628x1252 nests 19 fill -
-warrens lanes medium 3p keys 3 fortress: 0cafcbca 1634x1021 nests 22 fill -
+warrens lanes medium 3p keys 3: 7491d5fd 1428x1428 nests 19 fill -
+warrens lanes medium 3p keys 3 fortress: bb51fb55 1473x1133 nests 20 fill -
 warrens lanes medium 4p: f92ffe90 1407x1407 nests 25 fill -
 warrens lanes medium 4p fortress: e74330a8 1584x1218 nests 29 fill -
 warrens lanes medium 4p keys 3: e8022a81 1335x1335 nests 29 fill -
@@ -2384,8 +2384,8 @@ warrens lanes large 2p keys 3: c97f4633 2212x1106 nests 19 fill -
 warrens lanes large 2p keys 3 fortress: 3ace414f 2339x1462 nests 15 fill -
 warrens lanes large 3p: 0136ce16 1873x1441 nests 22 fill -
 warrens lanes large 3p fortress: b2a6a7e1 1575x1575 nests 26 fill -
-warrens lanes large 3p keys 3: a31b60f4 2063x1290 nests 25 fill -
-warrens lanes large 3p keys 3 fortress: 3fd616c5 2192x1370 nests 22 fill -
+warrens lanes large 3p keys 3: 699d2552 1860x1431 nests 25 fill -
+warrens lanes large 3p keys 3 fortress: 84b446e1 1975x1520 nests 21 fill -
 warrens lanes large 4p: 6858674d 1662x1662 nests 33 fill -
 warrens lanes large 4p fortress: 1e6efc97 2166x1353 nests 29 fill -
 warrens lanes large 4p keys 3: 350b4360 2035x1272 nests 37 fill -

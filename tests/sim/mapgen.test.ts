@@ -59,7 +59,7 @@ describe('map layouts (#38)', () => {
   });
 
   it('the seed picks the shape and density (#98): every aspect comes up, density spans its range', () => {
-    for (const [players, want] of [[2, [1, 1.3, 1.6, 2]], [4, [1, 1.3, 1.6]], [6, [1, 1.3]]] as [number, number[]][]) {
+    for (const [players, want] of [[2, [1, 1.3, 1.6, 2]], [3, [1, 1.3]], [4, [1, 1.3, 1.6]], [6, [1, 1.3]]] as [number, number[]][]) {
       const aspects = new Set<number>(), dens: number[] = [];
       for (let s = 0; s < 60; s++) {
         const m = plainMap(s, 'medium', players);

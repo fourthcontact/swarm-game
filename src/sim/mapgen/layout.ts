@@ -13,11 +13,12 @@ import { CLASSIC_LAYOUTS, MAP_LAYOUTS, bigMap, minPerSector, type CaveParams, ty
 /**
  * The shapes a map can take (width over height), by player count: long maps
  * only for a 1v1, where both halves stay alike; with more players, extreme
- * shapes would stretch some sectors far more than others.
+ * shapes would stretch some sectors far more than others. Three starts stand on
+ * a circle (#456), so a 1.6:1 map would only add empty ground at its ends.
  */
 export const ASPECTS: Record<number, readonly number[]> = {
   2: [1, 1.3, 1.6, 2],
-  3: [1, 1.3, 1.6],
+  3: [1, 1.3],
   4: [1, 1.3, 1.6],
   5: [1, 1.3],
   6: [1, 1.3],

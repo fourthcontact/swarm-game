@@ -1031,8 +1031,9 @@ body.mobile .aimhint button { min-height: 40px; }
 .tiles svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .card.paged > :not(.page) { display: none; }
 /* ‹ stays in reach down a long page: the head covers the card's top padding and sticks there */
-.page-head { display: flex; align-items: center; gap: 10px; position: sticky; top: -24px; z-index: 1; margin-top: -24px; padding: 14px 0 8px; background: #0e1122; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: sticky; top: -24px; z-index: 1; margin-top: -24px; padding: 14px 0 8px; background: #0e1122; }
 .card .page-head h2 { margin: 0; }
+.page-head .note { flex-basis: 100%; margin: 0; }
 .page-head button { min-width: 44px; min-height: 44px; padding: 0; font-size: 24px; line-height: 1; }
 .page h3 { margin: 18px 0 8px; }
 .page-head + h3 { margin-top: 8px; }

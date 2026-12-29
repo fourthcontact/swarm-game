@@ -168,7 +168,7 @@ export function onEscape(fn: () => void): () => void {
  * underneath (a room's pause menu keeps updating its own), and ‹ or Escape
  * brings it back. `controls`: the match's controls list, for a tile of its own.
  */
-export function settingsTiles(m: HTMLElement, audio: AudioEngine, controls?: () => string): HTMLDivElement {
+export function settingsTiles(m: HTMLElement, audio: AudioEngine, controls?: (() => string) | null): HTMLDivElement {
   const card = m.querySelector('.card') as HTMLElement;
   const pages = controls ? [...PAGES, 'Controls' as const] : PAGES;
   const tiles = el(`<div class="tiles">${pages.map((p) => `<button data-page="${p}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[p]}</svg>${p}</button>`).join('')}</div>`);
@@ -179,9 +179,13 @@ export function settingsTiles(m: HTMLElement, audio: AudioEngine, controls?: () 
         ${p === 'Controls' ? controls!() : PAGE_HTML[p]()}
       </div>`);
     if (p !== 'Controls') WIRE[p](page, audio);
+    // a room's pause note counts down to the match going on: it comes along, and stays in sight
+    const note = card.querySelector(':scope > .note');
+    if (note) page.querySelector('.page-head')!.append(note);
     const top = card.scrollTop;
     const close = () => {
       off();
+      if (note) card.querySelector(':scope > h2')!.after(note);
       page.remove();
       card.classList.remove('paged');
       card.scrollTop = top;

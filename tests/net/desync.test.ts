@@ -132,7 +132,8 @@ describe('a desync, end to end (#165)', () => {
   it('a nudge to one unit: the diff names the unit array and its uid', () => {
     const { report, seatA } = nudged('x');
     expect(report!.odd).toEqual([seatA]);
-    expect(report!.first).toMatch(/^x\[\d+\] \(uid \d+/);
+    // its place or its speed, whichever still differs first when the worlds are compared (the map decides, #456)
+    expect(report!.first).toMatch(/^v?x\[\d+\] \(uid \d+/);
   });
 
   it('resync: everyone takes the agreed world, re-runs its turns since, and plays on in step', () => {

@@ -1,5 +1,5 @@
 /**
- * Groups on screen (Tactical, #456): a small label of fixed size under each
+ * Groups on screen (#456): a small label of fixed size under each
  * of your groups, saying how many of each kind it holds, readable when the
  * dots are not. Click it to select the group, click one shape for that kind,
  * and once selected, drag from it to send the dots. A drag from any other
@@ -10,6 +10,9 @@
  * it does for flag badges (#439), so a right-click, the wheel or a pinch over
  * one still reaches the map. Client only: it selects and sends through the
  * view, as ordinary `move`s.
+ *
+ * The labels can be switched off for Rush and for Tactical (setting.ts). The
+ * glow, and what the presses ask here besides, go on without them.
  */
 import './groups.css';
 import { DOUBLE_TAP_MS, DOUBLE_TAP_PX } from '../../input/loose';
@@ -27,6 +30,7 @@ import type { GameView } from '../view';
 import { halfToward, nestAt } from '../view/selection';
 import { beatOf, GLOWS, glowAt, worstOf } from './glow';
 import { kindAt, labelAt, placeLabel, shapeOf, type Bounds, type Placed, type Spot } from './layout';
+import { groupLabels, labelMode } from './setting';
 import { closer, GroupTracker, type Group } from './track';
 
 /** What the labels need from the game view. */
@@ -38,6 +42,8 @@ export interface GroupHost {
   readonly canOrder: boolean;
   /** a power, Warp, Convert or a wall is armed: the next press is for the map */
   readonly busy: boolean;
+  /** the labels are switched on for this kind of match */
+  readonly labels: boolean;
   /** the start picker (#514) is open, under your start nest */
   readonly picking: boolean;
   /** the mouse, in the world */
@@ -59,11 +65,13 @@ const BODY = 90;
 const FADE_FROM = 1.5, FADE_TO = 2.1;
 /** And they fade out between these as you zoom out, where they would cover the map: one height above the dots on every map. Higher up on a phone, whose view is narrower. */
 const FAR = { desktop: [1.06, 0.89], phone: [0.5, 0.42] };
+/** Rush opens farther out than that: its labels are up in the opening view of every map but a Giant one, and gone by the whole of a Medium one. */
+const RUSH = { desktop: [0.55, 0.43], phone: [0.41, 0.34] };
 /** With the smaller dots of the `small` rule: up until about the closest view, and gone by the close camera's widest. */
 const SMALL = { near: [5.8, 7], desktop: [1.44, 1.21], phone: [1.09, 0.94] };
 /** How solid the labels are at `px` CSS px per world unit. */
-export const solidAt = (px: number, phone: boolean): number => {
-  const small = DRAW.dot < 1, far = small ? SMALL : FAR, [from, to] = phone ? far.phone : far.desktop;
+export const solidAt = (px: number, phone: boolean, rush = false): number => {
+  const small = DRAW.dot < 1, far = small ? SMALL : rush ? RUSH : FAR, [from, to] = phone ? far.phone : far.desktop;
   const [read, gone] = small ? SMALL.near : [FADE_FROM, FADE_TO];
   return Math.max(0, Math.min(1, (gone - px) / (gone - read), (px - to) / (from - to)));
 };
@@ -150,11 +158,11 @@ export class GroupMarks {
 
   /** The labels a press can hit: none once they are more than half faded, so one you can hardly see never takes a click. */
   private get solid(): Label[] {
-    return this.alpha > 0.5 ? this.shown : [];
+    return this.h.labels && this.alpha > 0.5 ? this.shown : [];
   }
 
   private get alpha(): number {
-    return solidAt(this.camera.zoom / this.renderer.dpr, isMobile());
+    return solidAt(this.camera.zoom / this.renderer.dpr, isMobile(), labelMode(this.h.world.rules) === 'rush');
   }
 
   /** Every frame, once the camera has moved: the labels, the line being dragged and the glow, in the HUD's `root`. */
@@ -164,9 +172,9 @@ export class GroupMarks {
     if (!this.layer) this.build(root);
     // under the HUD's panels and markers: those that load later go in first, so step back under them
     if (root.firstChild !== this.layer) root.prepend(this.layer!);
-    const on = h.canOrder;
+    const orders = h.canOrder, on = orders && h.labels;
     if (!on) {
-      // out, watching, or over: no labels
+      // switched off, out, watching, or over: no labels
       this.held = null;
       for (const l of this.labels.values()) l.on = false;
     }
@@ -174,14 +182,14 @@ export class GroupMarks {
     this.shown = on ? this.place(w, dt) : [];
     const c = h.cursor, d = this.renderer.dpr;
     this.hover = null;
-    this.camera.closest = CLOSEST * d;
+    this.camera.closest = h.labels ? CLOSEST * d : 0;
     if (c && !isMobile() && !this.held && !h.busy) {
       const p = this.camera.toScreenInto(c[0], c[1], this.pt), home = this.homeAt(p[0] / d, p[1] / d);
       this.hover = home ?? (this.onNest(c[0], c[1]) ? null : labelAt(this.solid, p[0] / d, p[1] / d));
     }
     this.draw();
     if (this.held?.moved && !this.held.dead) this.line(this.held);
-    this.glow(on, dt);
+    this.glow(orders, dt);
   }
 
   /** The label at (x, y) (CSS px) of dots at home on a nest: with nests drawn smaller it hangs inside the nest's ground, and is still the label's. */
@@ -569,6 +577,7 @@ export class GroupMarks {
 export function startGroups(view: GameView): void {
   // not in the tutorial: its phone lesson sets a rally point from a drag over dots and nest
   if (view.mission) return;
+  const mode = labelMode(view.world.rules);
   view.selection.dotsLead = true;
   view.groups = new GroupMarks(view.s.camera, view.s.renderer, {
     get world() { return view.world; },
@@ -576,6 +585,7 @@ export function startGroups(view: GameView): void {
     selection: view.selection,
     get canOrder() { return view.canOrder; },
     get busy() { return !!view.aim || view.warp.active || view.walls.armed || !!view.convert?.armed; },
+    get labels() { return groupLabels(mode); },
     get picking() { return !!view.startPickAt; },
     get cursor() { return view.cursor; },
     get alerts() { return view.alerts?.alerts ?? null; },

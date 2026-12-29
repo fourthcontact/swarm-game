@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { matchRules } from '../../src/game/matchSetup';
+import { setGroupLabels } from '../../src/game/groups/setting';
 import { FORMATION } from '../../src/sim/constants';
 import { ruleset } from '../../src/sim/rules';
 
@@ -37,14 +38,22 @@ describe('controls help (#505)', () => {
     expect(controlsHtml(true)).toMatch(/plain move/);
   });
 
-  it('explains group labels in Tactical, not in Rush (#456)', () => {
-    const [tactical, rush] = (['tactical', 'rush'] as const).map((m) => controlsHtml(true, ruleset(m)));
-    expect(tactical).toMatch(/Group labels/);
-    expect(tactical).not.toMatch(/empty ground or Z/);
-    expect(rush).not.toMatch(/Group labels/);
-    expect(rush).toMatch(/empty ground or Z/);
-    mobile = true;
-    expect(controlsHtml(true, ruleset('tactical'))).toMatch(/keep half/);
+  it('explains group labels where they are on, and their controls in both games (#456)', () => {
+    const [tactical, rush] = (['tactical', 'rush'] as const).map((m) => ruleset(m));
+    for (mobile of [false, true]) {
+      for (const r of [tactical, rush]) {
+        expect(controlsHtml(true, r)).toMatch(/Group labels/);
+        expect(controlsHtml(true, r)).toMatch(/moves only the dots/);
+        expect(controlsHtml(true, r)).not.toMatch(/empty ground/);
+      }
+      setGroupLabels('rush', false);
+      expect(controlsHtml(true, rush)).not.toMatch(/Group labels/);
+      expect(controlsHtml(true, rush)).toMatch(/moves only the dots/);
+      expect(controlsHtml(true, tactical)).toMatch(/Group labels/);
+      setGroupLabels('rush', true);
+      // a tutorial mission has neither
+      expect(controlsHtml(true, tactical, true)).not.toMatch(/Group labels|moves only the dots/);
+    }
   });
 
   it('names walls, retype and Convert in a match that has them, and from the menu (#456)', () => {

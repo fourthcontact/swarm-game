@@ -17,6 +17,7 @@ import { MATCH_NAMES } from '../../render/palette';
 import type { DesyncReport } from '../../net/lockstep/desync';
 import { relayOnly } from '../../net/transport/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
+import { roomRules } from '../../net/lobby';
 import type { MatchSave } from '../../net/match/save';
 import type { Router, Transport } from '../../net/transport/transport';
 import type { MatchSetup } from '../../sim/setup';
@@ -25,13 +26,13 @@ import { formatTime } from '../../ui/common/format';
 import type { LobbyView } from '../../ui/lobby';
 import { endNetSpec, leaveConfirm } from '../../ui/lobby/roomExit';
 import { endButtons, endScreen } from '../../ui/menu';
-import { loadPrefs, randomSeed } from '../../game/matchSetup';
+import { loadPrefs, matchRules, randomSeed } from '../../game/matchSetup';
 import { lacksPlaytest } from '../../sim/playtest';
 import { lagLink } from '../dev/lag';
 import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
-import { loadFailedCard } from '../lazy';
-import { tacticalPart } from '../tacticalPart';
+import { loadFailedCard, type Lazy } from '../lazy';
+import { partFor } from '../tacticalPart';
 import { InMatchUi } from './inMatch';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './storage';
 import { loadEchoes, saveEchoes } from './echoPref';
@@ -136,7 +137,7 @@ export class RoomLifecycle {
     const { localMatch } = await mp.loadLocal();
     const seat = setup.players.find((p) => p.human)?.faction ?? 0;
     // the session builds its world before startGame could load what it needs
-    if (lacksPlaytest(setup.rules)) await tacticalPart.get();
+    if (lacksPlaytest(setup.rules)) await partFor(setup.rules).get();
     this.app.startGame(setup, { scenario, match: localMatch(setup, seat, lagLink()!) });
   }
 
@@ -491,7 +492,7 @@ export class RoomLifecycle {
     if (!r?.router || !mp || !save || !(r.lobby instanceof mp.GuestLobby)) return;
     // a saved Tactical match needs its code (#456) before its world is built
     if (lacksPlaytest(save.setup.rules)) {
-      return void tacticalPart.get().then(
+      return void partFor(save.setup.rules).get().then(
         () => this.room === r && this.resumeSaved(),
         () => this.room === r && this.app.setModal(loadFailedCard(() => this.leaveRoom())),
       );
@@ -621,8 +622,8 @@ export class RoomLifecycle {
     const r = this.room;
     if (!r?.lobby || !r.router) return;
     const l = r.lobby;
-    const lacking = l.state?.rules === 'tactical' && !tacticalPart.value;
-    if (lacking) this.loadCode(r);
+    const rules = l.state ? matchRules(roomRules(l.state), l.state.mode) : undefined, lacking = lacksPlaytest(rules);
+    if (lacking) this.loadCode(r, partFor(rules));
     else if (this.code === 'failed') {
       // back to Rush: the room can play after all
       this.code = null;
@@ -632,15 +633,15 @@ export class RoomLifecycle {
   }
 
   /**
-   * A Tactical room's code (#456), loaded while everyone waits: the host's
-   * Start stays off until it is here, so a countdown never ends on a host who
-   * can't play the match. No Rush room loads it.
+   * The code a room's match needs (#456), loaded while everyone waits: the
+   * host's Start stays off until it is here, so a countdown never ends on a
+   * host who can't play the match. A Rush room loads the varied maps only.
    */
-  private loadCode(r: Room): void {
+  private loadCode(r: Room, part: Lazy<unknown>): void {
     if (this.code === 'loading') return;
     const failed = this.code === 'failed';
     this.code = 'loading';
-    tacticalPart.get().then(
+    part.get().then(
       () => {
         this.code = null;
         if (failed) this.room?.view.status('');
@@ -670,7 +671,7 @@ export class RoomLifecycle {
     this.start = s;
     if (lacksPlaytest(s.setup.rules)) {
       const still = () => this.room === r && this.start === s && r.lobby?.state?.phase !== 'lobby';
-      return void tacticalPart.get().then(() => still() && this.guestGo(s), () => still() && r.view.status(NO_CODE, true));
+      return void partFor(s.setup.rules).get().then(() => still() && this.guestGo(s), () => still() && r.view.status(NO_CODE, true));
     }
     // back after a reload (#164): the match is under way, a snapshot of it is on its way
     const resume = s.tick > 0;

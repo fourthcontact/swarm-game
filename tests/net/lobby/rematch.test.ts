@@ -5,6 +5,7 @@ import { MAX_SEATS } from '../../../src/net/wire/protocol';
 import { LOBBY_KINDS } from '../../../src/net/transport/transport';
 import { play, prefs, room, ROOM_KEY, type Guest } from '../../rig';
 import { occupant } from './occupant';
+import '../../../src/sim/playtestLoad';
 
 describe('the room, start to rematch (#184)', () => {
   const bot = (team: number) => ({ k: 'bot' as const, team, difficulty: 1, personality: 'random' as const });

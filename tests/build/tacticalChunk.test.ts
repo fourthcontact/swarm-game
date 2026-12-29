@@ -12,5 +12,5 @@ it('loading the Tactical chunk loads the sim code, the buttons and the drawing',
   const files = new Set([tactical.fileName]);
   for (const f of files) for (const i of chunks.get(f)!.imports) files.add(i);
   const has = (file: string) => [...files].some((f) => Object.keys(chunks.get(f)!.modules).some((id) => id.endsWith(file)));
-  for (const file of ['sim/walls.ts', 'sim/pace.ts', 'sim/convert.ts', 'sim/ai/bot/walls.ts', 'sim/ai/bot/pace.ts', 'game/view/wallArt.ts', 'ui/hud/wallButton.ts', 'ui/hud/attune.ts', 'ui/hud/convert.ts', 'ui/hud/concede.ts']) expect(has(`/src/${file}`), file).toBe(true);
+  for (const file of ['sim/walls.ts', 'sim/pace.ts', 'sim/convert.ts', 'sim/small.ts', 'sim/mapgen/varied.ts', 'game/scale/peek.ts', 'sim/ai/bot/walls.ts', 'sim/ai/bot/pace.ts', 'game/view/wallArt.ts', 'ui/hud/wallButton.ts', 'ui/hud/attune.ts', 'ui/hud/convert.ts', 'ui/hud/concede.ts']) expect(has(`/src/${file}`), file).toBe(true);
 }, 60_000);

@@ -6,6 +6,7 @@ import { DT } from '../../src/sim/constants';
 import { fullHash } from '../../src/sim/snapshot';
 import { play, ROOM_KEY } from '../rig';
 import { seal } from '../../src/net/wire/seal';
+import '../../src/sim/playtestLoad';
 
 /** Every hash each peer reported, by tick. */
 function hashes(matches: Map<string, NetMatch>) {

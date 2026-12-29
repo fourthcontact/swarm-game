@@ -10,8 +10,8 @@ import { TICK_HZ } from './constants';
 import type { World } from './world';
 
 export const PACE = {
-  /** every dot moves at this share of the usual speed */
-  move: 0.6,
+  /** every dot moves at this share of the usual speed: 0.6 until dots were drawn at 0.38 of their size (#456), when it looked over twice as fast */
+  move: 0.36,
   /** nests make dots at this share of the usual rate */
   spawn: 0.5,
   /** energy trickles in at this share of the usual rate, so powers don't outgrow the smaller armies */
@@ -33,8 +33,8 @@ export const PACE = {
    * second, so fights last 1 / `fight` as long. Powers (Nova, Barrage) and rifts hit as usual.
    */
   fight: 0.7,
-  /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed */
-  capture: 0.2,
+  /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed. Nests are a few seconds apart, so this and not walking sets how fast the map is claimed */
+  capture: 0.12,
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
   /**
@@ -43,7 +43,7 @@ export const PACE = {
    * share of nests that wins falls by `share`, though never below `least`, which only one side can hold. With dots still slow, the
    * defenders refilled before a late all-in got anywhere and even matches went on.
    */
-  ending: { start: 900, ramp: 300, share: 0.15, least: 0.52, move: 1, fight: 1, spawn: 0.75 },
+  ending: { start: 900, ramp: 300, share: 0.15, least: 0.52, move: 0.6, fight: 1, spawn: 0.75 },
   bot: {
     /**
      * Bots leave rivals' nests alone this long after GO (s), plus up to `spread` by bot. Off: it left

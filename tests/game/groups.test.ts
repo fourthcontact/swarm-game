@@ -6,6 +6,7 @@ import { GROUP, GroupTracker } from '../../src/game/groups/track';
 import { Alerts } from '../../src/game/alerts';
 import { Selection } from '../../src/input/selection';
 import { Camera } from '../../src/render/camera';
+import { DRAW } from '../../src/render/drawSize';
 import type { Renderer } from '../../src/render/renderer';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind, TICK_HZ } from '../../src/sim/constants';
@@ -70,6 +71,25 @@ describe('finding groups (#456)', () => {
     expect(settle(t, w)).toHaveLength(2);
   });
 
+  it('counts dots that stand closer as one group only from nearer by, but an army on its way as one', () => {
+    const w = arena(1, 2000, 800);
+    w.rules = { ...w.rules, small: true };
+    const small = (x: number, tx: number) => Array.from({ length: 15 }, (_, k) => spawnUnit(w, 0, Kind.Dot, x + (k % 5) * 3, 300 + Math.floor(k / 5) * 3, tx, 300, 10));
+    small(300, 306);
+    const b = small(355, 361), t = new GroupTracker();
+    expect(settle(t, w)).toHaveLength(2);
+    const to = (x: number) => { for (const i of b) (w.x[i] += x - w.ox[i]), (w.ox[i] = x); };
+    to(335);
+    expect(settle(t, w)).toHaveLength(1);
+    // told to be elsewhere, they part early; told to be in the same place, late
+    to(365);
+    expect(settle(t, w)).toHaveLength(2);
+    to(335);
+    expect(settle(t, w)).toHaveLength(1);
+    for (const i of b) (w.x[i] += 35), (w.ox[i] = 306);
+    expect(settle(t, w)).toHaveLength(1);
+  });
+
   it('keeps its id with the bigger part of a split', () => {
     const w = arena(1, 2000, 800), t = new GroupTracker();
     blob(w, 0, 300, 300, 24);
@@ -104,6 +124,17 @@ describe('finding groups (#456)', () => {
     const got = settle(new GroupTracker(), w);
     expect(got.map((g) => [g.nest, g.uids.length])).toEqual([[-1, 30], [n.id, 12]]);
     expect(new Set(got[1].uids)).toEqual(new Set(home));
+  });
+
+  it('keeps dots with places of their own in a nest at home on it, at the smaller scale', () => {
+    const w = arena(1, 2000, 800);
+    const n = nest(w, 0, 500, 400);
+    w.rules = { ...w.rules, small: true };
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, x = 500 + Math.cos(a) * n.r * 0.6, y = 400 + Math.sin(a) * n.r * 0.6;
+      spawnUnit(w, 0, Kind.Dot, x, y, k % 2 ? 500 : x, k % 2 ? 400 : y, 6);
+    }
+    expect(settle(new GroupTracker(), w).map((g) => [g.counts[0], g.nest])).toEqual([[24, n.id]]);
   });
 
   it('leaves an army parked beside its nest in one piece, and one sent onto it', () => {
@@ -498,6 +529,45 @@ describe('pressing a label (#456)', () => {
     vi.restoreAllMocks();
   });
 
+  it('hangs by the building of a nest drawn smaller, inside its ground, and still takes the press', () => {
+    const { w, m, camera, frame } = rig();
+    const n = nest(w, 0, 800, 600, { spawnAcc: -1e9 });
+    for (const u of blob(w, 0, 800, 600, 12)) {
+      const i = w.uidToSlot.get(u)!;
+      w.ox[i] = 800;
+      w.oy[i] = 600;
+    }
+    camera.focus(780, 600, 3);
+    /** how far below the nest's middle, in world px, the first press lands on a label */
+    const first = () => {
+      for (let y = 8; y < 60; y += 0.5) {
+        const p = camera.toScreen(n.x, n.y + y);
+        if (m.press(1, p[0], p[1], false)) return m.up(1, -99, -99, false), y;
+      }
+      return 0;
+    };
+    const settled = () => {
+      for (let k = 0; k < 12; k++) (w.tick += 6), frame();
+      wait();
+      return first();
+    };
+    const DOT = DRAW.dot, NEST = DRAW.nest;
+    try {
+      DRAW.dot = 0.38;
+      DRAW.nest = 0.55;
+      const small = settled();
+      DRAW.nest = 1;
+      const full = settled();
+      expect(small).toBeGreaterThan(n.r * 0.7);
+      expect(small).toBeLessThan(n.r);
+      expect(full).toBeGreaterThan(n.r * 1.4);
+    } finally {
+      DRAW.dot = DOT;
+      DRAW.nest = NEST;
+      vi.restoreAllMocks();
+    }
+  });
+
   it('leaves a press inside your own nest to the nest', () => {
     const { w, m, camera, x, y } = rig();
     wait();
@@ -533,6 +603,18 @@ describe('pressing a label (#456)', () => {
     expect(at(1.6)).toBe(true);
     expect(at(2)).toBe(false);
     vi.restoreAllMocks();
+  });
+
+  it('keeps the labels up closer in while dots are drawn smaller', () => {
+    expect(solidAt(2.1, false)).toBe(0);
+    DRAW.dot = 0.38;
+    try {
+      expect([solidAt(5.6, false), solidAt(7, false)]).toEqual([1, 0]);
+      // and down again by the widest view of the Close camera
+      expect([solidAt(1.45, false), solidAt(1.2, false), solidAt(1.35, true), solidAt(0.9, true)]).toEqual([1, 0, 1, 0]);
+    } finally {
+      DRAW.dot = 1;
+    }
   });
 
   it('takes the labels down once you zoom far out, where they would cover the map', () => {

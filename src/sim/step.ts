@@ -1,3 +1,4 @@
+import { warmMouths } from './ai/chokes';
 import { siegeVictory } from './modes/siege';
 import { VICTORY_EVERY, keyVictory, teamFace } from './modes/keys';
 import { BALANCE, DOMINATION, DT, ENERGY, ESCALATION, POWER, TERRAIN, VARIANTS, NEUTRAL, NEUTRAL_TEAM, NUM_FACTIONS, TICK_HZ } from './constants';
@@ -5,6 +6,7 @@ import { applyCommand, REJECTS, type Command } from './commands';
 import { updateCombat, resolveDamage } from './combat';
 import { updateMovement } from './movement';
 import { updateOutriders } from './outriders';
+import { sizeOf } from './rules';
 import { updateNests } from './nests';
 import { updateEchoes } from './echoes';
 import { updateEvents } from './events';
@@ -40,6 +42,7 @@ export function step(w: World, commands: readonly Command[]): void {
   // except a start pick (#514), made while players look at the map.
   if (w.tick <= w.opening) {
     if (w.startUntil) openingPicks(w, commands);
+    if (w.bots.length) warmMouths(w, w.opening - w.tick + 1);
     return;
   }
 
@@ -169,7 +172,7 @@ function resolveBarrages(w: World): void {
     // Density (#459): more budget for each unit under the shell, so packing
     // tighter costs something. Neutral strikes (the heart's lobs) keep theirs.
     if (POWER.barragePerHit > 0 && b.owner !== NEUTRAL) base += POWER.barragePerHit * hits.length;
-    let budget = base * (b.r / POWER.barrageRadius) * fm.barrageBudget * (b.budget ?? 1) * (fm.scorch ? VARIANTS.scorch.budget : 1);
+    let budget = base * (b.r / POWER.barrageRadius / sizeOf(w, 'barrage')) * fm.barrageBudget * (b.budget ?? 1) * (fm.scorch ? VARIANTS.scorch.budget : 1);
     for (const { j, d } of hits) {
       if (budget <= 0) break;
       const dmg = Math.min(budget, POWER.barrageDamage * (1 - 0.4 * (d / b.r)));

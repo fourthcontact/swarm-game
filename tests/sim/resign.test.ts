@@ -7,6 +7,7 @@ import { fullHash } from '../../src/sim/snapshot';
 import { spawnUnit, World } from '../../src/sim/world';
 import { nest } from '../helpers';
 import { play, wipe } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * Resignation (#291). `teams[f]` is faction f's team; `humans` are human seats;

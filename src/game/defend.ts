@@ -87,8 +87,8 @@ export function pool(w: World, p: number, skip = -1, busy: readonly number[] = [
 
 /**
  * How long (s) quick defend's dots may take to get there now: the walk that
- * takes DEFEND.secs at the usual speed. So 17 s at the slower pace (#456),
- * where dots walk at 60%, and back to 10 s as its ending brings them up to speed.
+ * takes DEFEND.secs at the usual speed. So 28 s at the slower pace (#456),
+ * where dots walk at 36%, and 17 s once its ending has brought them up to 60%.
  */
 export const defendSecs = (w: World): number => Math.round(DEFEND.secs / moveOf(w));
 

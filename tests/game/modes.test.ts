@@ -5,6 +5,7 @@ import { MAX_SEATS } from '../../src/net/wire/protocol';
 import { KEYS } from '../../src/sim/constants';
 import { createWorld } from '../../src/sim/setup';
 import { siegeAt } from '../../src/sim/modes/siege';
+import '../../src/sim/playtestLoad';
 
 /** A skirmish: you (0) against three Normal bots, in a mode. */
 const prefs = (over: Partial<SetupPrefs> = {}): SetupPrefs => ({

@@ -10,6 +10,7 @@
 import { WHITE, type RGB } from '../content/factions';
 import { MATCH_RGB } from './palette';
 import type { Particles } from './particles';
+import { DRAW, dotScale, unitShape } from './drawSize';
 import type { Renderer } from './renderer';
 import { UNIT_STATS } from '../sim/constants';
 import { convertWorth, MACHINE, outlet } from '../sim/convert';
@@ -57,8 +58,8 @@ export class Machines {
     this.all.clear();
   }
 
-  /** Every frame: the machines of `list`, and the ones folding away. */
-  draw(r: Renderer, fx: Particles, nests: readonly Nest[], list: readonly Convert[], stopped: (n: Nest) => boolean, time: number): void {
+  /** Every frame: the machines of `list`, `R` in radius, and the ones folding away. */
+  draw(r: Renderer, fx: Particles, nests: readonly Nest[], list: readonly Convert[], R: number, stopped: (n: Nest) => boolean, time: number): void {
     for (const c of list) {
       const m = this.all.get(c.nest);
       if (m && m.gone < 0 && m.c.x === c.x && m.c.y === c.y) m.c = c;
@@ -76,14 +77,14 @@ export class Machines {
         }
       }
       if (!n || (m.gone >= 0 && (n.owner !== m.c.p || time - m.gone > FOLD))) this.all.delete(id);
-      else this.one(r, n, m, stopped(n), time);
+      else this.one(r, n, m, R, stopped(n), time);
     }
   }
 
-  private one(r: Renderer, n: Nest, m: Machine, stopped: boolean, time: number): void {
-    const c = m.c, R = MACHINE.r, col: RGB = MATCH_RGB[c.p] ?? WHITE;
+  private one(r: Renderer, n: Nest, m: Machine, R: number, stopped: boolean, time: number): void {
+    const c = m.c, k1 = R / MACHINE.r, col: RGB = MATCH_RGB[c.p] ?? WHITE;
     const u = m.gone >= 0 ? 1 - (time - m.gone) / FOLD : Math.min(1, (time - m.born) / BUILD);
-    const each = UNIT_STATS[c.out].interval, out = outlet(c, n);
+    const each = UNIT_STATS[c.out].interval, out = outlet(c, n, R);
     const working = m.gone < 0 && !stopped && c.bank + 1e-6 >= each;
     m.spin += Math.min(0.1, time - m.last) * (working ? 1.6 : u < 1 ? 3 : stopped ? 0 : 0.35);
     m.last = time;
@@ -93,18 +94,19 @@ export class Machines {
       m.bank = c.bank;
     }
     const a = stopped ? 0.4 : 1;
-    const line: Line = (x0, y0, x1, y1, k, al, w) => r.beam(x0, y0, x1, y1, k[0], k[1], k[2], Math.round(al * a), w);
+    const line: Line = (x0, y0, x1, y1, k, al, w) => r.beam(x0, y0, x1, y1, k[0], k[1], k[2], Math.round(al * a), w * k1);
 
     // The feed line: two rails out from the nest, and pulses along it while it works.
     const dx = c.x - n.x, dy = c.y - n.y, d = Math.sqrt(dx * dx + dy * dy);
-    const span = d - n.r - R;
+    // (from the building's own edge, which may be drawn well inside its circle)
+    const edge = n.r * DRAW.nest, span = d - edge - R;
     if (span > 1) {
       const ux = dx / d, uy = dy / d, reach = span * part(u, 0, 0.35);
-      const x0 = n.x + ux * n.r, y0 = n.y + uy * n.r;
-      for (const s of [-4, 4]) line(x0 - uy * s, y0 + ux * s, x0 - uy * s + ux * reach, y0 + ux * s + uy * reach, col, 230, 1.8);
+      const x0 = n.x + ux * edge, y0 = n.y + uy * edge;
+      for (const s of [-4 * k1, 4 * k1]) line(x0 - uy * s, y0 + ux * s, x0 - uy * s + ux * reach, y0 + ux * s + uy * reach, col, 230, 1.8);
       if (working) for (let k = 0; k < 2; k++) {
         const f = (time * 1.4 + k / 2) % 1;
-        r.unit(x0 + ux * span * f, y0 + uy * span * f, 2.4, 255, 255, 255, 220);
+        r.unit(x0 + ux * span * f, y0 + uy * span * f, 2.4 * k1, 255, 255, 255, 220);
       }
     }
 
@@ -128,7 +130,7 @@ export class Machines {
     const wait = Math.min(WAITING, Math.ceil(Math.max(0, c.bank - (working ? each : 0)) / worth - 1e-6));
     for (let k = 0; k < wait; k++) {
       const t = -m.spin * 0.9 + (k / Math.max(6, wait)) * TAU;
-      r.unit(c.x + Math.cos(t) * R * 0.74, c.y + Math.sin(t) * R * 0.74, Math.min(3.4, UNIT_STATS[c.kind].size * 0.6), 255, 255, 255, Math.round(215 * a), c.kind, t);
+      r.unit(c.x + Math.cos(t) * R * 0.74, c.y + Math.sin(t) * R * 0.74, Math.min(3.4, UNIT_STATS[c.kind].size * 0.6) * dotScale(c.kind), 255, 255, 255, Math.round(215 * a), unitShape(c.kind), t);
     }
 
     // In the core the old ones spiral in and shrink as the new dot grows.
@@ -138,10 +140,10 @@ export class Machines {
         const f = grown * eat - k;
         if (f <= 0 || f >= 1) continue;
         const t = -m.spin * 0.9 + (k / eat) * TAU + f * 5, q = R * 0.74 * (1 - f);
-        r.unit(c.x + Math.cos(t) * q, c.y + Math.sin(t) * q, 3.4 * (1 - f * 0.6), 255, 255, 255, 255, c.kind, t);
+        r.unit(c.x + Math.cos(t) * q, c.y + Math.sin(t) * q, 3.4 * (1 - f * 0.6) * dotScale(c.kind), 255, 255, 255, 255, unitShape(c.kind), t);
       }
-      const size = UNIT_STATS[c.out].size * (0.5 + 1.1 * grown);
-      r.unit(c.x, c.y, size, col[0], col[1], col[2], 255, c.out, Math.atan2(out.dy, out.dx));
+      const size = UNIT_STATS[c.out].size * (0.5 + 1.1 * grown) * dotScale(c.out);
+      r.unit(c.x, c.y, size, col[0], col[1], col[2], 255, unitShape(c.out), Math.atan2(out.dy, out.dx));
     }
   }
 }

@@ -3,6 +3,7 @@ import { buildNetSetup, parseLobby, playOrder, rosterOrder, smallestTeam, teamFo
 import { familiesFor } from '../../../src/game/teamColors';
 import { createWorld } from '../../../src/sim/setup';
 import { room } from '../../rig';
+import '../../../src/sim/playtestLoad';
 
 /** who sits in each listed place: peer for a person, `bot@<row>` for a bot */
 const listed = (s: LobbyState) => rosterOrder(s).map((i) => (s.rows[i].k === 'human' ? (s.rows[i] as { peer: string }).peer : `bot@${i}`));

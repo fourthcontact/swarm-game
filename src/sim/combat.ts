@@ -1,3 +1,4 @@
+import { rangeOf, sizeOf } from './rules';
 import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS, WALLS } from './constants';
 import { fightOf, wallsSim } from './playtest';
 import { phalanxOf, pierceLineOf } from './doctrine';
@@ -121,6 +122,8 @@ export function updateCombat(w: World): void {
   const dt = DT * fightOf(w);
   const siegeOn = w.rules.siege && SPEAR_SIEGE.drain > 0;
   const spearClose = w.rules.positioning && POSITIONING.spearCloseDmg !== 1;
+  const guardReach = WALLS.guard.reach * sizeOf(w, 'guard');
+  const far = rangeOf(w, Kind.Dot), farSpear = rangeOf(w, Kind.Lancer), close2 = (POSITIONING.spearClose * farSpear) ** 2;
   if (elbow) crowdNow.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;
@@ -131,7 +134,8 @@ export function updateCombat(w: World): void {
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
     // Drawn walls (#534): a guard at its post reaches at least WALLS.guard.reach, whatever its kind.
-    const range = w.wallGuard[i] ? Math.max(st.range * km.range, WALLS.guard.reach) : st.range * km.range;
+    const own = (w.kind[i] === Kind.Lancer ? farSpear : far) * (st.range * km.range);
+    const range = w.wallGuard[i] ? Math.max(own, guardReach) : own;
     const aggro = range + AGGRO_EXTRA;
 
     // Targets stay valid a little past notice range, so a unit can keep
@@ -197,7 +201,7 @@ export function updateCombat(w: World): void {
       if (k === Kind.Dot) mult *= 1 + Math.min(TRAITS.pack.max * km.pack, w.pack[i] * TRAITS.pack.perAlly * km.pack);
       if (w.called[i] > w.tick) mult *= 1 + km.call;
       // Spear range payoff (#467): weaker up close, so holding Spears back pays.
-      if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
+      if (k === Kind.Lancer && spearClose && d2 < close2) mult *= POSITIONING.spearCloseDmg;
       const dmg = st.dps * km.dps * mult * dt;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.

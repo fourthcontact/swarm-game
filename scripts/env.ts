@@ -3,7 +3,7 @@ import { ATTUNE, DAMAGE_VS, DOCTRINE, ELBOW, FORMATION, LEVEL, OUTRIDERS, POSITI
 import { CHOKE_BOT, CROWD, DIFFICULTY, PERSONALITY } from '../src/sim/ai/bot';
 import { ALL_IN, ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT } from '../src/sim/ai/bot/config';
 import '../src/sim/playtestLoad';
-import { RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
+import { OPTIONAL_KEYS, RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import { PACE } from '../src/sim/pace';
 import { CONVERT } from '../src/sim/convert';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
@@ -27,7 +27,7 @@ export function mergeKnobs(into: object, set: object): void {
 // Rulesets (#520): the rules of every probe match whose setup names none (the default is RULES_DEFAULT: Tactical before quick march, with Spear siege on).
 // RULES=rush or RULES=tactical, or a preset with changes: RULES='{"base":"rush","elbow":true}'.
 // RULES=tactical is the ruleset the campaign plays: without the walls, retype, Convert and slower pace that Tactical skirmishes and rooms add (#456, matchRules in
-// src/game/matchSetup.ts). Each is a key: RULES='{"base":"tactical","walls":true,"retype":true,"convert":true,"pace":true}' is what players get.
+// src/game/matchSetup.ts). Each is a key: RULES='{"base":"tactical","walls":true,"retype":true,"convert":true,"pace":true,"small":true,"varied":true,"gaps":true}' is what players get.
 // The knob overrides below (POSITIONING, FORMATION, …) still set each rule's numbers; an "on":false there turns it off in either ruleset.
 if (process.env.RULES) {
   const raw = process.env.RULES;
@@ -36,7 +36,7 @@ if (process.env.RULES) {
   Object.assign(RULES_DEFAULT, RULESETS[base], set);
 }
 /** The probe ruleset, for headers: its preset name, or the rules as JSON. */
-export const RULES_NAME = (RULES_DEFAULT.walls || RULES_DEFAULT.retype || RULES_DEFAULT.pace || RULES_DEFAULT.convert ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
+export const RULES_NAME = (OPTIONAL_KEYS.some((k) => RULES_DEFAULT[k]) ? null : rulesetName(RULES_DEFAULT)) ?? JSON.stringify(RULES_DEFAULT);
 
 // The slower pace's numbers, with RULES='{"base":"tactical","pace":true}': PACE='{"capture":0.4,"bot":{"rest":30}}'
 if (process.env.PACE) mergeKnobs(PACE, JSON.parse(process.env.PACE));

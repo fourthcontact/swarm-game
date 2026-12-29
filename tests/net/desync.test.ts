@@ -5,6 +5,7 @@ import type { Turn } from '../../src/net/wire/protocol';
 import { Sequencer } from '../../src/net/lockstep/sequencer';
 import { DT } from '../../src/sim/constants';
 import { play } from '../rig';
+import '../../src/sim/playtestLoad';
 
 const TICK = DT * 1000;
 const LIMITS = { width: 1000, height: 800, nests: { length: 10 }, endless: false };

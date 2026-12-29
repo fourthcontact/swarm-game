@@ -113,15 +113,16 @@ export function personalityPicker(seed: number): (p: Personality | 'random') => 
 
 /**
  * The rules of a skirmish or room (#456). Tactical there also has drawn walls,
- * retype, Convert and the slower pace; Hold the line leaves out the pace, as
- * its waves keep their own clock. They are added here and not in
+ * retype, Convert, the smaller scale and the slower pace; Hold the line leaves
+ * out the pace, as its waves keep their own clock. Both have varied maps and
+ * finer paths. They are added here and not in
  * RULESETS.tactical, which the campaign, the tutorial and RULES_DEFAULT build
  * on: the campaign's balance was tuned without them.
  */
 export function matchRules(name: RulesetName, mode: MatchMode): Rules {
-  const rules = ruleset(name);
+  const rules = { ...ruleset(name), gaps: true, varied: true };
   if (name !== 'tactical') return rules;
-  return { ...rules, walls: true, retype: true, convert: true, ...(mode === 'hold' ? {} : { pace: true }) };
+  return { ...rules, small: true, walls: true, retype: true, convert: true, ...(mode === 'hold' ? {} : { pace: true }) };
 }
 
 export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {

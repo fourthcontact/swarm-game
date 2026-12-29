@@ -128,6 +128,25 @@ describe('convert', () => {
     expect(Math.hypot(w.x[first] - c.x, w.y[first] - c.y)).toBeLessThan(MACHINE.r + 6);
   });
 
+  it('with the small sizes on, a small machine stands close by, and new dots find places round the nest, not in a row', () => {
+    const { w, n } = field();
+    w.rules = { ...w.rules, small: true };
+    convert(w, n, put(w, 24, Kind.Dot, 300));
+    const c = convertAt(w, n.id)!;
+    expect(Math.hypot(c.x - n.x, c.y - n.y)).toBeCloseTo(n.r + MACHINE.out / 2);
+    runTicks(w, 60 * TICK_HZ);
+    expect(kinds(w)).toEqual([0, 8, 0, 0]);
+    const at: [number, number][] = [];
+    for (let i = 0; i < w.n; i++) if (w.alive[i] && w.kind[i] === Kind.Tank) at.push([w.x[i] - n.x, w.y[i] - n.y]);
+    for (const [x, y] of at) expect(Math.hypot(x, y)).toBeLessThan(n.r * 0.85);
+    // a row lies on a line; these spread both ways
+    const [mx, my] = [0, 1].map((k) => at.reduce((sum, q) => sum + q[k], 0) / at.length);
+    let xx = 0, yy = 0, xy = 0;
+    for (const [x, y] of at) (xx += (x - mx) ** 2), (yy += (y - my) ** 2), (xy += (x - mx) * (y - my));
+    const d = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy);
+    expect((xx + yy - d) / (xx + yy + d)).toBeGreaterThan(0.1);
+  });
+
   it('the machine moves round to a side with room: off the map, or behind a ring of wall Shields', () => {
     const edge = field(NestType.Forge, { x: 40 });
     convert(edge.w, edge.n, put(edge.w, 24, Kind.Dot, 45).map((i) => ((edge.w.x[i] = 10), i)));

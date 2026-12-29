@@ -1,3 +1,4 @@
+import { sizeOf } from './rules';
 import { DT, ENERGY, EVENTS, Kind, MAX_LEVEL, NEST_KIND, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ, TRAITS, UNIT_STATS } from './constants';
 import { escalationOf, fightOf } from './playtest';
 import { groupArrive } from './commands';
@@ -114,7 +115,7 @@ export function releaseSwarm(w: World, sx: number, sy: number, size: number, fx:
     const a = ev.rng.next() * TAU, r = Math.sqrt(ev.rng.next()) * spread;
     const [x, y] = w.terrain.freePoint(sx + dcos(a) * r, sy + dsin(a) * r, 4);
     const kind = mix[k % mix.length];
-    const s = spawnUnit(w, NEUTRAL, kind, x, y, sx, sy, groupArrive(size));
+    const s = spawnUnit(w, NEUTRAL, kind, x, y, sx, sy, groupArrive(size, w));
     if (s < 0) break;
     w.wild[s] = WILD_SWARM;
     sw.uids.push(w.uid[s]);
@@ -154,7 +155,7 @@ export function steerSwarm(w: World, sw: Swarm): void {
       if (d < bd) (bd = d), (sw.tx = nest.x), (sw.ty = nest.y);
     }
     if (bd < Infinity) {
-      const ar = groupArrive(n);
+      const ar = groupArrive(n, w);
       for (const u of sw.uids) {
         const s = w.uidToSlot.get(u);
         if (s === undefined) continue;
@@ -196,7 +197,7 @@ export function steerSwarm(w: World, sw: Swarm): void {
     const spots = w.events!.spec.dropSpots;
     if (spots.length) [sw.tx, sw.ty] = spots[w.events!.rng.int(spots.length)];
   }
-  const ar = groupArrive(n);
+  const ar = groupArrive(n, w);
   for (const u of sw.uids) {
     const s = w.uidToSlot.get(u);
     if (s === undefined) continue;
@@ -235,7 +236,7 @@ function spawnDrop(w: World): void {
   ev.dropCount = k;
   const [x, y] = spots[k];
   ev.drops.push({ x, y, lands: w.tick + EVENTS.dropTelegraph, expires: w.tick + EVENTS.dropTelegraph + EVENTS.dropLifetime, progress: 0, holder: -1 });
-  pushFx(w, 'dropIncoming', x, y, NEUTRAL, EVENTS.dropRadius);
+  pushFx(w, 'dropIncoming', x, y, NEUTRAL, dropR(w));
 }
 
 /** The active faction drops favour most, or -1. */
@@ -294,10 +295,13 @@ function updateDrops(w: World): void {
     // The biggest army only gets the energy: drops are a comeback tool.
     const upgraded = lead === armyLeader(w) ? 0 : grantUpgrade(w, lead);
     f.energy = Math.min(ENERGY.max, f.energy + EVENTS.dropEnergy + (upgraded ? 0 : EVENTS.dropEnergyNoUpgrade));
-    pushFx(w, 'dropTaken', d.x, d.y, lead, EVENTS.dropRadius, upgraded ? upgraded : -1);
+    pushFx(w, 'dropTaken', d.x, d.y, lead, dropR(w), upgraded ? upgraded : -1);
     return false;
   });
 }
+
+/** How near a drop dots must stand to take it. */
+export const dropR = (w: World): number => EVENTS.dropRadius * sizeOf(w, 'drop');
 
 /** Drops are checked every this-many ticks. */
 export const DROP_STEP = 6;
@@ -310,7 +314,7 @@ export const DROP_STEP = 6;
 export function captureDrop(w: World, d: Drop): number {
   // Who's on it? Raiders count triple, as on nests; wild units only block.
   counts.fill(0);
-  queryRadius(w, d.x, d.y, EVENTS.dropRadius, scratch);
+  queryRadius(w, d.x, d.y, dropR(w), scratch);
   let team = -1, lead = -1, mixed = false, total = 0;
   for (const s of scratch) {
     if (w.ghost[s]) continue;

@@ -31,7 +31,7 @@
  * - `upgradeFrom`: no level-ups before then; the recordings expand first.
  */
 
-import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
+import { barrageLaunch, feedNeed, hasPower, novaHits, surgeOrderCost, surgePick, type Command } from '../sim/commands';
 import { orderCost } from '../sim/powerPrice';
 import { Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, WALLS, bastionTurret } from '../sim/constants';
 import { TAU, dcos, dsin } from '../sim/mathx';
@@ -39,6 +39,7 @@ import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
 import { supplyCap } from '../sim/nests';
 import { convertSim } from '../sim/playtest';
+import { sizeOf } from '../sim/rules';
 import { queryRadius } from '../sim/spatial';
 import { canPickStart } from '../sim/starts';
 import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
@@ -883,7 +884,7 @@ export class Proxy {
     }
     if (!best) return held;
     const take = this.nearest(w, pool, best.x, best.y, this.k.wallSize);
-    const r = Math.max(best.r + 26, Math.min(130, (take.length * WALLS.space) / TAU));
+    const r = Math.max(best.r + 26 * sizeOf(w, 'clear'), Math.min(130, (take.length * WALLS.space * sizeOf(w, 'wall')) / TAU));
     const pts: number[] = [];
     for (let k = 0; k <= 16; k++) pts.push(best.x + dcos((k / 16) * TAU) * r, best.y + dsin((k / 16) * TAU) * r);
     out.push({ t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts });
@@ -1129,6 +1130,13 @@ export class Proxy {
     return w.tick - (this.lastPower[power] ?? -1e9) >= this.k.powerEvery * TICK_HZ;
   }
 
+  /** Would a smaller Nova (#456) still hit a crowd from the middle of these dots? */
+  private novaReaches(w: World, own: number[]): boolean {
+    let x = 0, y = 0;
+    for (const s of own) (x += w.x[s]), (y += w.y[s]);
+    return novaHits(w, this.f, x / own.length, y / own.length, own.length) >= 12;
+  }
+
   /** Surge into real fights, Fortify a defense, Barrage clumps, Nova big brawls. Protected, so a test can count the calls (#356). */
   protected powers(w: World, army: number[], out: Command[]): void {
     const me = this.f;
@@ -1165,7 +1173,7 @@ export class Proxy {
       this.lastPower[c.t] = w.tick;
     };
     const novaLocked = this.novaLocked || (w.factions[me].mods.lockedPowers & POWER_LOCK.nova) !== 0;
-    if (!novaLocked && most >= 20 && own.length >= 15 && e >= POWER.novaCost && this.ready(w, 'nova')) cast({ t: 'nova', p: me, units: own });
+    if (!novaLocked && most >= 20 && own.length >= 15 && e >= POWER.novaCost && this.ready(w, 'nova') && (sizeOf(w, 'nova') === 1 || this.novaReaches(w, mine))) cast({ t: 'nova', p: me, units: own });
     else if (ne >= 12 && e >= POWER.barrageCost && this.ready(w, 'barrage') && hasPower(w, me, 'barrage') && barrageLaunch(w, me, ex / ne, ey / ne)) cast({ t: 'barrage', p: me, x: ex / ne, y: ey / ne });
     else if (this.mode === 'punish' && own.length >= 10 && e >= orderCost(w, me, 'fortify', own) && this.ready(w, 'fortify') && hasPower(w, me, 'fortify')) cast({ t: 'fortify', p: me, units: own });
     else if (own.length >= (flush ? 3 : 6) && (flush || this.ready(w, 'surge'))) {

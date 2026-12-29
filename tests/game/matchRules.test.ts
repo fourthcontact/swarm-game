@@ -13,17 +13,18 @@ import { OPTIONAL_KEYS, parseRules, RULES_DEFAULT, RULESETS, type Rules } from '
 import { createWorld } from '../../src/sim/setup';
 import { botMatch, runTicks } from '../helpers';
 
-const ALL = { walls: true, retype: true, convert: true, pace: true };
+const MAPS = { gaps: true, varied: true };
+const ALL = { walls: true, retype: true, convert: true, pace: true, small: true, ...MAPS };
 const { pace: _, ...NO_PACE } = ALL;
 const extras = (r: Rules | undefined) => OPTIONAL_KEYS.filter((k) => k in r!);
 
 describe('the rules a match gets (#456)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('every Tactical skirmish has all four, Hold the line all but the pace, and Rush none', () => {
+  it('every Tactical skirmish has them all, Hold the line all but the pace, and Rush only the varied maps and finer paths', () => {
     for (const mode of MATCH_MODES) {
       expect(buildSetup({ ...loadPrefs(), rules: 'tactical', mode }, 'x').rules).toEqual({ ...RULESETS.tactical, ...(mode === 'hold' ? NO_PACE : ALL) });
-      expect(buildSetup({ ...loadPrefs(), rules: 'rush', mode }, 'x').rules).toEqual(RULESETS.rush);
+      expect(buildSetup({ ...loadPrefs(), rules: 'rush', mode }, 'x').rules).toEqual({ ...RULESETS.rush, ...MAPS });
     }
   });
 
@@ -38,9 +39,9 @@ describe('the rules a match gets (#456)', () => {
 
   it('the old flags do nothing', () => {
     vi.stubGlobal('location', { search: '?walls&pace&convert' });
-    expect(buildSetup({ ...loadPrefs(), rules: 'rush' }, 'x').rules).toEqual(RULESETS.rush);
+    expect(buildSetup({ ...loadPrefs(), rules: 'rush' }, 'x').rules).toEqual({ ...RULESETS.rush, ...MAPS });
     vi.stubGlobal('location', { search: '' });
-    expect(extras(buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules)).toHaveLength(4);
+    expect(extras(buildSetup({ ...loadPrefs(), rules: 'tactical' }, 'x').rules)).toHaveLength(7);
   });
 
   it('the presets, the campaign and the tutorial have none', () => {
@@ -49,6 +50,15 @@ describe('the rules a match gets (#456)', () => {
     for (const rules of ['rush', 'tactical'] as const) {
       const run = newRun('extras', 0, 'swarm', 0, 'standard', rules);
       for (const n of run.nodes) if (n.kind !== 'start') expect(extras(nodeSetup(run, n.id).rules), n.kind).toEqual([]);
+    }
+  });
+
+  it('a recording of what players get now plays back the same, on the same varied map', () => {
+    for (const rules of [matchRules('rush', 'conquest'), matchRules('tactical', 'conquest')]) {
+      const setup = { ...botMatch(4), rules }, w = createWorld(setup);
+      runTicks(w, 900);
+      const rec = JSON.parse(JSON.stringify({ setup, log: [], end: { tick: w.tick, hash: worldHash(w) } })) as Recording;
+      expect(replay(rec).ok).toBe(true);
     }
   });
 

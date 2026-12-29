@@ -16,6 +16,7 @@ import { DT, FACTION_UNIT_CAP, Kind, LEVEL_SPAWN_MULT, NEST_KIND, NestType, UNIT
 import { dcos, dsin, TAU } from './mathx';
 import { hatch } from './nests';
 import { registerConvert } from './playtest';
+import { sizeOf } from './rules';
 import { inArmy, removeUnit, UNIT_FEEDING, type Convert, type Nest, type World } from './world';
 
 export const CONVERT = {
@@ -37,6 +38,9 @@ export const CONVERT = {
 
 /** The machine beside a nest at work: its radius, and how far its centre stands outside the nest's edge (px). */
 export const MACHINE = { r: 16, out: 38 };
+
+/** The machine's radius in this match. */
+export const machineR = (w: World): number => MACHINE.r * sizeOf(w, 'machine');
 
 /** The nest types that convert: not a Bastion, whose job is defence. */
 const CONVERTERS: readonly number[] = [NestType.Hive, NestType.Forge, NestType.Spire, NestType.Swift];
@@ -102,8 +106,8 @@ function site(w: World, n: Nest, slots: readonly number[]): [number, number] {
   for (const s of slots) (dx += w.x[s] - n.x), (dy += w.y[s] - n.y);
   const d = Math.sqrt(dx * dx + dy * dy);
   d > 1e-6 ? ((dx /= d), (dy /= d)) : ((dx = 1), (dy = 0));
-  const room = MACHINE.r + 6;
-  for (const far of [MACHINE.out, MACHINE.r]) {
+  const r = machineR(w), room = r + 6;
+  for (const far of [MACHINE.out * sizeOf(w, 'machine'), r]) {
     for (let k = 0; k < 16; k++) {
       // 0, then a sixteenth of a turn to one side and the other, and so on round
       const a = ((k & 1 ? 1 : -1) * ((k + 1) >> 1) * TAU) / 16, c = dcos(a), s = dsin(a);
@@ -121,10 +125,10 @@ function site(w: World, n: Nest, slots: readonly number[]): [number, number] {
 }
 
 /** Where new dots leave the machine, and which way: the side a quarter turn round from the nest. */
-export function outlet(c: Convert, n: Nest): { x: number; y: number; dx: number; dy: number } {
+export function outlet(c: Convert, n: Nest, r: number): { x: number; y: number; dx: number; dy: number } {
   const ux = c.x - n.x, uy = c.y - n.y, d = Math.sqrt(ux * ux + uy * uy) || 1;
   const dx = -uy / d, dy = ux / d;
-  return { x: c.x + dx * MACHINE.r, y: c.y + dy * MACHINE.r, dx, dy };
+  return { x: c.x + dx * r, y: c.y + dy * r, dx, dy };
 }
 
 /** The `convert` order. */
@@ -151,7 +155,7 @@ function standDown(w: World, s: number, n: Nest): void {
   w.feedNest[s] = -1;
   w.ox[s] = home ? n.x : w.x[s];
   w.oy[s] = home ? n.y : w.y[s];
-  w.arrive[s] = home ? n.r + 14 : 20;
+  w.arrive[s] = home ? n.r + 14 : 20 * sizeOf(w, 'spacing');
   w.settled[s] = 0;
 }
 
@@ -178,7 +182,7 @@ function walk(w: World, s: number): boolean {
     if (c && c.p === w.owner[s]) c.back.push(w.uid[s]);
     return true;
   }
-  if ((c.x - w.x[s]) ** 2 + (c.y - w.y[s]) ** 2 >= MACHINE.r ** 2) return true;
+  if ((c.x - w.x[s]) ** 2 + (c.y - w.y[s]) ** 2 >= machineR(w) ** 2) return true;
   c.bank += convertWorth(w.kind[s]);
   c.inside++;
   removeUnit(w, s);
@@ -211,7 +215,7 @@ function update(w: World): void {
       c.work += DT * CONVERT.rate * LEVEL_SPAWN_MULT[n.level];
       // Past the supply cap is fine: what comes out is worth no more than what went in, and spawning
       // stays blocked until the army is back under it. The hard cap on dots holds.
-      if (c.work < each || w.unitCount[c.p] >= FACTION_UNIT_CAP || hatch(w, n, c.out, outlet(c, n)) < 0) return true;
+      if (c.work < each || w.unitCount[c.p] >= FACTION_UNIT_CAP || hatch(w, n, c.out, outlet(c, n, machineR(w))) < 0) return true;
       c.work -= each;
       // The new dot frees its share of the supply the old ones hold.
       c.inside -= (c.inside * each) / c.bank;

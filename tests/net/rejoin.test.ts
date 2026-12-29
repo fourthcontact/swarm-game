@@ -178,7 +178,8 @@ describe('rejoin after hosting moved (#192)', () => {
   });
 
   it('the old host, back on a new page, gets its own seat back from its bot', () => {
-    const { matches, run, rejoin, room, h } = moved();
+    // no rival bot: on the maps since #456 it would take the idle seat's start first
+    const { matches, run, rejoin, room, h } = moved({ bot: false });
     const seatH = h.lobby.mySeat;
     run(40_000); // long enough for H's seat to get its bot
     expect(matches.get('A')!.seq!.seatState(seatH)).toBe('bot');

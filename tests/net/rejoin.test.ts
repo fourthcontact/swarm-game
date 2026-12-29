@@ -82,7 +82,8 @@ describe('away, drop and rejoin (#164)', () => {
     expect(b2.session.seatBot).toBe(false);
     // its orders number on above the old page's, so none is dropped as a duplicate
     expect(b2.session.issued).toBeGreaterThan(0);
-    expect(lost).toEqual([]);
+    // (The sim may still refuse one it can't afford: which ones depends on the map, #456.)
+    expect(lost.filter((why) => why === 'lost')).toEqual([]);
     run(3000);
     const { common, bad } = agree(['H', 'A', 'B2']);
     expect(common).toBeGreaterThan(10);

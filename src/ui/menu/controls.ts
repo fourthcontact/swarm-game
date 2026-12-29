@@ -1,5 +1,6 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
 import type { Rules } from '../../sim/rules';
+import { groupLabels, labelMode } from '../../game/groups/setting';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
@@ -7,8 +8,8 @@ const CONTROLS_HTML = `
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
-    <dt>Click</dt><dd>Select a blob of dots · click a nest's center to select the nest</dd>
-    <dt>Double-click / Z</dt><dd>Double-click a unit: all of that type on screen · empty ground or Z: all your dots</dd>
+    <dt>Click</dt><dd>Select a blob of dots · click a nest to select it</dd>
+    <dt>Double-click / Z</dt><dd>Double-click a unit: all of that type on screen · Z: all your dots</dd>
     <dt>1 / 2 / 3 / 4</dt><dd>Keep only Swarmers / Shields / Spears / Raiders from your group (or grab that type on screen). Shift+number drops the type. The type chips do the same; Tab cycles</dd>
     <dt>Shift+Z</dt><dd>Split: keep the half of the selected dots nearer the cursor, some of each type. Again: a quarter</dd>
     <dt>Right-click</dt><dd>Send dots / set the rally point of selected nests</dd>
@@ -70,22 +71,23 @@ const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : '
 const PEEK_KEYS = `<dt>Hold \` or 0</dt><dd>Tactical: see the whole map. Let go to return, or click a spot to go there</dd>`;
 const PEEK_TAP = `<dt>Pinch far out</dt><dd>Tactical: see the whole map. Tap a spot to go there; with dots selected, a tap sends them and returns</dd>`;
 
-/** Tactical (#456): group labels, and box drags that leave rally points alone. */
-const GROUPS_KEYS = `<dt>Group labels</dt><dd>Tactical: click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
-    <dt>Click a nest</dt><dd>Tactical: select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
-const GROUPS_TAP = `<dt>Group labels</dt><dd>Tactical: tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. Tap it again to keep half of them, and again for all. An order lets go of the group</dd>
-    <dt>Tap a nest</dt><dd>Tactical: select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
+/** Group labels (#456), where they are switched on. */
+const LABELS_KEYS = `<dt>Group labels</dt><dd>Click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>`;
+const LABELS_TAP = `<dt>Group labels</dt><dd>Tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. Tap it again to keep half of them, and again for all</dd>`;
+/** The controls that came with them, everywhere but in the tutorial: box drags leave rally points alone, a finger's order lets go. */
+const GROUPS_KEYS = `<dt>Rally points</dt><dd>Select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
+const GROUPS_TAP = `<dt>Orders</dt><dd>An order lets go of the dots it sends</dd>
+    <dt>Rally points</dt><dd>Select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
 
 /** What the list says with no match to follow, from the main menu: all of Tactical's. */
 const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true, small: true };
 
-/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's. */
-export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL): string {
+/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's; `tutorial`: a mission, which has no group labels or their controls. */
+export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL, tutorial = false): string {
   const touch = isMobile();
-  let html = withFormation(touch, formation);
-  // With group labels a double click on empty ground only deselects.
-  if (rules.positioning) html = html.replace('empty ground or Z: all', 'Z: all');
-  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + (rules.positioning ? (touch ? GROUPS_TAP : GROUPS_KEYS) : '') + (rules.small ? (touch ? PEEK_TAP : PEEK_KEYS) : '');
+  const html = withFormation(touch, formation);
+  const groups = tutorial ? '' : (groupLabels(labelMode(rules)) ? (touch ? LABELS_TAP : LABELS_KEYS) : '') + (touch ? GROUPS_TAP : GROUPS_KEYS);
+  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + groups + (rules.small ? (touch ? PEEK_TAP : PEEK_KEYS) : '');
   return play ? html.replace('</dl>', `  ${play}\n  </dl>`) : html;
 }
 

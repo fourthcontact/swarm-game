@@ -10,6 +10,10 @@ import { el, onDispose } from '../common/dom';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { ownerNames, setOwnerNames } from '../../game/ownerNames';
 import { setWeakSpots, weakSpots } from '../../game/weakSpots';
+import { groupLabels, setGroupLabels } from '../../game/groups/setting';
+import { RULESET_NAMES } from '../../sim/rules';
+import { RULESET_LABEL, rulesGlyph } from '../common/rulesSeg';
+import { KIND_ICON } from '../hud/cards';
 import { sideSwatches } from '../hud/sides';
 
 const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', desktop: 'Desktop' };
@@ -38,6 +42,8 @@ const vol = (k: VolumeKind, label: string): string => `<label class="vol"><span>
 /** What each page says. Controls comes from the match. */
 export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> = {
   Game: () => `
+    <h3>Group labels <span class="grp-pic" aria-hidden="true">${KIND_ICON[0]}24 ${KIND_ICON[1]}8</span></h3>
+    <div class="row">${RULESET_NAMES.map((r) => `<label class="check"><input type="checkbox" data-a="labels-${r}"> ${rulesGlyph(r)} ${RULESET_LABEL[r]}</label>`).join('')}</div>
     <h3>Who's who</h3>
     <div class="seg" data-a="sides"><button data-v="0">Players</button><button data-v="1">${sideSwatches()}Sides</button></div>
     <p class="hint">Side colours: team matches only. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
@@ -100,6 +106,7 @@ function wireCheck(m: HTMLElement, a: string, on: boolean, set: (on: boolean) =>
 
 const WIRE: Record<Exclude<SettingsPage, 'Controls'>, (m: HTMLElement, audio: AudioEngine) => void> = {
   Game: (m) => {
+    for (const r of RULESET_NAMES) wireCheck(m, `labels-${r}`, groupLabels(r), (on) => setGroupLabels(r, on));
     wireSeg(m, 'sides', () => (sideColors() ? '1' : '0'), (v) => setSideColors(v === '1'));
     wireCheck(m, 'owners', ownerNames(), setOwnerNames);
     wireCheck(m, 'weak', weakSpots(), setWeakSpots);

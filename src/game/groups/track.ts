@@ -1,5 +1,5 @@
 /**
- * Your groups (Tactical, #456): which of your dots stand or march together,
+ * Your groups (#456): which of your dots stand or march together,
  * read from the world on the client. A group is a crowd, not an object the
  * player manages: walk two together and they are one, send some off and they
  * are two. Nothing here changes the world or is hashed.

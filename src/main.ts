@@ -570,6 +570,7 @@ class App implements DevContext {
           }],
           audio: this.sfx,
           session: g.session,
+          tutorial: !!g.mission,
           // Who's on your team (#74), in a team match.
           teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human, this.hud?.names) : undefined,
         });

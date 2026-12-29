@@ -32,6 +32,8 @@ export function pauseMenu(h: {
   hosting?: { label: string; on: () => void }[];
   /** the match's session: the controls list follows its rules, and a single-player one gets the game speed buttons (#458), which change it now */
   session?: Session;
+  /** a tutorial mission */
+  tutorial?: boolean;
 }): HTMLDivElement {
   const m = el(`
     <div class="screen modal dim">
@@ -55,7 +57,7 @@ export function pauseMenu(h: {
   if (sp && !sp.net) fields.append(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
   // The settings and the controls list are pages behind tiles (#456), and chunks the menu prefetches (#493): once
   // loaded they are there at once; if they can't load (offline before the prefetch), there are no tiles.
-  const show = ([s, c]: Settings) => fields.append(s.settingsTiles(m, h.audio, () => c.controlsHtml(sp && formationOn(sp.world), sp?.world.rules)));
+  const show = ([s, c]: Settings) => fields.append(s.settingsTiles(m, h.audio, () => c.controlsHtml(sp && formationOn(sp.world), sp?.world.rules, h.tutorial)));
   if (settings) show(settings);
   else Promise.all([import('./settings'), import('./controls')]).then((s) => show((settings = s)), () => {});
   m.querySelector('[data-a=resume]')!.addEventListener('click', h.resume);

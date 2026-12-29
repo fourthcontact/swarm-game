@@ -181,7 +181,7 @@ export class GameView {
   convert: ConvertUi | null = null;
   /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
   alerts: AlertMarks | null = null;
-  /** your groups' labels (#456), in Tactical matches; with them, a box drag's orders leave rally points alone */
+  /** your groups' labels and the controls that came with them (#456), not in the tutorial: a box drag's orders leave rally points alone */
   groups: GroupMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
   watch: Watch | null = null;
@@ -234,7 +234,7 @@ export class GameView {
         get ringDur() { return view.ringDur(); },
       });
     });
-    if (this.world.rules.positioning && this.human >= 0)
+    if (this.human >= 0)
       void import('../groups/marks').then((m) => m.startGroups(this));
     this.warp = new WarpAim(s, {
       get world() { return view.world; },

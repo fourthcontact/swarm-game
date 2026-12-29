@@ -339,15 +339,15 @@ describe('how far dots come from (#456)', () => {
     return !!weakSpot(w, 0);
   };
 
-  it('quick defend reaches 10 s, and 17 s at the slower pace', () => {
+  it('quick defend reaches 10 s, and 28 s at the slower pace: as far either way', () => {
     expect([9.5, 10.5].map((s) => defends(false, s))).toEqual([true, false]);
-    expect([10.5, 16.5, 17.5].map((s) => defends(true, s))).toEqual([true, true, false]);
+    expect([10.5, 27.5, 28.5].map((s) => defends(true, s))).toEqual([true, true, false]);
   });
 
-  it('quick defend goes back to 10 s as the slower pace ends', () => {
-    expect([10.5, 16.5].map((s) => defends(true, s, 15))).toEqual([true, true]);
-    expect([12, 13.5].map((s) => defends(true, s, 17.5))).toEqual([true, false]);
-    expect([9.5, 10.5].map((s) => defends(true, s, 20))).toEqual([true, false]);
+  it('quick defend comes down to 17 s as the slower pace ends', () => {
+    expect([10.5, 27.5].map((s) => defends(true, s, 15))).toEqual([true, true]);
+    expect([20.5, 21.5].map((s) => defends(true, s, 17.5))).toEqual([true, false]);
+    expect([16.5, 17.5].map((s) => defends(true, s, 20))).toEqual([true, false]);
   });
 
   it('a strike on a weak spot reaches 10 s at either pace', () => {

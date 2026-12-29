@@ -1,7 +1,7 @@
 /**
  * How big dots and nests are drawn, as a share of their size in the sim (#456).
  * Drawing only: the sim's `size` and `r` still decide collisions, capture and
- * hit tests. 1 everywhere but in the `?scale` trials (app/dev/scale).
+ * hit tests. 1 everywhere but in matches at the smaller scale (game/scale).
  * `thin` is on top of `dot`, for Spears and Raiders: a diamond and an arrowhead
  * cover about a quarter of the area of a Swarmer's square. `wide` is added to a
  * Spear's half-width (0.38 of its size), and `crystal` is for a crystal's core

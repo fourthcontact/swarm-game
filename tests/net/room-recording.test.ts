@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Recorder, recordSession, type Recording } from '../../src/game/replay/recording';
 import { replay } from '../../src/game/replay/replay';
 import { play } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * Room matches record like skirmishes (#524): any one player's recording

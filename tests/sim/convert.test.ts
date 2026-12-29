@@ -130,7 +130,7 @@ describe('convert', () => {
 
   it('with the small sizes on, a small machine stands close by, and new dots find places round the nest, not in a row', () => {
     const { w, n } = field();
-    w.rules = { ...w.rules, spacing: 0.45, sizes: { home: 0.7, machine: 0.5 } };
+    w.rules = { ...w.rules, small: true };
     convert(w, n, put(w, 24, Kind.Dot, 300));
     const c = convertAt(w, n.id)!;
     expect(Math.hypot(c.x - n.x, c.y - n.y)).toBeCloseTo(n.r + MACHINE.out / 2);

@@ -73,7 +73,7 @@ describe('finding groups (#456)', () => {
 
   it('counts dots that stand closer as one group only from nearer by, but an army on its way as one', () => {
     const w = arena(1, 2000, 800);
-    w.rules = { ...w.rules, spacing: 0.45 };
+    w.rules = { ...w.rules, small: true };
     const small = (x: number, tx: number) => Array.from({ length: 15 }, (_, k) => spawnUnit(w, 0, Kind.Dot, x + (k % 5) * 3, 300 + Math.floor(k / 5) * 3, tx, 300, 10));
     small(300, 306);
     const b = small(355, 361), t = new GroupTracker();
@@ -126,10 +126,10 @@ describe('finding groups (#456)', () => {
     expect(new Set(got[1].uids)).toEqual(new Set(home));
   });
 
-  it('keeps dots with places of their own in a nest at home on it, in a match with the scale trials', () => {
+  it('keeps dots with places of their own in a nest at home on it, at the smaller scale', () => {
     const w = arena(1, 2000, 800);
     const n = nest(w, 0, 500, 400);
-    w.rules = { ...w.rules, sizes: { home: 0.7 } };
+    w.rules = { ...w.rules, small: true };
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2, x = 500 + Math.cos(a) * n.r * 0.6, y = 400 + Math.sin(a) * n.r * 0.6;
       spawnUnit(w, 0, Kind.Dot, x, y, k % 2 ? 500 : x, k % 2 ? 400 : y, 6);

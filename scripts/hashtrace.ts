@@ -19,6 +19,8 @@ import { step } from '../src/sim/step';
 import { Kind, TICK_HZ } from '../src/sim/constants';
 import { siegeAt } from '../src/sim/modes/siege';
 import { ruleset } from '../src/sim/rules';
+import { matchRules } from '../src/game/matchSetup';
+import '../src/sim/playtestLoad';
 import { spawnUnit, type World } from '../src/sim/world';
 import type { Personality } from '../src/sim/ai/bot';
 
@@ -105,6 +107,10 @@ CASES.push(['bloom surge', seats(431, 'small', ['human', [1, 'turtler', { passiv
 // These run each preset: Rush, and Tactical with its start picker (bots pick at GO).
 CASES.push(['rush', seats(440, 'medium', ['human', [2, 'rusher'], [1, 'expander'], [3, 'opportunist']], { rules: ruleset('rush'), events: 'normal' }), 90]);
 CASES.push(['tactical picks', seats(441, 'medium', [[2, 'turtler'], [1, 'rusher'], [2, 'opportunist']], { rules: ruleset('tactical'), opening: 3 * TICK_HZ }), 90]);
+// And what skirmishes and rooms play (#456, matchRules): varied maps, finer paths, and Tactical's smaller scale and slower pace.
+CASES.push(['rush match', seats(450, 'medium', [[2, 'rusher'], [1, 'expander'], [3, 'opportunist'], [2, 'turtler']], { rules: matchRules('rush', 'conquest'), events: 'normal' }), 120]);
+CASES.push(['tactical match', seats(451, 'medium', [[2, 'turtler'], [2, 'rusher'], [2, 'opportunist'], [2, 'expander']], { rules: matchRules('tactical', 'conquest'), events: 'normal', opening: 3 * TICK_HZ }), 240]);
+CASES.push(['tactical match large', seats(452, 'large', [[3, 'rusher'], [2, 'expander'], [3, 'opportunist'], [2, 'turtler'], [2, 'rusher'], [3, 'expander']], { rules: matchRules('tactical', 'conquest'), events: 'wild', opening: 3 * TICK_HZ }), 120]);
 
 const args = process.argv.slice(2);
 const secs = Number(args.find((a) => !a.startsWith('--')) ?? 240);

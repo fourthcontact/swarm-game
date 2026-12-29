@@ -37,8 +37,8 @@ export const GROUP = {
   track: 4,
 } as const;
 
-/** Dots that stand closer (the `?scale` trials' spacing) take less room on a nest and round a group's thickest part. */
-export const closer = (w: World): number => Math.max(0.6, w.rules.spacing ?? 1);
+/** Dots that stand closer (the `small` rule) take less room on a nest and round a group's thickest part. */
+export const closer = (w: World): number => (w.rules.small ? 0.6 : 1);
 
 /**
  * How near dots are one group (world px): `dense`, `join` and `stay` as in GROUP, and `march`, which is `stay` for
@@ -50,7 +50,7 @@ export const REACH = {
   close: { dense: 20, join: 30, stay: 40, march: 72 },
 };
 type Reach = { dense: number; join: number; stay: number; march: number };
-const reachOf = (w: World): Reach => ((w.rules.spacing ?? 1) < 1 ? REACH.close : REACH.usual);
+const reachOf = (w: World): Reach => (w.rules.small ? REACH.close : REACH.usual);
 
 /** The grid's cell (world px): dots sharing one are always within GROUP.join. */
 const CELL = 20;
@@ -85,8 +85,8 @@ export class GroupTracker {
     const mine = w.nests.filter((n) => n.owner === me);
     const home = new Map<number, number[]>();
     // where each of your dots is told to stand: a nest of yours, or not
-    // (with the `?scale` trials' sizes a machine's dots each get a place of their own in the nest: anywhere in it counts)
-    const told = (i: number) => mine.find((n) => within(n, w.ox[i], w.oy[i], w.rules.sizes ? n.r : GROUP.aim));
+    // (with the `small` rule a machine's dots each get a place of their own in the nest: anywhere in it counts)
+    const told = (i: number) => mine.find((n) => within(n, w.ox[i], w.oy[i], w.rules.small ? n.r : GROUP.aim));
     const onto = new Map<number, number>();
     for (let i = 0; i < w.n; i++) {
       const n = w.owner[i] === me && w.alive[i] ? told(i) : undefined;

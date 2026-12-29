@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEAT_MS, type NetMatch } from '../../src/net/match';
 import { ScreenAwake, type WakeLockApi } from '../../src/ui/common/wakeLock';
 import { FRAME, play } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * A page that runs the match and goes hidden (#193): a phone freezes there,

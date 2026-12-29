@@ -1,14 +1,14 @@
 /**
- * Varied rifts (`?scale`, #456), the same idea as rocks.ts: each capsule of a
+ * Varied rifts (the `varied` rule, #456), the same idea as rocks.ts: each capsule of a
  * generated rift becomes a burn with a ragged edge, lobes and side fissures, in
  * the same place and about the same size. Every player's copy changes the same
  * way, and what is drawn is what burns.
  */
-import { NEST_RADIUS, TERRAIN } from '../../../sim/constants';
-import type { MapSpec } from '../../../sim/mapgen';
-import { TAU, dcos, dsin } from '../../../sim/mathx';
-import { Rng } from '../../../sim/rng';
-import { capsuleDist, Terrain, type Capsule, type FieldSpec } from '../../../sim/terrain';
+import { NEST_RADIUS, TERRAIN } from '../constants';
+import type { MapSpec } from '.';
+import { TAU, dcos, dsin } from '../mathx';
+import { Rng } from '../rng';
+import { capsuleDist, Terrain, type Capsule, type FieldSpec } from '../terrain';
 import { len, place, type Piece } from './rocks';
 
 /** kept clear of a nest's edge, px, as mapgen does (rift.ts) */

@@ -375,9 +375,9 @@ export function hatch(w: World, n: Nest, kind: number, from?: { x: number; y: nu
   const sx = from ? from.x : n.x + dx * n.r * 0.7 * near;
   const sy = from ? from.y : n.y + dy * n.r * 0.7 * near;
   const atHome = n.rallyX === n.x && n.rallyY === n.y;
-  const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28 * (w.rules.spacing ?? 1));
+  const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28 * sizeOf(w, 'spacing'));
   if (s < 0) return s;
-  if (from && atHome && w.rules.sizes) {
+  if (from && atHome && w.rules.small) {
     // Out of the machine one by one from the same side, they'd stop behind each other in a row (#456):
     // each takes a place of its own in the nest instead.
     const t = w.rng.next() * TAU, far = n.r * near * (0.3 + 0.7 * w.rng.next());

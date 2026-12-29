@@ -6,6 +6,7 @@ import { type Transport } from '../../../src/net/transport/transport';
 import { DT } from '../../../src/sim/constants';
 import { play, room, wipe } from '../../rig';
 import { fullHash } from '../../../src/sim/snapshot';
+import '../../../src/sim/playtestLoad';
 
 describe('lobby to match (#162)', () => {
 

@@ -27,7 +27,7 @@ export interface Rules {
   startPick: boolean;
   /**
    * Drawn walls held by Shields, and shelter (WALLS, #534). This key and the
-   * three below are on in every Tactical skirmish and room (matchRules in
+   * ones below are on in every Tactical skirmish and room (matchRules in
    * game/matchSetup.ts, #456). RULESETS leaves them out, since the campaign
    * and the tutorial play Tactical without them. They are absent unless on,
    * so setups, saves and goldens without them are unchanged.
@@ -39,44 +39,38 @@ export interface Rules {
   pace?: boolean;
   /** Convert (convert.ts): dots walk into a nest and come out as its type */
   convert?: boolean;
-  /**
-   * Trials (`?scale`, #456), set by app/dev/scale only. parseRules refuses
-   * them, so no room or save can carry them; one that is adopted goes through
-   * OPTIONAL_KEYS and a PROTOCOL_VERSION bump.
-   */
-  /** dots keep this share of the usual distance from each other */
-  spacing?: number;
-  /** paths on a finer grid, through any gap a dot fits (FINE_TILE) */
+  /** paths on a finer grid, through any gap a dot fits (FINE_TILE); on in Rush too */
   gaps?: boolean;
-  /** what is smaller than usual, and its share of the usual size (sizeOf) */
-  sizes?: Partial<Record<SizeKey, number>>;
+  /** rocks and rifts of many shapes (mapgen/varied.ts), except on fortresses and hand-made maps; on in Rush too */
+  varied?: boolean;
+  /**
+   * The smaller scale (small.ts): dots stand closer and shoot less far, and what
+   * they stand on, build and cast is smaller. The view goes with it: smaller
+   * dots and nests, and a closer camera (game/scale).
+   */
+  small?: boolean;
 }
 
-/**
- * turret: how far turrets and a Bastion's armor reach; crystal, drop: the zone to stand on;
- * range: how far dots shoot, and spear: how far Spears do, whose reach is their strength; clear: how far drawn walls keep from nests; wall: a segment's length
- * and thickness, and the guards' rows behind it; home: how far from a nest's middle its first
- * dots, its guards and new dots stand; machine: Convert's machine, and how far out it stands;
- * nova, barrage: their radius; blink: how far it jumps; warp: a map gate's ring,
- * and how far from a nest a cast one stands; gate: a cast one's ring; launch: how far from a nest a Barrage
- * may land; guard: the least a guard behind a drawn wall reaches; speed: how fast every dot walks;
- * capture: the slower pace's capture speed, until its ending. With any of them set, an order onto a crystal or a drop
- * goes to its middle (zoneAt in commands.ts).
- */
-export type SizeKey = 'turret' | 'crystal' | 'drop' | 'range' | 'spear' | 'clear' | 'wall' | 'home' | 'machine' | 'nova' | 'barrage' | 'blink' | 'warp' | 'gate' | 'launch' | 'guard' | 'speed' | 'capture';
+type Sizes = typeof import('./small').SMALL;
+export type SizeKey = keyof Sizes;
+/** The small scale's table (small.ts), loaded with Tactical's code: it registers itself, as playtest.ts's parts do. */
+let sizes: Sizes | null = null;
+export function registerSmall(table: Sizes): void {
+  sizes = table;
+}
 
-/** This match's share of the usual size for `k`: 1 without the trial. */
-export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => w.rules.sizes?.[k] ?? 1;
+/** This match's share of the usual size for `k`: 1 without the `small` rule. */
+export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => (w.rules.small ? sizes![k] : 1);
 
 /** The same for how far a dot of `kind` shoots. */
 export const rangeOf = (w: { rules: Rules }, kind: number): number => sizeOf(w, kind === Kind.Lancer ? 'spear' : 'range');
 
 /** The optional keys (#534): only ever present as true. */
-export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
+export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert', 'gaps', 'varied', 'small'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
-export const RULE_KEYS: readonly Exclude<keyof Rules, 'spacing' | 'sizes'>[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
+export const RULE_KEYS: readonly (keyof Rules)[] = ['positioning', 'formation', 'siege', 'elbow', 'outriders', 'quickMarch', 'startPick'];
 
 export const RULESETS: Readonly<Record<RulesetName, Readonly<Rules>>> = {
   rush: { positioning: false, formation: false, siege: false, elbow: false, outriders: true, quickMarch: false, startPick: false },

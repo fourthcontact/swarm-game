@@ -454,7 +454,7 @@ function carry(w: World, g: Gate, way: Way, i: number): void {
   const tr = w.terrain;
   const [cx, cy] = tr.freePoint(clamp(bx + dx * out, 4, w.width - 4), clamp(by + dy * out, 4, w.height - 4));
   // a tight cluster round (cx, cy)
-  const a = g.passed * GOLDEN, r = 3.2 * Math.sqrt(g.passed % 36) * (w.rules.spacing ?? 1);
+  const a = g.passed * GOLDEN, r = 3.2 * Math.sqrt(g.passed % 36) * sizeOf(w, 'spacing');
   let nx = clamp(cx + dcos(a) * r, 2, w.width - 2), ny = clamp(cy + dsin(a) * r, 2, w.height - 2);
   if (tr.hasWalls && tr.collide(nx, ny, UNIT_STATS[w.kind[i]].size * 0.5)) (nx = tr.ox), (ny = tr.oy);
   // px/py too, so the render draws no streak across the map

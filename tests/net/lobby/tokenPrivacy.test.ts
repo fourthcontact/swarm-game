@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION, type Msg } from '../../../src/net/wire/protocol';
 import { decodeMsg, encodeMsg } from '../../../src/net/wire/codec';
 import { play, room } from '../../rig';
 import { occupant } from './occupant';
+import '../../../src/sim/playtestLoad';
 
 describe('the seat token reaches the host only (#202)', () => {
   /** every peer that ever got `token`, other than `host` */

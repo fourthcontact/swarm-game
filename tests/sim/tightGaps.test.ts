@@ -1,12 +1,11 @@
-/** The per-match trials of tighter dots and finer paths (#456). */
+/** The smaller scale's sim side, and finer paths (#456). */
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/sim/commands';
 import { Kind } from '../../src/sim/constants';
-import { parseRules, ruleset, type Rules } from '../../src/sim/rules';
+import { parseRules, ruleset } from '../../src/sim/rules';
 import { nestMouths, warmMouths } from '../../src/sim/ai/chokes';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { pickStart } from '../../src/sim/starts';
-import { moveOf, paceOf } from '../../src/sim/playtest';
 import { step } from '../../src/sim/step';
 import type { Capsule } from '../../src/sim/terrain';
 import '../../src/sim/playtestLoad';
@@ -68,9 +67,9 @@ describe('finer paths', () => {
 
 describe('tighter dots', () => {
   it('stand closer together by the match’s spacing, without piling up', () => {
-    const nearest = (spacing?: number) => {
+    const nearest = (small: boolean) => {
       const w = new World(1, 1000, 800);
-      w.rules = { ...ruleset('tactical'), ...(spacing && { spacing }) };
+      w.rules = { ...ruleset('tactical'), ...(small && { small }) };
       w.factions[0].active = w.factions[1].active = true;
       const uids = Array.from({ length: 80 }, (_, k) => w.uid[spawnUnit(w, 0, Kind.Dot, 200 + (k % 10) * 8, 360 + Math.floor(k / 10) * 8, 200, 400, 40)]);
       applyCommand(w, { t: 'move', p: 0, units: uids, x: 600, y: 400, nest: -1 });
@@ -78,24 +77,24 @@ describe('tighter dots', () => {
       const s = uids.map((u) => w.uidToSlot.get(u)!);
       return s.map((i) => Math.min(...s.filter((j) => j !== i).map((j) => Math.hypot(w.x[i] - w.x[j], w.y[i] - w.y[j])))).sort((a, b) => a - b)[40];
     };
-    const tight = nearest(0.6);
-    expect(tight).toBeGreaterThan(3);
-    expect(tight).toBeLessThan(4.5);
-    expect(nearest()).toBeGreaterThan(5.5);
+    const tight = nearest(true);
+    expect(tight).toBeGreaterThan(2);
+    expect(tight).toBeLessThan(3.6);
+    expect(nearest(false)).toBeGreaterThan(5.5);
   });
 
-  it('and finer paths never come over the wire', () => {
-    expect(parseRules({ ...ruleset('tactical'), spacing: 0.6 })).toBeNull();
-    expect(parseRules({ ...ruleset('tactical'), gaps: true })).toBeNull();
-    expect(parseRules({ ...ruleset('tactical'), sizes: { range: 0.5 } })).toBeNull();
+  it('and finer paths and varied maps come over the wire as keys that are on or absent', () => {
+    const rules = { ...ruleset('tactical'), gaps: true, varied: true, small: true };
+    expect(parseRules(JSON.parse(JSON.stringify(rules)))).toEqual(rules);
+    expect(parseRules({ ...rules, small: false })).toEqual({ ...ruleset('tactical'), gaps: true, varied: true });
+    expect(parseRules({ ...rules, small: 0.6 })).toBeNull();
   });
 });
 
 describe('smaller zones and walls', () => {
-  const sizes = { turret: 0.7, crystal: 0.6, drop: 0.6, range: 0.65, spear: 0.85, clear: 0.5, wall: 0.65, home: 0.7 };
   const world = (on: boolean) => {
     const w = new World(1, 1200, 800);
-    w.rules = { ...ruleset('tactical'), walls: true, ...(on && { sizes }) };
+    w.rules = { ...ruleset('tactical'), walls: true, ...(on && { small: true }) };
     w.factions[0].active = w.factions[1].active = true;
     w.setTeam(0, 0);
     w.setTeam(1, 1);
@@ -106,7 +105,7 @@ describe('smaller zones and walls', () => {
     const n = { level: 1, owner: 0 } as Nest;
     expect(bastionRange(world(true), n)).toBeCloseTo(bastionRange(world(false), n) * 0.7);
     const setup: MatchSetup = { seed: 4242, size: 'medium', terrain: 'standard', rules: ruleset('tactical'), players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: false })) };
-    const a = createWorld(setup), b = createWorld({ ...setup, rules: { ...setup.rules!, sizes } });
+    const a = createWorld(setup), b = createWorld({ ...setup, rules: { ...setup.rules!, small: true } });
     expect(a.crystals.length).toBeGreaterThan(0);
     b.crystals.forEach((c, k) => expect(c.r).toBeCloseTo(a.crystals[k].r * 0.6));
   });
@@ -138,7 +137,7 @@ describe('smaller zones and walls', () => {
     expect(Math.abs(b.need - a.need)).toBeLessThanOrEqual(2);
   });
 
-  const seats = (): MatchSetup => ({ seed: 4242, size: 'medium', terrain: 'standard', rules: { ...ruleset('tactical'), startPick: false, spacing: 0.45, sizes }, players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: true })) });
+  const seats = (): MatchSetup => ({ seed: 4242, size: 'medium', terrain: 'standard', rules: { ...ruleset('tactical'), startPick: false, small: true }, players: [0, 1, 2, 3].map((i) => ({ faction: i, team: i, human: true })) });
 
   it('start every dot well inside its nest', () => {
     const w = createWorld(seats());
@@ -169,7 +168,6 @@ describe('smaller zones and walls', () => {
 
   it('hold a zone rather than step in and out after an enemy too far off to reach', () => {
     const w = world(true);
-    w.rules.spacing = 0.45;
     // it comes past the enemy on its way in, so it sees it
     const at = (p: number, x: number, to: number) => Array.from({ length: 8 }, (_, k) => spawnUnit(w, p, Kind.Dot, x, 380 + k * 5, to, 400, 14));
     const mine = at(0, 440, 400);
@@ -199,11 +197,10 @@ describe('smaller zones and walls', () => {
 });
 
 describe('smaller powers', () => {
-  const small = { nova: 0.6, barrage: 0.6, blink: 0.8, warp: 0.6, gate: 0.5, launch: 0.5625 };
   /** two players, all powers, a nest of each kind for player 0 far from the middle */
   const field = (on: boolean): World => {
     const w = arena(5, 1600, 1000);
-    w.rules = { ...ruleset('tactical'), ...(on && { sizes: small }) };
+    w.rules = { ...ruleset('tactical'), ...(on && { small: true }) };
     nest(w, 0, 150, 150, { type: NestType.Spire, spawnAcc: -1e9 });
     nest(w, 0, 300, 150, { type: NestType.Swift, spawnAcc: -1e9 });
     nest(w, 1, 1500, 900, { spawnAcc: -1e9 });
@@ -245,16 +242,6 @@ describe('smaller powers', () => {
     expect(b.dealt / a.dealt).toBeCloseTo(1, 1);
   });
 
-  it('dots walk slower and take a nest more slowly by their shares, until the ending for capturing', () => {
-    const w = field(false);
-    w.rules = { ...w.rules, pace: true };
-    const move = moveOf(w), take = paceOf(w)!.capture(w);
-    w.rules = { ...w.rules, sizes: { speed: 0.6, capture: 0.6 } };
-    expect([moveOf(w) / move, paceOf(w)!.capture(w) / take]).toEqual([expect.closeTo(0.6), expect.closeTo(0.6)]);
-    w.tick = 1200 * 30;
-    expect(paceOf(w)!.capture(w)).toBe(1);
-  });
-
   it('an order onto a gate beside a crystal is for the gate', () => {
     const w = field(true);
     w.crystals.push({ x: 400, y: 300, r: 27 } as (typeof w.crystals)[0]);
@@ -270,18 +257,17 @@ describe('smaller powers', () => {
   });
 
   it('a wall’s guards reach less far, but a Spear among them never less than its own range', () => {
-    const fires = (sizes: Rules['sizes'], kind: number, d: number) => {
+    const fires = (small: boolean, kind: number, d: number) => {
       const w = field(false);
-      w.rules = { ...w.rules, sizes };
+      w.rules = { ...w.rules, small };
       const g = spawnUnit(w, 0, kind, 700, 500, 700, 500, 4);
       w.wallGuard[g] = 1;
       spawnUnit(w, 1, Kind.Tank, 700 + d, 500, 700 + d, 500, 4);
       step(w, []);
       return w.engaged[g] === 1;
     };
-    const cut = { range: 0.65, spear: 0.85, guard: 0.5 };
-    expect([fires(undefined, Kind.Dot, 70), fires(cut, Kind.Dot, 45), fires(cut, Kind.Dot, 36)]).toEqual([true, false, true]);
-    expect([fires(cut, Kind.Lancer, 42), fires(cut, Kind.Lancer, 50)]).toEqual([true, false]);
+    expect([fires(false, Kind.Dot, 70), fires(true, Kind.Dot, 45), fires(true, Kind.Dot, 36)]).toEqual([true, false, true]);
+    expect([fires(true, Kind.Lancer, 42), fires(true, Kind.Lancer, 50)]).toEqual([true, false]);
   });
 
   it('Blink jumps four fifths as far', () => {

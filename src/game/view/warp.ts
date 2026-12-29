@@ -65,7 +65,7 @@ export interface AimPoint {
   y: number;
 }
 
-export const art = new Lazy(() => import('./warpArt'));
+const art = new Lazy(() => import('./warpArt'));
 
 export class WarpAim {
   /** armed: the next click places a gate end */

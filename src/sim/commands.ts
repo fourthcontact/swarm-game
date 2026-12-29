@@ -207,7 +207,7 @@ export const surgePick = (w: World, p: number, afford: (cost: number) => boolean
 
 /** How far n dots spread round an order point; in `w`, at its own spacing (#456). */
 export function groupArrive(n: number, w?: World): number {
-  return 6 + Math.sqrt(n) * 4.2 * (w?.rules.spacing ?? 1);
+  return 6 + Math.sqrt(n) * 4.2 * (w ? sizeOf(w, 'spacing') : 1);
 }
 
 /**
@@ -218,7 +218,7 @@ export function groupArrive(n: number, w?: World): number {
  */
 export function zoneAt(w: World, x: number, y: number): { x: number; y: number; r: number } | null {
   // (an order onto a gate's ring is for the gate, whatever lies beside it)
-  if (!w.rules.sizes || gateAt(w, x, y)) return null;
+  if (!w.rules.small || gateAt(w, x, y)) return null;
   let best: { x: number; y: number; r: number } | null = null, bd = Infinity;
   const look = (z: { x: number; y: number }, r: number) => {
     const d = Math.sqrt((z.x - x) ** 2 + (z.y - y) ** 2);

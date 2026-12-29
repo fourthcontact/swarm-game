@@ -75,7 +75,7 @@ describe('the setup a guest gets from its host (#317)', () => {
   it('the ruleset (#520): Rush by default, the host can pick Tactical, and the setup carries it to every guest', () => {
     const { h, a } = setupRoom();
     expect(roomRules(h.lobby.state)).toBe('rush');
-    expect(buildNetSetup(h.lobby.state).rules).toEqual(RULESETS.rush);
+    expect(buildNetSetup(h.lobby.state).rules).toEqual(matchRules('rush', 'conquest'));
     h.lobby.setRules('tactical');
     expect(a.lobby.state?.rules).toBe('tactical');
     const s = buildNetSetup(h.lobby.state);

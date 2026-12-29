@@ -39,7 +39,7 @@ export class Camera {
   /** times the player panned or a key jumped the view: a spectator's follow (#406) stops when this moves */
   moves = 0;
   shake = 0;
-  /** the `?scale` trials (#456): zoom limits and the opening zoom in device px per unit, given the fit. null: both follow the fit */
+  /** the smaller scale's close camera (#456): zoom limits and the opening zoom in device px per unit, given the fit. null: both follow the fit */
   range: ((fit: number) => { min: number; max: number; open: number }) | null = null;
   private shakeX = 0;
   private shakeY = 0;

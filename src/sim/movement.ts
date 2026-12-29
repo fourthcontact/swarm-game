@@ -1,7 +1,7 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
-import { rangeOf } from './rules';
+import { rangeOf, sizeOf } from './rules';
 import { convertSim, moveOf, wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
@@ -96,7 +96,7 @@ export function updateMovement(w: World): void {
   /** the slower pace: 1 without it */
   const slow = moveOf(w);
   // Tighter spacing (#456): more neighbours in the same cells, so the scan goes further to meet the near ones.
-  const tight = w.rules.spacing ?? 1, maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight)), settleIn = SETTLE_IN * tight;
+  const tight = sizeOf(w, 'spacing'), maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight)), settleIn = SETTLE_IN * tight;
   const wide = tr.wide;
   const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean => {
     // A Colossus keeps to the wide ways (#456). (It goes straight at drawn walls, and breaks them.)
@@ -245,7 +245,7 @@ export function updateMovement(w: World): void {
         const leash = hold > 0 ? Math.max(ar, hold) + HOLD_EXTRA : ar + LEASH;
         // With smaller zones or shorter range (#456): not one it couldn't shoot from as far out as this
         // chase goes, or it steps out, turns back and steps out again.
-        const far = w.rules.sizes ? Math.min(leash, ar * 1.6 + 8 + st.range * w.factions[w.owner[i]].mods.kind[w.kind[i]].range * rangeOf(w, w.kind[i]) * 0.9) : leash;
+        const far = w.rules.small ? Math.min(leash, ar * 1.6 + 8 + st.range * w.factions[w.owner[i]].mods.kind[w.kind[i]].range * rangeOf(w, w.kind[i]) * 0.9) : leash;
         if (lx * lx + ly * ly < far * far) {
           const tx = w.x[t] - x, ty = w.y[t] - y;
           const td = Math.sqrt(tx * tx + ty * ty) || 1;

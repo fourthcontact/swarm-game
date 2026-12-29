@@ -1,4 +1,4 @@
-import { needPlaytest } from './playtest';
+import { needPlaytest, variedMap } from './playtest';
 import { DOMINATION, KEYS, START_PICK, Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEST_RADIUS, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ } from './constants';
 import { defaultMods, type FactionMods } from './mods';
 import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
@@ -123,6 +123,12 @@ export function mapParamsOf(setup: MatchSetup): MapParams {
   };
 }
 
+/** The map a setup without its own plays on. A fortress's walls are walls, so those are never varied. */
+export function mapOf(setup: MatchSetup): MapSpec {
+  const map = generateMap(mapParamsOf(setup));
+  return setup.rules?.varied && !setup.siege && !setup.stronghold ? variedMap(map, setup) : map;
+}
+
 /** A siege's defenders (#228): every human seat (the first seat if there are none, as in campaign probes). */
 function siegeSeats(setup: MatchSetup): number[] {
   const seats = setup.players.flatMap((p, i) => (p.human ? [i] : []));
@@ -151,7 +157,7 @@ export function createWorld(setup: MatchSetup): World {
   validateSetup(setup);
   // Drawn walls (#534): their code loads on first use; a match that needs it must have it.
   needPlaytest(setup.rules);
-  const map = setup.map ?? generateMap(mapParamsOf(setup));
+  const map = setup.map ?? mapOf(setup);
   const w = new World(setup.seed, map.width, map.height, map.terrain, setup.rules?.gaps);
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;
   w.endless = !!setup.endless;

@@ -1,5 +1,5 @@
 /**
- * The Close camera trial (`?scale`, #456): the zoom range follows the size of a
+ * The close camera of the smaller scale (#456): the zoom range follows the size of a
  * dot and not of the map, and the whole map is a peek.
  *
  * Desktop: hold the key above Tab, or 0. Let go and you are back where you were;
@@ -9,10 +9,10 @@
  * tap with dots selected orders and takes you back, one with nothing selected
  * goes there, and pinching in lands between your fingers.
  */
-import type { Camera } from '../../../render/camera';
-import type { Renderer } from '../../../render/renderer';
-import type { GameView } from '../../../game/view';
-import { isMobile } from '../../../ui/common/mobile';
+import type { Camera } from '../../render/camera';
+import type { Renderer } from '../../render/renderer';
+import type { GameView } from '../view';
+import { isMobile } from '../../ui/common/mobile';
 
 /** CSS px per map unit: the opening, the closest view, and the widest on a desktop and a phone */
 export const CLOSE = { open: 1.35, max: 7, min: 1.0, minPhone: 0.8 };
@@ -41,7 +41,7 @@ export function between(a: View, b: View, t: number): View {
 }
 
 export class Peek {
-  /** the Close camera is on */
+  /** the match on screen has the close camera */
   on = false;
   /** the whole map is showing, or on its way */
   active = false;

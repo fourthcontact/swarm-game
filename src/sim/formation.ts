@@ -39,6 +39,7 @@
  * fight), and units ahead keep the pace. The rows still arrive within ~2 s.
  */
 import { moveOf } from './playtest';
+import { sizeOf } from './rules';
 import { DT, FORMATION, Kind, PLAYER_KINDS, TICK_HZ, UNIT_STATS } from './constants';
 import { groupArrive } from './commands';
 import type { Nest, World } from './world';
@@ -263,7 +264,7 @@ export function formationMove(w: World, slots: number[], x: number, y: number, t
     }
   }
   // tighter dots, tighter rows (#456)
-  const tight = w.rules.spacing ?? 1;
+  const tight = sizeOf(w, 'spacing');
   /** how far short of a nest the formation stops before its final settle */
   const short = target ? target.r + FORMATION.stage * tight : 0;
   if (!kept) {

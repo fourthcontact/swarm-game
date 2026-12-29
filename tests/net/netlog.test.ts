@@ -3,6 +3,7 @@ import { encodeMsg } from '../../src/net/wire/codec';
 import { netLog, netMsg, netNote } from '../../src/net/lockstep/netlog';
 import { PROTOCOL_VERSION } from '../../src/net/wire/protocol';
 import { play, room } from '../rig';
+import '../../src/sim/playtestLoad';
 
 describe('the net log (#216)', () => {
   it('logs lobby messages both ways, with what matters in each, and leaves match traffic out', () => {

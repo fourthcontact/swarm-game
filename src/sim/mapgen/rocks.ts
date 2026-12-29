@@ -1,31 +1,32 @@
 /**
- * Varied rocks (`?scale`, #456): an open map's rocks are capsules, so they are
+ * Varied rocks (the `varied` rule, #456): an open map's rocks are capsules, so they are
  * all pills. This turns a generated map into one where each pill is a crag, a
  * split rock, a boulder field, a ridge that bends and tapers… in the same place
  * and about the same size. It is still only capsules, so what is drawn is what
  * blocks.
  *
- * The result goes into the match as MatchSetup.map: the sim, its rules and the
- * generator are untouched, and a match keeps the rocks it began with. Every
- * player's copy of a rock changes the same way.
+ * The rest of the generator is untouched (varied.ts runs this on what it
+ * made). Every player's copy of a rock changes the same way.
  */
-import { NEST_RADIUS } from '../../../sim/constants';
-import type { MapSpec } from '../../../sim/mapgen';
-import { TAU, dcos, dsin } from '../../../sim/mathx';
-import { Rng } from '../../../sim/rng';
-import { capsuleDist, Terrain, type Capsule } from '../../../sim/terrain';
-import { floodMask } from '../../../sim/util';
+import { NEST_RADIUS } from '../constants';
+import type { MapSpec } from '.';
+import { TAU, dcos, dsin } from '../mathx';
+import { Rng } from '../rng';
+import { capsuleDist, Terrain, type Capsule } from '../terrain';
+import { floodMask } from '../util';
 
 /** A piece in its rock's own frame, px: along it, then across it. */
 export type Piece = [x1: number, y1: number, x2: number, y2: number, r: number];
 
-export const len = (c: Capsule) => Math.hypot(c.x2 - c.x1, c.y2 - c.y1);
+/** (not Math.hypot: engines round it differently, and every peer must make the same map) */
+export const hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
+export const len = (c: Capsule) => hyp(c.x2 - c.x1, c.y2 - c.y1);
 
 /** A piece in the frame of capsule `c`: along it, `k` times as long; a round one takes its bearing from the middle of the map, (cx, cy). */
 export function place(c: Capsule, [x1, y1, x2, y2, q]: Piece, cx: number, cy: number, k: number): Capsule {
   const l = len(c), mx = (c.x1 + c.x2) / 2, my = (c.y1 + c.y2) / 2;
   let ux = l > 1 ? c.x2 - c.x1 : mx - cx, uy = l > 1 ? c.y2 - c.y1 : my - cy;
-  const u = Math.hypot(ux, uy) || 1;
+  const u = hyp(ux, uy) || 1;
   ux /= u;
   uy /= u;
   return { x1: mx + ux * x1 * k - uy * y1, y1: my + uy * x1 * k + ux * y1, x2: mx + ux * x2 * k - uy * y2, y2: my + uy * x2 * k + ux * y2, r: q };

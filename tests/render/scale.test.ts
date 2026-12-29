@@ -1,9 +1,11 @@
-/** The `?scale` trials (#456): off by default, and what they promise when on. */
+/** The smaller scale (#456): what a Tactical match draws, and the varied maps of a skirmish. */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, parseScale, scaleOf, SIZES, withTrials, withVariedRocks, type Start } from '../../src/app/dev/scale';
+import { fitScale, SMALL_DRAW } from '../../src/game/scale';
+import type { AppContext } from '../../src/app/context';
+import '../../src/sim/playtestLoad';
 import { RIFT_STYLES, ROCK_STYLES } from '../../src/render/rockStyle';
 import { ANCHORS, detailTile, rockShader } from '../../src/render/rockLook';
-import { between, CLOSE, closeRange } from '../../src/app/dev/scale/peek';
+import { between, CLOSE, closeRange } from '../../src/game/scale/peek';
 import { Camera } from '../../src/render/camera';
 import { DRAW, dotScale, unitShape } from '../../src/render/drawSize';
 import { sceneHooks } from '../../src/render/scene';
@@ -14,25 +16,20 @@ import { matchRules } from '../../src/game/matchSetup';
 import { MISSIONS } from '../../src/game/tutorial';
 import { Kind, NEST_RADIUS } from '../../src/sim/constants';
 import { generateMap } from '../../src/sim/mapgen';
-import { mapParamsOf, type MatchSetup } from '../../src/sim/setup';
+import { createWorld, mapOf, mapParamsOf, type MatchSetup } from '../../src/sim/setup';
 import { capsuleDist, Terrain } from '../../src/sim/terrain';
 
-describe('?scale trials', () => {
-  it('change nothing until the flag starts them', () => {
-    expect(DRAW).toEqual({ dot: 1, nest: 1, thin: 1, wide: 0, crystal: 1 });
+describe('the smaller scale', () => {
+  it('is off to begin with, and in any match without the rule', () => {
+    const usual = { dot: 1, nest: 1, thin: 1, wide: 0, crystal: 1 }, camera = new Camera();
+    expect(DRAW).toEqual(usual);
     expect(unitShape(Kind.Lancer)).toBe(Kind.Lancer);
-    expect(sceneHooks.scale).toBeNull();
-    expect(new Camera().range).toBeNull();
-    expect(LOOKS.now).toEqual({ dot: 1, nest: 1, thin: 1, wide: 0, crystal: 1 });
-  });
-
-  it('reads the look and the camera from the flag, in any order', () => {
-    const off = { look: 'now', close: false, rocks: false, space: 1, paths: false, range: 1, sizes: '', speed: 1, capture: 1 };
-    expect(parseScale('')).toEqual(off);
-    expect(parseScale('I,close')).toEqual({ ...off, look: 'i', close: true });
-    expect(parseScale('rocks,paths,tight,j')).toEqual({ ...off, look: 'j', rocks: true, space: 0.45, paths: true });
-    expect(parseScale('all')).toEqual({ look: 'i', close: true, rocks: true, space: 0.45, paths: true, range: 0.65, sizes: 's', speed: 0.6, capture: 0.6 });
-    expect(parseScale('nonsense')).toEqual(off);
+    expect(sceneHooks.small).toBeNull();
+    expect(camera.range).toBeNull();
+    // (without the rule nothing is made, so this needs no page)
+    for (const rules of [undefined, matchRules('rush', 'conquest'), MISSIONS[0].setup().rules]) fitScale({ camera } as AppContext, rules);
+    expect(DRAW).toEqual(usual);
+    expect(camera.range).toBeNull();
   });
 
   it('draw Spears and Raiders bigger against the others, and never the Colossus', () => {
@@ -51,7 +48,7 @@ describe('?scale trials', () => {
 
   it('keep a small nest inside its capture circle at every level', () => {
     // the outermost ring scene.ts draws: level 3, its second tier
-    for (const l of Object.values(LOOKS)) if (l.nest < 1) expect(l.nest * 1.2 * (1.12 + 0.26)).toBeLessThan(1);
+    expect(SMALL_DRAW.nest * 1.2 * (1.12 + 0.26)).toBeLessThan(1);
   });
 
   it('build the rock shaders from the game’s own, one line at each anchor, and leave the floor alone', () => {
@@ -119,7 +116,7 @@ describe('varied rocks', () => {
 
   it('keep rifts off the ground of drops and swarms', () => {
     for (const seed of [8, 37, 46]) {
-      const s = setup(seed, 4, { events: 'normal' }), map = generateMap(mapParamsOf(s)), v = withVariedRocks(s)!.map!;
+      const s = setup(seed, 4, { events: 'normal' }), map = generateMap(mapParamsOf(s)), v = mapOf(s);
       const gap = (m: typeof map, [x, y]: [number, number]) => Math.min(Infinity, ...m.terrain.fields.filter((f) => f.kind === 'rift').map((c) => capsuleDist(c, x, y)));
       for (const [spots, d] of [[v.events.dropSpots, 40], [v.events.swarmSpawns, 45]] as const)
         for (const p of spots) expect(gap(v, p)).toBeGreaterThanOrEqual(Math.min(d, gap(map, p)) - 0.02);
@@ -130,8 +127,8 @@ describe('varied rocks', () => {
     let changed = 0;
     for (let seed = 1; seed <= 24; seed++) {
       const s = setup(seed * 977, [2, 3, 4, 6][seed % 4]);
-      const map = generateMap(mapParamsOf(s)), v = withVariedRocks(s)?.map;
-      if (!v) continue;
+      const map = generateMap(mapParamsOf(s)), v = mapOf(s);
+      if (JSON.stringify(v) === JSON.stringify(map)) continue;
       changed++;
       const other = (m: typeof map) => ({ ...m, terrain: { ...m.terrain, walls: [], fields: m.terrain.fields.filter((f) => f.kind !== 'rift') } });
       expect(other(v)).toEqual(other(map));
@@ -148,13 +145,13 @@ describe('varied rocks', () => {
       expect(t.connected(v.nests.map((n) => [n.x, n.y])), `seed ${seed}`).toBe(true);
       for (const c of v.terrain.walls) for (const n of v.nests) expect(capsuleDist(c, n.x, n.y)).toBeGreaterThan(NEST_RADIUS[n.type] + 25);
       // the same setup always gives the same rocks
-      expect(withVariedRocks(s)!.map).toEqual(v);
+      expect(mapOf(s)).toEqual(v);
     }
     expect(changed).toBeGreaterThan(15);
   });
 
   it('give every player the same rocks', () => {
-    const v = withVariedRocks(setup(4242, 4))!.map!;
+    const v = mapOf(setup(4242, 4));
     const by = new Map<number, number>();
     for (const c of v.terrain.walls) by.set(c.r, (by.get(c.r) ?? 0) + 1);
     // (a middle disc is shared, so it is there once)
@@ -162,31 +159,23 @@ describe('varied rocks', () => {
     expect(odd.length).toBeLessThanOrEqual(1);
   });
 
-  it('put spacing and paths in a match’s own rules, all of them only in a Tactical skirmish', () => {
-    const s = setup(5, 4), plain: Start = { rocks: false, space: 1, paths: false, range: 1, sizes: '', speed: 1, capture: 1 }, on: Start = { ...plain, space: 0.6, paths: true };
-    expect(withTrials(s, on)!.rules).toEqual({ ...s.rules, spacing: 0.6, gaps: true });
-    expect(withTrials(s, plain)).toBeNull();
-    expect(withTrials(s, { ...plain, range: 0.65, sizes: 's' })!.rules!.sizes).toEqual({ ...SIZES.s, range: 0.65, spear: 0.85, guard: 0.5 });
-    expect(withTrials(s, { ...plain, speed: 0.6, capture: 0.6 })!.rules!.sizes).toEqual({ speed: 0.6, capture: 0.6 });
-    // Rush: the paths, and its own spacing, range and zones
-    const rush = { ...s, rules: matchRules('rush', 'conquest') };
-    expect(withTrials(rush, { ...on, range: 0.65, sizes: 's' })!.rules).toEqual({ ...rush.rules, gaps: true });
-    expect(withTrials(rush, { ...plain, space: 0.45, range: 0.65, sizes: 's' })).toBeNull();
-  });
-
   it('go in Rush too, and stay out of the campaign, the tutorial, fortresses and hand-made maps', () => {
-    const s = setup(5, 4);
-    // (the same map as Tactical's)
-    expect(withVariedRocks({ ...s, rules: matchRules('rush', 'conquest') })!.map).toEqual(withVariedRocks(s)!.map);
+    const s = setup(5, 4), plain = generateMap(mapParamsOf(s));
+    expect(mapOf(s)).not.toEqual(plain);
+    expect(mapOf({ ...s, rules: matchRules('rush', 'conquest') })).toEqual(mapOf(s));
     for (const name of ['rush', 'tactical'] as const) {
       const run = newRun('1', 0, 'swarm', 0, 'standard', name);
       const id = run.nodes.find((n) => n.kind === 'conquest')!.id;
-      const battle = nodeSetup(run, id, run.broods.map((b) => b.id));
-      expect(scaleOf(battle), name).toBe('none');
-      expect(withVariedRocks(battle)).toBeNull();
+      expect(nodeSetup(run, id, run.broods.map((b) => b.id)).rules, name).not.toHaveProperty('varied');
     }
-    for (const m of MISSIONS) expect(scaleOf(m.setup()), m.title).toBe('none');
-    expect(withVariedRocks({ ...s, stronghold: { player: 1 } } as MatchSetup)).toBeNull();
-    expect(withVariedRocks({ ...s, map: generateMap(mapParamsOf(s)) })).toBeNull();
+    for (const m of MISSIONS) expect(m.setup().rules, m.title).not.toHaveProperty('varied');
+    const fort = { ...s, stronghold: { player: 1 } } as MatchSetup;
+    expect(mapOf(fort)).toEqual(generateMap(mapParamsOf(fort)));
+    expect(createWorld({ ...s, map: plain }).terrain.spec.walls).toEqual(plain.terrain.walls);
+  });
+
+  it('leave a varied map its start picker and Warp', () => {
+    const w = createWorld({ ...setup(5, 4), size: 'large' });
+    expect([w.startUntil > 0, w.warpOn]).toEqual([true, true]);
   });
 });

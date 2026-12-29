@@ -59,9 +59,9 @@ export const sceneHooks: {
   echoes: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
   /** Echoes' feedback (game/view/echoFeedback.ts) */
   echoFeedback: typeof import('../game/view/echoFeedback').echoFeedback | null;
-  /** the `?scale` trials (#456): called each frame before the nests are drawn */
-  scale: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
-} = { echoes: null, echoFeedback: null, scale: null };
+  /** the smaller scale (game/scale, #456): called each frame before the nests are drawn */
+  small: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
+} = { echoes: null, echoFeedback: null, small: null };
 const SELECT_MIX = 0.5;
 /** A key nest's diamond, top, right, bottom, left, in units of its half-width (#232). */
 const DIA_X = [0, 1, 0, -1], DIA_Y = [-1.3, 0, 1.3, 0];
@@ -75,7 +75,7 @@ export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
   uprightFor(o.turn, up);
   r.useTerrain(w.terrain);
   drawCrystals(r, w, o);
-  sceneHooks.scale?.(r, w, o);
+  sceneHooks.small?.(r, w, o);
   drawNests(r, w, o);
   if (o.bloom) drawBloomNests(r, w, o.bloom, o.time);
   drawBeams(r, w, o);

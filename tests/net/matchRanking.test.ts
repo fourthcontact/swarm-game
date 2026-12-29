@@ -3,6 +3,7 @@ import { MAX_SEATS } from '../../src/net/wire/protocol';
 import { epochFor, OWNER_QUIET_AFTER_END_MS, rankByLinks, rankOf, runnerScore, worthMoving, type MatchPeer, type NetMatch, type RttOf } from '../../src/net/match';
 import { nudgeWorld } from '../../src/net/lockstep/desync';
 import { play, wipe } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * Who runs the match (#190): the sequencer moves to the best-placed player

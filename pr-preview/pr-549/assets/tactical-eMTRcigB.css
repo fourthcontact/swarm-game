@@ -1,0 +1,1 @@
+.peek-back{position:fixed;left:6px;top:76px;z-index:4;display:none;min-width:34px;height:36px;padding:0 12px;font-size:12px;border-color:var(--accent);color:var(--accent)}body.mobile .peek-back.on{display:block}

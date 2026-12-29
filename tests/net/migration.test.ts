@@ -395,7 +395,7 @@ describe('election edge cases (#166, second review)', () => {
   it('hosting passes during a desync halt: the new host looks at everyone’s worlds again, and can resync', () => {
     const { matches, run, clock, leave } = play({ guests: ['A', 'B', 'C'], bot: false });
     const seatC = matches.get('C')!.session.localSeat;
-    matches.get('C')!.session.beforeStep = (t, w) => void (t === 301 && nudgeWorld(w));
+    matches.get('C')!.session.beforeStep = (t, w) => void (t === 331 && nudgeWorld(w));
     run(30_000);
     for (const m of matches.values()) expect(m.session.halted).toBeGreaterThan(0);
     const a = matches.get('A')!;

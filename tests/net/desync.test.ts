@@ -82,7 +82,8 @@ describe('a desync, end to end (#165)', () => {
     const seatA = matches.get('A')!.session.localSeat;
     let nudgeTick = -1, field = '';
     matches.get('A')!.session.beforeStep = (t, w) => {
-      if (t === 301) {
+      // not just before the energy passes 8: the sum rounds coarser there, and the nudge can vanish (#456)
+      if (t === 331) {
         nudgeTick = t;
         field = nudgeWorld(w, what);
       }
@@ -99,7 +100,7 @@ describe('a desync, end to end (#165)', () => {
 
   it('a one-bit nudge to one player’s energy: caught within 30 ticks, everyone halts on one tick, the diff names the field, and the bundle reproduces it', () => {
     const { matches, host, seatA, nudgeTick, field, halts, notes, report, run } = nudged('energy');
-    expect(nudgeTick).toBe(301);
+    expect(nudgeTick).toBe(331);
     expect(report).not.toBeNull();
     const r = report!;
     expect(r.tick).toBeGreaterThan(nudgeTick);

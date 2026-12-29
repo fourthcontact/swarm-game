@@ -66,7 +66,7 @@ export function cutOff(t: Terrain, x: number, y: number, rim = false): [number, 
       }
       let e = tx;
       while (e + 1 < cols && lost[k + e + 1 - tx]) e++;
-      out.push([(tx + 0.5) * TILE, (e + 0.5) * TILE, (ty + 0.5) * TILE]);
+      out.push([(tx + 0.5) * t.tile, (e + 0.5) * t.tile, (ty + 0.5) * t.tile]);
       tx = e + 1;
     }
   }

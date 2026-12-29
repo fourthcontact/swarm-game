@@ -3,3 +3,5 @@ import './walls';
 import './ai/bot/walls';
 import './ai/bot/pace';
 import './convert';
+import './mapgen/varied';
+import './small';

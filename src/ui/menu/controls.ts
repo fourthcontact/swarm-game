@@ -66,6 +66,10 @@ const WALLS_TAP = `<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap
 /** Convert: dots into a nest, out as its kind. */
 const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
 
+/** The whole map at a glance, where the camera stays close (#456, game/scale/peek.ts). */
+const PEEK_KEYS = `<dt>Hold \` or 0</dt><dd>Tactical: see the whole map. Let go to return, or click a spot to go there</dd>`;
+const PEEK_TAP = `<dt>Pinch far out</dt><dd>Tactical: see the whole map. Tap a spot to go there; with dots selected, a tap sends them and returns</dd>`;
+
 /** Tactical (#456): group labels, and box drags that leave rally points alone. */
 const GROUPS_KEYS = `<dt>Group labels</dt><dd>Tactical: click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>
     <dt>Click a nest</dt><dd>Tactical: select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
@@ -73,7 +77,7 @@ const GROUPS_TAP = `<dt>Group labels</dt><dd>Tactical: tap a label's total to se
     <dt>Tap a nest</dt><dd>Tactical: select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
 
 /** What the list says with no match to follow, from the main menu: all of Tactical's. */
-const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true };
+const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true, small: true };
 
 /** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's. */
 export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL): string {
@@ -81,7 +85,7 @@ export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = A
   let html = withFormation(touch, formation);
   // With group labels a double click on empty ground only deselects.
   if (rules.positioning) html = html.replace('empty ground or Z: all', 'Z: all');
-  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + (rules.positioning ? (touch ? GROUPS_TAP : GROUPS_KEYS) : '');
+  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + (rules.positioning ? (touch ? GROUPS_TAP : GROUPS_KEYS) : '') + (rules.small ? (touch ? PEEK_TAP : PEEK_KEYS) : '');
   return play ? html.replace('</dl>', `  ${play}\n  </dl>`) : html;
 }
 
@@ -103,10 +107,10 @@ const POWERS_HTML = `
     <dd>Your selected dots take half damage but move at ${Math.round(POWER.fortifySlow * 100)}% speed for ${secs(POWER.fortifyTicks)} seconds.${POWER.fortifyCover > 0 ? ` A fortified Shield also takes ${Math.round(POWER.fortifyCover * 100)}% of the damage to your dots around it.` : ''}${POWER.fortifyPerDot || POWER.fortifyPerOwn ? ` It costs ${perDot(POWER.fortifyPerDot, POWER.fortifyPerOwn, 'Shield')}; short of energy, it fortifies the dots it can pay for.` : ''}
       <i>Tip:</i> hold a nest against a wave, or push into turret fire. Don't use it to chase.</dd></div>
     <div><dt><b>Barrage</b> <kbd>F</kbd><span class="cost">${POWER.barrageCost}</span><span class="from"><i class="n-dia"></i>Spire</span></dt>
-    <dd>Your nearest nest fires a shell that lands where you aim, up to ${POWER.barrageRange} px from one of your nests, and hurts only enemies. It flies for a moment first, and one shell has a damage limit, so it wipes out a small group but only dents a big one.
+    <dd>Your nearest nest fires a shell that lands where you aim, inside the rings that show round your nests, and hurts only enemies. It flies for a moment first, and one shell has a damage limit, so it wipes out a small group but only dents a big one.
       <i>Tip:</i> clear a neutral nest's guards before you capture it, or break a group sitting on your nest. Aim at dots that are standing still.</dd></div>
     <div><dt><b>Blink</b> <kbd>G</kbd><span class="cost">${POWER.blinkCost}${POWER.blinkPerDot || POWER.blinkPerOwn ? '+' : ''}</span><span class="from"><i class="n-tri"></i>Den</span></dt>
-    <dd>Your selected dots jump up to ${POWER.blinkRange} px toward where you aim, even over walls.${POWER.blinkPerDot || POWER.blinkPerOwn ? ` It costs ${perDot(POWER.blinkPerDot, POWER.blinkPerOwn, 'Raider')}.` : ''}
+    <dd>Your selected dots jump a short way toward where you aim, even over walls.${POWER.blinkPerDot || POWER.blinkPerOwn ? ` It costs ${perDot(POWER.blinkPerDot, POWER.blinkPerOwn, 'Raider')}.` : ''}
       <i>Tip:</i> get inside a fortress, take a nest from behind its defenders, or pull a losing group out of a fight.</dd></div>
     <div><dt><b>Lockdown</b> <kbd>T</kbd><span class="cost">${POWER.lockdownCost}</span><span class="from"><i class="n-oct"></i>Bastion</span></dt>
     <dd>A rival's nest stops spawning and can't repair itself for ${secs(POWER.lockdownTicks)} seconds.

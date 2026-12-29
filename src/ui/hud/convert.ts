@@ -16,13 +16,14 @@
 //   once paid for by dots inside, faint for dots still walking there. All of it
 //   dims while the nest is fought over, and bursts if it falls. Everyone sees
 //   it: it is a nest worth raiding.
+import { DRAW } from '../../render/drawSize';
 import type { GameView } from '../../game/view';
 import { WHITE } from '../../content/factions';
 import { Machines } from '../../render/machine';
 import { MATCH_RGB } from '../../render/palette';
 import { upX, upY, uprightFor } from '../../render/upright';
 import { Kind, NEST_KIND, UNIT_STATS } from '../../sim/constants';
-import { CONVERT, MACHINE, convertAt, convertBlock, convertHalted, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
+import { CONVERT, machineR, convertAt, convertBlock, convertHalted, converter, convertPick, convertWorth, type ConvertPick } from '../../sim/convert';
 import type { Nest } from '../../sim/world';
 import { setHtml, setStyle } from '../common/patch';
 import { KIND_ICON } from './cards';
@@ -295,21 +296,21 @@ export class ConvertUi {
         if (convertAt(w, n.id)) continue;
         if (NEST_KIND[n.type] === this.kind) continue;
         if (!this.badges.has(n.id)) r.shape(true, n.x, n.y, CONVERT.reach, 0, 1, 0, 1.2 / css / CONVERT.reach, c, 70);
-        else r.shape(true, n.x, n.y, n.r * (1.5 + 0.12 * Math.sin(time * 5)), 0, 1, 0, 0.08, WHITE, 200);
+        else r.shape(true, n.x, n.y, n.r * ((DRAW.nest < 1 ? 1.15 : 1.5) + 0.12 * Math.sin(time * 5)), 0, 1, 0, 0.08, WHITE, 200);
       }
       const [cx, cy] = camera.turn & 1 ? [CROWD_Y, CROWD_X] : [CROWD_X, CROWD_Y];
       const small = css < SMALL || mine.some((a, i) => mine.some((b, j) => j > i && Math.abs(a.x - b.x) * css < cx && Math.abs(a.y - b.y) * css < cy));
       for (const { nest: n, el } of this.badges.values()) {
         const p = camera.toScreenInto(n.x, n.y, this.pt);
         el.classList.toggle('small', small);
-        el.style.transform = `translate(${p[0] / r.dpr}px, ${p[1] / r.dpr - n.r * 1.6 * css}px) translate(-50%, -100%)`;
+        el.style.transform = `translate(${p[0] / r.dpr}px, ${p[1] / r.dpr - n.r * (DRAW.nest < 1 ? 1.25 : 1.6) * css}px) translate(-50%, -100%)`;
       }
     }
     const was = this.rows;
     this.rows = new Map();
     // No work while the nest is fought over, locked or not yet whole.
     const idle = (n: Nest) => convertHalted(w, n);
-    this.machines.draw(r, g.s.particles, w.nests, w.converts ?? [], idle, time);
+    this.machines.draw(r, g.s.particles, w.nests, w.converts ?? [], machineR(w), idle, time);
     for (const c of w.converts ?? []) {
       const n = w.nests[c.nest], col = MATCH_RGB[c.p] ?? WHITE;
       const each = UNIT_STATS[c.out].interval;
@@ -317,7 +318,7 @@ export class ConvertUi {
       const stopped = idle(n);
       // below the level pips (above is where an alert's shield goes), or below the machine when it stands there
       const below = (c.x - n.x) * up.dx + (c.y - n.y) * up.dy;
-      const top = Math.max(n.r * 1.7 + 8, below + MACHINE.r + 6) + 6;
+      const k = DRAW.nest, top = Math.max((n.r * 1.7 + 8) * k, below + machineR(w) + 6 * k) + 6 * k;
       const wide = all > ROW * 2 ? ROW * 1.5 : ROW;
       const size = SHAPE * Math.sqrt(UNIT_STATS[c.out].size / UNIT_STATS[Kind.Dot].size), gap = size * 1.5;
       const at: number[] = [];

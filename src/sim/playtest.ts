@@ -9,11 +9,14 @@
 // any of them on and the code not loaded fails at createWorld, loudly, rather than
 // playing differently from its peers.
 import { escalation } from './constants';
+import { sizeOf } from './rules';
 import type { Command } from './commands';
 import type { ConvertPick } from './convert';
 import type { Concede, Convert, Nest, World } from './world';
 import type { ThinkCtx } from './ai/bot/context';
 import type { Bot } from './ai/bot';
+import type { MapSpec } from './mapgen';
+import type { MatchSetup } from './setup';
 
 export interface WallsSim {
   updateWalls(w: World): void;
@@ -102,6 +105,7 @@ let sim: WallsSim | null = null;
 let bot: WallsBot | null = null;
 let pace: PaceSim | null = null;
 let convert: ConvertSim | null = null;
+let varied: Varied | null = null;
 
 export function registerWalls(code: WallsSim): void {
   sim = code;
@@ -114,6 +118,10 @@ export function registerPace(code: PaceSim): void {
 }
 export function registerConvert(code: ConvertSim): void {
   convert = code;
+}
+
+export function registerVaried(code: Varied): void {
+  varied = code;
 }
 
 /** Has the playtest rules' code loaded? playtestLoad.ts brings all of it at once. */
@@ -129,7 +137,7 @@ export const convertSim = (): ConvertSim => convert!;
 export const paceOf = (w: World): PaceSim | null => (w.rules.pace ? pace : null);
 
 /** Multiplies every dot's speed in this match, for what plans by walking time too. */
-export const moveOf = (w: World): number => paceOf(w)?.move(w) ?? 1;
+export const moveOf = (w: World): number => paceOf(w)?.move(w) ?? sizeOf(w, 'walk');
 
 /** Multiplies what dots, turrets and the Colossus deal in this match; powers and rifts aren't slowed. */
 export const fightOf = (w: World): number => paceOf(w)?.fight(w) ?? 1;
@@ -137,13 +145,20 @@ export const fightOf = (w: World): number => paceOf(w)?.fight(w) ?? 1;
 /** Escalation on this match's schedule, 0..1. */
 export const escalationOf = (w: World): number => paceOf(w)?.escalation(w) ?? escalation(w.tick);
 
-type PlayKeys = { walls?: boolean; pace?: boolean; convert?: boolean };
+/** The code that varies a map's rocks and rifts; only called with `varied` on, which createWorld checks it has. */
+export const variedMap = (map: MapSpec, setup: MatchSetup): MapSpec => varied!(map, setup);
+
+type Varied = (map: MapSpec, setup: MatchSetup) => MapSpec;
+type PlayKeys = { walls?: boolean; pace?: boolean; convert?: boolean; small?: boolean; varied?: boolean };
+
+/** Do these rules need what only Tactical loads? Rush needs the varied maps alone. */
+export const tacticalCode = (rules: PlayKeys | undefined): boolean => !!(rules?.walls || rules?.pace || rules?.convert || rules?.small);
 
 /** Do these rules need playtest code that isn't loaded yet? */
-export const lacksPlaytest = (rules: PlayKeys | undefined): boolean => !!(rules?.walls || rules?.pace || rules?.convert) && !playtestLoaded();
+export const lacksPlaytest = (rules: PlayKeys | undefined): boolean => (tacticalCode(rules) && !playtestLoaded()) || (!!rules?.varied && !varied);
 
-/** Throws when a match with walls, the slower pace or Convert on would run without their code. */
+/** Throws when a match with walls, the slower pace, Convert or varied maps on would run without their code. */
 export function needPlaytest(rules: PlayKeys | undefined): void {
-  if (lacksPlaytest(rules)) throw new Error('walls, pace or convert: playtestLoad.ts not loaded');
+  if (lacksPlaytest(rules)) throw new Error('playtestLoad.ts not loaded');
 }
 

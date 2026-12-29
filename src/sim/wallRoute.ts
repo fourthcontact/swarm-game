@@ -10,7 +10,7 @@
 // a peer that rebuilds one gets the same field as a peer that kept it.
 import { NEUTRAL, WALLS } from './constants';
 import { type FieldSet, type FlowField, STRAIGHT, steerIn, UNREACHED } from './terrain/flow';
-import { TILE, T_BLOCK } from './terrain/tiles';
+import { T_BLOCK } from './terrain/tiles';
 import type { World } from './world';
 
 /** numbers per live segment in World.wallSegs (walls.ts says which) */
@@ -20,11 +20,11 @@ export const SEG = 13;
 export const isFoe = (w: World, me: number, p: number): boolean => p !== me && (me === NEUTRAL || w.hostile(me, p));
 
 /**
- * Fields aim at the middle of a block of BLOCK x BLOCK tiles, not at each
+ * Fields aim at the middle of a block of BLOCK x BLOCK px, not at each
  * order point: a group's units share one field, where one each would be a
  * shortest-path pass per unit and rebuilt at every breach.
  */
-const BLOCK = 4;
+const BLOCK = 64;
 const NX = [1, -1, 0, 0, 1, -1, 1, -1];
 const NY = [0, 0, 1, -1, 1, 1, -1, -1];
 
@@ -62,13 +62,13 @@ function routeOf(w: World, me: number): Route {
     old.seen = w.tick;
     return old;
   }
-  const c = Math.min(65535, Math.max(1, Math.round((WALLS.route / TILE) * 10)));
+  const c = Math.min(65535, Math.max(1, Math.round((WALLS.route / tr.tile) * 10)));
   let cost: Uint16Array | null = null, at: Int16Array | null = null;
   for (let j = 0; j < key.length; j += 5) {
     cost ??= new Uint16Array(tr.cols * tr.rows);
     at ??= new Int16Array(tr.cols * tr.rows);
     const ax = key[j], ay = key[j + 1], dx = key[j + 2] - ax, dy = key[j + 3] - ay;
-    const steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / (TILE / 4)));
+    const steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / (tr.tile / 4)));
     for (let s = 0; s <= steps; s++) {
       const t = tr.tileOf(ax + (dx * s) / steps, ay + (dy * s) / steps);
       cost[t] = c;
@@ -88,9 +88,9 @@ function routeOf(w: World, me: number): Route {
  */
 function blockOf(w: World, tx: number, ty: number): number {
   const tr = w.terrain, t = tr.tileOf(tx, ty);
-  const cx = t % tr.cols, cy = (t / tr.cols) | 0;
-  const bx = Math.min(tr.cols - 1, ((cx / BLOCK) | 0) * BLOCK + (BLOCK >> 1));
-  const by = Math.min(tr.rows - 1, ((cy / BLOCK) | 0) * BLOCK + (BLOCK >> 1));
+  const B = BLOCK / tr.tile, cx = t % tr.cols, cy = (t / tr.cols) | 0;
+  const bx = Math.min(tr.cols - 1, ((cx / B) | 0) * B + (B >> 1));
+  const by = Math.min(tr.rows - 1, ((cy / B) | 0) * B + (B >> 1));
   for (let y = Math.min(cy, by); y <= Math.max(cy, by); y++) {
     for (let x = Math.min(cx, bx); x <= Math.max(cx, bx); x++) if (tr.flags[y * tr.cols + x] & T_BLOCK) return t;
   }
@@ -106,7 +106,7 @@ export function wallSteer(w: World, me: number, x: number, y: number, tx: number
     const b = blockOf(w, tx, ty);
     const f = fieldOf(w, r, b);
     // No wall on the way to the block: the terrain's own route to the exact point.
-    if (tr.flows.dir(f, tr.tileOf(x, y)) !== STRAIGHT) return steerIn(tr, f, x, y, ((b % tr.cols) + 0.5) * TILE, (((b / tr.cols) | 0) + 0.5) * TILE);
+    if (tr.flows.dir(f, tr.tileOf(x, y)) !== STRAIGHT) return steerIn(tr, f, x, y, ((b % tr.cols) + 0.5) * tr.tile, (((b / tr.cols) | 0) + 0.5) * tr.tile);
   }
   return tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
 }
@@ -120,7 +120,7 @@ export function wallWalkDist(w: World, me: number, x: number, y: number, tx: num
   const k = tr.tileOf(x, y);
   const p = tr.flows.dist(f, k);
   if (p === UNREACHED || tr.flows.dir(f, k) === STRAIGHT) return d;
-  return Math.max(d, (p / 10) * TILE);
+  return Math.max(d, (p / 10) * tr.tile);
 }
 
 /**

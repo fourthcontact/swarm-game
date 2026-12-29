@@ -9,6 +9,7 @@ import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { fullHash } from '../../src/sim/snapshot';
 import { DT } from '../../src/sim/constants';
 import { play } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * Turn histories are a window, not the whole match (#316): long matches

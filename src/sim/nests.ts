@@ -1,3 +1,4 @@
+import { rangeOf, sizeOf } from './rules';
 import {
   BALANCE,
   BASTION,
@@ -55,7 +56,7 @@ export function supplyCap(w: World, f: number): number {
 
 /** How far a Bastion's turret and armor aura reach (its owner's mods stretch it). */
 export function bastionRange(w: World, n: Nest): number {
-  return (BASTION.range + BASTION.rangePerLevel * (n.level - 1)) * w.factions[n.owner].mods.bastionRange;
+  return (BASTION.range + BASTION.rangePerLevel * (n.level - 1)) * w.factions[n.owner].mods.bastionRange * sizeOf(w, 'turret');
 }
 
 function capFor(nests: number, levels: number, L: number): number {
@@ -90,9 +91,9 @@ export function updateNests(w: World): void {
         const t = bastionTurret(n.owner, n.level);
         turretFire(w, n, bastionRange(w, n), t.targets, t.dps);
       }
-      if (n.capital && n.owner !== NEUTRAL && n.control >= 1) turretFire(w, n, CAPITAL.range, CAPITAL.targets, CAPITAL.dps);
+      if (n.capital && n.owner !== NEUTRAL && n.control >= 1) turretFire(w, n, CAPITAL.range * sizeOf(w, 'turret'), CAPITAL.targets, CAPITAL.dps);
       else if (n.level >= 2 && n.type !== NestType.Bastion && n.owner !== NEUTRAL && n.control >= 1) {
-        turretFire(w, n, LEVEL.turret.range, LEVEL.turret.targets, LEVEL.turret.dps);
+        turretFire(w, n, LEVEL.turret.range * sizeOf(w, 'turret'), LEVEL.turret.targets, LEVEL.turret.dps);
       }
     }
     spawn(w, n);
@@ -116,9 +117,11 @@ function regarrisonKeys(w: World): void {
       if (dx * dx + dy * dy <= r2) guards++;
     }
     const kind = NEST_KIND[n.type] < 0 ? Kind.Dot : NEST_KIND[n.type];
+    // (multiplied in last: grouped otherwise it rounds differently, and every match changes)
+    const near = sizeOf(w, 'home');
     for (let g = guards; g < n.garrison; g++) {
       const a = (g / n.garrison) * TAU;
-      const x = n.x + dcos(a) * n.r * 0.7, y = n.y + dsin(a) * n.r * 0.7;
+      const x = n.x + dcos(a) * n.r * 0.7 * near, y = n.y + dsin(a) * n.r * 0.7 * near;
       spawnUnit(w, NEUTRAL, kind, x, y, x, y, 6);
     }
   }
@@ -255,7 +258,7 @@ export function drainNest(w: World, n: Nest, amount: number, by: number): void {
  * and sealed key nests can't be sieged. The renderer draws its shots with it.
  */
 export function siegeNest(w: World, i: number): number {
-  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range;
+  const range = UNIT_STATS[Kind.Lancer].range * w.factions[w.owner[i]].mods.kind[Kind.Lancer].range * rangeOf(w, Kind.Lancer);
   const team = w.teamOf[w.owner[i]];
   const x = w.x[i], y = w.y[i];
   const sealed = w.keySealUntil > w.tick;
@@ -368,11 +371,20 @@ function spawn(w: World, n: Nest): void {
 export function hatch(w: World, n: Nest, kind: number, from?: { x: number; y: number; dx: number; dy: number }): number {
   const a = from ? 0 : w.rng.next() * TAU;
   const dx = from ? from.dx : dcos(a), dy = from ? from.dy : dsin(a);
-  const sx = from ? from.x : n.x + dx * n.r * 0.7;
-  const sy = from ? from.y : n.y + dy * n.r * 0.7;
+  const near = sizeOf(w, 'home');
+  const sx = from ? from.x : n.x + dx * n.r * 0.7 * near;
+  const sy = from ? from.y : n.y + dy * n.r * 0.7 * near;
   const atHome = n.rallyX === n.x && n.rallyY === n.y;
-  const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28);
+  const s = spawnUnit(w, n.owner, kind, sx, sy, n.rallyX, n.rallyY, atHome ? n.r + 14 : 28 * sizeOf(w, 'spacing'));
   if (s < 0) return s;
+  if (from && atHome && w.rules.small) {
+    // Out of the machine one by one from the same side, they'd stop behind each other in a row (#456):
+    // each takes a place of its own in the nest instead.
+    const t = w.rng.next() * TAU, far = n.r * near * (0.3 + 0.7 * w.rng.next());
+    w.ox[s] = n.x + dcos(t) * far;
+    w.oy[s] = n.y + dsin(t) * far;
+    w.arrive[s] = 6;
+  }
   if (n.level >= w.factions[n.owner].mods.vetLevel) {
     w.vet[s] = 1;
     w.hp[s] *= LEVEL.veteranHp;

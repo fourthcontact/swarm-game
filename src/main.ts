@@ -7,6 +7,7 @@ import { GameView, type Services } from './game/view';
 import { recordSession, type EndReason } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
 import { lacksPlaytest } from './sim/playtest';
+import { RULES_DEFAULT } from './sim/rules';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
 import { MISSION_LIST } from './game/tutorial/catalog';
@@ -18,6 +19,7 @@ import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
+import { useRocks } from './render/rockStyle';
 import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
@@ -27,7 +29,7 @@ import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen } from './ui/menu';
+import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu } from './ui/menu';
 import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
@@ -37,7 +39,7 @@ import { exposeApp, lagLink, LazyPerfOverlay, netLog, StepTimer, wantsDevScene, 
 import { applyFormation } from './app/dev/formation';
 import { applyPositioning } from './app/dev/positioning';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
-import { tacticalPart } from './app/tacticalPart';
+import { partFor, tacticalPart, variedPart } from './app/tacticalPart';
 
 class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -91,6 +93,8 @@ class App implements DevContext {
   private readonly devPart = new Lazy(() => import('./app/dev/start'));
   /** How to play and the controls list (ui/menu/controls.ts, #493): text a first visit may never open */
   private readonly helpPart = new Lazy(() => import('./ui/menu/controls'));
+  /** the settings (ui/menu/settings.ts, #456) */
+  private readonly settingsPart = new Lazy(() => import('./ui/menu/settings'));
   /** a skirmish's first briefing for its match type (app/skirmishBrief.ts, #493) */
   private readonly briefPart = new Lazy(() => import('./app/skirmishBrief'));
   /** the custom skirmish screen (#520: loads on first use, to keep the main chunk in budget) */
@@ -127,6 +131,7 @@ class App implements DevContext {
 
   constructor() {
     this.renderer = new Renderer(this.canvas);
+    useRocks(this.renderer);
     this.input = new InputController(this.canvas, this.camera, this.renderer);
     this.input.onPause = () => this.togglePause();
     this.services = {
@@ -197,7 +202,7 @@ class App implements DevContext {
       // a room link: straight into that room
       this.joinFromHash();
       // The campaign, the tutorial, How to play, a skirmish's briefing and a Tactical match are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart, this.setupPart, tacticalPart]);
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, tacticalPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -260,7 +265,7 @@ class App implements DevContext {
       multiplayer: () => this.withPart(this.netPart, (n) => void n.showMultiplayer()),
       campaign: () => this.showCampaign(),
       howto: () => this.withPart(this.helpPart, (h) => this.setModal(h.howToPlay(() => this.setModal(null)))),
-      settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
+      settings: () => this.withPart(this.settingsPart, (s) => this.setModal(s.settingsScreen(this.sfx, () => this.setModal(null)))),
     });
     const card = this.menuSuggestion();
     if (shouldShowMobileNotice()) {
@@ -367,7 +372,15 @@ class App implements DevContext {
     this.withPart(this.setupPart, (m) => this.setModal(m.skirmishSetup((setup, scenario) => (lagLink() ? this.withPart(this.netPart, (n) => void n.startLagged(setup, scenario)) : this.startGame(setup, { scenario })), () => this.showSkirmish())));
   }
 
-  private startDemo(): void {
+  /** `varied`: on the maps matches play on (#456), whose code comes first; without it, on the plain ones. */
+  private startDemo(varied = true): void {
+    const rules = varied ? { ...RULES_DEFAULT, gaps: true, varied } : undefined;
+    if (lacksPlaytest(rules)) {
+      this.demo = null;
+      const go = (ok: boolean) => this.game || this.startDemo(ok);
+      return void variedPart.get().then(() => go(true), () => go(false));
+    }
+    tacticalPart.value?.fitScale(this);
     const n = 4;
     const seed = (Math.random() * 2 ** 32) >>> 0;
     const setup: MatchSetup = {
@@ -375,6 +388,7 @@ class App implements DevContext {
       size: 'medium',
       terrain: 'standard',
       events: 'normal',
+      rules,
       players: Array.from({ length: n }, (_, i) => ({
         faction: (i + seed) % NEUTRAL,
         team: i,
@@ -402,8 +416,9 @@ class App implements DevContext {
    */
   startGame(setup: MatchSetup, opts: StartOpts = {}, prevEnd: EndReason = 'quit'): void {
     // A Tactical match clicked before its code came (#456): a spinner, then the match, or an offer to reload.
-    if (lacksPlaytest(setup.rules)) return this.withPart(tacticalPart, () => this.startGame(setup, opts, prevEnd));
+    if (lacksPlaytest(setup.rules)) return this.withPart(partFor(setup.rules), () => this.startGame(setup, opts, prevEnd));
     this.endGame(prevEnd);
+    tacticalPart.value?.fitScale(this, setup.rules);
     this.match = opts.match ?? null;
     // a phone running the match hands it on when its page hides (#193): it freezes there
     if (this.match) this.match.handOffWhenHidden = isMobile();

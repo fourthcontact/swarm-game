@@ -7,6 +7,7 @@ import { nudgeWorld, type DesyncReport } from '../../src/net/lockstep/desync';
 import { LOBBY_KINDS } from '../../src/net/transport/transport';
 import { DT } from '../../src/sim/constants';
 import { play, prefs, ROOM_KEY } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /** Every hash each peer reports from now on, by tick, and the longest wait each saw between new turns. */
 function watch(matches: Map<string, NetMatch>, clock: { now: number }) {

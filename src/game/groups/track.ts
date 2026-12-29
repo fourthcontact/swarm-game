@@ -37,6 +37,21 @@ export const GROUP = {
   track: 4,
 } as const;
 
+/** Dots that stand closer (the `small` rule) take less room on a nest and round a group's thickest part. */
+export const closer = (w: World): number => (w.rules.small ? 0.6 : 1);
+
+/**
+ * How near dots are one group (world px): `dense`, `join` and `stay` as in GROUP, and `march`, which is `stay` for
+ * those of a group sent to the same place. Where dots stand closer the first three are short, so two groups side by
+ * side keep a label each, but an army strung out on its way is still one.
+ */
+export const REACH = {
+  usual: { dense: GROUP.dense, join: GROUP.join, stay: GROUP.stay, march: GROUP.stay },
+  close: { dense: 20, join: 30, stay: 40, march: 72 },
+};
+type Reach = { dense: number; join: number; stay: number; march: number };
+const reachOf = (w: World): Reach => (w.rules.small ? REACH.close : REACH.usual);
+
 /** The grid's cell (world px): dots sharing one are always within GROUP.join. */
 const CELL = 20;
 /** Keeps a cell's two coordinates apart in one number. */
@@ -66,11 +81,12 @@ export class GroupTracker {
   private nextId = 1;
 
   update(w: World, me: number): Group[] {
-    const cells = new Map<number, number[]>();
+    const cells = new Map<number, number[]>(), near = closer(w), far = reachOf(w);
     const mine = w.nests.filter((n) => n.owner === me);
     const home = new Map<number, number[]>();
     // where each of your dots is told to stand: a nest of yours, or not
-    const told = (i: number) => mine.find((n) => within(n, w.ox[i], w.oy[i], GROUP.aim));
+    // (with the `small` rule a machine's dots each get a place of their own in the nest: anywhere in it counts)
+    const told = (i: number) => mine.find((n) => within(n, w.ox[i], w.oy[i], w.rules.small ? n.r : GROUP.aim));
     const onto = new Map<number, number>();
     for (let i = 0; i < w.n; i++) {
       const n = w.owner[i] === me && w.alive[i] ? told(i) : undefined;
@@ -80,7 +96,7 @@ export class GroupTracker {
       // a Shield holding a wall (#534) stays on it when the rest are sent, so it isn't in the group
       if (w.owner[i] !== me || !inArmy(w, i) || w.wallHold[i]) continue;
       const at = told(i);
-      if (at && within(at, w.x[i], w.y[i], Math.max(at.r + GROUP.home, GROUP.spread * Math.sqrt(onto.get(at.id)!)))) {
+      if (at && within(at, w.x[i], w.y[i], Math.max(at.r + GROUP.home * near, GROUP.spread * near * Math.sqrt(onto.get(at.id)!)))) {
         const h = home.get(at.id);
         if (h) h.push(i);
         else home.set(at.id, [i]);
@@ -107,7 +123,7 @@ export class GroupTracker {
     const strays: number[] = [];
     for (const [k, c] of cells) {
       const full = c.length > GROUP.crowd;
-      const list = full ? c : c.filter((i) => crowded(w, cells, k, i) || (strays.push(i), false));
+      const list = full ? c : c.filter((i) => crowded(w, cells, k, i, far.dense) || (strays.push(i), false));
       if (!list.length) continue;
       cores.set(k, list);
       for (const i of list) root.set(i, i);
@@ -119,7 +135,7 @@ export class GroupTracker {
         for (let dy = dx ? -REACH_STAY : 1; dy <= REACH_STAY; dy++) {
           const o = cores.get(k + dx * ROW + dy);
           if (!o || find(c[0]) === find(o[0])) continue;
-          if (c.some((a) => o.some((b) => near2(w, a, b) <= (old(a) && old(a) === old(b) ? GROUP.stay : GROUP.join) ** 2))) union(c[0], o[0]);
+          if (c.some((a) => o.some((b) => near2(w, a, b) <= (!old(a) || old(a) !== old(b) ? far.join : sameWay(w, a, b, far.join) ? far.march : far.stay) ** 2))) union(c[0], o[0]);
         }
       }
     }
@@ -132,7 +148,7 @@ export class GroupTracker {
     for (const c of cores.values()) for (const i of c) put(find(i), i);
     // a stray goes with the nearest crowd in reach, and ties nothing together
     for (const i of strays) {
-      const near = nearest(w, cores, i);
+      const near = nearest(w, cores, i, far.join);
       if (near >= 0) put(find(near), i);
     }
     this.groups = this.name(w, [...[...home].map(([nest, dots]) => ({ nest, dots })), ...[...found.values()].map((dots) => ({ nest: -1, dots }))]);
@@ -179,21 +195,24 @@ export class GroupTracker {
 const within = (n: Nest, x: number, y: number, r: number): boolean => (x - n.x) ** 2 + (y - n.y) ** 2 <= r * r;
 const near2 = (w: World, a: number, b: number): number => (w.x[a] - w.x[b]) ** 2 + (w.y[a] - w.y[b]) ** 2;
 
-/** Has unit i, in cell k, GROUP.crowd others within GROUP.dense? */
-function crowded(w: World, cells: Map<number, number[]>, k: number, i: number): boolean {
+/** Are a and b told to stand within `r` of one another? */
+const sameWay = (w: World, a: number, b: number, r: number): boolean => (w.ox[a] - w.ox[b]) ** 2 + (w.oy[a] - w.oy[b]) ** 2 <= r * r;
+
+/** Has unit i, in cell k, GROUP.crowd others within `dense`? */
+function crowded(w: World, cells: Map<number, number[]>, k: number, i: number, dense: number): boolean {
   let n = 0;
   for (let dx = -REACH_DENSE; dx <= REACH_DENSE; dx++) {
     for (let dy = -REACH_DENSE; dy <= REACH_DENSE; dy++) {
-      for (const j of cells.get(k + dx * ROW + dy) ?? []) if (j !== i && near2(w, i, j) <= GROUP.dense ** 2 && ++n >= GROUP.crowd) return true;
+      for (const j of cells.get(k + dx * ROW + dy) ?? []) if (j !== i && near2(w, i, j) <= dense ** 2 && ++n >= GROUP.crowd) return true;
     }
   }
   return false;
 }
 
-/** The crowded dot nearest to unit i, within GROUP.join; -1: none. */
-function nearest(w: World, cores: Map<number, number[]>, i: number): number {
-  const cx = Math.floor(w.x[i] / CELL), cy = Math.floor(w.y[i] / CELL), R = Math.ceil(GROUP.join / CELL);
-  let best = -1, bd = GROUP.join ** 2;
+/** The crowded dot nearest to unit i, within `join`; -1: none. */
+function nearest(w: World, cores: Map<number, number[]>, i: number, join: number): number {
+  const cx = Math.floor(w.x[i] / CELL), cy = Math.floor(w.y[i] / CELL), R = Math.ceil(join / CELL);
+  let best = -1, bd = join ** 2;
   for (let dx = -R; dx <= R; dx++) {
     for (let dy = -R; dy <= R; dy++) {
       for (const j of cores.get((cx + dx) * ROW + cy + dy) ?? []) {

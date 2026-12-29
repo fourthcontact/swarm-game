@@ -1,7 +1,8 @@
 // A bot's powers (#344): dodging an enemy Barrage, powers that back an attack,
 // and powers at the biggest fight.
 import { NEUTRAL, POWER } from '../../constants';
-import { barrageLaunch, hasPower, surgePick } from '../../commands';
+import { barrageLaunch, hasPower, novaHits, surgePick } from '../../commands';
+import { sizeOf } from '../../rules';
 import { groupPrice, isOwn, slotsCost, type GroupPower } from '../../powerPrice';
 import { shieldedHeart } from '../../modes/heart';
 import { queryRadius } from '../../spatial';
@@ -84,8 +85,9 @@ export function supportAttack(b: Bot, w: World, group: number[], target: Nest): 
     // Only worth it for long walks (walls make walks longer, and Blink jumps
     // them); land short of the nest, not on its turret.
     const d = Math.sqrt((target.x - cx) ** 2 + (target.y - cy) ** 2);
-    if (w.terrain.pathDist(cx, cy, target.x, target.y, w.tick) > POWER.blinkRange + 120 && d > 110) {
-      const k = Math.min(POWER.blinkRange, d - 50) / d;
+    const far = POWER.blinkRange * sizeOf(w, 'blink');
+    if (w.terrain.pathDist(cx, cy, target.x, target.y, w.tick) > far + 120 && d > 110) {
+      const k = Math.min(far, d - 50) / d;
       b.issue(w, { t: 'blink', p: me, units: jump.map((s) => w.uid[s]), x: cx + (target.x - cx) * k, y: cy + (target.y - cy) * k });
     }
   }
@@ -158,19 +160,21 @@ export function usePowers(b: Bot, w: World): void {
     if (g.length >= min) b.issue(w, { t: 'surge', p: me, units: g === own ? uids : g.map((s) => w.uid[s]) });
   };
   const has = (cost: number) => fa.energy >= cost;
+  // a smaller Nova (#456) has to reach them from the middle of these dots
+  const reaches = sizeOf(w, 'nova') === 1 || novaHits(w, me, ox / own.length, oy / own.length, own.length) >= 12;
   // Fortify the Shields here when they're the cheap way to dig in (#469), else everyone.
   const dig = castGroup(w, 'fortify', own, 4);
   const digCost = slotsCost(w, me, 'fortify', dig);
   const fortify = () => b.issue(w, { t: 'fortify', p: me, units: dig === own ? uids : dig.map((s) => w.uid[s]) });
   // Near full energy: income is being wasted, so spend on whatever fight this is.
   if (fa.energy >= b.d.dumpAt && own.length >= 6 && bestH >= 6) {
-    if (fa.energy >= POWER.novaCost && bestH >= 12) b.issue(w, { t: 'nova', p: me, units: uids });
+    if (fa.energy >= POWER.novaCost && bestH >= 12 && reaches) b.issue(w, { t: 'nova', p: me, units: uids });
     else surge(has, 1);
     return;
   }
 
   // Nova is the answer to a big brawl right on top of us.
-  if (brawl && fa.energy >= POWER.novaCost) {
+  if (brawl && fa.energy >= POWER.novaCost && reaches) {
     b.issue(w, { t: 'nova', p: me, units: uids });
     return;
   }

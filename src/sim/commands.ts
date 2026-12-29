@@ -1,11 +1,13 @@
 import { ATTUNE, Kind, LEVEL, MAX_LEVEL, NEUTRAL, PACTS, POWER, POWER_NEST, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, TICK_HZ, VARIANTS, WARP, type NestPower } from './constants';
 import { formationMove, paceMove } from './formation';
-import { openGate, routeMove, sendInto, warpPlan } from './gates';
+import { gateAt, openGate, routeMove, sendInto, warpPlan } from './gates';
 import { attuneBlock, attuneNest } from './doctrine';
 import { loseHold } from './nests';
 import { steerEcho } from './echoes';
+import { dropR } from './events';
 import { clamp } from './mathx';
 import { POWER_LOCK } from './mods';
+import { sizeOf } from './rules';
 import { sanitizeCommand } from './sanitize';
 import { pickStart } from './starts';
 import { convertSim, paceOf, wallsSim } from './playtest';
@@ -82,7 +84,7 @@ export function powerBoost(w: World, p: number, power: NestPower): number {
 
 /** The nest a Barrage at (x, y) launches from: the nearest one p owns within range, or null. */
 export function barrageLaunch(w: World, p: number, x: number, y: number): Nest | null {
-  let best: Nest | null = null, bd = POWER.barrageRange * POWER.barrageRange;
+  let best: Nest | null = null, bd = (POWER.barrageRange * sizeOf(w, 'launch')) ** 2;
   for (const n of w.nests) {
     if (n.owner !== p) continue;
     const d = (n.x - x) ** 2 + (n.y - y) ** 2;
@@ -163,6 +165,14 @@ export function novaRadius(n: number, mult = 1): number {
   return Math.min(POWER.novaRadiusMax, POWER.novaRadiusBase + Math.sqrt(n) * POWER.novaRadiusGrowth) * mult;
 }
 
+/** Enemies a Nova of `n` of p's dots round (x, y) would hit. Bots ask before one that reaches less far than usual (#456). */
+export function novaHits(w: World, p: number, x: number, y: number, n: number): number {
+  queryRadius(w, x, y, novaRadius(n, w.factions[p].mods.novaRadius) * sizeOf(w, 'nova'), scratch);
+  let k = 0;
+  for (const j of scratch) if (w.hostile(w.owner[j], p)) k++;
+  return k;
+}
+
 /** A Surge's price on `n` dots before mods (#469): a base plus `surgePerDot` for each dot. */
 export const surgePrice = (n: number): number => POWER.surgeCost + POWER.surgePerDot * n;
 
@@ -195,8 +205,28 @@ export const surgeOrderSpend = (w: World, p: number, uids: Iterable<number>): nu
 export const surgePick = (w: World, p: number, afford: (cost: number) => boolean, slots: number[], x: number, y: number): number[] =>
   groupPick(w, p, 'surge', afford, slots, x, y);
 
-export function groupArrive(n: number): number {
-  return 6 + Math.sqrt(n) * 4.2;
+/** How far n dots spread round an order point; in `w`, at its own spacing (#456). */
+export function groupArrive(n: number, w?: World): number {
+  return 6 + Math.sqrt(n) * 4.2 * (w ? sizeOf(w, 'spacing') : 1);
+}
+
+/**
+ * The crystal or supply drop an order to (x, y) is for (#456): the nearest
+ * whose zone, or just outside it, the point is in. Only where zones are
+ * smaller than usual: a group then goes to the middle of one, as it does to a
+ * nest's, or half of it stops outside.
+ */
+export function zoneAt(w: World, x: number, y: number): { x: number; y: number; r: number } | null {
+  // (an order onto a gate's ring is for the gate, whatever lies beside it)
+  if (!w.rules.small || gateAt(w, x, y)) return null;
+  let best: { x: number; y: number; r: number } | null = null, bd = Infinity;
+  const look = (z: { x: number; y: number }, r: number) => {
+    const d = Math.sqrt((z.x - x) ** 2 + (z.y - y) ** 2);
+    if (d <= r * 1.25 && d < bd) (bd = d), (best = { x: z.x, y: z.y, r });
+  };
+  for (const c of w.crystals) look(c, c.r);
+  for (const from of [w.events, w.siege]) for (const d of from?.drops ?? []) look(d, dropR(w));
+  return best;
 }
 
 /** dots in the same or touching squares this wide (px) share one Blink effect */
@@ -360,8 +390,11 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       }
       x = clamp(x, 4, w.width - 4);
       y = clamp(y, 4, w.height - 4);
+      const zone = nest ? null : zoneAt(w, x, y);
+      if (zone) ({ x, y, r: nestR } = zone);
       if (!nest) [x, y] = w.terrain.freePoint(x, y);
-      const ar = Math.max(nestR * 0.8, groupArrive(slots.length));
+      // onto a small zone, a big group packs closer rather than stand outside it (#456)
+      const ar = Math.max(nestR * 0.8, groupArrive(slots.length, w) * (zone ? 0.7 : 1));
       const plain = () => {
         for (const s of slots) {
           // A repeated order (bots re-send theirs) leaves a settled pack settled (#481).
@@ -374,7 +407,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       };
       // A mixed group takes a formation (#505) unless the order is loose; onto a nest, it marches in
       // formation to a staging point, then settles on the nest.
-      const formed = !c.loose && formationMove(w, slots, x, y, nest ?? null, ar);
+      const formed = !c.loose && formationMove(w, slots, x, y, nest ?? zone, ar);
       if (!formed) {
         plain();
         // part of a timed flank: arrive with the dots already marching there
@@ -400,7 +433,8 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
           n.rallyY = n.y;
           continue;
         }
-        [n.rallyX, n.rallyY] = w.terrain.freePoint(clamp(c.x, 4, w.width - 4), clamp(c.y, 4, w.height - 4));
+        const to = zoneAt(w, c.x, c.y) ?? c;
+        [n.rallyX, n.rallyY] = w.terrain.freePoint(clamp(to.x, 4, w.width - 4), clamp(to.y, 4, w.height - 4));
       }
       return null;
     }
@@ -439,7 +473,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const until = w.tick + Math.round(POWER.surgeTicks * f.mods.surgeTicks);
       for (const s of slots) w.surge[s] = until;
       const [cx, cy] = centroid(w, slots);
-      pushFx(w, 'surge', cx, cy, c.p, groupArrive(slots.length) + 20);
+      pushFx(w, 'surge', cx, cy, c.p, groupArrive(slots.length, w) + 20);
       return null;
     }
 
@@ -457,7 +491,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const slots = pay(w, c.p, POWER.novaCost, resolve(w, c.p, c.units), 4);
       if (!slots) return 'cost';
       const [cx, cy] = centroid(w, slots);
-      const R = novaRadius(slots.length, f.mods.novaRadius);
+      const R = novaRadius(slots.length, f.mods.novaRadius) * sizeOf(w, 'nova');
 
       // Sacrifice the units closest to the center.
       sacrifice(w, c.p, slots, Math.max(2, Math.floor(slots.length * POWER.novaSacrifice)), cx, cy);
@@ -490,7 +524,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const until = w.tick + Math.round(POWER.fortifyTicks * powerBoost(w, c.p, 'fortify'));
       for (const s of slots) w.fortify[s] = until;
       const [cx, cy] = centroid(w, slots);
-      pushFx(w, 'fortify', cx, cy, c.p, groupArrive(slots.length) + 14);
+      pushFx(w, 'fortify', cx, cy, c.p, groupArrive(slots.length, w) + 14);
       return null;
     }
 
@@ -500,7 +534,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const from = barrageLaunch(w, c.p, x, y);
       if (!from) return 'target';
       if (!pay(w, c.p, POWER.barrageCost, null, 1, from.x, from.y)) return 'cost';
-      const r = POWER.barrageRadius * powerBoost(w, c.p, 'barrage');
+      const r = POWER.barrageRadius * powerBoost(w, c.p, 'barrage') * sizeOf(w, 'barrage');
       const impact = w.tick + barrageFlight(x - from.x, y - from.y);
       if (f.mods.cluster) {
         // Cluster: three smaller shells, each on a different knot of enemies near the aim point, one after another.
@@ -521,12 +555,12 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       const [cx, cy] = centroid(w, slots);
       let dx = c.x - cx, dy = c.y - cy;
       const d = Math.sqrt(dx * dx + dy * dy);
-      const range = POWER.blinkRange * powerBoost(w, c.p, 'blink') * f.mods.blinkRange;
+      const range = POWER.blinkRange * powerBoost(w, c.p, 'blink') * f.mods.blinkRange * sizeOf(w, 'blink');
       if (d > range) {
         dx *= range / d;
         dy *= range / d;
       }
-      const ar = groupArrive(slots.length);
+      const ar = groupArrive(slots.length, w);
       if (f.mods.echo) echo(w, c.p, slots, cx, cy);
       // Blink jumps walls, but nobody lands inside one.
       const tr = w.terrain;
@@ -550,7 +584,7 @@ export function applyCommand(w: World, cmd: Command): Reject | null {
       }
       for (const k of knots) {
         const [x, y] = centroid(w, k.slots);
-        pushFx(w, 'blink', x, y, c.p, groupArrive(k.slots.length) + 10, -1, -1, k.x, k.y);
+        pushFx(w, 'blink', x, y, c.p, groupArrive(k.slots.length, w) + 10, -1, -1, k.x, k.y);
       }
       return null;
     }

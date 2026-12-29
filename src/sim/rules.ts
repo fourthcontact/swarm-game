@@ -1,3 +1,5 @@
+import { Kind } from './constants';
+
 /**
  * Rulesets (#520): which of the #456 rules a match plays with. Each match
  * carries its own in MatchSetup.rules, so rooms and replays run the same
@@ -25,7 +27,7 @@ export interface Rules {
   startPick: boolean;
   /**
    * Drawn walls held by Shields, and shelter (WALLS, #534). This key and the
-   * three below are on in every Tactical skirmish and room (matchRules in
+   * ones below are on in every Tactical skirmish and room (matchRules in
    * game/matchSetup.ts, #456). RULESETS leaves them out, since the campaign
    * and the tutorial play Tactical without them. They are absent unless on,
    * so setups, saves and goldens without them are unchanged.
@@ -37,10 +39,34 @@ export interface Rules {
   pace?: boolean;
   /** Convert (convert.ts): dots walk into a nest and come out as its type */
   convert?: boolean;
+  /** paths on a finer grid, through any gap a dot fits (FINE_TILE); on in Rush too */
+  gaps?: boolean;
+  /** rocks and rifts of many shapes (mapgen/varied.ts), except on hand-made maps; on in Rush too */
+  varied?: boolean;
+  /**
+   * The smaller scale (small.ts): dots stand closer and shoot less far, and what
+   * they stand on, build and cast is smaller. The view goes with it: smaller
+   * dots and nests, and a closer camera (game/scale).
+   */
+  small?: boolean;
 }
 
+type Sizes = typeof import('./small').SMALL;
+export type SizeKey = keyof Sizes;
+/** The small scale's table (small.ts), loaded with Tactical's code: it registers itself, as playtest.ts's parts do. */
+let sizes: Sizes | null = null;
+export function registerSmall(table: Sizes): void {
+  sizes = table;
+}
+
+/** This match's share of the usual size for `k`: 1 without the `small` rule. */
+export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => (w.rules.small ? sizes![k] : 1);
+
+/** The same for how far a dot of `kind` shoots. */
+export const rangeOf = (w: { rules: Rules }, kind: number): number => sizeOf(w, kind === Kind.Lancer ? 'spear' : 'range');
+
 /** The optional keys (#534): only ever present as true. */
-export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert'] as const;
+export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert', 'gaps', 'varied', 'small'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];

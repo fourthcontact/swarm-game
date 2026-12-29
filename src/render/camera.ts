@@ -39,6 +39,8 @@ export class Camera {
   /** times the player panned or a key jumped the view: a spectator's follow (#406) stops when this moves */
   moves = 0;
   shake = 0;
+  /** the smaller scale's close camera (#456): zoom limits and the opening zoom in device px per unit, given the fit. null: both follow the fit */
+  range: ((fit: number) => { min: number; max: number; open: number }) | null = null;
   private shakeX = 0;
   private shakeY = 0;
 
@@ -57,7 +59,8 @@ export class Camera {
 
   /** `zoom` within what the player may reach. */
   private within(zoom: number): number {
-    return clamp(zoom, this.fitZoom * 0.7, Math.max(this.fitZoom * 5, this.closest));
+    const f = this.fitZoom, r = this.range?.(f);
+    return clamp(zoom, r ? r.min : f * 0.7, Math.max(r ? r.max : f * 5, this.closest));
   }
 
   setMap(w: number, h: number, home: [number, number] | null = null): void {
@@ -158,7 +161,7 @@ export class Camera {
   openPart(x: number, y: number, dpr: number, t: number, cssPerUnit = 0.75, kMin = 1.3, kMax = 1.8): void {
     this.computeFit();
     t = clamp(t, 0, 1);
-    const k = clamp((dpr * cssPerUnit) / this.fitZoom, kMin, kMax) ** t;
+    const k = (this.range ? this.range(this.fitZoom).open / this.fitZoom : clamp((dpr * cssPerUnit) / this.fitZoom, kMin, kMax)) ** t;
     const ax = this.mapW / 2 + (x - this.mapW / 2) * t, ay = this.mapH / 2 + (y - this.mapH / 2) * t;
     this.place(ax, ay, this.fitZoom * k);
     this.anchor = { x: ax, y: ay, k };

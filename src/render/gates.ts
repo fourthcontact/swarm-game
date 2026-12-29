@@ -12,8 +12,8 @@
  */
 import { WHITE, mixRgb, type RGB } from '../content/factions';
 import { MATCH_RGB } from './palette';
-import { MAP_GATE, WARP } from '../sim/constants';
-import type { Gate } from '../sim/gates';
+import { WARP } from '../sim/constants';
+import { ringOf, type Gate } from '../sim/gates';
 import type { World } from '../sim/world';
 import type { Renderer } from './renderer';
 
@@ -43,14 +43,13 @@ function windEnd(r: Renderer, w: World, g: Gate, nest: number, x: number, y: num
   const coil = Math.max(0, u * 2 - 1);
   if (coil <= 0) return;
   // dim and wide, contracting to the gate's ring as it spins up
-  const R = WARP.ring * (2.2 - 1.2 * coil);
+  const R = ringOf(w, g) * (2.2 - 1.2 * coil);
   r.shape(true, x, y, R, 0, coil, -time * 4, 0.08, c, Math.round(60 + 120 * coil));
   swirl(r, x, y, R * 0.85, 3 + Math.round(coil * 4), time * (2 + 6 * coil) + g.id, c, Math.round(90 + 120 * coil), 1.6);
 }
 
 /** One end of an open gate: a bright spinning ring whose arc is the time left. Both ends are alike: it goes both ways. */
-function openEnd(r: Renderer, x: number, y: number, left: number, time: number, c: RGB): void {
-  const R = WARP.ring;
+function openEnd(r: Renderer, x: number, y: number, R: number, left: number, time: number, c: RGB): void {
   r.shape(true, x, y, R * 1.25, 7, 1, 0, 0, c, 26);
   r.shape(true, x, y, R, 0, left, 0, 0.1, mixRgb(c, WHITE, 0.25), 235);
   r.shape(true, x, y, R * 0.72, 0, 1, 0, 0.05, c, 110);
@@ -107,7 +106,7 @@ function fixedEnd(r: Renderer, w: World, g: Gate, e: number, k: number, time: nu
   const hold = g.hold![e], taker = g.taker![e], ctl = g.ctl![e];
   const c = MATCH_RGB[hold] ?? GREY;
   const lit = !!allies && hold >= 0 && !!allies[hold];
-  const R = MAP_GATE.ring;
+  const R = ringOf(w, g);
   const key = g.id * 2 + e, want = hold >= 0 ? ctl : 0;
   const was = power.get(key) ?? want;
   // up fast, with a little overshoot from the ease; down as the drain goes
@@ -156,8 +155,8 @@ export function drawGates(r: Renderer, w: World, alpha: number, time: number, al
       }
     } else {
       const left = Math.max(0, Math.min(1, (g.closes - t) / WARP.open));
-      openEnd(r, g.ax, g.ay, left, time, c);
-      openEnd(r, g.bx, g.by, left, time, c);
+      openEnd(r, g.ax, g.ay, ringOf(w, g), left, time, c);
+      openEnd(r, g.bx, g.by, ringOf(w, g), left, time, c);
       // the nests holding it up pulse, so you can see what to attack to close it
       const pulse = 0.5 + 0.5 * Math.sin(time * 6 + g.id);
       for (const id of [g.na, g.nb]) {
@@ -168,7 +167,7 @@ export function drawGates(r: Renderer, w: World, alpha: number, time: number, al
     if (allies && allies[g.p]) {
       // an ally's gate: a small chevron over each end, as over an ally's nest (#410)
       for (const [x, y] of [[g.ax, g.ay], [g.bx, g.by]]) {
-        const h = WARP.ring * 1.7, s = 6;
+        const h = ringOf(w, g) * 1.7, s = 6;
         r.beam(x - s, y - h + s * 0.6, x, y - h, c[0], c[1], c[2], 230, 1.6);
         r.beam(x, y - h, x + s, y - h + s * 0.6, c[0], c[1], c[2], 230, 1.6);
       }

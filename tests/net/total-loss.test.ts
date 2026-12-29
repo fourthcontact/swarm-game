@@ -6,6 +6,7 @@ import { keepNewest } from '../../src/net/match/saveList';
 import { LOBBY_KINDS, MATCH_KINDS } from '../../src/net/transport/transport';
 import { fullHash } from '../../src/sim/snapshot';
 import { play, prefs, ROOM_KEY } from '../rig';
+import '../../src/sim/playtestLoad';
 
 type Play = ReturnType<typeof play>;
 

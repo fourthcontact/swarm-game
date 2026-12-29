@@ -13,6 +13,7 @@
 //   ROTS=4       turns of each map (default PLAYERS): 1 is a plain run (faction = start)
 //   SAME=expander  every bot the same personality
 //   SEEDS=9173,500000  map s has seed s * 9173 + 500000 (the default is a fresh set)
+//   SHAPE=1.3    only the maps that come out about this many times as wide as high
 //   OUT=file.json  every game, for a closer look
 // TERRAIN (default standard here), EVENTS (normal), CAVES, LAYOUT and WORKERS as in the other probes.
 import { mainThread, mapJobs } from './threads';
@@ -42,7 +43,7 @@ const MARKS = [1, 2, 4, 8, 12];
 
 interface Job { s: number; rot: number }
 /** Arrays by start: the faction there, its personality, and [nests, dots] at each mark the game reached. */
-interface Played { s: number; rot: number; win: number; mins: number; faction: number[]; persona: string[]; marks: number[][][]; shape: number; form?: string; layout?: string }
+interface Played { s: number; rot: number; win: number; mins: number; faction: number[]; persona: string[]; marks: number[][][]; at: number[][]; shape: number; form?: string; layout?: string }
 
 function playOne({ s, rot }: Job): Played {
   const faction = Array.from({ length: P }, (_, i) => (P === 4 ? i ^ rot : (i + rot) % P));
@@ -64,11 +65,16 @@ function playOne({ s, rot }: Job): Played {
     w.deaths = [];
     if (marks.length < MARKS.length && w.tick === MARKS[marks.length] * 60 * TICK_HZ) marks.push(faction.map((f) => [w.nests.filter((n) => n.owner === f).length, w.unitCount[f]]));
   }
-  return { s, rot, win: w.over ? faction.indexOf(w.winnerTeam) : -1, mins: w.tick / TICK_HZ / 60, faction, persona, marks, shape: Math.round(map.aspect! * 10) / 10, form: map.form, layout: map.layout };
+  return { s, rot, win: w.over ? faction.indexOf(w.winnerTeam) : -1, mins: w.tick / TICK_HZ / 60, faction, persona, marks, at: map.nests.slice(0, P).map((n) => [Math.round(n.x), Math.round(n.y), map.width, map.height]), shape: Math.round(map.aspect! * 10) / 10, form: map.form, layout: map.layout };
 }
 
+const shape = Number(process.env.SHAPE ?? 0);
+const shaped = (s: number) => {
+  const m = generateMap({ seed: s * mul + add, size, players: P, terrain, caves: CAVES, layout: LAYOUT, events });
+  return Math.abs(m.aspect! - shape) < 0.05;
+};
 const jobs: Job[] = [];
-for (let s = first; s < first + maps; s++) for (let rot = 0; rot < rots; rot++) jobs.push({ s, rot });
+for (let s = first; s < first + maps; s++) if (!shape || shaped(s)) for (let rot = 0; rot < rots; rot++) jobs.push({ s, rot });
 const t0 = performance.now();
 const games = await mapJobs(import.meta.url, jobs, playOne);
 if (mainThread && process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(games));
@@ -118,7 +124,7 @@ function table(name: string, labels: string[], of: (g: Played, start: number) =>
 }
 
 const ended = games.filter((g) => g.win >= 0);
-console.log(`seat-probe: ${maps} ${size} maps from ${first} (seeds s*${mul}+${add}) x ${rots} turns = ${games.length} games, difficulty ${difficulty}, terrain ${terrain}, events ${events}, ${same ?? 'personalities rotated'}; ${games.length - ended.length} capped at ${minutes} min, average ${(games.reduce((a, g) => a + g.mins, 0) / games.length).toFixed(1)} min; ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+console.log(`seat-probe: ${jobs.length / rots} ${size} maps from ${first} (seeds s*${mul}+${add}) x ${rots} turns = ${games.length} games, difficulty ${difficulty}, terrain ${terrain}, events ${events}, ${same ?? 'personalities rotated'}; ${games.length - ended.length} capped at ${minutes} min, average ${(games.reduce((a, g) => a + g.mins, 0) / games.length).toFixed(1)} min; ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 const nums = Array.from({ length: P }, (_, i) => String(i));
 table('faction', nums, (g, i) => g.faction[i]);
 table('start', nums, (g, i) => i);

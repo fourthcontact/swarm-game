@@ -1024,8 +1024,30 @@ body.mobile .aimhint.on {
 }
 body.mobile .aimhint button { min-height: 40px; }
 
-.settings .rec-actions { align-items: center; gap: 8px; margin-top: 6px; }
-.settings .rec-actions .rec-count { margin: 0 auto 0 0; }
+/* Settings' pages (#456): tiles, and the page one opens in place of the card's contents. */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.tiles button { display: flex; align-items: center; gap: 10px; padding: 14px; font-size: 16px; min-height: 52px; }
+.tiles button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.tiles svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.card.paged > :not(.page) { display: none; }
+/* ‹ stays in reach down a long page: the head covers the card's top padding and sticks there */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; position: sticky; top: -24px; z-index: 1; margin-top: -24px; padding: 14px 0 8px; background: #0e1122; }
+.card .page-head h2 { margin: 0; }
+.page-head .note { flex-basis: 100%; margin: 0; }
+.page-head button { min-width: 44px; min-height: 44px; padding: 0; font-size: 24px; line-height: 1; }
+.page h3 { margin: 18px 0 8px; }
+.page-head + h3 { margin-top: 8px; }
+.page .check { min-height: 34px; }
+.page .row { gap: 4px 22px; }
+.grp-pic { display: inline-block; margin-left: 8px; padding: 2px 9px; border: 1.5px solid #2de2e6; border-radius: 12px; background: rgba(8, 10, 22, 0.85); color: #fff; font-size: 12px; letter-spacing: 0; }
+.grp-pic svg { width: 11px; height: 11px; margin: 0 3px -1px 0; fill: #fff; }
+.grp-pic .hollow { fill: none; stroke: #fff; stroke-width: 3; }
+.grp-pic svg ~ svg { margin-left: 6px; }
+.page .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.page .field { margin: 22px 0 0; }
+.page .controls { margin-top: 14px; }
+.page .rec-actions { gap: 8px; margin-top: 6px; }
+.page .rec-count { margin: 0 auto 0 0; }
 
 /* Tutorial coach (#17): the current step, under the top panel. */
 .coach {
@@ -1848,6 +1870,7 @@ body.mobile.land .nestcard { left: var(--midl); right: auto; bottom: calc(8px + 
 body.land .screen.modal { padding: 8px calc(8px + env(safe-area-inset-right, 0px)) 8px calc(8px + env(safe-area-inset-left, 0px)); }
 body.land .card { padding: 14px 18px; max-height: calc(100dvh - 16px); }
 body.land .card h2 { margin-bottom: 10px; font-size: 19px; }
+body.land .page-head { top: -14px; margin-top: -14px; padding: 6px 0; }
 /* Run map: full width, a thin header, the node card as a panel beside the map. */
 body.land .runmap header { padding: 4px calc(12px + env(safe-area-inset-right, 0px)) 4px calc(12px + env(safe-area-inset-left, 0px)); gap: 10px; }
 body.land .node-veil { justify-content: flex-end; align-items: stretch; padding: 8px calc(8px + env(safe-area-inset-right, 0px)) 8px 8px; background: linear-gradient(90deg, transparent 40%, rgba(4, 5, 12, 0.45)); }

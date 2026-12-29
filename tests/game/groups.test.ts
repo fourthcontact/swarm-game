@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GLOW_AT, glowAt, glowOf, worstOf } from '../../src/game/groups/glow';
-import { GroupMarks, type GroupHost, solidAt } from '../../src/game/groups/marks';
+import { GroupMarks, type GroupHost, solidAt, startGroups } from '../../src/game/groups/marks';
+import { groupLabels, labelMode, setGroupLabels } from '../../src/game/groups/setting';
+import type { GameView } from '../../src/game/view';
+import { battleRules } from '../../src/campaign/run/types';
+import { ruleset } from '../../src/sim/rules';
 import { covers, kindAt, labelAt, placeLabel, shapeOf, type Placed, type Spot } from '../../src/game/groups/layout';
 import { GROUP, GroupTracker } from '../../src/game/groups/track';
 import { Alerts } from '../../src/game/alerts';
@@ -38,6 +42,19 @@ function settle(t: GroupTracker, w: World, p = 0) {
   w.tick += GROUP.wait * TICK_HZ;
   return t.update(w, p).filter((g) => g.shown);
 }
+
+describe('the labels setting (#456)', () => {
+  it('is on for both games until switched off, each on its own', () => {
+    expect([groupLabels('rush'), groupLabels('tactical')]).toEqual([true, true]);
+    setGroupLabels('tactical', false);
+    expect([groupLabels('rush'), groupLabels('tactical')]).toEqual([true, false]);
+    setGroupLabels('tactical', true);
+  });
+
+  it("follows a campaign run's ruleset in its battles", () => {
+    for (const m of ['rush', 'tactical'] as const) expect([labelMode(ruleset(m)), labelMode(battleRules(m))]).toEqual([m, m]);
+  });
+});
 
 describe('finding groups (#456)', () => {
   it('splits dots by distance and counts each kind', () => {
@@ -318,7 +335,7 @@ describe('pressing a label (#456)', () => {
     camera.setView(1000, 800);
     camera.focus(500, 400, 1);
     const host = {
-      world: w, human: 0, selection, canOrder: true, busy: false, picking: false, cursor: null, alerts: null,
+      world: w, human: 0, selection, canOrder: true, busy: false, labels: true, picking: false, cursor: null, alerts: null,
       select: (u, add) => selection.set(u, [], add),
       send: (x, y) => void sent.push([selection.units.size, Math.round(x), Math.round(y)]),
     } as GroupHost;
@@ -588,6 +605,42 @@ describe('pressing a label (#456)', () => {
     expect(drawn()).toBe(0);
   });
 
+  it('switches the labels off and on at once, and keeps the rest', () => {
+    const { m, host, camera, selection, army, x, y, frame, drawn } = rig();
+    wait();
+    host.labels = false;
+    // before the next frame, too: the pause menu's switch comes between two
+    expect(m.press(1, x, y, false)).toBe(false);
+    frame();
+    expect([drawn(), camera.closest]).toEqual([0, 0]);
+    expect(m.press(1, x, y, false)).toBe(false);
+    // a finger's order still lets go, and the second tap of a double one takes the dots back up
+    selection.set(army, [], false);
+    m.release(700, 300);
+    expect(selection.empty).toBe(true);
+    expect(m.regrab(700, 300)).toBe(true);
+    expect(selection.units.size).toBe(army.length);
+    host.labels = true;
+    frame();
+    expect(drawn()).toBeGreaterThan(0);
+    expect(m.press(1, x, y, false)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('comes with its controls in Rush too, whatever its switch says, but not in the tutorial', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const start = (rules: World['rules'], mission: object | null) => {
+      const view = { world: { rules }, mission, human: 0, selection: new Selection(), groups: null, s: { camera: new Camera(), renderer: {} } } as unknown as GameView;
+      startGroups(view);
+      return [view.selection.dotsLead, !!view.groups];
+    };
+    setGroupLabels('rush', false);
+    expect(start(ruleset('rush'), null)).toEqual([true, true]);
+    setGroupLabels('rush', true);
+    expect(start(ruleset('tactical'), null)).toEqual([true, true]);
+    expect(start(ruleset('tactical'), {})).toEqual([false, false]);
+  });
+
   it('lets clicks through a label that has all but faded', () => {
     const { m, camera, frame } = rig();
     wait();
@@ -629,6 +682,12 @@ describe('pressing a label (#456)', () => {
     expect(at(1.1)).toBe(1);
     // a phone's stay up from a little higher
     expect([solidAt(0.6, true), solidAt(0.4, true), solidAt(0.6, false)]).toEqual([1, 0, 0]);
+  });
+
+  it("shows them in Rush's opening view, on every map but a Giant one", () => {
+    // CSS px per world unit as a match opens on 1280 x 800 and on 375 x 812: Small, Medium, Large, Giant
+    expect([0.6, 0.75, 0.65, 0.43].map((px) => solidAt(px, false, true))).toEqual([1, 1, 1, 0]);
+    expect([0.66, 0.43, 0.43, 0.34].map((px) => solidAt(px, true, true))).toEqual([1, 1, 1, 0]);
   });
 
   it('lets a phone zoom in until the labels are gone, in a match that has them', () => {

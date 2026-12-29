@@ -60,7 +60,7 @@ const FADE_FROM = 1.5, FADE_TO = 2.1;
 /** And they fade out between these as you zoom out, where they would cover the map: one height above the dots on every map. Higher up on a phone, whose view is narrower. */
 const FAR = { desktop: [1.06, 0.89], phone: [0.5, 0.42] };
 /** With the smaller dots of the `?scale` trials: up until about the closest view, and gone by the Close camera's widest. */
-const SMALL = { near: [5.8, 7], desktop: [1.25, 1.05], phone: [0.95, 0.82] };
+const SMALL = { near: [5.8, 7], desktop: [1.44, 1.21], phone: [1.09, 0.94] };
 /** How solid the labels are at `px` CSS px per world unit. */
 export const solidAt = (px: number, phone: boolean): number => {
   const small = DRAW.dot < 1, far = small ? SMALL : FAR, [from, to] = phone ? far.phone : far.desktop;

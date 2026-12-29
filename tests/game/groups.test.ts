@@ -611,7 +611,7 @@ describe('pressing a label (#456)', () => {
     try {
       expect([solidAt(5.6, false), solidAt(7, false)]).toEqual([1, 0]);
       // and down again by the widest view of the Close camera
-      expect([solidAt(1.35, false), solidAt(1, false), solidAt(1.35, true), solidAt(0.8, true)]).toEqual([1, 0, 1, 0]);
+      expect([solidAt(1.45, false), solidAt(1.2, false), solidAt(1.35, true), solidAt(0.9, true)]).toEqual([1, 0, 1, 0]);
     } finally {
       DRAW.dot = 1;
     }

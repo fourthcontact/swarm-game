@@ -231,13 +231,19 @@ export function attempt(rng: Rng, c: AttemptCtx) {
     if (L.center !== 'crystal' && !ring) isl.push({ r: 0, a: 0, R: rng.range(0.18, 0.24) });
     const want = isl.length + Math.max(1, Math.min(4, Math.round((perSector - 1) / 2)));
     const gap = (70 * (bigMap(size) ? 1.15 : 1)) / ctx.unit;
-    for (let tries = 0; tries < 80 && isl.length < want; tries++) {
-      const R = rng.range(0.19, 0.26), r = rng.range(0.32, 1.0), a = rng.range(-0.42, 0.42) * sector;
+    const put = (min: number, max: number, sea: number) => {
+      const R = rng.range(min, max), r = rng.range(0.32, 1.0), a = rng.range(-0.42, 0.42) * sector;
       // Clear of the others (and of its own copies next door), with sea between.
-      if (isl.some((o) => islandDist(o, r, a, sector) < o.R + R + gap)) continue;
-      if (r * Math.min(1, sector) < R + gap / 2) continue;
+      if (isl.some((o) => islandDist(o, r, a, sector) < o.R + R + sea)) return;
+      if (r * Math.min(1, sector) < R + sea / 2) return;
       isl.push({ r, a, R });
-    }
+    };
+    const bare = isl.length;
+    for (let tries = 0; tries < 80 && isl.length < want; tries++) put(0.19, 0.26, gap);
+    // A home island that holds its nests off the start (above) can leave a small map no room for another:
+    // smaller ones then, nearer by, so there is still ground between the players to fight over (#456).
+    // With 5 or more starts most maps never had room, and their nests sit close enough as it is.
+    for (let tries = 0; tries < 200 && P < 5 && isl.length === bare; tries++) put(0.12, 0.17, gap * 0.6);
   }
 
   /** `tight` < 1 lets a crowded sector squeeze its last nests in. */

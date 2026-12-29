@@ -1803,13 +1803,13 @@ islands classic small 2p fortress: dd389842 1508x942 nests 9 fill -
 islands classic small 2p keys 3: 4b81693d 1252x783 nests 13 fill -
 islands classic small 2p keys 3 fortress: 5c83aba9 1215x759 nests 14 fill -
 islands classic small 3p: 58682f7c 1212x1212 nests 10 fill -
-islands classic small 3p fortress: 4dcea9e0 980x980 nests 14 fill -
-islands classic small 3p keys 3: 250547e7 1174x903 nests 16 fill -
-islands classic small 3p keys 3 fortress: d6ab5ab6 1237x952 nests 12 fill -
-islands classic small 4p: da7a76e0 1056x1056 nests 21 fill -
-islands classic small 4p fortress: 435b11a2 1338x1030 nests 13 fill -
-islands classic small 4p keys 3: 83db61fa 1186x912 nests 21 fill -
-islands classic small 4p keys 3 fortress: b804d386 1125x1125 nests 19 fill -
+islands classic small 3p fortress: 8f28a684 980x980 nests 14 fill -
+islands classic small 3p keys 3: 374722b3 1174x903 nests 16 fill -
+islands classic small 3p keys 3 fortress: 89e7d069 1237x952 nests 13 fill -
+islands classic small 4p: dad0b42c 1056x1056 nests 21 fill -
+islands classic small 4p fortress: a90113a9 1338x1030 nests 13 fill -
+islands classic small 4p keys 3: e87515fc 1186x912 nests 21 fill -
+islands classic small 4p keys 3 fortress: e254fa2e 1125x1125 nests 20 fill -
 islands classic small 5p: 51c01f4e 1144x1144 nests 21 fill -
 islands classic small 5p fortress: 4597da44 1128x868 nests 28 fill -
 islands classic small 5p keys 3: 79114abd 1387x1067 nests 16 fill -
@@ -1826,10 +1826,10 @@ islands classic medium 3p: a9e708b7 1507x1159 nests 19 fill -
 islands classic medium 3p fortress: 2fc90704 1745x1342 nests 17 fill -
 islands classic medium 3p keys 3: fb9cf43a 1476x1135 nests 22 fill -
 islands classic medium 3p keys 3 fortress: a4c3a51f 1362x1048 nests 22 fill -
-islands classic medium 4p: b4143305 1270x1270 nests 29 fill -
+islands classic medium 4p: 61c4475b 1270x1270 nests 29 fill -
 islands classic medium 4p fortress: a061ebd8 1475x1475 nests 17 fill -
-islands classic medium 4p keys 3: c9ded827 1568x1206 nests 21 fill -
-islands classic medium 4p keys 3 fortress: 46dba9a1 1784x1115 nests 19 fill -
+islands classic medium 4p keys 3: ad56b239 1568x1206 nests 21 fill -
+islands classic medium 4p keys 3 fortress: b46d122d 1784x1115 nests 19 fill -
 islands classic medium 5p: 86b9e523 1362x1362 nests 26 fill -
 islands classic medium 5p fortress: c835c9be 1376x1376 nests 29 fill -
 islands classic medium 5p keys 3: 50ec4320 1570x1208 nests 31 fill -
@@ -1866,9 +1866,9 @@ islands open small 3p: e45cfa30 1265x973 nests 15 fill -
 islands open small 3p fortress: f23a7ed1 1223x941 nests 16 fill -
 islands open small 3p keys 3: 9ebad592 1182x1182 nests 9 fill -
 islands open small 3p keys 3 fortress: d451080f 1129x1129 nests 14 fill -
-islands open small 4p: 94a17836 1248x960 nests 16 fill -
+islands open small 4p: a02c0b95 1248x960 nests 16 fill -
 islands open small 4p fortress: 8cd38e86 1103x1103 nests 18 fill -
-islands open small 4p keys 3: b3ccfd56 1213x933 nests 16 fill -
+islands open small 4p keys 3: e12d0d59 1213x933 nests 16 fill -
 islands open small 4p keys 3 fortress: 13626018 1029x1029 nests 20 fill -
 islands open small 5p: c54bf58d 1232x947 nests 20 fill -
 islands open small 5p fortress: 5e346b4a 1129x1129 nests 21 fill -
@@ -1886,10 +1886,10 @@ islands open medium 3p: c3f1320d 1422x1094 nests 21 fill -
 islands open medium 3p fortress: 4d6e81cc 1341x1341 nests 20 fill -
 islands open medium 3p keys 3: ff154ed4 1268x1268 nests 21 fill -
 islands open medium 3p keys 3 fortress: 544a2825 1508x1508 nests 16 fill -
-islands open medium 4p: 5941987f 1547x1190 nests 24 fill -
+islands open medium 4p: c94a360b 1547x1190 nests 24 fill -
 islands open medium 4p fortress: c32bbaf0 1517x1167 nests 20 fill -
-islands open medium 4p keys 3: 87f42107 1567x980 nests 28 fill -
-islands open medium 4p keys 3 fortress: f27773de 1261x1261 nests 24 fill -
+islands open medium 4p keys 3: d9d383e4 1567x980 nests 28 fill -
+islands open medium 4p keys 3 fortress: 793499db 1261x1261 nests 25 fill -
 islands open medium 5p: cae36163 1500x1500 nests 20 fill -
 islands open medium 5p fortress: c5d4ab34 1468x1468 nests 26 fill -
 islands open medium 5p keys 3: 13da4ad0 1439x1107 nests 30 fill -
@@ -1926,10 +1926,10 @@ islands core small 3p: f2254fde 1190x915 nests 16 fill -
 islands core small 3p fortress: b67fb0b5 1017x1017 nests 17 fill -
 islands core small 3p keys 3: 686091da 1355x1042 nests 10 fill -
 islands core small 3p keys 3 fortress: b4bc93f0 1342x1032 nests 11 fill -
-islands core small 4p: cc49caf5 981x981 nests 21 fill -
-islands core small 4p fortress: 463a1033 1434x896 nests 16 fill -
-islands core small 4p keys 3: f9615c78 1122x863 nests 25 fill -
-islands core small 4p keys 3 fortress: c382708a 1024x1024 nests 20 fill -
+islands core small 4p: 1d3fb698 981x981 nests 21 fill -
+islands core small 4p fortress: a37a0f5d 1434x896 nests 16 fill -
+islands core small 4p keys 3: ab2a8283 1122x863 nests 25 fill -
+islands core small 4p keys 3 fortress: 685de773 1024x1024 nests 20 fill -
 islands core small 5p: b9647dd0 1181x1181 nests 16 fill -
 islands core small 5p fortress: e59c0103 1354x1042 nests 16 fill -
 islands core small 5p keys 3: c3e321c3 1166x1166 nests 21 fill -
@@ -1946,10 +1946,10 @@ islands core medium 3p: f0df4cb5 1651x1270 nests 16 fill -
 islands core medium 3p fortress: 70077615 1291x1291 nests 20 fill -
 islands core medium 3p keys 3: 4aa0d573 1707x1313 nests 13 fill -
 islands core medium 3p keys 3 fortress: 473cb70a 1591x1224 nests 17 fill -
-islands core medium 4p: 6c19ebd1 1683x1052 nests 25 fill -
-islands core medium 4p fortress: 299ee419 1750x1094 nests 20 fill -
-islands core medium 4p keys 3: a9fbf7ec 1460x1123 nests 29 fill -
-islands core medium 4p keys 3 fortress: 34af039b 1244x1244 nests 26 fill -
+islands core medium 4p: 70afee76 1683x1052 nests 25 fill -
+islands core medium 4p fortress: c4d8e3ad 1750x1094 nests 22 fill -
+islands core medium 4p keys 3: 68cf08c8 1460x1123 nests 29 fill -
+islands core medium 4p keys 3 fortress: 72699482 1244x1244 nests 28 fill -
 islands core medium 5p: 9d41a14d 1502x1502 nests 21 fill -
 islands core medium 5p fortress: f819bbc6 1508x1160 nests 29 fill -
 islands core medium 5p keys 3: 940ec72d 1455x1455 nests 21 fill -
@@ -1966,10 +1966,10 @@ islands core large 3p: 9f539e98 1821x1821 nests 22 fill -
 islands core large 3p fortress: ddf011ef 1815x1815 nests 20 fill -
 islands core large 3p keys 3: cf4bb51c 1639x1639 nests 22 fill -
 islands core large 3p keys 3 fortress: b529b721 1976x1520 nests 21 fill -
-islands core large 4p: b540a5e9 1709x1315 nests 33 fill -
-islands core large 4p fortress: 4c385bcc 1868x1868 nests 23 fill -
-islands core large 4p keys 3: 9f5e82c9 2133x1641 nests 25 fill -
-islands core large 4p keys 3 fortress: 09657678 1778x1778 nests 23 fill -
+islands core large 4p: 61a1103c 1709x1315 nests 33 fill -
+islands core large 4p fortress: 9f94b35c 1868x1868 nests 26 fill -
+islands core large 4p keys 3: 1df9e059 2133x1641 nests 25 fill -
+islands core large 4p keys 3 fortress: afe3ef7e 1778x1778 nests 24 fill -
 islands core large 5p: 28c8eb02 1825x1825 nests 26 fill -
 islands core large 5p fortress: 39c35db4 1740x1740 nests 33 fill -
 islands core large 5p keys 3: 2487394f 1940x1492 nests 36 fill -
@@ -1986,9 +1986,9 @@ islands clusters small 3p: 6fe08dc9 1138x876 nests 21 fill -
 islands clusters small 3p fortress: da86f8c5 1140x1140 nests 12 fill -
 islands clusters small 3p keys 3: 59809f16 998x998 nests 21 fill -
 islands clusters small 3p keys 3 fortress: f1305be0 1039x1039 nests 18 fill -
-islands clusters small 4p: 0f91bc5a 1147x1147 nests 20 fill -
-islands clusters small 4p fortress: f4857aab 1466x917 nests 18 fill -
-islands clusters small 4p keys 3: bf837ea6 1477x923 nests 16 fill -
+islands clusters small 4p: 74ba3841 1147x1147 nests 20 fill -
+islands clusters small 4p fortress: ba8cf30d 1466x917 nests 18 fill -
+islands clusters small 4p keys 3: 298d09e0 1477x923 nests 16 fill -
 islands clusters small 4p keys 3 fortress: 91738178 1388x1068 nests 17 fill -
 islands clusters small 5p: 5848fa4a 1223x941 nests 25 fill -
 islands clusters small 5p fortress: 9825b047 1087x1087 nests 23 fill -
@@ -2006,7 +2006,7 @@ islands clusters medium 3p: 32fbd6a1 1375x1375 nests 21 fill -
 islands clusters medium 3p fortress: 884f4e07 1261x1261 nests 26 fill -
 islands clusters medium 3p keys 3: dc9efc67 1718x1321 nests 15 fill -
 islands clusters medium 3p keys 3 fortress: b4fba171 1344x1344 nests 20 fill -
-islands clusters medium 4p: 1b9bdefb 1799x1125 nests 28 fill -
+islands clusters medium 4p: 763fc78c 1799x1125 nests 28 fill -
 islands clusters medium 4p fortress: 4e8d790e 1849x1156 nests 24 fill -
 islands clusters medium 4p keys 3: 5d50c8a8 1471x1471 nests 20 fill -
 islands clusters medium 4p keys 3 fortress: c263539c 1555x1196 nests 28 fill -
@@ -2043,13 +2043,13 @@ islands lanes small 2p fortress: 7a80ca66 1136x1136 nests 11 fill -
 islands lanes small 2p keys 3: 6273c02a 1603x801 nests 11 fill -
 islands lanes small 2p keys 3 fortress: f34f705e 1447x724 nests 13 fill -
 islands lanes small 3p: ae6e6949 1303x1002 nests 16 fill -
-islands lanes small 3p fortress: d270500c 1038x1038 nests 18 fill -
+islands lanes small 3p fortress: 69f3ab90 1038x1038 nests 20 fill -
 islands lanes small 3p keys 3: 265af387 1142x1142 nests 16 fill -
-islands lanes small 3p keys 3 fortress: f3b6ef1e 1274x980 nests 14 fill -
-islands lanes small 4p: 7d98b491 1297x810 nests 25 fill -
-islands lanes small 4p fortress: 7ffe3b4d 1351x845 nests 22 fill -
-islands lanes small 4p keys 3: 9720e5c0 1345x840 nests 21 fill -
-islands lanes small 4p keys 3 fortress: ce9341fa 1163x895 nests 22 fill -
+islands lanes small 3p keys 3 fortress: 15e623b6 1274x980 nests 15 fill -
+islands lanes small 4p: 812b2309 1297x810 nests 25 fill -
+islands lanes small 4p fortress: cd1447d6 1351x845 nests 23 fill -
+islands lanes small 4p keys 3: 42e74b3d 1345x840 nests 21 fill -
+islands lanes small 4p keys 3 fortress: 7af9e09c 1163x895 nests 23 fill -
 islands lanes small 5p: 8eea22b6 1128x1128 nests 26 fill -
 islands lanes small 5p fortress: 9e57cdfa 1270x977 nests 29 fill -
 islands lanes small 5p keys 3: 58098652 1251x962 nests 26 fill -
@@ -2066,10 +2066,10 @@ islands lanes medium 3p: 206838cf 1330x1330 nests 22 fill -
 islands lanes medium 3p fortress: 3fee126b 1461x1461 nests 20 fill -
 islands lanes medium 3p keys 3: 83360d0b 1609x1238 nests 19 fill -
 islands lanes medium 3p keys 3 fortress: c5d0d843 1365x1365 nests 19 fill -
-islands lanes medium 4p: 836f313c 1604x1234 nests 25 fill -
-islands lanes medium 4p fortress: 5713aab2 1340x1340 nests 26 fill -
-islands lanes medium 4p keys 3: b3980fac 1513x1164 nests 29 fill -
-islands lanes medium 4p keys 3 fortress: 48ced74d 1732x1082 nests 26 fill -
+islands lanes medium 4p: bc31d79c 1604x1234 nests 25 fill -
+islands lanes medium 4p fortress: 04a1308a 1340x1340 nests 28 fill -
+islands lanes medium 4p keys 3: 5b3655b3 1513x1164 nests 29 fill -
+islands lanes medium 4p keys 3 fortress: 2116df30 1732x1082 nests 28 fill -
 islands lanes medium 5p: 37509e9b 1483x1483 nests 26 fill -
 islands lanes medium 5p fortress: 1dd67666 1610x1238 nests 30 fill -
 islands lanes medium 5p keys 3: 5749ae9b 1557x1198 nests 36 fill -
@@ -2086,9 +2086,9 @@ islands lanes large 3p: 65068592 1720x1720 nests 25 fill -
 islands lanes large 3p fortress: 820e94e3 1745x1745 nests 25 fill -
 islands lanes large 3p keys 3: 705b1e4e 1852x1852 nests 22 fill -
 islands lanes large 3p keys 3 fortress: 28a37c7a 2110x1623 nests 20 fill -
-islands lanes large 4p: fa7672e7 1763x1763 nests 29 fill -
-islands lanes large 4p fortress: 4bde062d 2166x1666 nests 26 fill -
-islands lanes large 4p keys 3: ad38a5ef 2260x1413 nests 29 fill -
+islands lanes large 4p: 42ee0405 1763x1763 nests 29 fill -
+islands lanes large 4p fortress: cdb5df90 2166x1666 nests 28 fill -
+islands lanes large 4p keys 3: a78df65f 2260x1413 nests 29 fill -
 islands lanes large 4p keys 3 fortress: c0bfd505 2175x1673 nests 25 fill -
 islands lanes large 5p: 0fc62d94 1959x1507 nests 41 fill -
 islands lanes large 5p fortress: ca418576 1669x1669 nests 37 fill -
@@ -2880,38 +2880,38 @@ regions rim giant 4p teams 0123: 6f8653d5 2603x2002 nests 72 fill -
 regions rim giant 6p teams 001122 keys 3: 0489939c 2827x2174 nests 72 fill -
 islands sides medium 2p teams 01: 1b7a8c0c 1626x1251 nests 11 fill -
 islands sides medium 4p teams 0011: 7070b181 1678x1291 nests 21 fill -
-islands sides medium 6p teams 000111: 532942c4 1449x1114 nests 37 fill -
+islands sides medium 6p teams 000111: 84614607 1449x1114 nests 37 fill -
 islands sides medium 4p teams 0123: 879e340e 1420x1420 nests 21 fill -
-islands sides medium 6p teams 001122 keys 3: 3b751087 1471x1131 nests 37 fill -
+islands sides medium 6p teams 001122 keys 3: fead5994 1471x1131 nests 37 fill -
 islands sides large 2p teams 01: fe995284 2023x1264 nests 15 fill -
 islands sides large 4p teams 0011: 83d70aeb 2000x1250 nests 33 fill -
 islands sides large 6p teams 000111: 95eda362 1621x1621 nests 49 fill -
 islands sides large 4p teams 0123: 38f18945 1687x1687 nests 29 fill -
-islands sides large 6p teams 001122 keys 3: f2858a2d 1776x1776 nests 37 fill -
+islands sides large 6p teams 001122 keys 3: f7d6695e 1776x1776 nests 37 fill -
 islands sides giant 2p teams 01: 8e23915e 2467x2467 nests 65 fill -
 islands sides giant 4p teams 0011: 00a70c69 2554x2554 nests 61 fill -
 islands sides giant 6p teams 000111: c0fb3d25 2998x2306 nests 67 fill -
 islands sides giant 4p teams 0123: 95fa3426 2516x2516 nests 65 fill -
-islands sides giant 6p teams 001122 keys 3: f361e79e 2918x2244 nests 67 fill -
+islands sides giant 6p teams 001122 keys 3: 6d95a3b0 2918x2244 nests 67 fill -
 islands strip medium 2p teams 01: 4c5d6629 1880x783 nests 17 fill -
-islands strip medium 4p teams 0011: e6fd4dc3 2125x886 nests 29 fill -
-islands strip medium 6p teams 000111: ee22d77f 2093x775 nests 43 fill -
-islands strip medium 4p teams 0123: 40c61ba4 1604x1002 nests 29 fill -
-islands strip medium 6p teams 001122 keys 3: 49951274 1521x1521 nests 31 fill -
+islands strip medium 4p teams 0011: f45c48d0 2125x886 nests 29 fill -
+islands strip medium 6p teams 000111: ae92ca59 2093x775 nests 43 fill -
+islands strip medium 4p teams 0123: 35324226 1604x1002 nests 29 fill -
+islands strip medium 6p teams 001122 keys 3: 9bc15a37 1521x1521 nests 31 fill -
 islands strip large 2p teams 01: 7ca56abc 3178x1177 nests 15 fill -
 islands strip large 4p teams 0011: d5d07974 2829x1179 nests 25 fill -
-islands strip large 6p teams 000111: a20bfe7c 2716x1006 nests 49 fill -
-islands strip large 4p teams 0123: 94fde804 2256x1410 nests 29 fill -
-islands strip large 6p teams 001122 keys 3: 2bfaaaee 1932x1487 nests 49 fill -
+islands strip large 6p teams 000111: d6bd2eab 2716x1006 nests 49 fill -
+islands strip large 4p teams 0123: 6620525d 2256x1410 nests 29 fill -
+islands strip large 6p teams 001122 keys 3: 6f03bd95 1932x1487 nests 49 fill -
 islands strip giant 2p teams 01: ba5caaf2 3762x1568 nests 67 fill -
 islands strip giant 4p teams 0011: c369d737 4574x1694 nests 65 fill -
 islands strip giant 6p teams 000111: dbf6e1df 4191x1397 nests 79 fill -
 islands strip giant 4p teams 0123: 01950273 3267x2042 nests 69 fill -
-islands strip giant 6p teams 001122 keys 3: 8d7cb0a8 2724x2724 nests 67 fill -
+islands strip giant 6p teams 001122 keys 3: 3f05e243 2724x2724 nests 67 fill -
 islands hubs medium 2p teams 01: aa50541f 1727x1079 nests 14 fill -
-islands hubs medium 4p teams 0011: 176e9331 1680x1292 nests 24 fill -
+islands hubs medium 4p teams 0011: 0d7c2656 1680x1292 nests 24 fill -
 islands hubs medium 6p teams 000111: 9b5732ac 1501x1501 nests 30 fill -
-islands hubs medium 4p teams 0123: 8ec9570d 1369x1053 nests 28 fill -
+islands hubs medium 4p teams 0123: dd33f1ff 1369x1053 nests 32 fill -
 islands hubs medium 6p teams 001122 keys 3: 3d7202a2 1459x1122 nests 42 fill -
 islands hubs large 2p teams 01: 2c73626b 1909x1468 nests 16 fill -
 islands hubs large 4p teams 0011: dab318bd 1776x1366 nests 32 fill -
@@ -3024,28 +3024,28 @@ any sides giant 6p teams 000111 gates: 4f0dc905 3009x2315 nests 67 fill sprinkle
 any sides giant 6p teams 000111 gates: 167bc0a7 2524x2524 nests 67 fill sprinkle gates 4
 any sides giant 6p teams 000111 gates: 3ee27249 2877x2213 nests 67 fill sprinkle
 any sides giant 6p teams 000111 gates: 75b26d3c 2591x2591 nests 67 fill sprinkle gates 4
-any sides giant 6p teams 000111 gates: 4da3e1f8 2515x1935 nests 73 fill - gates 4
+any sides giant 6p teams 000111 gates: 9e20fd21 2515x1935 nests 73 fill - gates 4
 any sides giant 6p teams 000111 gates: 2147add9 2494x2494 nests 67 fill noise gates 4
 any sides giant 6p teams 000111 gates: d22e376d 2252x2252 nests 79 fill sprinkle gates 4
 any sides giant 6p teams 000111 gates: 03aa11e4 2700x2700 nests 67 fill noise gates 4
-any strip large 4p teams 0011 gates: 72630d95 2749x1145 nests 29 fill - gates 4
+any strip large 4p teams 0011 gates: 8e47a801 2749x1145 nests 29 fill - gates 4
 any strip large 4p teams 0011 gates: e3d3abe0 2895x1072 nests 33 fill sprinkle
 any strip large 4p teams 0011 gates: f8b7db8d 2861x1192 nests 25 fill noise gates 4
 any strip large 4p teams 0011 gates: d5ea2c87 2994x1109 nests 29 fill sprinkle gates 4
 any strip large 4p teams 0011 gates: 010a8b06 2849x950 nests 37 fill noise gates 4
 any strip large 4p teams 0011 gates: 93e74569 2627x1095 nests 33 fill sprinkle gates 4
 any strip large 4p teams 0011 gates: ea6b84cc 2888x1069 nests 33 fill sprinkle gates 4
-any strip large 4p teams 0011 gates: 1a4ec08a 2658x1108 nests 33 fill -
+any strip large 4p teams 0011 gates: 17b7b830 2658x1108 nests 33 fill -
 any strip large 4p teams 0011 gates: b094f60a 2916x972 nests 31 fill noise gates 4
 any strip large 4p teams 0011 gates: 5ac7e0e7 3097x1147 nests 25 fill sprinkle gates 4
 any strip large 6p teams 000111 keys 3 gates: 58d77df9 2776x925 nests 43 fill noise gates 4
 any strip large 6p teams 000111 keys 3 gates: 0ff58d9b 2898x1073 nests 39 fill noise gates 4
 any strip large 6p teams 000111 keys 3 gates: eb4775cc 2881x1067 nests 43 fill noise gates 4
 any strip large 6p teams 000111 keys 3 gates: c0ee4b34 2835x1050 nests 43 fill sprinkle gates 4
-any strip large 6p teams 000111 keys 3 gates: 54da70fe 2518x933 nests 49 fill - gates 4
+any strip large 6p teams 000111 keys 3 gates: 9e48a48c 2518x933 nests 49 fill - gates 4
 any strip large 6p teams 000111 keys 3 gates: 18e27244 2847x1186 nests 43 fill noise gates 4
 any strip large 6p teams 000111 keys 3 gates: 2e071ffe 3068x1023 nests 37 fill noise gates 4
-any strip large 6p teams 000111 keys 3 gates: c682f514 2871x1063 nests 43 fill - gates 4
+any strip large 6p teams 000111 keys 3 gates: 1b1c4965 2871x1063 nests 43 fill - gates 4
 any strip large 6p teams 000111 keys 3 gates: 23282ebb 2892x1071 nests 41 fill noise gates 4
 any strip large 6p teams 000111 keys 3 gates: 0be18758 2722x907 nests 41 fill noise gates 4
 any strip giant 6p teams 000111 gates: f6b4d6ef 4351x1612 nests 53 fill noise

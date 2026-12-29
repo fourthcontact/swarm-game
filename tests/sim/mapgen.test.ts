@@ -379,6 +379,20 @@ describe('noise terrain (#98)', () => {
     }
   });
 
+  it('islands: a small map still has an island of its own between the players (#456)', () => {
+    let bare = 0;
+    for (let s = 0; s < 60; s++) {
+      const players = 3, m = generateMap({ seed: s * 313 + 5, size: 'small', players, terrain: 'standard', form: 'islands', events: 'normal' });
+      const caps = m.nests.slice(0, players);
+      // a home island is at most 0.27 of the map's shorter half, or 144 px (layout.ts)
+      const home = Math.max(144, 0.27 * Math.min(m.width * 0.44, m.height * 0.42)) * 1.1;
+      const out = m.nests.filter((n) => n.player < 0 && Math.hypot(n.x - m.width / 2, n.y - m.height / 2) > 5 && caps.every((c) => Math.hypot(n.x - c.x, n.y - c.y) > home));
+      if (!out.length) bare++;
+    }
+    // (now and then an island has no nest on it)
+    expect(bare).toBeLessThanOrEqual(3);
+  });
+
   it('islands: off caves, a rift sea with dry bridges joining every nest; in caves, rock', () => {
     for (let s = 0; s < 12; s++) {
       // up to 5: with the sectors alike, a rock on one bridge is on them all (#456)

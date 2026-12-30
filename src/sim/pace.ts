@@ -7,6 +7,7 @@
 // owner has played it.
 // Reached through playtest.ts, and loaded with the other playtest rules' code.
 import { TICK_HZ } from './constants';
+import { turning } from './facing';
 import type { World } from './world';
 
 export const PACE = {
@@ -35,6 +36,31 @@ export const PACE = {
   fight: 0.7,
   /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed. Nests are a few seconds apart, so this and not walking sets how fast the map is claimed */
   capture: 0.12,
+  /**
+   * Spears turn `turn` degrees a second and shoot only what is within `front` degrees of where they point
+   * (facing.ts, #456). Dots walk at 0.36 but shoot at 0.7, so Spears shot about twice as long before anyone
+   * reached them, and beat their counters: Swarmer-leaning armies won 12% against Spear-leaning ones, and 36%
+   * with this. `turn: 0`: they shoot any way at once
+   */
+  spear: { turn: 90, front: 8 },
+  /** Other proposals for the same thing, all off. Probes set these (PACE); none is approved */
+  trial: {
+    /**
+     * Charge: a dot of a kind marked in `kinds` (Swarmer, Shield, Spear, Raider) that has an enemy in sight and is
+     * on its way to it runs at `speed` times the pace of the fight (`fight`), not of the march. 0: off
+     */
+    charge: { speed: 0, kinds: [1, 0, 0, 1] },
+    /** what Spears deal, shot and splash */
+    dps: 1,
+    /** what their splash deals, on top of `dps`: 0.667 makes the usual 0.3 of the shot 0.2 */
+    splash: 1,
+    /** the second dot a splash hits takes this share of the first's */
+    fade: 1,
+    /** a Spear with an enemy in reach aims this long (s) before its first shot */
+    aim: 0,
+    /** ...and this long once the ending is complete, as dots walk faster by then; -1: the same all match */
+    aimLate: -1,
+  },
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
   /**
@@ -83,6 +109,9 @@ export const paceSim = {
   crystal: () => PACE.crystal,
   wall: () => PACE.wall,
   fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
+  trial: () => PACE.trial,
+  turning: () => turning(PACE.spear.turn, PACE.spear.front),
+  aim: (w: World) => PACE.trial.aim + (PACE.trial.aimLate < 0 ? 0 : (PACE.trial.aimLate - PACE.trial.aim) * ending(w)),
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
   escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,

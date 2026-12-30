@@ -1,0 +1,119 @@
+/**
+ * `?look` (#456): flip between prototype looks and today's during a match.
+ * A lazy chunk: without the flag none of this loads, and nothing in the game
+ * is changed. With it, two methods are wrapped, `Renderer.draw` and
+ * `Feedback.drain`, and "Today" passes straight through both.
+ *
+ *   ?look            today's look, with the panel
+ *   ?look=<id>       that look
+ *   &fight=<id>      open a prepared fight (fights.ts)
+ */
+import './looks.css';
+import type { AppContext } from '../app/context';
+import { Feedback } from '../game/view/feedback';
+import { el } from '../ui/common/dom';
+import { FIGHTS, startFight } from './fights';
+import type { Level, Look, MakeLook } from './look';
+import { Memory } from './memory';
+import { Replay } from './replay';
+
+/** id, name, and its code */
+const LOOKS: { id: string; name: string; load: () => Promise<MakeLook> }[] = [
+  { id: 'undertakers', name: 'Undertakers', load: () => import('./undertakers').then((m) => m.default) },
+  { id: 'morning', name: "Someone Else's Morning", load: () => import('./morning').then((m) => m.default) },
+  { id: 'dye', name: 'Dye', load: () => import('./dye').then((m) => m.default) },
+];
+
+/** CSS px per map unit for the panel's distance buttons; 0: the whole map */
+const DISTANCES: [string, number][] = [['Ground', 5], ['Near', 2.6], ['Play', 1.35], ['High', 0.9], ['Map', 0]];
+
+export function startLooks(app: AppContext, q: URLSearchParams): void {
+  let look: Look | null = null;
+  let level: Level = q.has('low') ? 'low' : 'full';
+  let sound = true;
+  let last = 0;
+  /** a prepared fight is running up to its start */
+  let fighting = false;
+  const mem = new Memory();
+  const replay = new Replay(app, mem, () => look?.reset());
+
+  const r = app.renderer, draw = r.draw.bind(r);
+  r.draw = (cam, time) => {
+    const dt = Math.min(0.1, Math.max(0, time - last));
+    last = time;
+    if (!fighting) replay.frame();
+    const w = app.state.game?.world;
+    if (w && !fighting) mem.step(w);
+    if (look && app.state.game) look.draw(() => draw(cam, time), time, dt);
+    else draw(cam, time);
+  };
+  const drain = Feedback.prototype.drain;
+  Feedback.prototype.drain = function (w, ...rest) {
+    mem.note(w);
+    look?.tap(w);
+    drain.call(this, w, ...rest);
+  };
+
+  const panel = el(`<div class="looks">
+    <div class="looks-row" data-r="look"><b>Look</b><button data-look="">Today</button>${LOOKS.map((l) => `<button data-look="${l.id}">${l.name}</button>`).join('')}</div>
+    <div class="looks-row"><b>View</b>${DISTANCES.map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
+    <div class="looks-row"><b>Fight</b><button data-a="loop">Loop last 20 s</button>${FIGHTS.map((f) => `<button data-fight="${f.id}">${f.name.split(':')[0]}</button>`).join('')}</div>
+    <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="hide">Hide</button></div>
+    <p class="looks-say"></p></div>`);
+  const tab = el('<button class="looks looks-tab">Looks</button>');
+  const say = panel.querySelector<HTMLElement>('.looks-say')!;
+  const btn = (a: string) => panel.querySelector<HTMLElement>(`[data-a=${a}]`)!;
+  const sync = () => {
+    panel.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === (look?.id ?? '')));
+    btn('level').textContent = level === 'full' ? 'Full' : 'Low';
+    btn('sound').textContent = `Its sound: ${sound ? 'on' : 'off'}`;
+    btn('loop').textContent = replay.looping ? 'Back to the match' : 'Loop last 20 s';
+    btn('loop').classList.toggle('on', replay.looping);
+    say.textContent = look?.blurb ?? "Today's look and sound.";
+  };
+  const pick = async (id: string) => {
+    const l = LOOKS.find((x) => x.id === id);
+    const make = l ? await l.load() : null;
+    look?.stop();
+    look = make ? make(app, mem, level, sound) : null;
+    sync();
+  };
+  const fight = (id: string | null) => {
+    const f = FIGHTS.find((x) => x.id === id);
+    if (!f) return;
+    replay.stop();
+    fighting = true;
+    void startFight(app, f, mem, (k) => (say.textContent = `Running the match up to the fight: ${Math.round(k * 100)}%`)).then(() => {
+      fighting = false;
+      replay.seen();
+      look?.reset();
+      sync();
+    });
+  };
+  panel.addEventListener('click', (e) => {
+    const d = (e.target as HTMLElement).dataset;
+    if (d.look !== undefined) void pick(d.look);
+    else if (d.fight) fight(d.fight);
+    else if (d.z) {
+      const z = DISTANCES[Number(d.z)][1], cam = app.camera;
+      // past the match's own zoom limits too: this is for looking
+      cam.range = null;
+      cam.closest = 7 * r.dpr;
+      if (z) cam.focus(...cam.middle([0, 0]) as [number, number], z * r.dpr);
+      else cam.fit();
+    } else if (d.a === 'loop') {
+      if (replay.looping) replay.stop();
+      else if (!replay.start()) say.textContent = 'Play a few seconds of a match first.';
+      if (say.textContent !== 'Play a few seconds of a match first.') sync();
+    } else if (d.a === 'level') look?.setLevel((level = level === 'full' ? 'low' : 'full')), sync();
+    else if (d.a === 'sound') look?.setSound((sound = !sound)), sync();
+    else if (d.a === 'hide') panel.remove(), document.body.append(tab);
+    // the space bar and Enter stay the game's
+    (e.target as HTMLElement).blur();
+  });
+  tab.addEventListener('click', () => (tab.remove(), document.body.append(panel)));
+  document.body.append(panel);
+  sync();
+  void pick(q.get('look') ?? '');
+  fight(q.get('fight'));
+}

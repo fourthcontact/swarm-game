@@ -1,0 +1,9 @@
+/* the `?look` panel (#456), dev only */
+.looks { position: fixed; left: 10px; top: 84px; z-index: 60; max-width: min(330px, calc(100vw - 20px)); padding: 8px; border-radius: 8px; background: rgba(8, 9, 18, 0.86); border: 1px solid rgba(120, 130, 190, 0.35); font-size: 12px; color: #c8cee8; }
+.looks-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 5px; }
+.looks-row b { width: 36px; font-weight: 600; color: #8891b5; }
+.looks button { padding: 4px 7px; font-size: 12px; min-height: 0; border-radius: 5px; }
+.looks button.on { background: #e9edff; color: #0b0d1a; }
+.looks-say { margin: 2px 0 0; line-height: 1.35; color: #9aa4c7; }
+button.looks-tab { padding: 6px 10px; }
+body.mobile .looks { top: auto; bottom: 200px; }

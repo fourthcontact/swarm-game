@@ -195,6 +195,8 @@ class App implements DevContext {
       exposeApp(this);
       this.steps.on = true;
     }
+    // Dev: prototype looks to flip between (#456)
+    if (q.has('look')) void import('./looks').then((m) => m.startLooks(this, q));
     // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
     if (wantsDevScene(q)) this.withPart(this.devPart, (d) => d.devStart(this, q));
     else {

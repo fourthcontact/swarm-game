@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../src/app/context';
 import { LocalSession } from '../../src/game/session';
 import { DYE_GROUND } from '../../src/looks/dye';
-import { cloudRise, setCloudy } from '../../src/looks/clouds';
+import { cloudLevel, setCloudLevel } from '../../src/game/clouds';
+import { cloudRise } from '../../src/looks/clouds';
+import * as mobile from '../../src/ui/common/mobile';
 import { hearing, heard } from '../../src/looks/ear';
 import { DEAL } from '../../src/looks/eyes';
 import { FIGHTS, fightSetup, seatBot } from '../../src/looks/fights';
@@ -85,14 +87,22 @@ describe('prototype looks (#456)', () => {
   });
 
   it('keep clouds off the ground, and a little of the view clear of them at play zoom', () => {
-    setCloudy('full');
+    // nothing picked yet: full on a desktop, off in the mobile layout
+    const phone = vi.spyOn(mobile, 'isMobile').mockReturnValue(true);
+    expect(cloudLevel()).toBe('off');
+    phone.mockReturnValue(false);
+    expect(cloudLevel()).toBe('full');
     expect(cloudRise(3, 0.55)).toBe(0);
     expect(cloudRise(1.35, 0.55)).toBeGreaterThan(0);
     expect(cloudRise(1.35, 0.55)).toBeLessThan(0.5);
     expect(cloudRise(0.55, 0.55)).toBe(1);
-    setCloudy('off');
+    setCloudLevel('off');
     expect(cloudRise(0.55, 0.55)).toBe(0);
-    setCloudy('full');
+    // a pick holds in either layout
+    setCloudLevel('thin');
+    phone.mockReturnValue(true);
+    expect(cloudLevel()).toBe('thin');
+    phone.mockRestore();
   });
 
   it('color the ground unless it is switched off, and offer that only with a look to draw it', () => {
@@ -100,6 +110,7 @@ describe('prototype looks (#456)', () => {
     expect(PAGE_HTML.Display()).not.toContain('data-a="ground"');
     offered.groundColors = true;
     expect(PAGE_HTML.Display()).toContain('data-a="ground"');
+    expect(PAGE_HTML.Display()).toContain('data-a="clouds"');
     offered.groundColors = false;
   });
 

@@ -10,10 +10,10 @@
  */
 import './looks.css';
 import type { AppContext } from '../app/context';
+import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../game/clouds';
 import { Feedback } from '../game/view/feedback';
 import { groundColors, offered, setGroundColors } from '../render/groundColors';
 import { el } from '../ui/common/dom';
-import { CLOUDS, cloudy, setCloudy } from './clouds';
 import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
 import type { Level, Look, MakeLook } from './look';
@@ -38,7 +38,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   let level: Level = q.has('low') ? 'low' : 'full';
   let sound = true;
   let last = 0;
-  let eye = '', ground = groundColors();
+  let eye = '', ground = groundColors(), clouds = cloudLevel();
   /** a prepared fight is running up to its start */
   let fighting = false;
   const mem = new Memory();
@@ -48,8 +48,8 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   r.draw = (cam, time) => {
     const dt = Math.min(0.1, Math.max(0, time - last));
     last = time;
-    // (Settings has the switch too)
-    if (ground !== groundColors()) sync();
+    // (Settings has these too)
+    if (ground !== groundColors() || clouds !== cloudLevel()) sync();
     if (!fighting) replay.frame();
     const w = app.state.game?.world;
     if (w && !fighting) mem.step(w);
@@ -68,7 +68,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     <div class="looks-row"><b>View</b>${DISTANCES.map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
     <div class="looks-row"><b>Fight</b><button data-a="loop">Loop last 20 s</button>${FIGHTS.map((f) => `<button data-fight="${f.id}">${f.name.split(':')[0]}</button>`).join('')}</div>
     <div class="looks-row"><b>Light</b>${SKIES.map((s) => `<button data-sky="${s.id}">${s.name}</button>`).join('')}</div>
-    <div class="looks-row"><b>Clouds</b>${CLOUDS.map((c) => `<button data-cloud="${c.id}">${c.name}</button>`).join('')}<button data-a="dye">Colored ground</button></div>
+    <div class="looks-row"><b>Clouds</b>${CLOUD_LEVELS.map((c) => `<button data-cloud="${c}">${c[0].toUpperCase()}${c.slice(1)}</button>`).join('')}<button data-a="dye">Colored ground</button></div>
     <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="safer">Safer colors</button></div>
     <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="hide">Hide</button></div>
     <p class="looks-say"></p></div>`);
@@ -77,10 +77,11 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   const btn = (a: string) => panel.querySelector<HTMLElement>(`[data-a=${a}]`)!;
   const sync = () => {
     ground = groundColors();
+    clouds = cloudLevel();
     panel.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === (look?.id ?? '')));
     panel.querySelectorAll<HTMLElement>('[data-sky]').forEach((b) => b.classList.toggle('on', b.dataset.sky === sky()));
     panel.querySelectorAll<HTMLElement>('[data-eye]').forEach((b) => b.classList.toggle('on', b.dataset.eye === eye));
-    panel.querySelectorAll<HTMLElement>('[data-cloud]').forEach((b) => b.classList.toggle('on', b.dataset.cloud === cloudy()));
+    panel.querySelectorAll<HTMLElement>('[data-cloud]').forEach((b) => b.classList.toggle('on', b.dataset.cloud === cloudLevel()));
     btn('dye').classList.toggle('on', groundColors());
     btn('safer').classList.toggle('on', SAFER.on);
     btn('level').textContent = level === 'full' ? 'Full' : 'Low';
@@ -114,7 +115,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     const d = (e.target as HTMLElement).dataset;
     if (d.look !== undefined) void pick(d.look);
     else if (d.sky) setSky(d.sky), sync();
-    else if (d.cloud) setCloudy(d.cloud), sync();
+    else if (d.cloud) setCloudLevel(d.cloud as CloudLevel), sync();
     else if (d.a === 'dye') setGroundColors(!groundColors()), sync();
     else if (d.eye !== undefined) seeAs(r.gl.canvas as HTMLCanvasElement, (eye = d.eye)), sync();
     else if (d.a === 'safer') setSafer(!SAFER.on), look?.reset(), sync();

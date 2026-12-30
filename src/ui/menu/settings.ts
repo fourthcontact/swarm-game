@@ -8,6 +8,7 @@ import { groundColors, offered, setGroundColors } from '../../render/groundColor
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el, onDispose } from '../common/dom';
+import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../../game/clouds';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { ownerNames, setOwnerNames } from '../../game/ownerNames';
 import { setWeakSpots, weakSpots } from '../../game/weakSpots';
@@ -21,6 +22,7 @@ const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', des
 const RES_LABEL: Record<Resolution, string> = { sharp: 'Sharp', balanced: 'Balanced', fast: 'Fast' };
 const ROCK_LABEL: Record<RockStyle, string> = { ledges: 'Ledges', facets: 'Facets', plain: 'Plain' };
 const RIFT_LABEL: Record<RiftStyle, string> = { lava: 'Lava', classic: 'Classic' };
+const CLOUD_LABEL: Record<CloudLevel, string> = { off: 'Off', thin: 'Thin', full: 'Full' };
 const AQ_LABEL: Record<AudioQuality, string> = { auto: 'Auto', high: 'High', low: 'Low' };
 
 /** The pages of Settings (#456). Controls is the pause menu's only: the main menu has How to play. */
@@ -61,7 +63,7 @@ export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> 
     ${seg('rock', ROCK_STYLES, ROCK_LABEL)}
     <h3>Rifts</h3>
     ${seg('rift', RIFT_STYLES, RIFT_LABEL)}
-    ${offered.groundColors ? '<h3>Ground</h3><label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>' : ''}`,
+    ${offered.groundColors ? `<h3>Clouds</h3>${seg('clouds', CLOUD_LEVELS, CLOUD_LABEL)}<h3>Ground</h3><label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>` : ''}`,
   Sound: () => `
     <h3>Volume</h3>
     <div class="vols">
@@ -118,7 +120,10 @@ const WIRE: Record<Exclude<SettingsPage, 'Controls'>, (m: HTMLElement, audio: Au
     wireSeg(m, 'res', resolution, (v) => setResolution(v as Resolution));
     wireSeg(m, 'rock', rockStyle, (v) => setRockStyle(v as RockStyle));
     wireSeg(m, 'rift', riftStyle, (v) => setRiftStyle(v as RiftStyle));
-    if (offered.groundColors) wireCheck(m, 'ground', groundColors(), setGroundColors);
+    if (offered.groundColors) {
+      wireSeg(m, 'clouds', cloudLevel, (v) => setCloudLevel(v as CloudLevel));
+      wireCheck(m, 'ground', groundColors(), setGroundColors);
+    }
   },
   Sound: (m, audio) => {
     m.querySelectorAll<HTMLInputElement>('[data-vol]').forEach((inp) => {

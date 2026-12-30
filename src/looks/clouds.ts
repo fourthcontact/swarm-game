@@ -4,15 +4,12 @@
  * solid. What they cover is seen by its light: the dots' glow and the shots'
  * flashes spread through them.
  */
+import { cloudLevel, type CloudLevel } from '../game/clouds';
 import type { Camera } from '../render/camera';
 import type { Renderer } from '../render/renderer';
 import { Screen, SCREEN_HEAD } from './kit';
 
-export const CLOUDS = [{ id: 'off', name: 'Off', k: 0 }, { id: 'thin', name: 'Thin', k: 0.55 }, { id: 'full', name: 'Full', k: 1 }];
-let picked = 'full';
-export const cloudy = (): string => picked;
-export const setCloudy = (id: string): void => void (picked = id);
-const amount = (): number => CLOUDS.find((c) => c.id === picked)!.k;
+const AMOUNT: Record<CloudLevel, number> = { off: 0, thin: 0.55, full: 1 };
 
 const FS = SCREEN_HEAD + `
 uniform sampler2D u_spill, u_front;
@@ -50,7 +47,7 @@ void main(){
 /** How far up we are for clouds: 0 near the ground, 1 from the whole map. `css`: CSS px a map unit; `fit`: the same, with the whole map in view. */
 export function cloudRise(css: number, fit: number): number {
   const top = Math.min(1.0, Math.max(0.55, fit * 1.15)), k = Math.max(0, Math.min(1, Math.log(2 / css) / Math.log(2 / top)));
-  return k * k * (3 - 2 * k) * amount();
+  return k * k * (3 - 2 * k) * AMOUNT[cloudLevel()];
 }
 
 export class Clouds {

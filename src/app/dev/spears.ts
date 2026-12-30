@@ -8,6 +8,7 @@ const SET: Record<string, (t: Trial, v: number) => void> = {
   fire: (t, v) => void (t.dps = v),
   splash: (t, v) => void (t.splash = v),
   aim: (t, v) => void (t.aim = v),
+  aimLate: (t, v) => void (t.aimLate = v),
   charge: (t, v) => void (t.charge = { speed: v, kinds: [1, 1, 0, 1] }),
 };
 

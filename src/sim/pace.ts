@@ -53,6 +53,8 @@ export const PACE = {
     fade: 1,
     /** a Spear with an enemy in reach aims this long (s) before its first shot */
     aim: 0,
+    /** ...and this long once the ending is complete, as dots walk faster by then; -1: the same all match */
+    aimLate: -1,
   },
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
@@ -103,6 +105,7 @@ export const paceSim = {
   wall: () => PACE.wall,
   fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
   trial: () => PACE.trial,
+  aim: (w: World) => PACE.trial.aim + (PACE.trial.aimLate < 0 ? 0 : (PACE.trial.aimLate - PACE.trial.aim) * ending(w)),
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
   escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,

@@ -125,7 +125,7 @@ export function updateCombat(w: World): void {
   const guardReach = WALLS.guard.reach * sizeOf(w, 'guard');
   const far = rangeOf(w, Kind.Dot), farSpear = rangeOf(w, Kind.Lancer), close2 = (POSITIONING.spearClose * farSpear) ** 2;
   // The Spear proposals (#456), off by default.
-  const trial = paceOf(w)?.trial(), aimTicks = trial ? Math.round(trial.aim * TICK_HZ) : 0, spearDps = trial ? trial.dps : 1, splashDps = spearDps * (trial ? trial.splash : 1), fade = trial ? trial.fade : 1;
+  const trial = paceOf(w)?.trial(), aimTicks = Math.round((paceOf(w)?.aim(w) ?? 0) * TICK_HZ), spearDps = trial ? trial.dps : 1, splashDps = spearDps * (trial ? trial.splash : 1), fade = trial ? trial.fade : 1;
   if (elbow) crowdNow.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;

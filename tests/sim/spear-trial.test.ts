@@ -41,7 +41,7 @@ function run(kind: number, away = false): number {
 
 describe('Spear proposals (#456)', () => {
   it('are off by default, and save nothing', () => {
-    expect(PACE.trial).toEqual({ charge: { speed: 0, kinds: [1, 0, 0, 1] }, dps: 1, splash: 1, fade: 1, aim: 0 });
+    expect(PACE.trial).toEqual({ charge: { speed: 0, kinds: [1, 0, 0, 1] }, dps: 1, splash: 1, fade: 1, aim: 0, aimLate: -1 });
     expect(snapshotWorld(shot(10).w).arrays.some(([k]) => k === 'aim')).toBe(false);
   });
 

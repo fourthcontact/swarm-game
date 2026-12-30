@@ -7,6 +7,7 @@
 .looks-say { margin: 2px 0 0; line-height: 1.35; color: #9aa4c7; }
 button.looks-tab { padding: 6px 10px; }
 body.mobile .looks { top: auto; bottom: 200px; }
-.looks-times { left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 70; max-width: min(460px, calc(100vw - 16px)); background: rgba(8, 9, 18, 0.96); }
+.looks-times { left: 0; right: 0; margin: 0 auto; width: max-content; top: 50%; transform: translateY(-50%); z-index: 70; max-width: min(480px, calc(100vw - 12px)); background: rgba(8, 9, 18, 0.96); }
 body.mobile .looks-times { top: 50%; bottom: auto; }
-.looks-times td { padding: 4px 7px; vertical-align: top; border-bottom: 1px solid rgba(120, 130, 190, 0.2); }
+.looks-times td + td { white-space: nowrap; }
+.looks-times td { padding: 4px 6px; vertical-align: top; border-bottom: 1px solid rgba(120, 130, 190, 0.2); }

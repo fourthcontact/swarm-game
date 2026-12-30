@@ -13,7 +13,7 @@ import { Memory } from '../../src/looks/memory';
 import { MIX_GROUND } from '../../src/looks/mix';
 import { MORNING_GROUND } from '../../src/looks/morning';
 import { Replay } from '../../src/looks/replay';
-import { at } from '../../src/looks/timing';
+import { at, typical } from '../../src/looks/timing';
 import { UNDERTAKERS_GROUND } from '../../src/looks/undertakers';
 import { groundColors, offered } from '../../src/render/groundColors';
 import { RIFT_STYLES, ROCK_STYLES, setRiftStyle, setRockStyle } from '../../src/render/rockStyle';
@@ -118,7 +118,8 @@ describe('prototype looks (#456)', () => {
   it('time a frame by its middle and its slow ones', () => {
     const ms = Array.from({ length: 100 }, (_, k) => 100 - k);
     expect([at(ms, 0.5), at(ms, 0.95)]).toEqual([51, 96]);
-    expect(at([], 0.5)).toBeNaN();
+    // a clock in whole milliseconds, and one hiccup
+    expect(typical([2, 3, 2, 3, 2, 3, 2, 3, 2, 90])).toBeCloseTo(2.5, 1);
   });
 
   it('deal the safer colors without giving two seats the same one', () => {

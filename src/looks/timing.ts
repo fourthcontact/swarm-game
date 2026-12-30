@@ -25,6 +25,12 @@ export const at = (v: readonly number[], q: number): number => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : NaN;
 };
 
+/** The mean without the lowest and highest tenth. (Not the middle value: Safari's clock ticks in whole milliseconds, which only a mean sees through.) */
+export const typical = (v: readonly number[]): number => {
+  const s = [...v].sort((a, b) => a - b), cut = Math.floor(s.length / 10), m = s.slice(cut, s.length - cut);
+  return m.reduce((a, b) => a + b, 0) / m.length;
+};
+
 export class Timing {
   private phase: 'off' | 'count' | 'time' = 'off';
   private readonly ms: number[] = [];
@@ -76,7 +82,8 @@ export class Timing {
           await wait(TIME);
           this.phase = 'off';
           dots = Math.max(dots, this.app.state.game?.world.count ?? 0);
-          row.push(`${at(this.ms, 0.5).toFixed(1)} ms (${at(this.ms, 0.95).toFixed(1)}) ${fps.toFixed(0)} fps`);
+          // the page was put in the background, or worse
+          row.push(this.ms.length < 8 ? 'too few frames' : `${typical(this.ms).toFixed(1)} ms (${at(this.ms, 0.95).toFixed(1)}) ${fps.toFixed(0)} fps`);
         }
         rows.push(row);
       }
@@ -96,8 +103,8 @@ export class Timing {
 export function showTiming(text: string): void {
   const [head, ...rows] = text.split('\n').map((l) => l.split(' | '));
   const esc = (s: string) => s.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'));
-  const m = el(`<div class="looks looks-times"><table>${rows.map((x) => `<tr>${x.map((c) => `<td>${esc(c).replace(' ms', ' ms<br>')}</td>`).join('')}</tr>`).join('')}</table>
-    <p class="looks-say">Time to draw one frame: middle value, then the slow ones. 60 fps leaves 16.7 ms for everything.<br>${esc(head.join(' '))}</p>
+  const m = el(`<div class="looks looks-times"><table>${rows.map((x) => `<tr>${x.map((c) => `<td>${esc(c).replace(/ (?=\d+ fps)/, '<br>')}</td>`).join('')}</tr>`).join('')}</table>
+    <p class="looks-say">Time to draw one frame: typical, then the slow ones in brackets. 60 fps leaves 16.7 ms for everything.<br>${esc(head.join(' '))}</p>
     <div class="looks-row"><button data-a="copy">Copy</button><button data-a="close">Close</button></div></div>`);
   m.querySelector('[data-a=copy]')!.addEventListener('click', (e) => void navigator.clipboard?.writeText(text).then(() => ((e.target as HTMLElement).textContent = 'Copied')));
   m.querySelector('[data-a=close]')!.addEventListener('click', () => m.remove());

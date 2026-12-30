@@ -14,6 +14,7 @@ import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../gam
 import { Feedback } from '../game/view/feedback';
 import { groundColors, offered, setGroundColors } from '../render/groundColors';
 import { el } from '../ui/common/dom';
+import { battleRow } from './battle';
 import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
 import type { Level, Look, MakeLook } from './look';
@@ -73,6 +74,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="safer">Safer colors</button></div>
     <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="time">Time it</button><button data-a="hide">Hide</button></div>
     <p class="looks-say"></p></div>`);
+  panel.querySelector('.looks-say')!.before(battleRow());
   const tab = el('<button class="looks looks-tab">Looks</button>');
   const say = panel.querySelector<HTMLElement>('.looks-say')!;
   const btn = (a: string) => panel.querySelector<HTMLElement>(`[data-a=${a}]`)!;

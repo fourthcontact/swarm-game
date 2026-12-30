@@ -340,7 +340,7 @@ export class Ear {
     // Rush is played from near the map view: lose less there
     const drop = w.rules.small ? 18 : 10;
     const set = (p: AudioParam, v: number, k = 0.08) => p.setTargetAtTime(v, t, k);
-    set(this.world!.gain, paused ? 0 : dB(-8 * (1 - g) - drop * a) * hush, hush < 1 ? 0.05 : 0.12);
+    set(this.world!.gain, paused ? 0 : dB(4 * ss(9, 24, px) - 8 * (1 - g) - drop * a) * hush, hush < 1 ? 0.05 : 0.12);
     set(this.hp.frequency, 40 * 6.25 ** (1 - g) * 7.2 ** a);
     set(this.lp.frequency, 16000 * 0.56 ** (1 - g) * 0.67 ** a);
     this.width = 0.95 - 0.35 * (1 - g) - 0.35 * a;
@@ -415,7 +415,8 @@ export class Ear {
       set(v.crowd.gain.gain, cg, cg > v.crowd.gain.gain.value ? 0.08 : 0.4);
       set(v.solo.gain.gain, sg, sg > v.solo.gain.gain.value ? 0.08 : 0.4);
       if (n > 0) for (const l of [v.solo, v.crowd]) {
-        set(l.pan.pan, ((panX[f] / seen[f]) / 0.8) * this.width, 0.2);
+        // (two sides of one fight stand close together: spread them)
+        set(l.pan.pan, Math.max(-1, Math.min(1, ((panX[f] / seen[f]) / 0.8) * (1 + 2.5 * this.g))) * this.width, 0.2);
         set(l.src.playbackRate, 1 + (0.06 * hurt[f]) / seen[f], 0.3);
       }
     }

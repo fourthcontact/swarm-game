@@ -10,7 +10,7 @@ import { NEUTRAL } from '../sim/index';
 import type { World } from '../sim/world';
 import { Ear } from './ear';
 import { Finale } from './finale';
-import { Ground, MapTex } from './ground';
+import { Ground, MapTex, type Patch } from './ground';
 import { Hooks, swapShader } from './hooks';
 import { drawLayered, makeProgram } from './kit';
 import { Lives } from './lives';
@@ -72,9 +72,11 @@ const SEAM = 8;
 const WEAVE = [0, 1, 2, 0, 2, 1, 1, 1, 2, 2, 1, 0];
 const GREY = [96, 94, 90];
 
+export const DYE_GROUND: Patch = { head: HEAD, floor: FLOOR, grid: 'mix(0.7, 0.35, u_high)', nebula: NEBULA, end: END, border: false };
+
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;
-  const ground = new Ground(r, { head: HEAD, floor: FLOOR, grid: 'mix(0.7, 0.35, u_high)', nebula: NEBULA, end: END, border: false });
+  const ground = new Ground(r, DYE_GROUND);
   const dye = new MapTex(gl), who = new MapTex(gl, false), seam = new MapTex(gl), lives = new Lives();
   const undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
   let css = 1;
@@ -83,7 +85,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
     b.a *= Math.max(0.3, Math.min(1, css / 1.4));
     return true;
   });
-  const ear = new Ear(app, { shells: 0.9, feet: 0.4, rustle: 1, census: 1.5, step: 5 });
+  const ear = new Ear(app, { shells: 0.9, feet: 0.4, rustle: 1, census: 0.35, step: 5 });
   const finale = new Finale(app);
   ear.setOn(sound);
   ear.setLevel(level);

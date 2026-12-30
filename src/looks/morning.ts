@@ -12,7 +12,7 @@ import type { World } from '../sim/world';
 import { stillMotion } from '../ui/common/motion';
 import { Ear } from './ear';
 import { Finale } from './finale';
-import { Ground, MapTex } from './ground';
+import { Ground, MapTex, type Patch } from './ground';
 import { bodySize, Hooks } from './hooks';
 import { drawLayered, Screen, SCREEN_HEAD, Stamps } from './kit';
 import { Lives } from './lives';
@@ -103,13 +103,15 @@ void main(){
   o = vec4(vec3(0.60, 0.64, 0.70) * a, a);
 }`;
 
+export const MORNING_GROUND: Patch = {
+  head: HEAD, floor: FLOOR, grid: '0.0', nebula: NEBULA, end: END,
+  // the neon rim round rock goes: light draws its edge now
+  swaps: [['vec3(0.28, 0.40, 0.72) * exp', 'vec3(0.045, 0.048, 0.055) * exp']],
+};
+
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;
-  const ground = new Ground(r, {
-    head: HEAD, floor: FLOOR, grid: '0.0', nebula: NEBULA, end: END,
-    // the neon rim round rock goes: light draws its edge now
-    swaps: [['vec3(0.28, 0.40, 0.72) * exp', 'vec3(0.045, 0.048, 0.055) * exp']],
-  });
+  const ground = new Ground(r, MORNING_GROUND);
   const mist = new Screen(r).make(MIST);
   const stamps = new Stamps(r), spill = new Spill(gl), shade = new MapTex(gl), scar = new MapTex(gl), lives = new Lives();
   const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, (_s, _t, b) => {

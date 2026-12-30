@@ -11,7 +11,7 @@ import type { World } from '../sim/world';
 import { stillMotion } from '../ui/common/motion';
 import { Ear } from './ear';
 import { Finale } from './finale';
-import { Ground, MapTex } from './ground';
+import { Ground, MapTex, type Patch } from './ground';
 import { bodySize, Hooks, swapShader, type Dot, type Shot } from './hooks';
 import { drawLayered, makeProgram, Stamps } from './kit';
 import type { Level, Look, MakeLook } from './look';
@@ -63,9 +63,11 @@ const CARRIERS = 40;
 const GREY = 45;
 const BONE = [104, 102, 100];
 
+export const UNDERTAKERS_GROUND: Patch = { head: HEAD, grid: '0.55', border: true, end: END };
+
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;
-  const ground = new Ground(r, { head: HEAD, grid: '0.55', border: true, end: END });
+  const ground = new Ground(r, UNDERTAKERS_GROUND);
   const stamps = new Stamps(r), marks = new MapTex(gl);
   let pixels = new Uint8Array(4), shown = -1;
   const undo = [swapShader(r, 'unitPass', makeProgram(gl, UNIT_VS, BODY_FS)), swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, DIM_FS))];

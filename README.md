@@ -34,6 +34,7 @@ Dev URL flags:
 - `?debug` shows the fps / sim-ms overlay (press `` ` `` to toggle it) and exposes the app as `window.swarm` for console poking: `swarm.netLog()` gives the room traffic this page saw, `swarm.turnGaps()` the longest gaps between world steps since the last call.
 - `?bench=5000` runs a stress battle with about 5,000 units.
 - `?eventdemo` starts a small match where the wild swarm, a supply drop and the Colossus all arrive in the first seconds.
+- `?look` adds a panel to flip between today's look and three prototype directions (#456), each with its own sound: `?look=undertakers`, `?look=morning` or `?look=dye` starts in one. Add `&fight=tactical`, `rush`, `fall` (a color dies) or `end` (the war ends) to start at a prepared fight, and `&low` for the cheap setting. **Loop last 20 s** plays the same stretch over and over while you switch. Pictures and sound only: the sim is not touched. The code is in `src/looks/`.
 - `?theme=<id>` forces one music theme everywhere, to audition it (ids in `src/audio/music/themes.ts`, e.g. `f-lydian`). Settings > Sound > Theme does the same without the URL, and with `?debug` you can call `swarm.sfx.setTheme(id)`.
 - `?lag=400[&jitter=80&loss=0.02]` runs skirmishes on a networked session behind a simulated link (round trip in ms), to feel and tune multiplayer latency alone.
 - `?net=local` makes multiplayer rooms use a BroadcastChannel instead of WebRTC: host in one tab, open the room link in others in the same browser. No internet needed.

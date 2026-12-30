@@ -71,9 +71,11 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     btn('loop').classList.toggle('on', replay.looping);
     say.textContent = look?.blurb ?? "Today's look and sound.";
   };
+  let picks = 0;
   const pick = async (id: string) => {
     const l = LOOKS.find((x) => x.id === id);
-    const make = l ? await l.load() : null;
+    const mine = ++picks, make = l ? await l.load() : null;
+    if (mine !== picks) return; // another was picked while this one loaded
     look?.stop();
     look = make ? make(app, mem, level, sound) : null;
     sync();

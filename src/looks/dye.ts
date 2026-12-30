@@ -4,6 +4,7 @@
  * back. Up close a scuffle in the dark; from above, a map being argued over.
  */
 import type { AppContext } from '../app/context';
+import { groundColors } from '../render/groundColors';
 import { SHAPE_FS, SHAPE_VS } from '../render/shaders';
 import { Ear } from './ear';
 import { Finale } from './finale';
@@ -35,7 +36,7 @@ const FLOOR = 'base = mix(vec3(0.002, 0.002, 0.004), vec3(0.021, 0.023, 0.034), 
 const NEBULA = 'col += vec3(0.055, 0.060, 0.085) * neb * (0.45 + 0.6 * n1 + 0.35 * n2);';
 
 /** The colors on the ground. Inside the map's braces; `front` is the fighting there now. */
-export const PAINT = (white = 0.13, deep = 0.42) => `
+export const PAINT = (white = 0.13, deep = 0.42, high = 0.8) => `
     // the slide: rising, rock and grid sink and the colors take the board
     col *= mix(1.0, 0.62, u_high * g_rock);
     // soaks out unevenly, so the map's cells don't show in its edge
@@ -61,7 +62,7 @@ export const PAINT = (white = 0.13, deep = 0.42) => `
     vec4 front = texture(u_seam, (at * u_cells + 2.0) / u_seamSpan);
     float s = front.r;
     float hot = smoothstep(0.10, 0.62, s * mix(0.72 + 0.56 * vnoise(w * 0.3), 1.0, u_high));
-    col = mix(col, vec3(0.96, 0.93, 0.85), hot * mix(${white.toFixed(3)}, 0.80, smoothstep(0.35, 0.95, u_high)));
+    col = mix(col, vec3(0.96, 0.93, 0.85), hot * mix(${white.toFixed(3)}, ${high.toFixed(3)}, smoothstep(0.35, 0.95, u_high)));
 `;
 const END = `
   if (inside > 0.5) {` + PAINT() + `  }
@@ -109,7 +110,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       const won = finale.update(time);
       front.update(w, dt, g.session.paused);
       stain.update(w, time, level === 'low' ? 0.4 : 0.12);
-      ground.with(cam, { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex }, { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: won, u_winner: stain.winner }, () => drawLayered(r, base, {}));
+      ground.with(cam, { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex }, { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: groundColors() ? won : 0, u_winner: stain.winner }, () => drawLayered(r, base, {}));
       ear.update(w, dt, time, won);
     },
     setLevel(l) {

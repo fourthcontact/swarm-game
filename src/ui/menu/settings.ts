@@ -4,6 +4,7 @@ import { clearRecordings, countRecordings, downloadRecordings, recordingEnabled,
 import { relayOnly, setRelayOnly, TURN_URL } from '../../net/transport/ice';
 import { isMobile, setUiMode, UI_MODES, uiMode, type UiMode } from '../common/mobile';
 import { RIFT_STYLES, riftStyle, ROCK_STYLES, rockStyle, setRiftStyle, setRockStyle, type RiftStyle, type RockStyle } from '../../render/rockStyle';
+import { groundColors, offered, setGroundColors } from '../../render/groundColors';
 import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../render/resolution';
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el, onDispose } from '../common/dom';
@@ -59,7 +60,8 @@ export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> 
     <h3>Rock</h3>
     ${seg('rock', ROCK_STYLES, ROCK_LABEL)}
     <h3>Rifts</h3>
-    ${seg('rift', RIFT_STYLES, RIFT_LABEL)}`,
+    ${seg('rift', RIFT_STYLES, RIFT_LABEL)}
+    ${offered.groundColors ? '<h3>Ground</h3><label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>' : ''}`,
   Sound: () => `
     <h3>Volume</h3>
     <div class="vols">
@@ -116,6 +118,7 @@ const WIRE: Record<Exclude<SettingsPage, 'Controls'>, (m: HTMLElement, audio: Au
     wireSeg(m, 'res', resolution, (v) => setResolution(v as Resolution));
     wireSeg(m, 'rock', rockStyle, (v) => setRockStyle(v as RockStyle));
     wireSeg(m, 'rift', riftStyle, (v) => setRiftStyle(v as RiftStyle));
+    if (offered.groundColors) wireCheck(m, 'ground', groundColors(), setGroundColors);
   },
   Sound: (m, audio) => {
     m.querySelectorAll<HTMLInputElement>('[data-vol]').forEach((inp) => {

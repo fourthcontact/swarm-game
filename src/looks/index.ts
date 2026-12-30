@@ -11,7 +11,9 @@
 import './looks.css';
 import type { AppContext } from '../app/context';
 import { Feedback } from '../game/view/feedback';
+import { groundColors, offered, setGroundColors } from '../render/groundColors';
 import { el } from '../ui/common/dom';
+import { CLOUDS, cloudy, setCloudy } from './clouds';
 import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
 import type { Level, Look, MakeLook } from './look';
@@ -31,11 +33,12 @@ const LOOKS: { id: string; name: string; load: () => Promise<MakeLook> }[] = [
 const DISTANCES: [string, number][] = [['Ground', 5], ['Near', 2.6], ['Play', 1.35], ['High', 0.9], ['Map', 0]];
 
 export function startLooks(app: AppContext, q: URLSearchParams): void {
+  offered.groundColors = true;
   let look: Look | null = null;
   let level: Level = q.has('low') ? 'low' : 'full';
   let sound = true;
   let last = 0;
-  let eye = '';
+  let eye = '', ground = groundColors();
   /** a prepared fight is running up to its start */
   let fighting = false;
   const mem = new Memory();
@@ -45,6 +48,8 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   r.draw = (cam, time) => {
     const dt = Math.min(0.1, Math.max(0, time - last));
     last = time;
+    // (Settings has the switch too)
+    if (ground !== groundColors()) sync();
     if (!fighting) replay.frame();
     const w = app.state.game?.world;
     if (w && !fighting) mem.step(w);
@@ -63,6 +68,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     <div class="looks-row"><b>View</b>${DISTANCES.map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
     <div class="looks-row"><b>Fight</b><button data-a="loop">Loop last 20 s</button>${FIGHTS.map((f) => `<button data-fight="${f.id}">${f.name.split(':')[0]}</button>`).join('')}</div>
     <div class="looks-row"><b>Light</b>${SKIES.map((s) => `<button data-sky="${s.id}">${s.name}</button>`).join('')}</div>
+    <div class="looks-row"><b>Clouds</b>${CLOUDS.map((c) => `<button data-cloud="${c.id}">${c.name}</button>`).join('')}<button data-a="dye">Colored ground</button></div>
     <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="safer">Safer colors</button></div>
     <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="hide">Hide</button></div>
     <p class="looks-say"></p></div>`);
@@ -70,9 +76,12 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   const say = panel.querySelector<HTMLElement>('.looks-say')!;
   const btn = (a: string) => panel.querySelector<HTMLElement>(`[data-a=${a}]`)!;
   const sync = () => {
+    ground = groundColors();
     panel.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === (look?.id ?? '')));
     panel.querySelectorAll<HTMLElement>('[data-sky]').forEach((b) => b.classList.toggle('on', b.dataset.sky === sky()));
     panel.querySelectorAll<HTMLElement>('[data-eye]').forEach((b) => b.classList.toggle('on', b.dataset.eye === eye));
+    panel.querySelectorAll<HTMLElement>('[data-cloud]').forEach((b) => b.classList.toggle('on', b.dataset.cloud === cloudy()));
+    btn('dye').classList.toggle('on', groundColors());
     btn('safer').classList.toggle('on', SAFER.on);
     btn('level').textContent = level === 'full' ? 'Full' : 'Low';
     btn('sound').textContent = `Its sound: ${sound ? 'on' : 'off'}`;
@@ -105,6 +114,8 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     const d = (e.target as HTMLElement).dataset;
     if (d.look !== undefined) void pick(d.look);
     else if (d.sky) setSky(d.sky), sync();
+    else if (d.cloud) setCloudy(d.cloud), sync();
+    else if (d.a === 'dye') setGroundColors(!groundColors()), sync();
     else if (d.eye !== undefined) seeAs(r.gl.canvas as HTMLCanvasElement, (eye = d.eye)), sync();
     else if (d.a === 'safer') setSafer(!SAFER.on), look?.reset(), sync();
     else if (d.fight) fight(d.fight);

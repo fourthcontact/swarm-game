@@ -1,4 +1,5 @@
 /** The ground's colors as textures (#456): how much of whose, which weave it wears, and what is burnt. */
+import { groundColors } from '../render/groundColors';
 import { MATCH_RGB } from '../render/palette';
 import { NEUTRAL } from '../sim/constants';
 import type { World } from '../sim/world';
@@ -20,6 +21,7 @@ export class Stain {
   private ash = new Uint8Array(4);
   private shown = -1;
   private at = -9;
+  private on = true;
 
   constructor(gl: WebGL2RenderingContext, private readonly mem: Memory, private readonly lives: Lives) {
     this.dye = new MapTex(gl);
@@ -35,6 +37,7 @@ export class Stain {
   update(w: World, time: number, every: number): void {
     const { mem, lives } = this;
     if (w.over) for (const f of w.factions) if (f.active && f.id < NEUTRAL && w.teamOf[f.id] === w.winnerTeam) MATCH_RGB[f.id].forEach((v, k) => (this.winner[k] = v / 255));
+    if (this.on !== groundColors()) (this.on = !this.on), this.reset();
     if (this.shown === mem.version || time - this.at < every) return;
     this.shown = mem.version;
     this.at = time;
@@ -51,7 +54,7 @@ export class Stain {
     for (const f of w.factions) if (f.active && f.id < NEUTRAL) weave[f.id] = seat++ % 4;
     const pal = MATCH_RGB.map((_, f) => [...lives.rgb(f, GREY, c), 0.25 + 0.75 * (lives.life[f] ?? 1)]);
     for (let k = 0, o = 0; k < n; k++, o += 4) {
-      const f = mem.owner[k], p = pal[f] ?? pal[0], a = (mem.dye[k] / 255) * p[3];
+      const f = mem.owner[k], p = pal[f] ?? pal[0], a = this.on ? (mem.dye[k] / 255) * p[3] : 0;
       pixels[o] = p[0] * a;
       pixels[o + 1] = p[1] * a;
       pixels[o + 2] = p[2] * a;

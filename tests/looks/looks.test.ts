@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppContext } from '../../src/app/context';
 import { LocalSession } from '../../src/game/session';
 import { DYE_GROUND } from '../../src/looks/dye';
+import { cloudRise, setCloudy } from '../../src/looks/clouds';
 import { hearing, heard } from '../../src/looks/ear';
 import { DEAL } from '../../src/looks/eyes';
 import { FIGHTS, fightSetup, seatBot } from '../../src/looks/fights';
@@ -11,8 +12,10 @@ import { MIX_GROUND } from '../../src/looks/mix';
 import { MORNING_GROUND } from '../../src/looks/morning';
 import { Replay } from '../../src/looks/replay';
 import { UNDERTAKERS_GROUND } from '../../src/looks/undertakers';
+import { groundColors, offered } from '../../src/render/groundColors';
 import { RIFT_STYLES, ROCK_STYLES, setRiftStyle, setRockStyle } from '../../src/render/rockStyle';
 import '../../src/sim/playtestLoad';
+import { PAGE_HTML } from '../../src/ui/menu/settings';
 import { DT } from '../../src/sim/constants';
 import { worldHash } from '../../src/sim/hash';
 import { createWorld } from '../../src/sim/setup';
@@ -79,6 +82,25 @@ describe('prototype looks (#456)', () => {
     expect(heard(530, play.reach)).toBeLessThan(0.02);
     // at least 15 dB down from play to the whole map
     expect(20 * Math.log10(play.left / map.left)).toBeGreaterThan(15);
+  });
+
+  it('keep clouds off the ground, and a little of the view clear of them at play zoom', () => {
+    setCloudy('full');
+    expect(cloudRise(3, 0.55)).toBe(0);
+    expect(cloudRise(1.35, 0.55)).toBeGreaterThan(0);
+    expect(cloudRise(1.35, 0.55)).toBeLessThan(0.5);
+    expect(cloudRise(0.55, 0.55)).toBe(1);
+    setCloudy('off');
+    expect(cloudRise(0.55, 0.55)).toBe(0);
+    setCloudy('full');
+  });
+
+  it('color the ground unless it is switched off, and offer that only with a look to draw it', () => {
+    expect(groundColors()).toBe(true);
+    expect(PAGE_HTML.Display()).not.toContain('data-a="ground"');
+    offered.groundColors = true;
+    expect(PAGE_HTML.Display()).toContain('data-a="ground"');
+    offered.groundColors = false;
   });
 
   it('deal the safer colors without giving two seats the same one', () => {

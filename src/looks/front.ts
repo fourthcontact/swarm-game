@@ -1,7 +1,7 @@
 /**
  * Where the fighting is (#456), on a coarse grid. r: the killing now, which rises
  * fast and cools in a second or two. g: the haze it raises, which spreads, drifts
- * downwind and thins over some fifteen seconds.
+ * downwind and thins over some twenty seconds.
  */
 import type { World } from '../sim/world';
 import { MapTex } from './ground';
@@ -9,7 +9,7 @@ import { MapTex } from './ground';
 const CELL = 8;
 const EVERY = 0.1;
 /** seconds for the haze to thin to a third */
-const THIN = 13;
+const THIN = 20;
 
 export class Front {
   readonly map: MapTex;
@@ -89,7 +89,7 @@ export class Front {
         if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
         heat[gy * cols + gx] = Math.min(1.4, heat[gy * cols + gx] + dt * 1.1 * Math.exp(-(i * i + j * j) * 0.6));
       }
-      this.raise(this.haze, x, y, 34, dt * 0.045);
+      this.raise(this.haze, x, y, 46, dt * 0.030);
     }
     // spread to the neighbors, more to one side: that is the wind
     const a = this.haze, b = this.next, m = Math.min(0.2, dt * 1.1), left = m * 1.5, right = m * 0.5, up = m * 0.75, down = m * 1.25, keep = 1 - 4 * m;

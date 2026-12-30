@@ -58,6 +58,12 @@ export interface PaceSim {
   wall(): number;
   /** multiplies the damage of dots, turrets and the Colossus */
   fight(w: World): number;
+  /** the Spear proposals (PACE.trial, #456) */
+  trial(): { charge: { speed: number; kinds: number[] }; dps: number; splash: number; fade: number };
+  /** turns Spear i toward (dx, dy) for a tick, true once that's in front of it (facing.ts); null: Spears shoot any way at once */
+  turning(): ((w: World, i: number, dx: number, dy: number) => boolean) | null;
+  /** how long a Spear aims before its first shot (s) */
+  aim(w: World): number;
   /** multiplies every change standing dots make to a nest's control */
   capture(w: World): number;
   /** 0 before escalation, 1 once it is complete */

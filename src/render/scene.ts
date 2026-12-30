@@ -391,7 +391,8 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     if (kind === Kind.Colossus) angle = o.time * 0.4 + i;
     else if (kind === Kind.Lancer || kind === Kind.Swift) {
       const t = w.tgt[i];
-      if (w.engaged[i] && t >= 0) angle = Math.atan2(w.y[t] - w.y[i], w.x[t] - w.x[i]);
+      if (w.dirX[i] || w.dirY[i]) angle = Math.atan2(w.dirY[i], w.dirX[i]); // it turns slowly (#456)
+      else if (w.engaged[i] && t >= 0) angle = Math.atan2(w.y[t] - w.y[i], w.x[t] - w.x[i]);
       else angle = Math.atan2(w.vy[i], w.vx[i]);
     }
     // Swifts leave a faint streak behind them (a Raider-king's, long and bright).
@@ -411,7 +412,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     // Every Bloom unit but the Colossus adds its share of the swarm's liquid body (#94),
     // sized by how far apart its kind keeps, so Shields, Spears and Raiders merge too.
     if (wild !== 0 && kind !== Kind.Colossus) r.gooBlob(x, y, UNIT_STATS[kind].sep * 2.05);
-    const shape = (blob ? 5 : unitShape(kind)) + (w.fortify[i] > w.tick ? 10 : 0);
+    const shape = (blob ? 5 : unitShape(kind)) + (w.dirX[i] || w.dirY[i] ? 0.25 : 0) + (w.fortify[i] > w.tick ? 10 : 0);
     // Counter hits (#470): a countered unit flinches, flashes and sheds chips; a resisted hit glances off.
     if (flinch(hits, w, i, x, y, size, c, o.time, fl)) {
       x += fl.dx;

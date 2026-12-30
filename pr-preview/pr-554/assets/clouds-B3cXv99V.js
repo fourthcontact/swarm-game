@@ -1,0 +1,1 @@
+import{p as s,m as l,i as a}from"./index-CgRqeVe6.js";const e="swarm.groundColors";let n=l(e)!=="0";const d=()=>n;function i(o){n=o,s(e,o?"1":"0")}const C={groundColors:!1},c=["off","thin","full"],r="swarm.clouds";let t=c.find(o=>o===l(r));const f={level:null},m=()=>f.level??t??(a()?"off":"full");function L(o){t=o,s(r,o)}export{c as C,i as a,f as b,m as c,d as g,C as o,L as s};

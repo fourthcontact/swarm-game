@@ -6,7 +6,6 @@
 import type { AppContext } from '../app/context';
 import { DRAW } from '../render/drawSize';
 import { MATCH_RGB } from '../render/palette';
-import { bakeTerrain } from '../render/terrainTex';
 import { NEUTRAL } from '../sim/index';
 import type { World } from '../sim/world';
 import { stillMotion } from '../ui/common/motion';
@@ -17,7 +16,8 @@ import { bodySize, Hooks } from './hooks';
 import { drawLayered, Screen, SCREEN_HEAD, Stamps } from './kit';
 import { Lives } from './lives';
 import type { Level, Look, MakeLook } from './look';
-import { CELL, type Memory } from './memory';
+import type { Memory } from './memory';
+import { RockShade } from './shade';
 import { Spill } from './spill';
 
 const HEAD = `
@@ -113,7 +113,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
   const r = app.renderer, cam = app.camera, gl = r.gl;
   const ground = new Ground(r, MORNING_GROUND);
   const mist = new Screen(r).make(MIST);
-  const stamps = new Stamps(r), spill = new Spill(gl), shade = new MapTex(gl), scar = new MapTex(gl), lives = new Lives();
+  const stamps = new Stamps(r), spill = new Spill(gl), shade = new RockShade(gl), scar = new MapTex(gl), lives = new Lives();
   const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, (_s, _t, b) => {
     if (sink <= 0) return true;
     // from higher up a shot is only the glint where it lands
@@ -129,55 +129,8 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
   ear.setOn(sound);
   ear.setLevel(level);
   let css = 1, sink = 0, drift = 0, shown = -1;
-  let rockFor: World['terrain'] | null = null, rock = new Float32Array(1), cols = 1, rows = 1;
-  let mask = new Uint8Array(4), sunAt = -1e9, row = -1, sun: [number, number] = [0.7, 0.7], sunT = 0;
+  let sun: [number, number] = [0.7, 0.7], sunT = 0;
   let pixels = new Uint8Array(4);
-
-  /** How long the rocks' shadows are, worked out a few rows a frame. */
-  function shadows(w: World): void {
-    if (rockFor !== w.terrain) {
-      rockFor = w.terrain;
-      const { data, tw, th } = bakeTerrain(w.terrain.spec, w.width, w.height);
-      cols = tw;
-      rows = th;
-      rock = new Float32Array(tw * th);
-      for (let k = 0; k < rock.length; k++) rock[k] = (data[k * 4] / 255) * 64 - 24;
-      mask = new Uint8Array(tw * th * 4);
-      sunAt = -1e9;
-      row = 0;
-      while (row < rows) line();
-      shade.put(mask, cols, rows);
-      row = -1;
-      sunAt = sunT;
-      return;
-    }
-    if (level === 'low') return;
-    if (row < 0 && sunT - sunAt > 12) {
-      sunAt = sunT;
-      row = 0;
-    }
-    for (let k = 0; row >= 0 && k < 6; k++) {
-      line();
-      if (row >= rows) {
-        shade.put(mask, cols, rows);
-        row = -1;
-      }
-    }
-  }
-  function line(): void {
-    const y = row++;
-    for (let x = 0; x < cols; x++) {
-      let dark = 0;
-      if (rock[y * cols + x] > -2) for (let s = 1; s <= 15; s++) {
-        const gx = Math.round(x - sun[0] * s * 1.4), gy = Math.round(y - sun[1] * s * 1.4);
-        if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) break;
-        // the deeper into the rock, the taller it stands there
-        const tall = -rock[gy * cols + gx] * 2.6 + 6;
-        if (tall > 6) dark = Math.max(dark, Math.min(1, (tall + 12 - s * 5.6) / 22));
-      }
-      mask[(y * cols + x) * 4] = Math.max(0, dark) * 255;
-    }
-  }
 
   /** The dead's colors, greying once theirs is out. */
   function scars(): void {
@@ -235,16 +188,12 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       if (!still) drift += dt;
       sunT += dt;
       // the sun comes from the screen's top left, as rock is lit, and swings a little as the match goes
-      const a = Math.PI / 4 + 0.35 * Math.sin(sunT * 0.006), rot = cam.rot(r['rotU']);
-      const sx = Math.cos(a), sy = Math.sin(a);
-      if (row < 0) sun = [rot[0] * sx + rot[1] * sy, -rot[1] * sx + rot[0] * sy];
+      sun = shade.update(w, Math.PI / 4 + 0.35 * Math.sin(sunT * 0.006), cam.rot(r['rotU']), dt, level === 'full');
       lives.update(w, dt);
       const won = finale.update(time);
       spill.update(w, dt, level === 'low' ? 0.2 : 0.08);
-      shadows(w);
       scars();
-      const cells = [cols * CELL, rows * CELL] as const;
-      ground.with(cam, { u_spill: spill.map.tex, u_shade: shade.tex, u_scar: scar.tex }, { u_span: spill.span, u_cells: cells, u_sun: sun, u_rise: rise, u_full: level === 'full' ? 1 : 0 }, () =>
+      ground.with(cam, { u_spill: spill.map.tex, u_shade: shade.map.tex, u_scar: scar.tex }, { u_span: spill.span, u_cells: shade.cells, u_sun: sun, u_rise: rise, u_full: level === 'full' ? 1 : 0 }, () =>
         drawLayered(r, base, {
           shapes: () => under(w, g.session.alpha),
           overlay: () => {
@@ -266,7 +215,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       hooks.stop();
       ear.stop();
       ground.free();
-      for (const t of [spill.map, shade, scar]) t.free();
+      for (const t of [spill.map, shade.map, scar]) t.free();
     },
   };
 };

@@ -1,0 +1,163 @@
+/**
+ * Glow (#456): the parts of the first three looks the user kept, in one. Dye's
+ * colors hold the ground, the dots' own light falls on floor and ledges, fights
+ * raise a haze that light shows up in, and a far star rises and sets over it all.
+ * Lasers for the quick kinds, beams for the reaching ones. No bodies, no roads:
+ * only blasts and heavy fighting mark the ground.
+ */
+import type { AppContext } from '../app/context';
+import { SHAPE_VS } from '../render/shaders';
+import { Kind } from '../sim/constants';
+import type { World } from '../sim/world';
+import { stillMotion } from '../ui/common/motion';
+import { DYE_HEAD, PAINT, QUIET_FS } from './dye';
+import { Ear } from './ear';
+import { Finale } from './finale';
+import { Front } from './front';
+import { Ground, type Patch } from './ground';
+import { Hooks, swapShader, type Shot } from './hooks';
+import { drawLayered, makeProgram } from './kit';
+import { Lives } from './lives';
+import type { Level, Look, MakeLook } from './look';
+import { CELL, type Memory } from './memory';
+import { RockShade } from './shade';
+import { lightAt } from './sky';
+import { Spill } from './spill';
+import { Stain } from './stain';
+
+const HEAD = DYE_HEAD + `
+uniform sampler2D u_spill, u_shade, u_burnt;
+uniform vec2 u_span, u_shadeSpan;
+uniform vec3 u_star;
+uniform float u_day, u_move, u_full;
+`;
+
+const END = `
+  if (inside > 0.5) {
+    // the star: rock stands up in it and throws a shadow; at night the floor is as dark as ever
+    float shade = texture(u_shade, (w + 2.0) / u_shadeSpan).r * (1.0 - g_rock);
+    float sun = u_day * (1.0 - 0.88 * shade);
+    vec3 star = u_star * sun;
+    // (its brightness only: a blue floor would turn cyan light blue)
+    vec3 thing = vec3(dot(col, vec3(0.3, 0.45, 0.25)));
+    col *= vec3(0.66, 0.72, 0.92) + star * mix(0.75, 1.5, g_rock);
+    col += star * vec3(0.042, 0.044, 0.053) * (1.0 - g_rock);
+    ` + PAINT(0.03, 0.36) + `
+    // a dark pool round whoever stands there, so dots never sink into their own color
+    vec4 spill = texture(u_spill, (w + 8.0) / u_span);
+    col *= 1.0 - mix(0.22, 0.62, smoothstep(0.40, 1.0, u_high)) * smoothstep(0.05, 0.75, spill.a) * (1.0 - g_rock);
+    // burnt: a hole in the color, with a frayed pale lip
+    float ash = texture(u_burnt, at).r * (0.62 + 0.55 * vnoise(w * 0.055) + 0.25 * vnoise(w * 0.16));
+    float hole = smoothstep(0.26, 0.60, ash) * (1.0 - g_rock);
+    float lip = smoothstep(0.17, 0.28, ash) * (1.0 - smoothstep(0.30, 0.48, ash)) * (1.0 - g_rock);
+    col = mix(col, vec3(0.012, 0.011, 0.013) + star * 0.016, hole * mix(0.82, 0.60, u_high));
+    col += vec3(0.105, 0.088, 0.074) * lip * mix(0.55, 0.9, u_high);
+    // the dots' light on the floor round them, and on the ledges that face them
+    // in the thick of a crowd the floor stays darker than the dots on it
+    spill.rgb *= 1.0 - 0.60 * spill.a * smoothstep(0.35, 1.0, max(spill.r, max(spill.g, spill.b)));
+    float reach = mix(1.0, smoothstep(-30.0, -1.0, g_wd) * 1.7, g_rock);
+    float dim = 1.0 - 0.95 * smoothstep(0.40, 1.0, u_high);
+    col += (thing * 2.4 + 0.045) * spill.rgb * reach * dim * (1.0 - 0.35 * u_day);
+    col += (thing * 1.5 + 0.035) * vec3(1.0, 0.86, 0.66) * front.r * 0.6 * reach * dim;
+    // haze over a fight: dark by itself, bright with whatever burns in it
+    if (front.g > 0.01) {
+      vec2 q = w * 0.017 + u_move * vec2(-0.085, -0.045);
+      float n = vnoise(q + 1.3 * vnoise(q * 0.7 + u_move * 0.05 + 11.0));
+      n = mix(n, 0.55 * n + 0.45 * vnoise(w * 0.052 + u_move * vec2(-0.13, 0.05)), u_full);
+      float a = smoothstep(0.05, 0.62, front.g * (0.15 + 1.6 * n)) * mix(0.72, 0.26, u_high);
+      vec3 lit = vec3(0.056, 0.060, 0.078) + star * 0.085 + spill.rgb * 0.52 + vec3(1.0, 0.84, 0.62) * front.r * 0.07;
+      col = mix(col, lit, a);
+    }
+  }
+  // dark, slow gradients would band
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+`;
+
+export const MIX_GROUND: Patch = { head: HEAD, grid: 'mix(0.7, 0.35, u_high)', end: END, border: true };
+
+/** Bolts a second and how much of the way a bolt covers, by kind. A kind that is missing holds a beam. */
+const BOLT: Partial<Record<number, { rate: number; len: number; wide: number }>> = {
+  [Kind.Dot]: { rate: 3, len: 0.42, wide: 1.9 },
+  [Kind.Swift]: { rate: 5, len: 0.34, wide: 1.4 },
+};
+
+const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
+  const r = app.renderer, cam = app.camera, gl = r.gl;
+  const ground = new Ground(r, MIX_GROUND), undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
+  const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), shade = new RockShade(gl);
+  const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, ray);
+  const ear = new Ear(app, { shells: 0.5, clash: 0.55, score: 0.75, step: 5 });
+  const finale = new Finale(app);
+  ear.setOn(sound);
+  ear.setLevel(level);
+  let css = 1, now = 0, drift = 0, still = false;
+
+  function ray(s: number, _t: number, b: Shot, _k: number, w: World): boolean {
+    // from high up the front says it
+    const far = Math.max(0.35, Math.min(1, css / 1.4)), bolt = s >= 0 ? BOLT[w.kind[s]] : undefined;
+    if (!bolt || still) {
+      b.a *= far;
+      return true;
+    }
+    const p = (now * bolt.rate + s * 0.618) % 1;
+    if (p > 0.62) return false;
+    // out fast, then the tail runs in after the head
+    const at = Math.min(1, p / 0.4), head = 1 - (1 - at) * (1 - at), tail = Math.max(0, head - bolt.len) + (at >= 1 ? ((p - 0.4) / 0.22) * bolt.len : 0);
+    const dx = b.x2 - b.x1, dy = b.y2 - b.y1, a = Math.max(190, b.a) * far;
+    hooks.beam(b.x1 + dx * tail, b.y1 + dy * tail, b.x1 + dx * head, b.y1 + dy * head, b.r, b.g, b.b, a, b.w * bolt.wide);
+    // white hot at the front half
+    const mid = (tail + head) / 2;
+    hooks.beam(b.x1 + dx * mid, b.y1 + dy * mid, b.x1 + dx * head, b.y1 + dy * head, 255, 255, 255, a * 0.8, b.w * bolt.wide * 0.6);
+    return false;
+  }
+
+  return {
+    id: 'mix',
+    name: 'Glow',
+    blurb: 'Colors hold the ground, and grow bolder as you rise. Dots light what they pass, fights raise a haze, blasts leave burnt holes. You hear only what is near the middle of the view.',
+    reset() {
+      stain.reset();
+      front.reset();
+      ear.reset();
+      finale.reset();
+    },
+    tap(w) {
+      front.tap(w);
+      ear.tap(w);
+    },
+    draw(base, time, dt) {
+      const g = app.state.game!, w = g.world;
+      css = cam.zoom / r.dpr;
+      now = time;
+      still = stillMotion();
+      if (!still && !g.session.paused) drift += dt;
+      lives.update(w, dt);
+      const won = finale.update(time), light = lightAt(w.tick);
+      front.update(w, dt, g.session.paused);
+      stain.update(w, time, level === 'low' ? 0.4 : 0.12);
+      spill.update(w, dt, level === 'low' ? 0.2 : 0.08);
+      shade.update(w, light.angle, cam.rot(r['rotU']), dt, level === 'full');
+      ground.with(
+        cam,
+        { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex, u_spill: spill.map.tex, u_shade: shade.map.tex, u_burnt: stain.burnt.tex },
+        { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: won, u_winner: stain.winner, u_span: spill.span, u_shadeSpan: shade.cells, u_star: light.star, u_day: light.day, u_move: drift, u_full: level === 'full' ? 1 : 0 },
+        () => drawLayered(r, base, {}),
+      );
+      ear.update(w, dt, time, won);
+    },
+    setLevel(l) {
+      level = l;
+      ear.setLevel(l);
+    },
+    setSound: (on) => ear.setOn(on),
+    stop() {
+      hooks.stop();
+      ear.stop();
+      undo();
+      ground.free();
+      stain.free();
+      for (const t of [front.map, spill.map, shade.map]) t.free();
+    },
+  };
+};
+export default make;

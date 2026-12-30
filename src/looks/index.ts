@@ -12,13 +12,16 @@ import './looks.css';
 import type { AppContext } from '../app/context';
 import { Feedback } from '../game/view/feedback';
 import { el } from '../ui/common/dom';
+import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
 import type { Level, Look, MakeLook } from './look';
 import { Memory } from './memory';
+import { SKIES, setSky, sky } from './sky';
 import { Replay } from './replay';
 
 /** id, name, and its code */
 const LOOKS: { id: string; name: string; load: () => Promise<MakeLook> }[] = [
+  { id: 'mix', name: 'Glow', load: () => import('./mix').then((m) => m.default) },
   { id: 'undertakers', name: 'Undertakers', load: () => import('./undertakers').then((m) => m.default) },
   { id: 'morning', name: "Someone Else's Morning", load: () => import('./morning').then((m) => m.default) },
   { id: 'dye', name: 'Dye', load: () => import('./dye').then((m) => m.default) },
@@ -32,6 +35,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   let level: Level = q.has('low') ? 'low' : 'full';
   let sound = true;
   let last = 0;
+  let eye = '';
   /** a prepared fight is running up to its start */
   let fighting = false;
   const mem = new Memory();
@@ -58,6 +62,8 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     <div class="looks-row" data-r="look"><b>Look</b><button data-look="">Today</button>${LOOKS.map((l) => `<button data-look="${l.id}">${l.name}</button>`).join('')}</div>
     <div class="looks-row"><b>View</b>${DISTANCES.map(([n], i) => `<button data-z="${i}">${n}</button>`).join('')}</div>
     <div class="looks-row"><b>Fight</b><button data-a="loop">Loop last 20 s</button>${FIGHTS.map((f) => `<button data-fight="${f.id}">${f.name.split(':')[0]}</button>`).join('')}</div>
+    <div class="looks-row"><b>Light</b>${SKIES.map((s) => `<button data-sky="${s.id}">${s.name}</button>`).join('')}</div>
+    <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="safer">Safer colors</button></div>
     <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="hide">Hide</button></div>
     <p class="looks-say"></p></div>`);
   const tab = el('<button class="looks looks-tab">Looks</button>');
@@ -65,6 +71,9 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   const btn = (a: string) => panel.querySelector<HTMLElement>(`[data-a=${a}]`)!;
   const sync = () => {
     panel.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === (look?.id ?? '')));
+    panel.querySelectorAll<HTMLElement>('[data-sky]').forEach((b) => b.classList.toggle('on', b.dataset.sky === sky()));
+    panel.querySelectorAll<HTMLElement>('[data-eye]').forEach((b) => b.classList.toggle('on', b.dataset.eye === eye));
+    btn('safer').classList.toggle('on', SAFER.on);
     btn('level').textContent = level === 'full' ? 'Full' : 'Low';
     btn('sound').textContent = `Its sound: ${sound ? 'on' : 'off'}`;
     btn('loop').textContent = replay.looping ? 'Back to the match' : 'Loop last 20 s';
@@ -95,6 +104,9 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   panel.addEventListener('click', (e) => {
     const d = (e.target as HTMLElement).dataset;
     if (d.look !== undefined) void pick(d.look);
+    else if (d.sky) setSky(d.sky), sync();
+    else if (d.eye !== undefined) seeAs(r.gl.canvas as HTMLCanvasElement, (eye = d.eye)), sync();
+    else if (d.a === 'safer') setSafer(!SAFER.on), look?.reset(), sync();
     else if (d.fight) fight(d.fight);
     else if (d.z) {
       const z = DISTANCES[Number(d.z)][1], cam = app.camera;

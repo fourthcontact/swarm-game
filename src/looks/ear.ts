@@ -1,8 +1,9 @@
 /**
  * The sound of the prototype looks (#456), after the sound review's "Ear to the
- * Ground". Everything in the world goes through one lens that follows the camera:
- * rising takes away the bass, the width and the level, so a far war is small, not
- * grand. Synthesised here; the game's own effects still play, through the lens.
+ * Ground". The ear hangs over the middle of the view, as high as the camera. What
+ * it hears falls off with distance on the ground, whether or not it is on screen,
+ * and with height: up close one fight, from the whole map next to nothing.
+ * Synthesised here; the game's own effects still play, heard the same way.
  */
 import type { AppContext } from '../app/context';
 import type { SfxCore } from '../audio/sfx/core';
@@ -20,8 +21,10 @@ export interface EarParts {
   feet?: number;
   /** grains pouring: marching and fighting as one fine crackle */
   rustle?: number;
-  /** a held note per living colony, louder with height */
-  census?: number;
+  /** one soft crackle for the fight under the ear, with a few bolts and nothing else */
+  clash?: number;
+  /** how much of the music is left from the whole map, 0..1 */
+  score?: number;
   /** wind and a far bird, from high up */
   garden?: number;
   /** how far the music steps back from a fight, dB */
@@ -44,8 +47,14 @@ const SPECIES: [number, number, number, number, number, number][] = [
   [1970, 140, 0.04, 2, 0.07, 0.25],
 ];
 const LOOP = 4;
-/** the census chord, by seat: semitones over A3, mapped into the match's key */
-const CHORD = [0, 7, 12, 15, 19, 24, 27, 31, 3, 10, 22, 34];
+
+/** How far the ear reaches, in map units, and how much is left of a sound right under it. `css`: CSS px a map unit. */
+export function hearing(css: number): { reach: number; left: number } {
+  const up = 1 / css;
+  return { reach: 100 + 110 * up, left: 1 / (1 + up * up) ** 2 };
+}
+/** What a sound `d` map units from the ear keeps of itself. */
+export const heard = (d: number, reach: number): number => Math.exp(-((d / reach) ** 2));
 
 const voiceOf = (f: number) => {
   const s = SPECIES[f % 6], late = f >= 6;
@@ -112,6 +121,18 @@ function crack(ctx: BaseAudioContext, faction: number): AudioBuffer {
   return buf;
 }
 
+/** One laser bolt: a short falling chirp, soft at both ends. */
+function zap(ctx: BaseAudioContext): AudioBuffer {
+  const sr = ctx.sampleRate, n = Math.floor(0.085 * sr), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const k = i / n;
+    ph += (2 * Math.PI * (420 + 1500 * Math.exp(-k * 5))) / sr;
+    d[i] = (Math.sin(ph) + 0.25 * Math.sin(2 * ph)) * Math.min(1, i / (0.002 * sr)) * (1 - k) ** 2 * 0.5;
+  }
+  return buf;
+}
+
 interface Loop { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }
 
 export class Ear {
@@ -125,7 +146,13 @@ export class Ear {
   private feet: Loop | null = null;
   private rustle: Loop[] = [];
   private wind: { gain: GainNode; leaves: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
-  private notes: { o: OscillatorNode[]; gain: GainNode; pan: StereoPannerNode; deg: number }[] = [];
+  private clash: Loop | null = null;
+  private bolt: AudioBuffer | null = null;
+  /** seconds to the next bolt */
+  private next = 0;
+  private reach = 200;
+  private left = 1;
+  private readonly mid: [number, number] = [0, 0];
   private beds: { near: SfxCore['nearBed']; far: SfxCore['farBed'] } | null = null;
   private restore: (() => void)[] = [];
   private readonly engaged = new Float32Array(NEUTRAL + 1);
@@ -133,14 +160,12 @@ export class Ear {
   private readonly hurt = new Float32Array(NEUTRAL + 1);
   private readonly seen = new Float32Array(NEUTRAL + 1);
   private since = 1;
-  private wait = 0;
   private fight = 0;
   private hushUntil = -1;
   private lastHush = -99;
   private quietSince = -1;
   private loud = false;
   private bird = 4;
-  private direct = false;
   private width = 0.95;
   private time = 0;
   private game: AppContext['state']['game'] = null;
@@ -165,6 +190,11 @@ export class Ear {
     if (!on) this.stop();
   }
 
+  /** 0..1: how near a point is to the ear */
+  private near(x: number, y: number): number {
+    return heard(Math.hypot(x - this.mid[0], y - this.mid[1]), this.reach);
+  }
+
   /** The lens, the first time there is a context to build it on. */
   private build(): void {
     const c = this.core, ctx = this.ctx, sfx = this.app.sfx;
@@ -183,29 +213,30 @@ export class Ear {
     const mute = () => ({ gain: ctx.createGain(), filter: ctx.createBiquadFilter() });
     c.nearBed = mute();
     c.farBed = mute();
-    // the game's placed sounds go through the lens; your own losses stay loud at any height
-    const own = c as unknown as { spatial?: SfxCore['spatial'] };
+    // the game's placed sounds go through the lens
+    const own = c as unknown as { spatial?: SfxCore['spatial']; place?: SfxCore['place'] };
+    const place = c.place.bind(c);
+    own.place = (x, y) => {
+      const p = place(x, y);
+      p.gain = 0.5 * this.near(x, y);
+      return p;
+    };
     const spatial = c['spatial'].bind(c);
     own.spatial = (p, vol, t, dur) => {
-      const wide = this.direct ? 1 : this.width / 0.8;
+      const wide = this.width / 0.8;
       const out = spatial({ ...p, pan: Math.max(-1, Math.min(1, p.pan * wide)), wet: 0.04 + Math.min(0.3, p.outside * 0.2) }, vol, t, dur);
       const chain = c['chains'].get(out);
-      if (chain && !this.direct && this.world) {
+      if (chain && this.world) {
         chain.g.disconnect(c.buses.sfx);
         chain.g.connect(this.world);
       }
       return out;
     };
-    const lost = sfx.lost, death = sfx.death;
-    sfx.lost = (x, y) => {
-      this.direct = true;
-      lost.call(sfx, x, y);
-      this.direct = false;
-    };
+    const death = sfx.death;
     if (this.parts.shells) sfx.death = () => {};
     this.restore = [
-      () => delete own.spatial,
-      () => ((sfx.lost = lost), (sfx.death = death)),
+      () => (delete own.spatial, delete own.place),
+      () => (sfx.death = death),
       () => ((c.nearBed = this.beds!.near), (c.farBed = this.beds!.far)),
       () => c.reverbIn.gain.setTargetAtTime(1, ctx.currentTime, 0.2),
       () => sfx['applyVolumes'](),
@@ -228,13 +259,16 @@ export class Ear {
     if (p.species || p.shells) for (const f of [...w.factions.filter((x) => x.active).map((x) => x.id), NEUTRAL]) {
       if (this.species.has(f)) continue;
       const v = f === NEUTRAL ? 3 : f;
-      this.species.set(f, { solo: this.loop(rasp(ctx, v, 1)), crowd: this.loop(rasp(ctx, v, this.level === 'low' ? 12 : 24)), shells: [0, 1, 2, 3].map(() => crack(ctx, v)) });
+      this.species.set(f, { solo: this.loop(rasp(ctx, v, 1)), crowd: this.loop(rasp(ctx, v, !p.species ? 1 : this.level === 'low' ? 12 : 24)), shells: [0, 1, 2, 3].map(() => crack(ctx, v)) });
       return;
     }
     if (p.feet && !this.feet) return void (this.feet = this.loop(grains(ctx, 40, 3000, 1)));
     if (p.rustle && this.rustle.length < 2) return void this.rustle.push(this.loop(grains(ctx, this.rustle.length ? 260 : 60, this.rustle.length ? 4000 : 2500, 0)));
     if (p.garden && !this.wind) return this.makeWind();
-    if (p.census && !this.notes.length) this.makeNotes(w);
+    if (p.clash && !this.clash) {
+      this.bolt = zap(ctx);
+      this.clash = this.loop(grains(ctx, 34, 2300, 0));
+    }
   }
 
   private makeWind(): void {
@@ -263,27 +297,6 @@ export class Ear {
     this.wind = { gain: air.g, leaves: leaves.g, srcs };
   }
 
-  private makeNotes(w: World): void {
-    const ctx = this.ctx;
-    const seats = w.factions.filter((f) => f.active && f.id < NEUTRAL);
-    seats.forEach((_, i) => {
-      const gain = ctx.createGain(), pan = ctx.createStereoPanner(), o: OscillatorNode[] = [];
-      gain.gain.value = 0;
-      gain.connect(pan).connect(this.core.buses.sfx);
-      for (const [k, v] of [[1, 1], [2, 0.15]]) {
-        const osc = ctx.createOscillator(), g = ctx.createGain();
-        osc.frequency.value = this.core.note(CHORD[i]) * k;
-        osc.detune.value = (Math.random() - 0.5) * 6;
-        g.gain.value = v;
-        osc.connect(g).connect(gain);
-        osc.start();
-        o.push(osc);
-        if (this.level === 'low') break;
-      }
-      this.notes.push({ o, gain, pan, deg: CHORD[i] });
-    });
-  }
-
   /** The dead of this frame, as shells; a color's end, as a held breath. */
   tap(w: World): void {
     if (!this.on || !this.world) return;
@@ -297,7 +310,7 @@ export class Ear {
         if (h) h.n++;
         else heaps.push({ x, y, n: 1, f });
       }
-      for (const h of heaps.slice(0, 6)) this.shell(h.x, h.y, h.f, h.n);
+      for (const h of heaps.slice(0, 3)) this.shell(h.x, h.y, h.f, h.n);
     }
     for (const e of w.fx) if (e.type === 'eliminated' && this.time - this.lastHush > 20) {
       this.lastHush = this.time;
@@ -306,14 +319,16 @@ export class Ear {
   }
 
   private shell(x: number, y: number, f: number, n: number): void {
+    // (too high up to make out one death)
+    if (this.left < 0.05) return;
     const v = this.species.get(f) ?? this.species.get(NEUTRAL), c = this.core;
     if (!v) return;
     const p = c.place(x, y);
-    if (p.gain < 0.05 || !c.room('minor') || !c.deathLimit.take()) return;
+    if (p.gain < 0.08 || !c.room('minor') || !c.deathLimit.take()) return;
     const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner();
     s.buffer = v.shells[(Math.random() * v.shells.length) | 0];
     s.playbackRate.value = ((0.88 + Math.random() * 0.27) * 1) / n ** 0.12;
-    g.gain.value = this.parts.shells! * Math.min(0.8, 0.3 * Math.sqrt(n)) * Math.min(1, p.gain * 2.4);
+    g.gain.value = this.parts.shells! * Math.min(0.8, 0.3 * Math.sqrt(n)) * Math.min(1, p.gain * 2);
     pan.pan.value = (p.pan / 0.8) * this.width;
     s.connect(g).connect(pan).connect(this.world!);
     c.voices++;
@@ -337,10 +352,12 @@ export class Ear {
     const g = (this.g = ss(2.5, 9, px)), a = (this.a = 1 - ss(1.05, 2.1, cam.zoom / cam.fitZoom));
     const paused = !!this.app.state.game?.session.paused;
     const hush = time < this.hushUntil ? dB(-24) : 1;
-    // Rush is played from near the map view: lose less there
-    const drop = w.rules.small ? 18 : 10;
+    const h = hearing(cam.zoom / dpr);
+    this.reach = h.reach;
+    this.left = h.left;
+    cam.middle(this.mid);
     const set = (p: AudioParam, v: number, k = 0.08) => p.setTargetAtTime(v, t, k);
-    set(this.world!.gain, paused ? 0 : dB(4 * ss(9, 24, px) - 8 * (1 - g) - drop * a) * hush, hush < 1 ? 0.05 : 0.12);
+    set(this.world!.gain, paused ? 0 : 1.25 * this.left * hush, hush < 1 ? 0.05 : 0.12);
     set(this.hp.frequency, 40 * 6.25 ** (1 - g) * 7.2 ** a);
     set(this.lp.frequency, 16000 * 0.56 ** (1 - g) * 0.67 ** a);
     this.width = 0.95 - 0.35 * (1 - g) - 0.35 * a;
@@ -356,7 +373,7 @@ export class Ear {
     } else this.quietSince = -1;
     const after = this.loud && F < 0.06 ? dB(-12) : 1;
     const duck = dB(-this.parts.step * (0.5 * g + F)) * after * hush;
-    const music = won ? 1 : duck * (1 - 0.92 * a);
+    const music = won ? 1 : duck * (1 - (1 - (this.parts.score ?? 0.08)) * a);
     set(c.buses.music.gain, curve(vol.music) * music, music < 0.5 ? 0.35 : 1.6);
     set(c.buses.ambience.gain, curve(vol.ambience) * (this.parts.garden ? 1 : (1 - 0.8 * g) * (1 - a)), 0.5);
 
@@ -365,6 +382,7 @@ export class Ear {
       this.since = 0;
       this.listen(w, t, paused);
     }
+    if (this.clash && !paused) this.bolts(w, dt);
     if (this.wind) {
       const gust = 0.65 + 0.35 * Math.sin(time * 0.5) * Math.sin(time * 0.17 + 1);
       set(this.wind.gain.gain, this.parts.garden! * 0.16 * (0.12 + 0.88 * a) * (1 - g) * gust, 0.6);
@@ -384,24 +402,25 @@ export class Ear {
     panX.fill(0);
     hurt.fill(0);
     seen.fill(0);
-    let march = 0, speed = 0, on = 0;
+    let march = 0, speed = 0, on = 0, side = 0;
     for (let i = 0; i < w.n; i++) {
       if (!w.alive[i]) continue;
       const fighting = w.engaged[i] !== 0, v2 = w.vx[i] ** 2 + w.vy[i] ** 2;
       if (!fighting && v2 < 25) continue;
       const p = c.place(w.x[i], w.y[i]);
-      const near = p.outside === 0 ? 1 : Math.min(1, p.gain * 0.6);
-      if (near < 0.03) continue;
+      const near = p.gain * 2;
+      if (near < 0.05) continue;
       if (fighting) {
         const f = w.wild[i] ? NEUTRAL : w.owner[i];
         engaged[f] += near;
         panX[f] += near * p.pan;
         seen[f] += near;
         if (w.hp[i] < UNIT_HALF[w.kind[i]]) hurt[f] += near;
-        if (p.outside === 0) on++;
-      } else if (p.outside === 0) {
-        march += w.kind[i] === Kind.Tank ? 3 : 1;
-        speed += Math.sqrt(v2);
+        on += near;
+        side += near * p.pan;
+      } else {
+        march += near * (w.kind[i] === Kind.Tank ? 3 : 1);
+        speed += near * Math.sqrt(v2);
       }
     }
     this.fight = on;
@@ -428,24 +447,38 @@ export class Ear {
       set(this.rustle[0].gain.gain, paused ? 0 : this.parts.rustle! * 0.3 * Math.sqrt(Math.min(1, march / 150)), 0.25);
       set(this.rustle[1].gain.gain, paused ? 0 : this.parts.rustle! * 0.7 * Math.sqrt(Math.min(1, on / 80)), on ? 0.1 : 0.5);
     }
-    this.wait -= 0.1;
-    if (this.notes.length && this.wait < 0) {
-      this.wait = 0.3;
-      const seats = w.factions.filter((f) => f.active && f.id < NEUTRAL), total = w.nests.length;
-      let alive = 0;
-      for (const f of seats) if (!f.eliminated) alive++;
-      seats.forEach((f, i) => {
-        const note = this.notes[i];
-        if (!note) return;
-        let n = 0, x = 0;
-        for (const q of w.nests) if (q.owner === f.id) n++, (x += q.x);
-        const level = f.eliminated || !n || paused ? 0 : Math.min(0.06, 0.03 * Math.sqrt((n / total) * Math.max(1, alive)) * 1.4) * (0.12 + 0.88 * this.a);
-        // dying takes its note down a tone as it goes, once
-        set(note.gain.gain, this.parts.census! * level, level ? 0.5 : 1.2);
-        note.o.forEach((o, k) => set(o.frequency, c.note(note.deg) * (k + 1) * (f.eliminated ? 0.89 : 1), f.eliminated ? 1.5 : 0.8));
-        if (n) set(note.pan.pan, ((x / n / w.width) * 2 - 1) * 0.7, 0.5);
-      });
+    if (this.clash) {
+      set(this.clash.gain.gain, paused ? 0 : this.parts.clash! * 1.1 * Math.sqrt(Math.min(1, on / 50)), on > 1 ? 0.12 : 0.5);
+      if (on > 0) set(this.clash.pan.pan, (side / on / 0.8) * this.width, 0.25);
     }
+  }
+
+  /** One bolt now and then, from someone near the ear: more in a bigger fight, never more than seven a second. */
+  private bolts(w: World, dt: number): void {
+    const c = this.core;
+    this.next -= dt;
+    if (this.next > 0 || !w.beamCount || this.left < 0.05) return;
+    this.next = 0.14 + Math.random() * 0.5 * (1 - Math.min(1, this.fight / 60));
+    let best = -1, top = 0.25;
+    for (let q = 0; q < 6; q++) {
+      const k = (Math.random() * w.beamCount) | 0, s = w.beams[k * 2];
+      if (s < 0 || (w.kind[s] !== Kind.Dot && w.kind[s] !== Kind.Swift)) continue;
+      const n = this.near(w.x[s], w.y[s]);
+      if (n > top) (top = n), (best = s);
+    }
+    if (best < 0 || !c.room('minor')) return;
+    const ctx = this.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner();
+    src.buffer = this.bolt;
+    src.playbackRate.value = (w.kind[best] === Kind.Swift ? 1.35 : 1) * (0.9 + Math.random() * 0.2) * (0.92 + 0.05 * (w.owner[best] % 4));
+    g.gain.value = this.parts.clash! * 0.35 * top;
+    pan.pan.value = (c.place(w.x[best], w.y[best]).pan / 0.8) * this.width;
+    src.connect(g).connect(pan).connect(this.world!);
+    c.voices++;
+    src.onended = () => {
+      c.voices--;
+      pan.disconnect();
+    };
+    src.start();
   }
 
   /** A few whistled notes, a long way off. */
@@ -489,13 +522,11 @@ export class Ear {
       for (const s of srcs) s.stop(t + 0.5);
     };
     for (const v of this.species.values()) for (const l of [v.solo, v.crowd]) end(l.gain, [l.src]);
-    for (const l of [this.feet, ...this.rustle]) if (l) end(l.gain, [l.src]);
-    for (const n of this.notes) end(n.gain, n.o);
+    for (const l of [this.feet, this.clash, ...this.rustle]) if (l) end(l.gain, [l.src]);
     if (this.wind) end(this.wind.gain, this.wind.srcs), end(this.wind.leaves, []);
     this.species.clear();
-    this.feet = this.wind = null;
+    this.feet = this.wind = this.clash = null;
     this.rustle = [];
-    this.notes = [];
   }
 
   stop(): void {

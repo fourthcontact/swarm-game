@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { AppContext } from '../../src/app/context';
 import { LocalSession } from '../../src/game/session';
 import { DYE_GROUND } from '../../src/looks/dye';
+import { hearing, heard } from '../../src/looks/ear';
+import { DEAL } from '../../src/looks/eyes';
 import { FIGHTS, fightSetup, seatBot } from '../../src/looks/fights';
 import { groundShader } from '../../src/looks/ground';
 import { Memory } from '../../src/looks/memory';
+import { MIX_GROUND } from '../../src/looks/mix';
 import { MORNING_GROUND } from '../../src/looks/morning';
 import { Replay } from '../../src/looks/replay';
 import { UNDERTAKERS_GROUND } from '../../src/looks/undertakers';
@@ -55,12 +58,39 @@ describe('prototype looks (#456)', () => {
     expect([live.tick, worldHash(live)]).toEqual([end, hash]);
   });
 
+  it('burn the ground where a nova lands, and not where one dot falls', () => {
+    const w = createWorld(botMatch(3)), mem = new Memory();
+    mem.start(w);
+    const top = () => mem.scorch.reduce((a, b) => Math.max(a, b), 0) / 255;
+    w.deaths.push(400, 400, 0, 0);
+    mem.note(w);
+    // (the shader starts to show it at 0.17)
+    expect(top()).toBeLessThan(0.12);
+    w.deaths.length = 0;
+    w.fx.push({ type: 'nova', x: 600, y: 600, r: 60, owner: 0 } as never);
+    mem.note(w);
+    expect(top()).toBeGreaterThan(0.6);
+  });
+
+  it('hear one place, and less from higher up', () => {
+    const play = hearing(1.35), map = hearing(0.4);
+    expect(heard(0, play.reach)).toBe(1);
+    // the edge of a desktop view at play zoom
+    expect(heard(530, play.reach)).toBeLessThan(0.02);
+    // at least 15 dB down from play to the whole map
+    expect(20 * Math.log10(play.left / map.left)).toBeGreaterThan(15);
+  });
+
+  it('deal the safer colors without giving two seats the same one', () => {
+    expect([...DEAL].sort((a, b) => a - b)).toEqual(DEAL.map((_, k) => k));
+  });
+
   it('find every line of the ground shader they change, on every rock and rift style', () => {
     try {
       for (const rock of ROCK_STYLES) for (const rift of RIFT_STYLES) {
         setRockStyle(rock);
         setRiftStyle(rift);
-        for (const p of [UNDERTAKERS_GROUND, MORNING_GROUND, DYE_GROUND]) expect(groundShader(p)).toContain(p.end);
+        for (const p of [UNDERTAKERS_GROUND, MORNING_GROUND, DYE_GROUND, MIX_GROUND]) expect(groundShader(p)).toContain(p.end);
       }
     } finally {
       setRockStyle('ledges');

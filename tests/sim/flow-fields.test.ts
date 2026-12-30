@@ -89,6 +89,43 @@ describe('flow fields', () => {
     });
   }
 
+  it('asked for many tiles at once, search once and answer the same (#456)', () => {
+    const m = generateMap({ seed: 11, players: 4, size: 'small', terrain: 'heavy', caves: 'off', events: 'off' } as never);
+    const rng = new Rng(4), t = new Terrain(m.terrain, m.width, m.height), n = t.cols * t.rows;
+    // walls all the way across, so most ways cross one
+    const extra = new Uint16Array(n);
+    for (const y of [0.3, 0.6]) for (let x = 0; x < t.cols; x++) extra[Math.floor(t.rows * y) * t.cols + x] = 200;
+    let crossed = 0;
+    for (let round = 0; round < 12; round++) {
+      const g = rng.int(n), set: FieldSet = { extra, fields: new Map() }, want = reference(t, g, extra), free = reference(t, g, null);
+      const tiles = Array.from({ length: 12 }, () => rng.int(n));
+      t.flows.want(t.flows.field(g, round), tiles);
+      const before = t.flows.stats.searches, f = t.flows.field(g, round, set);
+      t.flows.want(f, tiles);
+      for (const v of tiles) {
+        expect(t.flows.dist(f, v)).toBe(want.dist[v]);
+        expect(t.flows.dir(f, v)).toBe(want.dir[v]);
+        if (want.dist[v] !== free.dist[v]) crossed++;
+      }
+      expect(t.flows.stats.searches - before).toBeLessThanOrEqual(1);
+    }
+    expect(crossed).toBeGreaterThan(20);
+  });
+
+  it('solid() says what clearance() <= 0 does (#456)', () => {
+    for (const caves of ['off', 'full']) {
+      const m = generateMap({ seed: 6, players: 4, size: 'small', terrain: caves === 'off' ? 'heavy' : 'none', caves, events: 'off' } as never);
+      const t = new Terrain(m.terrain, m.width, m.height);
+      let solid = 0;
+      for (let y = 7.5; y < m.height + 15; y += 15) for (let x = 7.5; x < m.width + 15; x += 15) {
+        const want = t.clearance(x, y) <= 0;
+        if (t.solid(x, y) !== want) expect([x, y, t.solid(x, y)]).toEqual([x, y, want]);
+        if (want) solid++;
+      }
+      expect(solid).toBeGreaterThan(50);
+    }
+  });
+
   it('a change of wall costs forgets every answer it could change', () => {
     const m = generateMap({ seed: 5, players: 4, size: 'small', terrain: 'heavy', caves: 'off', events: 'off' } as never);
     const rng = new Rng(8);

@@ -41,8 +41,8 @@ function run(kind: number, away = false): number {
 
 describe('Spear proposals (#456)', () => {
   it('are off by default, and save nothing', () => {
-    expect(PACE.trial).toEqual({ charge: { speed: 0, kinds: [1, 0, 0, 1] }, dps: 1, splash: 1, fade: 1, aim: 0, aimLate: -1 });
-    expect(snapshotWorld(shot(10).w).arrays.some(([k]) => k === 'aim')).toBe(false);
+    expect(PACE.trial).toEqual({ charge: { speed: 0, kinds: [1, 0, 0, 1] }, dps: 1, splash: 1, fade: 1, aim: 0, aimLate: -1, turn: 0, front: 20 });
+    expect(snapshotWorld(shot(10).w).arrays.some(([k]) => k === 'aim' || k === 'dirX')).toBe(false);
   });
 
   it('fire: Spears deal that share of their damage, at the slower pace only', () => {
@@ -61,6 +61,34 @@ describe('Spear proposals (#456)', () => {
     const a = shot(20).hp, b = shot(21).hp, c = shot(22).hp;
     expect(a).toBeLessThan(34);
     expect(b - c).toBeCloseTo(a - b, 6);
+  });
+
+  it('turn: a Spear facing away turns before it shoots, one facing the enemy shoots at once', () => {
+    applySpears('turn:180');
+    const facing = (x: number, y: number, ticks: number) => {
+      const w = field();
+      const s = spawnUnit(w, 0, Kind.Lancer, 300, 300, 300, 300, 20), t = spawnUnit(w, 1, Kind.Tank, 335, 300, 335, 300, 4);
+      w.dirX[s] = x;
+      w.dirY[s] = y;
+      runTicks(w, ticks);
+      return { hp: w.hp[t], dir: [w.dirX[s], w.dirY[s]], w };
+    };
+    expect(facing(1, 0, 2).hp).toBeLessThan(34);
+    // Straight behind, with a 20 degree front: 160 degrees at 180 a second is 0.89 s.
+    const half = facing(-1, 0, TICK_HZ / 2);
+    expect(half.hp).toBe(34);
+    expect(Math.abs(half.dir[1])).toBeGreaterThan(0.98);
+    expect(facing(-1, 0, Math.floor(TICK_HZ * 0.85)).hp).toBe(34);
+    expect(facing(-1, 0, TICK_HZ).hp).toBeLessThan(34);
+    expect(snapshotWorld(half.w).arrays.some(([k]) => k === 'dirX')).toBe(true);
+  });
+
+  it('turn: a Spear faces the way it walks', () => {
+    applySpears('turn:180');
+    const w = field();
+    const s = spawnUnit(w, 0, Kind.Lancer, 300, 300, 300, 500, 4);
+    runTicks(w, TICK_HZ);
+    expect(w.dirY[s]).toBeGreaterThan(0.95);
   });
 
   it('charge: dots run at an enemy they see, not away from one, and Spears never do', () => {

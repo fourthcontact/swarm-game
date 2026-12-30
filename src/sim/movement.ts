@@ -108,6 +108,7 @@ export function updateMovement(w: World): void {
   const slow = moveOf(w);
   /** Charge (#456, off by default): how much faster than it walks a dot runs at an enemy */
   const ch = paceOf(w)?.trial().charge, run = ch && ch.speed > 0 ? Math.max(1, (ch.speed * fightOf(w)) / slow) : 1;
+  const turn = paceOf(w)?.turning();
   // Tighter spacing (#456): more neighbours in the same cells, so the scan goes further to meet the near ones.
   const tight = sizeOf(w, 'spacing'), maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight)), settleIn = SETTLE_IN * tight;
   const wide = tr.wide;
@@ -340,6 +341,8 @@ export function updateMovement(w: World): void {
     }
     w.vx[i] = vx;
     w.vy[i] = vy;
+    // It faces the way it walks (#456). Being jostled where it stands doesn't turn it.
+    if (turn && kind === Kind.Lancer && !w.engaged[i] && (desX || desY) && vx * vx + vy * vy > 0.09 * spd * spd) turn(w, i, vx, vy);
     let nx = x + vx * DT, ny = y + vy * DT;
     if (nx < 2) nx = 2;
     else if (nx > W - 2) nx = W - 2;

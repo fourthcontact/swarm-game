@@ -162,7 +162,9 @@ void main(){
   } else if (shape > 2.5) {
     d = max(abs(r.y) * 1.8 + r.x, -r.x / 0.8);
   } else if (shape > 1.5) {
-    d = abs(r.x) / 1.45 + abs(r.y) / (shape - 1.62); // 0.38, plus the shape's fraction (drawSize.ts)
+    // A Spear that turns slowly (#456, +0.25) is a kite, so its front shows: long ahead, short behind.
+    float kite = step(2.2, shape), rx = r.x + kite * 0.4;
+    d = abs(rx) / mix(1.45, rx > 0.0 ? 2.0 : 0.7, kite) + abs(r.y) / (shape - kite * 0.25 - 1.62); // 0.38, plus the shape's fraction (drawSize.ts)
   } else if (shape > 0.5) {
     inner = sq < 0.42 ? 0.22 : 1.0;
   }

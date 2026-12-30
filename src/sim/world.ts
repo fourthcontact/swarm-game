@@ -486,6 +486,9 @@ export class World {
   readonly crowd = new Uint8Array(MAX_UNITS);
   /** ticks a Spear has had an enemy in reach, up to its aim time (PACE.trial.aim, #456) */
   readonly aim = new Uint8Array(MAX_UNITS);
+  /** the way a Spear faces, a unit vector (facing.ts, PACE.trial.turn, #456); 0 with that off */
+  readonly dirX = new Float64Array(MAX_UNITS);
+  readonly dirY = new Float64Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
   readonly pack = new Uint8Array(MAX_UNITS);
   /** Swarm-call (#60): tick until which the unit is roused */
@@ -750,6 +753,8 @@ export function spawnUnit(
   w.pack[i] = 0;
   w.crowd[i] = 0;
   w.aim[i] = 0;
+  w.dirX[i] = 0;
+  w.dirY[i] = 0;
   w.outNest[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;

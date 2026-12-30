@@ -37,9 +37,13 @@ export const PACE = {
   /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed. Nests are a few seconds apart, so this and not walking sets how fast the map is claimed */
   capture: 0.12,
   /**
-   * Proposals to mend the Spears' counters (#456), all off: dots walk at 0.36 but shoot at 0.7, so
-   * Spears shoot about twice as long before anyone reaches them. Probes set these; none is approved.
+   * Spears turn `turn` degrees a second and shoot only what is within `front` degrees of where they point
+   * (facing.ts, #456). Dots walk at 0.36 but shoot at 0.7, so Spears shot about twice as long before anyone
+   * reached them, and beat their counters: Swarmer-leaning armies won 12% against Spear-leaning ones, and 36%
+   * with this. `turn: 0`: they shoot any way at once
    */
+  spear: { turn: 90, front: 8 },
+  /** Other proposals for the same thing, all off. Probes and ?spears set these; none is approved */
   trial: {
     /**
      * Charge: a dot of a kind marked in `kinds` (Swarmer, Shield, Spear, Raider) that has an enemy in sight and is
@@ -56,10 +60,6 @@ export const PACE = {
     aim: 0,
     /** ...and this long once the ending is complete, as dots walk faster by then; -1: the same all match */
     aimLate: -1,
-    /** a Spear turns this fast (degrees a second) and can only shoot what's in front of it (facing.ts). 0: off */
-    turn: 0,
-    /** ...which is this far (degrees) to either side of where it points */
-    front: 20,
   },
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
@@ -110,7 +110,7 @@ export const paceSim = {
   wall: () => PACE.wall,
   fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
   trial: () => PACE.trial,
-  turning: () => turning(PACE.trial.turn, PACE.trial.front),
+  turning: () => turning(PACE.spear.turn, PACE.spear.front),
   aim: (w: World) => PACE.trial.aim + (PACE.trial.aimLate < 0 ? 0 : (PACE.trial.aimLate - PACE.trial.aim) * ending(w)),
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),

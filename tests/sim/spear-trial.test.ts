@@ -10,7 +10,8 @@ import { arena, runTicks } from '../helpers';
 
 // The Spear proposals (PACE.trial, #456): off by default, and only at the slower pace.
 const DEFAULTS = structuredClone(PACE.trial);
-afterEach(() => void Object.assign(PACE.trial, structuredClone(DEFAULTS)));
+const TURN = { ...PACE.spear };
+afterEach(() => (void Object.assign(PACE.trial, structuredClone(DEFAULTS)), void Object.assign(PACE.spear, TURN)));
 
 const SLOW: Rules = { ...ruleset('tactical'), pace: true, small: true };
 
@@ -41,8 +42,8 @@ function run(kind: number, away = false): number {
 
 describe('Spear proposals (#456)', () => {
   it('are off by default, and save nothing', () => {
-    expect(PACE.trial).toEqual({ charge: { speed: 0, kinds: [1, 0, 0, 1] }, dps: 1, splash: 1, fade: 1, aim: 0, aimLate: -1, turn: 0, front: 20 });
-    expect(snapshotWorld(shot(10).w).arrays.some(([k]) => k === 'aim' || k === 'dirX')).toBe(false);
+    expect(PACE.trial).toEqual({ charge: { speed: 0, kinds: [1, 0, 0, 1] }, dps: 1, splash: 1, fade: 1, aim: 0, aimLate: -1 });
+    expect(snapshotWorld(shot(10).w).arrays.some(([k]) => k === 'aim')).toBe(false);
   });
 
   it('fire: Spears deal that share of their damage, at the slower pace only', () => {
@@ -63,8 +64,16 @@ describe('Spear proposals (#456)', () => {
     expect(b - c).toBeCloseTo(a - b, 6);
   });
 
+  it('turn: on at the slower pace, and nothing is kept without it', () => {
+    expect(PACE.spear).toEqual({ turn: 90, front: 8 });
+    const kept = (w: World) => snapshotWorld(w).arrays.some(([k]) => k === 'dirX');
+    expect(kept(shot(10).w)).toBe(true);
+    expect(kept(shot(10, ruleset('rush')).w)).toBe(false);
+    expect(kept(shot(10, ruleset('tactical')).w)).toBe(false);
+  });
+
   it('turn: a Spear facing away turns before it shoots, one facing the enemy shoots at once', () => {
-    applySpears('turn:180');
+    applySpears('turn:180,front:20');
     const facing = (x: number, y: number, ticks: number) => {
       const w = field();
       const s = spawnUnit(w, 0, Kind.Lancer, 300, 300, 300, 300, 20), t = spawnUnit(w, 1, Kind.Tank, 335, 300, 335, 300, 4);

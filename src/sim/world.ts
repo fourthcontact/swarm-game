@@ -486,7 +486,7 @@ export class World {
   readonly crowd = new Uint8Array(MAX_UNITS);
   /** ticks a Spear has had an enemy in reach, up to its aim time (PACE.trial.aim, #456) */
   readonly aim = new Uint8Array(MAX_UNITS);
-  /** the way a Spear faces, a unit vector (facing.ts, PACE.trial.turn, #456); 0 with that off */
+  /** the way a Spear faces, a unit vector (facing.ts, PACE.spear, #456); 0 without the slower pace */
   readonly dirX = new Float64Array(MAX_UNITS);
   readonly dirY = new Float64Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */

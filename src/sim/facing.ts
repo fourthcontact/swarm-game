@@ -1,6 +1,6 @@
-// Which way a Spear faces, for the turning proposal (PACE.trial.turn, #456): it can only shoot what's in front of
+// Which way a Spear faces, at Tactical's slower pace (PACE.spear, #456): it can only shoot what's in front of
 // it, and it turns slowly. It faces the way it walks, and turns to an enemy once that's in reach. Kept as a unit
-// vector, so turning needs no angles; (0, 0) until it first walks or shoots, and always with the proposal off.
+// vector, so turning needs no angles; (0, 0) until it first walks or shoots, and always without the pace.
 import { DT } from './constants';
 import { dcos, dsin, PI } from './mathx';
 import type { World } from './world';

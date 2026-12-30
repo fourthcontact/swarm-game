@@ -1,5 +1,5 @@
 import { NEST_RADIUS, NestType } from '../constants';
-import { TAU, dcos, dsin } from '../mathx';
+import { TAU, dcos, dsin, datan2 } from '../mathx';
 import type { MapSize, MapSpec, NestSpec } from '../mapgen';
 import type { Rng } from '../rng';
 import { Terrain, capsuleDist, segDist2, type Capsule } from '../terrain';
@@ -82,7 +82,7 @@ export function fortify(spec: MapSpec, player: number, size: MapSize, rng: Rng, 
   citadel.level = FORTIFY.citadelLevel;
   citadel.garrison = FORTIFY.citadelGarrison;
   // The gates face the middle, where every rival comes from. Angles below are
-  // relative to that direction (no atan2: the sim keeps to mathx's trig).
+  // relative to that direction (mathx trig only).
   const dx = W / 2 - citadel.x, dy = H / 2 - citadel.y, dl = Math.sqrt(dx * dx + dy * dy) || 1;
   const ux = dx / dl, uy = dy / dl;
   /** the point r from the capital at angle b off the facing direction */
@@ -120,20 +120,29 @@ export function fortify(spec: MapSpec, player: number, size: MapSize, rng: Rng, 
   }
 
   // Build it; widen the gates until everyone who must can walk in, then fall
-  // back to a plain ring, then to no walls at all.
+  // back to a plain ring, then to one with a gate toward each point still shut
+  // out (a swarm's way in between two forts, #456), then to no walls at all.
   const must = [...spec.nests.filter((n) => n !== citadel && n.player >= 0 && n.capital !== false).map((n): [number, number] => [n.x, n.y]), ...reach];
-  const tries: Plan[] = [1, 1.35, 1.8].map((k) => ({ ...plan, gate: plan.gate * k }));
-  tries.push({ ...plan, style: 'ring', amp: 0, gates: [0, -0.9, 0.9], gate: FORTIFY.gate[1] * 1.4, gaps: new Set(), cover: [] });
-  for (const p of tries) {
+  const ring: Plan = { ...plan, style: 'ring', amp: 0, gates: [0, -0.9, 0.9], gate: FORTIFY.gate[1] * 1.4, gaps: new Set(), cover: [] };
+  /** the points a plan shuts out; none, and it is built */
+  const build = (p: Plan): [number, number][] => {
     const walls = buildWalls(p, at, W, H).filter((c) => clearOf(c, spec.nests));
     const all = [...t.walls, ...walls];
     const terrain = new Terrain({ ...t, walls: all }, W, H);
-    if (must.every(([x, y]) => Number.isFinite(terrain.pathDist(x, y, citadel.x, citadel.y, 0)))) {
-      t.walls = all;
-      return { style: p.style, x: citadel.x, y: citadel.y, r: R };
-    }
+    const shut = must.filter(([x, y]) => !Number.isFinite(terrain.pathDist(x, y, citadel.x, citadel.y, 0)));
+    if (!shut.length) t.walls = all;
+    return shut;
+  };
+  const info = (p: Plan): FortressInfo => ({ style: p.style, x: citadel.x, y: citadel.y, r: R });
+  for (const k of [1, 1.35, 1.8]) {
+    const p = { ...plan, gate: plan.gate * k };
+    if (!build(p).length) return info(p);
   }
-  return null;
+  const shut = build(ring);
+  if (!shut.length) return info(ring);
+  const facing = datan2(uy, ux);
+  const toward = { ...ring, gates: [...ring.gates, ...shut.map(([x, y]) => wrap(datan2(y - citadel.y, x - citadel.x) - facing))] };
+  return build(toward).length ? null : info(toward);
 }
 
 /** Roll a fortress: its style, size, gates, lobes, breaks and cover. */

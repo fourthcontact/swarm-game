@@ -172,6 +172,7 @@ npx vite-node scripts/probes/warp-probe.ts 12 2                 # Warp on vs off
 EVENTS=wild npx vite-node scripts/probes/echo-probe.ts 5 giant 30 2  # Echoes (#443): team win rate with a seat alive, idle, or out with each wisp policy (votes, chasing fights)
 npx vite-node scripts/probes/ffa-probe.ts                       # who attacks whom, knockout timing
 npx vite-node scripts/probes/key-probe.ts 2,3,4 medium 20       # Domination: how matches end, winner behind on key nests
+npx vite-node scripts/probes/seat-probe.ts 160 medium 2         # does the seat matter (#456)? 4-bot Tactical FFAs, each map played with the players moved round it: wins by faction, by start (and map shape) and by personality, with p values, and nests and dots over time. PLAYERS=6 for other counts, SHAPE=1.3 for only the maps that wide, ROTS=1 for plain runs, SEEDS=9173,500000 for other maps, OUT=file.json for every game
 npx vite-node scripts/probes/layout-probe.ts 10 2 classic,sides large:2v2  # layouts in team matches: length, wins by team and by seat in a team (#409); NOGATES=1 takes map gates away (#408)
 npx vite-node scripts/probes/dom-bot-probe.ts 1v1,2v2,ffa4 3 3 40   # Domination: bots with the key-nest plan (#401) vs without; PLAN=new,old, KEYPLAN='{"level":3,"hold":4}'
 npx vite-node scripts/probes/collapse-probe.ts                  # how the first-out player loses

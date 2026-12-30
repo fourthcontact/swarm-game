@@ -1,9 +1,8 @@
 // The rock grid of the noise and warrens cave modes (#342).
 import { dcos, dsin, fbm, ridged } from '../../mathx';
 import type { Rng } from '../../rng';
-import type { Frame } from '../frame';
 import type { CaveParams } from '../params';
-import { FIELD_CELL, floodOpen, polarGrid, type FieldGrid } from './polar';
+import { FIELD_CELL, floodOpen, polarGrid, type FieldGrid, type GridFrame } from './polar';
 
 /** A 'noise' cave's field when none is given. */
 const NOISE_FIELD: NonNullable<CaveParams['field']> = { kind: 'fbm', threshold: 0.63, scale: 4, warp: 0.3 };
@@ -15,7 +14,7 @@ const NOISE_FIELD: NonNullable<CaveParams['field']> = { kind: 'fbm', threshold: 
  * without a seam. 'noise' thresholds warped fBm or ridged noise, sampled
  * round a circle so it wraps too; 'ca' grows caverns with a cellular automaton.
  */
-export function fieldGrid(rng: Rng, cp: CaveParams, f: Pick<Frame, 'sector' | 'pos' | 'w' | 'h'>): FieldGrid {
+export function fieldGrid(rng: Rng, cp: CaveParams, f: GridFrame): FieldGrid {
   const { sector } = f;
   // Cells no wider than FIELD_CELL anywhere: the capsules have a fixed
   // radius, and stretched cells would leave seams between them on wide maps.

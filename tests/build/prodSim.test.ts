@@ -115,9 +115,9 @@ describe('production build (#534)', () => {
     expect(b).toEqual(touch(source));
   });
 
-  // Seeds whose units run into walls: seed 5 from tick 1825, seed 19 from 1470 (picked again when bots began sizing attacks by strength and saving up, #456).
+  // Seeds whose units run into walls: seed 3 from tick 1711 (picked again when four starts moved to the corners, #456), seed 19 from 1470 (when bots began sizing attacks by strength and saving up, #456).
   it.each([
-    [5, 4, 2100],
+    [3, 4, 2100],
     [19, 2, 1800],
   ])('a bot match with walls on hashes as in the source (seed %i)', (seed, players, ticks) => {
     const b = match(built, seed, players, ticks);
@@ -140,8 +140,9 @@ describe('production build (#534)', () => {
 
   it('so does one with walls and the slower pace where a bot goes all in', () => {
     const rules = { walls: true, retype: true, pace: true };
-    const b = paced(built, 5, 9900, rules, 6600);
+    // seed 6: two bots go all in (picked again when four starts moved to the corners, #456)
+    const b = paced(built, 6, 9900, rules, 6600);
     expect(b.allIns).toBeGreaterThan(0);
-    expect(b).toEqual(paced(source, 5, 9900, rules, 6600));
+    expect(b).toEqual(paced(source, 6, 9900, rules, 6600));
   }, 60_000);
 });

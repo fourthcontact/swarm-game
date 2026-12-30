@@ -26,7 +26,7 @@ export function mapGrid(play: (setup: MatchSetup) => void): HTMLDivElement {
         <h2>MAPS</h2>
         <button data-a="reroll">Next 24</button>
         ${opts('size', Object.keys(MAP_SIZES) as MapSize[], size)}
-        ${opts('players', [2, 3, 4, 6, 8, 12], players)}
+        ${opts('players', [2, 3, 4, 5, 6, 8, 12], players)}
         ${opts('caves', CAVE_LEVELS, caves)}
         ${opts('form', ['random', ...MAP_FORMS] as (MapForm | 'random')[], form)}
         <span class="hint">seeds ${base}–${base + 23}</span>

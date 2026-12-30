@@ -179,6 +179,26 @@ export class FlowFields {
     }
   }
 
+  /**
+   * About to ask field f for these tiles: search for all it doesn't know at once. One by one, each search
+   * starts over from the target, and a bot weighing every nest did ten or more in one tick (#456).
+   */
+  want(f: FlowField, tiles: readonly number[]): void {
+    const s = (this.s ??= this.scratch()), goals: number[] = [];
+    if (f.set.extra) this.want(this.field(f.target, f.used), tiles); // borrow() reads these
+    for (const v of tiles) {
+      const p = f.pages[s.page[v]];
+      if (goals.includes(v) || (p && this.pool[p * PAGE + s.slot[v]]) || !this.linked(s, f, v)) continue;
+      if (!f.set.extra || !this.borrow(s, f, v)) goals.push(v);
+    }
+    if (goals.length) this.search(s, f, goals);
+  }
+
+  /** Is there any way from tile v to f's target? */
+  private linked(s: Scratch, f: FlowField, v: number): boolean {
+    return v === f.seed || (s.area[v] !== 0 && s.area[v] === s.area[f.seed]);
+  }
+
   private at(f: FlowField, v: number): number {
     const s = (this.s ??= this.scratch());
     const p = f.pages[s.page[v]];
@@ -189,8 +209,8 @@ export class FlowFields {
         return a;
       }
     }
-    if (v !== f.seed && (!s.area[v] || s.area[v] !== s.area[f.seed])) return 0;
-    if (!f.set.extra || !this.borrow(s, f, v)) this.search(s, f, v);
+    if (!this.linked(s, f, v)) return 0;
+    if (!f.set.extra || !this.borrow(s, f, v)) this.search(s, f, [v]);
     const q = f.pages[s.page[v]];
     this.read[q] = f.used * 2 + 4;
     return this.pool[q * PAGE + s.slot[v]];
@@ -304,20 +324,25 @@ export class FlowFields {
   }
 
   /**
-   * Settle tile `goal` of field f and keep every tile settled on the way: A*
-   * from the target until nothing within `flowSlack` of the goal's own way is
-   * left. The slack doubles with each search of the same field, so a target
+   * Settle the tiles `goals` of field f and keep every tile settled on the way: A*
+   * from the target until nothing within `flowSlack` of the last goal's own way is
+   * left (the estimate is to the nearest goal, settled or not). The slack doubles with each search of the same field, so a target
    * many walk to soon has the whole map, in a handful of searches. The estimate
    * (open ground) never overshoots a step, so a settled tile's cost is final,
    * and so are all the steps that tie for it.
    */
-  private search(s: Scratch, f: FlowField, goal: number): void {
+  private search(s: Scratch, f: FlowField, goals: readonly number[]): void {
     const { cols, rows, flags } = this.t;
     const { dist, step, mark, order, tile, next, orth, diag } = s;
     const extra = f.set.extra, seed = f.seed;
     const slack = TERRAIN.flowSlack * (1 << Math.min(12, f.searches++));
-    const gx = goal % cols, gy = (goal / cols) | 0;
-    const est = (x: number, y: number): number => open(Math.abs(x - gx), Math.abs(y - gy));
+    const n = goals.length, gx = goals.map((v) => v % cols), gy = goals.map((v) => (v / cols) | 0);
+    const est = (x: number, y: number): number => {
+      let d = open(Math.abs(x - gx[0]), Math.abs(y - gy[0]));
+      for (let j = 1; j < n; j++) d = Math.min(d, open(Math.abs(x - gx[j]), Math.abs(y - gy[j])));
+      return d;
+    };
+    let left = n;
     // Buckets, one per total cost, used round and round: no step adds as much as there are.
     let most = 0;
     for (const m of [1, TERRAIN.nebulaCost, TERRAIN.riftCost, TERRAIN.riftDeepCost]) most = Math.max(most, Math.round(14 * m));
@@ -351,7 +376,7 @@ export class FlowFields {
       if (mark[u] === done) continue;
       mark[u] = done;
       order[settled++] = u;
-      if (u === goal) limit = key + slack;
+      if (goals.includes(u) && --left === 0) limit = key + slack;
       const d0 = dist[u], ux = u % cols, uy = (u / cols) | 0;
       for (let k = 0; k < 8; k++) {
         const x = ux + NX[k], y = uy + NY[k];

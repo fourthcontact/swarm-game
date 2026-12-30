@@ -123,6 +123,12 @@ export function wallWalkDist(w: World, me: number, x: number, y: number, tx: num
   return Math.max(d, (p / 10) * tr.tile);
 }
 
+/** About to ask firstWall for `me`'s ways from each of these points to (tx, ty): one search finds them all (#456). */
+export function wantWalls(w: World, me: number, from: readonly { x: number; y: number }[], tx: number, ty: number): void {
+  const r = routeOf(w, me);
+  if (r.cost) w.terrain.flows.want(fieldOf(w, r, blockOf(w, tx, ty)), from.map((n) => w.terrain.tileOf(n.x, n.y)));
+}
+
 /**
  * The first hostile wall on `me`'s route from (fx, fy) to (tx, ty): its index
  * in w.walls, or -1 when the route crosses none. For bots sizing an attack,

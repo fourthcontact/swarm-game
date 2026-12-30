@@ -63,6 +63,8 @@ export interface FlowStats {
   searches: number;
   /** tiles settled by all searches: the real cost */
   tiles: number;
+  /** answers taken from the terrain's own field instead of a search */
+  borrowed: number;
   /** pages dropped for room */
   dropped: number;
 }
@@ -98,9 +100,9 @@ function open(dx: number, dy: number): number {
 /** A terrain's flow fields, for every set. */
 export class FlowFields {
   readonly own: FieldSet = { extra: null, fields: new Map() };
-  readonly stats: FlowStats = { searches: 0, tiles: 0, dropped: 0 };
+  readonly stats: FlowStats = { searches: 0, tiles: 0, borrowed: 0, dropped: 0 };
   private readonly live = new Set<FlowField>();
-  /** pages of PAGE tiles, each cost x 16 + dir + 1, or 0 for not known yet; page 0 is never used */
+  /** pages of PAGE tiles, each cost x 32 + 16 if the line is clear + step + 1, or 0 for not known yet; page 0 is never used */
   private pool = new Uint32Array(0);
   /** per pool page: the field it belongs to, its place in that field's table, and when it was last read (2 x tick, and 4) */
   private readonly owner: (FlowField | null)[] = [null];
@@ -148,13 +150,13 @@ export class FlowFields {
   /** Path cost from tile v to the target, in tenths of a tile (UNREACHED if there is no way). */
   dist(f: FlowField, v: number): number {
     const a = this.at(f, v);
-    return a ? a >>> 4 : UNREACHED;
+    return a ? a >>> 5 : UNREACHED;
   }
 
   /** Next step from tile v: neighbor index 0..7, STRAIGHT, or NONE. */
   dir(f: FlowField, v: number): number {
     const a = this.at(f, v);
-    return a ? (a & 15) - 1 : NONE;
+    return a ? (a & 16 ? STRAIGHT : (a & 15) - 1) : NONE;
   }
 
   /**
@@ -188,7 +190,7 @@ export class FlowFields {
       }
     }
     if (v !== f.seed && (!s.area[v] || s.area[v] !== s.area[f.seed])) return 0;
-    this.search(s, f, v);
+    if (!f.set.extra || !this.borrow(s, f, v)) this.search(s, f, v);
     const q = f.pages[s.page[v]];
     this.read[q] = f.used * 2 + 4;
     return this.pool[q * PAGE + s.slot[v]];
@@ -396,9 +398,46 @@ export class FlowFields {
       const straight = dist[v] <= open(Math.abs(x - sx), Math.abs(y - sy)) && (!lines || this.clear(s, extra, v, sx, sy, seen));
       const pg = s.page[v];
       const p = f.pages[pg] || (f.pages[pg] = this.newPage(f, pg));
-      this.pool[p * PAGE + s.slot[v]] = dist[v] * 16 + (straight ? STRAIGHT : step[v]) + 1;
+      this.pool[p * PAGE + s.slot[v]] = dist[v] * 32 + (straight ? 16 : 0) + step[v] + 1;
     }
     this.live.add(f); // in case the caller held on to a field that was dropped
+  }
+
+  /**
+   * Answer tile v of a field with extra costs from the terrain's own field to the same target, if the way
+   * there meets no extra cost; false if it does. The answer is the one a search would give. Extra costs only
+   * add, so a way free of them is still a cheapest one, and of the steps that tied without them some may
+   * drop out, but not the one chosen, which is on that way. The own fields outlive every breach and
+   * new segment, and those used to have each bot search the map again for its way to every nest (#456).
+   */
+  private borrow(s: Scratch, f: FlowField, v: number): boolean {
+    const { cols } = this.t, extra = f.set.extra!, own = this.field(f.target, f.used), seed = f.seed;
+    const tiles: number[] = [], answers: number[] = [];
+    for (let u = v; ; ) {
+      const a = this.at(own, u);
+      tiles.push(u);
+      answers.push(a);
+      if (u === seed) break;
+      const k = (a & 15) - 1, to = u + NY[k] * cols + NX[k];
+      // what search() charges for this step
+      if (extra[u] || (k >= 4 && (extra[u + NX[k]] || extra[u + NY[k] * cols]))) return false;
+      u = to;
+    }
+    const sx = seed % cols, sy = (seed / cols) | 0, seen = ++this.run * 2;
+    for (let j = 0; j < tiles.length; j++) {
+      const u = tiles[j], x = u % cols, y = (u / cols) | 0, d = answers[j] >>> 5;
+      // the box recost() checks: the way, and the lines, which lie between it and the target
+      if (x < f.x0) f.x0 = x;
+      if (x > f.x1) f.x1 = x;
+      if (y < f.y0) f.y0 = y;
+      if (y > f.y1) f.y1 = y;
+      const straight = d <= open(Math.abs(x - sx), Math.abs(y - sy)) && this.clear(s, extra, u, sx, sy, seen);
+      const pg = s.page[u], p = f.pages[pg] || (f.pages[pg] = this.newPage(f, pg));
+      this.pool[p * PAGE + s.slot[u]] = d * 32 + (straight ? 16 : 0) + (answers[j] & 15);
+    }
+    this.stats.borrowed++;
+    this.live.add(f); // as in search()
+    return true;
   }
 
   /**

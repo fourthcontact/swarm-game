@@ -90,9 +90,9 @@ describe('prototype looks (#456)', () => {
   });
 
   it('keep clouds off the ground, and a little of the view clear of them at play zoom', () => {
-    // nothing picked yet: full on a desktop, off in the mobile layout
+    // nothing picked yet: full in either layout
     const phone = vi.spyOn(mobile, 'isMobile').mockReturnValue(true);
-    expect(cloudLevel()).toBe('off');
+    expect(cloudLevel()).toBe('full');
     phone.mockReturnValue(false);
     expect(cloudLevel()).toBe('full');
     expect(cloudRise(3, 0.55)).toBe(0);

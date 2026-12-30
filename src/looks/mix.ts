@@ -93,7 +93,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
   const ground = new Ground(r, MIX_GROUND), undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
   const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), stamps = new Stamps(r), shade = new RockShade(gl);
   const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, ray);
-  const ear = new Ear(app, { shells: 0.5, bolts: 0.75, score: 0.75, step: 5 });
+  const ear = new Ear(app, { shells: 0.5, bolts: 0.75, guns: { rate: (k) => BOLT[k]?.rate ?? 1.8, tracer: TRACER }, score: 0.75, step: 8 });
   const finale = new Finale(app);
   ear.setOn(sound);
   ear.setLevel(level);

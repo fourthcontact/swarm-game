@@ -9,6 +9,7 @@ import type { AppContext } from '../app/context';
 import type { SfxCore } from '../audio/sfx/core';
 import { Kind, NEUTRAL } from '../sim/constants';
 import type { World } from '../sim/world';
+import { Battle, battleMix, panFor, type Guns, type Place, type Spot } from './battle';
 import { bodySize } from './hooks';
 import type { Level } from './look';
 
@@ -23,6 +24,8 @@ export interface EarParts {
   rustle?: number;
   /** laser bolts near the ear: a few a second, more in a bigger fight. (A crackle ran under them at first: 34 clicks a second, and they were all you heard.) */
   bolts?: number;
+  /** the full laser fight instead (battle.ts), in every mix of the panel's but Before */
+  guns?: Guns;
   /** how much of the music is left from the whole map, 0..1 */
   score?: number;
   /** wind and a far bird, from high up */
@@ -146,12 +149,19 @@ export class Ear {
   private rustle: Loop[] = [];
   private wind: { gain: GainNode; leaves: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
   private bolt: AudioBuffer | null = null;
+  private battle: Battle | null = null;
   /** seconds to the next bolt */
   private next = 0;
   private popAt = 0;
   private reach = 200;
   private left = 1;
   private readonly mid: [number, number] = [0, 0];
+  /** the middle on the screen, device px */
+  private readonly midAt: [number, number] = [0, 0];
+  private readonly pt = new Float64Array(2);
+  private readonly here: Spot = { near: 0, dx: 0, dy: 0, d: 0 };
+  /** how high the ear hangs, map units: lower, and left and right pull further apart */
+  private up = 60;
   private beds: { near: SfxCore['nearBed']; far: SfxCore['farBed'] } | null = null;
   private restore: (() => void)[] = [];
   private readonly engaged = new Float32Array(NEUTRAL + 1);
@@ -189,6 +199,23 @@ export class Ear {
     if (!on) this.stop();
   }
 
+  /** The ear as the fight sees it. */
+  private readonly spot: Place = ((ear: Ear) => ({
+    at(x: number, y: number, out: Spot): Spot {
+      // (the camera can be turned: left and right are the screen's)
+      const p = ear.app.camera.toScreenInto(x, y, ear.pt), z = ear.app.camera.zoom;
+      out.dx = (p[0] - ear.midAt[0]) / z;
+      out.dy = (p[1] - ear.midAt[1]) / z;
+      out.d = Math.hypot(out.dx, out.dy);
+      out.near = heard(out.d, ear.reach);
+      return out;
+    },
+    get left() { return ear.left; },
+    get up() { return ear.up; },
+    get reach() { return ear.reach; },
+    get width() { return ear.width; },
+  }))(this);
+
   /** 0..1: how near a point is to the ear */
   private near(x: number, y: number): number {
     return heard(Math.hypot(x - this.mid[0], y - this.mid[1]), this.reach);
@@ -218,6 +245,10 @@ export class Ear {
     own.place = (x, y) => {
       const p = place(x, y);
       p.gain = 0.5 * this.near(x, y);
+      if (this.parts.guns) {
+        const s = this.spot.at(x, y, this.here);
+        p.pan = 0.8 * panFor(s.dx, s.dy, this.up);
+      }
       return p;
     };
     const spatial = c['spatial'].bind(c);
@@ -264,7 +295,8 @@ export class Ear {
     if (p.feet && !this.feet) return void (this.feet = this.loop(grains(ctx, 40, 3000, 1)));
     if (p.rustle && this.rustle.length < 2) return void this.rustle.push(this.loop(grains(ctx, this.rustle.length ? 260 : 60, this.rustle.length ? 4000 : 2500, 0)));
     if (p.garden && !this.wind) return this.makeWind();
-    if (p.bolts && !this.bolt) this.bolt = zap(ctx);
+    if (p.bolts && !this.bolt) return void (this.bolt = zap(ctx));
+    if (p.guns && !this.battle) this.battle = new Battle(this.core, this.world!, p.guns, this.spot, () => this.level === 'low' || this.core.profile.level === 'low');
   }
 
   private makeWind(): void {
@@ -308,6 +340,7 @@ export class Ear {
       }
       for (const h of heaps.slice(0, 3)) this.shell(h.x, h.y, h.f, h.n);
     }
+    for (const e of w.fx) if (e.type === 'nova' || e.type === 'barrageHit') this.battle?.blast(e.x, e.y);
     for (const e of w.fx) if (e.type === 'eliminated' && this.time - this.lastHush > 20) {
       this.lastHush = this.time;
       this.hushUntil = this.time + 1.4;
@@ -323,6 +356,7 @@ export class Ear {
     if (p.gain < 0.08 || !c.room('minor') || !c.deathLimit.take()) return;
     const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner();
     // deaths come in bursts: a few soft pops say it, one each would bury the rest
+    this.battle?.cry(x, y, f);
     this.popAt = this.time + 0.16 + Math.random() * 0.12;
     s.buffer = v.shells[(Math.random() * v.shells.length) | 0];
     s.playbackRate.value = ((0.88 + Math.random() * 0.27) * 1) / n ** 0.12;
@@ -354,6 +388,8 @@ export class Ear {
     this.reach = h.reach;
     this.left = h.left * (1 - 0.5 * a);
     cam.middle(this.mid);
+    this.midAt.splice(0, 2, ...(cam.toScreen(this.mid[0], this.mid[1]) as [number, number]));
+    this.up = 26 + (40 * dpr) / cam.zoom;
     const set = (p: AudioParam, v: number, k = 0.08) => p.setTargetAtTime(v, t, k);
     set(this.world!.gain, paused ? 0 : 1.25 * this.left * hush, hush < 1 ? 0.05 : 0.12);
     set(this.hp.frequency, 40 * 6.25 ** (1 - g) * 7.2 ** a);
@@ -380,7 +416,8 @@ export class Ear {
       this.since = 0;
       this.listen(w, t, paused);
     }
-    if (this.bolt && !paused) this.bolts(w, dt);
+    this.battle?.update(w, dt, time, paused);
+    if (this.bolt && !paused && (!this.battle || battleMix().id === 'was')) this.bolts(w, dt);
     if (this.wind) {
       const gust = 0.65 + 0.35 * Math.sin(time * 0.5) * Math.sin(time * 0.17 + 1);
       set(this.wind.gain.gain, this.parts.garden! * 0.16 * (0.12 + 0.88 * a) * (1 - g) * gust, 0.6);
@@ -505,6 +542,7 @@ export class Ear {
     this.popAt = 0;
     this.loud = false;
     this.fight = 0;
+    this.battle?.reset();
   }
 
   private quiet(): void {
@@ -518,6 +556,8 @@ export class Ear {
     for (const v of this.species.values()) for (const l of [v.solo, v.crowd]) end(l.gain, [l.src]);
     for (const l of [this.feet, ...this.rustle]) if (l) end(l.gain, [l.src]);
     if (this.wind) end(this.wind.gain, this.wind.srcs), end(this.wind.leaves, []);
+    this.battle?.stop();
+    this.battle = null;
     this.species.clear();
     this.feet = this.wind = null;
     this.rustle = [];

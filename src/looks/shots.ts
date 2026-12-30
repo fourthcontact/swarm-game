@@ -39,7 +39,7 @@ const PULSES: Record<number, { low: number; fall: number; secs: number; swell: n
 export interface PewShape { faction: number; kind: number; tracer: boolean; far: boolean }
 
 /** Same loudness whatever the shape: `e` is the sample's energy, in seconds at full scale. */
-function level(d: Float32Array, sr: number, e: number): Float32Array {
+export function level(d: Float32Array, sr: number, e: number): Float32Array {
   let sum = 0;
   for (const v of d) sum += v * v;
   const k = Math.sqrt((e * sr) / (sum || 1));
@@ -48,7 +48,7 @@ function level(d: Float32Array, sr: number, e: number): Float32Array {
 }
 
 /** Duller and softer at the front, as from across the field. */
-function dull(d: Float32Array, sr: number, hz: number): void {
+export function dull(d: Float32Array, sr: number, hz: number): void {
   const k = 1 - Math.exp((-TAU * hz) / sr);
   let a = 0, b = 0;
   for (let i = 0; i < d.length; i++) {
@@ -217,14 +217,14 @@ export function feet(sr: number, kind: number, rand: Rand = Math.random): Float3
 
 /** mouth shapes: three formants, Hz, for a mouth this small */
 const VOWELS = [[1150, 1900, 4100], [780, 2900, 4300], [900, 1500, 3900], [640, 1300, 3700]];
-/** A very small throat. `fall`: a cry that drops away; otherwise a short bark. */
-export function voice(sr: number, faction: number, fall: boolean, rand: Rand = Math.random): Float32Array {
-  const n = Math.floor((fall ? 0.2 : 0.13) * (0.8 + 0.5 * rand()) * sr), d = new Float32Array(n);
+/** A very small throat: a short bark, a cry that falls away, or a whoop that rises. */
+export function voice(sr: number, faction: number, how: 'bark' | 'fall' | 'rise', rand: Rand = Math.random): Float32Array {
+  const fall = how === 'fall', n = Math.floor((how === 'rise' ? 0.38 : fall ? 0.2 : 0.13) * (0.8 + 0.5 * rand()) * sr), d = new Float32Array(n);
   const f0 = 430 * VOICES[faction % 6][0] ** 0.6 * (0.88 + 0.26 * rand()), f = VOWELS[(faction + (rand() < 0.3 ? 1 : 0)) % 4];
   const res = f.map((hz, k) => ({ a: 2 * Math.exp((-Math.PI * (130 + 70 * k)) / sr) * Math.cos((TAU * hz) / sr), b: -Math.exp((-TAU * (130 + 70 * k)) / sr), g: [1, 0.55, 0.18][k] / 60, y1: 0, y2: 0 }));
   let ph = 0;
   for (let i = 0; i < n; i++) {
-    const k = i / n, pitch = f0 * (fall ? 1.5 - 0.75 * k : 0.85 + 0.4 * Math.sin(Math.PI * Math.min(1, k * 1.3))) * (1 + 0.03 * Math.sin((TAU * 27 * i) / sr));
+    const k = i / n, pitch = f0 * (how === 'rise' ? 0.8 + 0.85 * k ** 1.4 : fall ? 1.5 - 0.75 * k : 0.85 + 0.4 * Math.sin(Math.PI * Math.min(1, k * 1.3))) * (1 + 0.03 * Math.sin((TAU * 27 * i) / sr));
     ph += (TAU * pitch) / sr;
     // a rounded pulse a turn, as vocal cords give
     const open = Math.max(0, Math.sin(ph)) ** 3 - 0.21;
@@ -245,7 +245,7 @@ export function voice(sr: number, faction: number, fall: boolean, rand: Rand = M
 export function charge(sr: number, faction: number, rand: Rand = Math.random): Float32Array {
   const d = new Float32Array(Math.floor(1.1 * sr));
   for (let k = 0; k < 14; k++) {
-    const v = voice(sr, faction, rand() < 0.3, rand), at = Math.floor((rand() + rand()) * 0.36 * sr);
+    const v = voice(sr, faction, rand() < 0.3 ? 'fall' : 'bark', rand), at = Math.floor((rand() + rand()) * 0.36 * sr);
     for (let i = 0; i < v.length && at + i < d.length; i++) d[at + i] += v[i] * (0.4 + 0.6 * rand());
   }
   return level(d, sr, 0.012);

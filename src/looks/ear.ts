@@ -11,6 +11,7 @@ import { Kind, NEUTRAL } from '../sim/constants';
 import type { World } from '../sim/world';
 import { Battle, battleMix, panFor, type Guns, type Place, type Spot } from './battle';
 import { bodySize } from './hooks';
+import { soundPowers } from './powers';
 import type { Level } from './look';
 
 export interface EarParts {
@@ -264,7 +265,9 @@ export class Ear {
     };
     const death = sfx.death;
     if (this.parts.shells) sfx.death = () => {};
+    const powers = this.parts.guns ? soundPowers(sfx, c, () => this.battle, () => this.app.state.game?.world ?? null) : () => {};
     this.restore = [
+      powers,
       () => (delete own.spatial, delete own.place),
       () => (sfx.death = death),
       () => ((c.nearBed = this.beds!.near), (c.farBed = this.beds!.far)),

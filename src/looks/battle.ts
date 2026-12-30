@@ -103,7 +103,7 @@ export interface Place {
 const spot = (): Spot => ({ near: 0, dx: 0, dy: 0, d: 0 });
 
 /** A shot fired this frame that may be given a sound. */
-interface Due { tag: string; kind: number; f: number; x: number; y: number; target: number; tracer: boolean; bolt: boolean; score: number }
+interface Due { s: number; tag: string; kind: number; f: number; x: number; y: number; target: number; tracer: boolean; bolt: boolean; score: number }
 
 /** Samples dealt so that none comes twice in a row. */
 class Deal {
@@ -196,7 +196,7 @@ export class Battle {
   }
 
   /** A color's kind fires for the first time: its samples go on the list. */
-  private meet(faction: number, kind: number): void {
+  meet(faction: number, kind: number): void {
     const id = faction * 16 + kind + 1;
     if (this.known.has(id)) return;
     this.known.add(id);
@@ -204,16 +204,29 @@ export class Battle {
     for (const far of [false, true]) for (const tracer of isBolt(kind) ? [false, true] : [false]) this.add(`${tag}.${far}.${tracer}`, Math.ceil((tracer ? 4 : 6) * few), () => shot(sr, { faction, kind, tracer, far }));
     this.add(`${tag}.v`, Math.ceil(4 * few), () => volley(sr, faction, kind));
     if (this.deals.has(`bark${faction}`)) return;
-    this.add(`bark${faction}`, 6 * few, () => voice(sr, faction, false));
-    this.add(`cry${faction}`, 6 * few, () => voice(sr, faction, true));
+    this.add(`bark${faction}`, 6 * few, () => voice(sr, faction, 'bark'));
+    this.add(`cry${faction}`, 6 * few, () => voice(sr, faction, 'fall'));
     this.add(`charge${faction}`, 2, () => charge(sr, faction));
   }
 
-  /** One sound at a point on the map. `fly`: where it has got to by its end. */
-  private sound(key: string, x: number, y: number, vol: number, o: { rate?: number; delay?: number; fly?: [number, number]; top?: number; near?: number; major?: boolean } = {}): boolean {
-    const c = this.core, p = this.place, s = p.at(x, y, this.q), z = depth(s.d, p.up), low = this.low();
+  /** Samples for something rare: made the first time it is wanted, one now and the rest over the next frames. */
+  need(key: string, count: number, make: () => Float32Array): void {
+    if (this.deals.has(key)) return;
+    this.add(key, count, make);
+    this.deals.get(key)!.bufs.push(this.buffer(make()));
+    this.todo.pop();
+  }
+
+  /** One sound at a point on the map. `fly`: where it has got to by its end; `end`: it is as near as that end. `mine`: a player's own power, never quite lost to distance or height. */
+  sound(key: string, x: number, y: number, vol: number, o: { rate?: number; delay?: number; fly?: [number, number]; top?: number; near?: number; major?: boolean; mine?: boolean; end?: boolean } = {}): boolean {
+    const c = this.core, p = this.place, s = p.at(x, y, this.q), low = this.low();
+    if (o.end && o.fly) {
+      const e = p.at(...o.fly, spot());
+      if (e.near > s.near) (s.near = e.near), (s.d = e.d);
+    }
+    const z = depth(o.mine ? Math.min(s.d, p.up * 1.6) : s.d, p.up);
     // near ones stand out, the rest fall back into the field
-    const v = vol * (o.near ?? s.near) * (0.3 + 0.7 * z.near);
+    const v = vol * (o.near ?? (o.mine ? Math.max(0.5, s.near) : s.near)) * (0.3 + 0.7 * z.near) * (o.mine ? Math.max(1, Math.min(8, 0.16 / p.left)) : 1);
     if (v < 0.003 || (!o.major && this.live >= voicesFor(low)) || !c.room(o.major ? 'major' : 'minor')) return false;
     const buf = this.deals.get(key)?.next();
     if (!buf) return false;
@@ -300,7 +313,7 @@ export class Battle {
       const now = fired(this.guns, kind, s, from, time);
       if (!now) continue;
       // near ones first, by lot; bolts before beams, as they are the sound of the fight
-      const e: Due = { tag: `${f}.${kind}`, kind, f, x: sx, y: sy, target: w.beams[k * 2 + 1], tracer: now === 2, bolt, score: close * (0.35 + 0.65 * Math.random()) * (now === 2 ? 1.6 : bolt ? 1.35 : 1) };
+      const e: Due = { s, tag: `${f}.${kind}`, kind, f, x: sx, y: sy, target: w.beams[k * 2 + 1], tracer: now === 2, bolt, score: close * (0.35 + 0.65 * Math.random()) * (now === 2 ? 1.6 : bolt ? 1.35 : 1) };
       if (due.length < 2) due.push(e);
       else if (e.score > due[1].score) due[1] = e;
       if (due.length === 2 && due[1].score > due[0].score) due.reverse();
@@ -333,7 +346,7 @@ export class Battle {
     const lead = due[0];
     if (lead && next.volley <= 0) {
       const rate = volleyRate(size, low) * ebb * mix.volleys;
-      if (rate > 0.2) this.sound(`${lead.tag}.v`, lead.x, lead.y, 0.3 * trim * (0.7 + 0.5 * Math.random()), { top: 2600 });
+      if (rate > 0.2) this.sound(`${lead.tag}.v`, lead.x, lead.y, 0.24 * trim * (0.7 + 0.5 * Math.random()), { top: 2600 });
       next.volley = gap(Math.max(1, rate));
     }
     // up close they shout as they fight, and together when a fight breaks out
@@ -379,10 +392,11 @@ export class Battle {
     const p = this.place, z = depth(p.at(e.x, e.y, this.s).d, p.up);
     // further off or higher up, more of them are the dull kind
     const far = Math.random() > ss(0.1, 0.6, z.near) * (0.25 + 0.75 * ss(0.15, 0.6, p.left)), t = e.target, wait = Math.random() * Math.min(0.05, dt);
-    const vol = (e.tracer ? 0.4 : e.bolt ? 0.35 : 0.25) * trim * (0.6 + 0.4 * Math.random());
-    this.sound(`${e.tag}.${far}.${e.tracer}`, e.x, e.y, vol, { delay: wait, fly: e.tracer ? [w.x[t] * 1.5 - e.x * 0.5, w.y[t] * 1.5 - e.y * 0.5] : undefined });
+    const vol = (e.tracer ? 0.32 : e.bolt ? 0.28 : 0.2) * trim * (0.6 + 0.4 * Math.random());
+    this.sound(`${e.tag}.${far}.${e.tracer}`, e.x, e.y, vol, { delay: wait, rate: e.s >= 0 && w.surge[e.s] > w.tick ? 1.14 : 1, fly: e.tracer ? [w.x[t] * 1.5 - e.x * 0.5, w.y[t] * 1.5 - e.y * 0.5] : undefined });
     if (e.bolt && mix.hits > 0 && this.next.hit <= 0) {
-      const ring = w.kind[t] === Kind.Tank;
+      // (a surged dot fires higher, and a fortified one rings like a Shield)
+      const ring = w.kind[t] === Kind.Tank || w.fortify[t] > w.tick;
       // (it arrives when the drawn bolt does)
       this.sound(ring ? 'ring' : 'hit', w.x[t], w.y[t], (ring ? 0.26 : 0.32) * mix.hits * trim, { delay: wait + 0.4 / this.guns.rate(e.kind) });
       this.next.hit = 0.09 + 0.12 * Math.random();

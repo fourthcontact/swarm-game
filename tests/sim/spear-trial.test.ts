@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { applySpears } from '../../src/app/dev/spears';
 import { Kind, TICK_HZ } from '../../src/sim/constants';
 import { PACE } from '../../src/sim/pace';
 import '../../src/sim/playtestLoad';
@@ -49,13 +48,13 @@ describe('Spear proposals (#456)', () => {
   it('fire: Spears deal that share of their damage, at the slower pace only', () => {
     const rush = ruleset('rush');
     const before = 34 - shot(30).hp, asRush = shot(30, rush).hp;
-    applySpears('fire:0.85');
+    PACE.trial.dps = 0.85;
     expect(34 - shot(30).hp).toBeCloseTo(before * 0.85, 6);
     expect(shot(30, rush).hp).toBe(asRush);
   });
 
   it('aim: the first shot waits, later ones do not, and a snapshot carries it', () => {
-    applySpears('aim:0.5');
+    PACE.trial.aim = 0.5;
     const early = shot(10);
     expect(early.hp).toBe(34);
     expect(snapshotWorld(early.w).arrays.some(([k]) => k === 'aim')).toBe(true);
@@ -73,7 +72,7 @@ describe('Spear proposals (#456)', () => {
   });
 
   it('turn: a Spear facing away turns before it shoots, one facing the enemy shoots at once', () => {
-    applySpears('turn:180,front:20');
+    Object.assign(PACE.spear, { turn: 180, front: 20 });
     const facing = (x: number, y: number, ticks: number) => {
       const w = field();
       const s = spawnUnit(w, 0, Kind.Lancer, 300, 300, 300, 300, 20), t = spawnUnit(w, 1, Kind.Tank, 335, 300, 335, 300, 4);
@@ -93,7 +92,7 @@ describe('Spear proposals (#456)', () => {
   });
 
   it('turn: a Spear faces the way it walks', () => {
-    applySpears('turn:180');
+    PACE.spear.turn = 180;
     const w = field();
     const s = spawnUnit(w, 0, Kind.Lancer, 300, 300, 300, 500, 4);
     runTicks(w, TICK_HZ);
@@ -102,16 +101,9 @@ describe('Spear proposals (#456)', () => {
 
   it('charge: dots run at an enemy they see, not away from one, and Spears never do', () => {
     const swarm = run(Kind.Dot), flee = run(Kind.Dot, true), spear = run(Kind.Lancer);
-    applySpears('charge:0.75');
+    PACE.trial.charge = { speed: 0.75, kinds: [1, 1, 0, 1] };
     expect(run(Kind.Dot)).toBeGreaterThan(swarm * 1.2);
     expect(run(Kind.Dot, true)).toBe(flee);
     expect(run(Kind.Lancer)).toBe(spear);
-  });
-
-  it('the flag skips what it cannot read', () => {
-    applySpears('fire:x,bogus:1,toString:2,splash:0.667');
-    expect(PACE.trial).toEqual({ ...DEFAULTS, splash: 0.667 });
-    applySpears(null);
-    expect(PACE.trial.splash).toBe(0.667);
   });
 });

@@ -43,7 +43,7 @@ export const PACE = {
    * with this. `turn: 0`: they shoot any way at once
    */
   spear: { turn: 90, front: 8 },
-  /** Other proposals for the same thing, all off. Probes and ?spears set these; none is approved */
+  /** Other proposals for the same thing, all off. Probes set these (PACE); none is approved */
   trial: {
     /**
      * Charge: a dot of a kind marked in `kinds` (Swarmer, Shield, Spear, Raider) that has an enemy in sight and is

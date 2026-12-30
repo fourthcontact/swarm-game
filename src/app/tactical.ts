@@ -8,7 +8,6 @@
 // (tests/build/tacticalChunk.test.ts).
 import '../sim/playtestLoad';
 
-export { applySpears } from './dev/spears';
 export { fitScale } from '../game/scale';
 export { WallButton } from '../ui/hud/wallButton';
 export { AttuneStrip } from '../ui/hud/attune';

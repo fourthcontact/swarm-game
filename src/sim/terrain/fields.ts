@@ -76,6 +76,8 @@ interface Scratch {
   slot: Uint8Array;
   /** per tile: the open area it is in (0: blocked). Tiles in different ones can't reach each other. */
   area: Int32Array;
+  /** per tile: a bit for each neighbour that can be stepped to: on the map, free, and no corner cut past walls */
+  ways: Uint8Array;
   /** per tile: cost of stepping off it, orthogonally and diagonally */
   orth: Uint8Array;
   diag: Uint8Array;
@@ -287,7 +289,7 @@ export class FlowFields {
     const { cols, rows, flags } = this.t;
     const n = cols * rows;
     const s: Scratch = {
-      page: new Uint16Array(n), slot: new Uint8Array(n), area: new Int32Array(n), orth: new Uint8Array(n), diag: new Uint8Array(n),
+      page: new Uint16Array(n), slot: new Uint8Array(n), area: new Int32Array(n), ways: new Uint8Array(n), orth: new Uint8Array(n), diag: new Uint8Array(n),
       dist: new Int32Array(n), step: new Uint8Array(n), mark: new Float64Array(n), line: new Float64Array(n),
       order: new Int32Array(n), tile: new Int32Array(n * 8 + 16), next: new Int32Array(n * 8 + 16),
     };
@@ -298,6 +300,11 @@ export class FlowFields {
       const m = f & T_DEEP ? TERRAIN.riftDeepCost : f & T_RIFT ? TERRAIN.riftCost : f & T_NEBULA ? TERRAIN.nebulaCost : 1;
       s.orth[v] = Math.round(10 * m);
       s.diag[v] = Math.round(14 * m);
+      for (let k = 0; k < 8; k++) {
+        const nx = x + NX[k], ny = y + NY[k];
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || flags[ny * cols + nx] & T_BLOCK) continue;
+        if (k < 4 || !((flags[y * cols + nx] | flags[ny * cols + x]) & T_BLOCK)) s.ways[v] |= 1 << k;
+      }
     }
     // Areas: a diagonal step needs both tiles beside it free, so orthogonal steps reach all there is.
     let areas = 0;
@@ -332,8 +339,9 @@ export class FlowFields {
    * and so are all the steps that tie for it.
    */
   private search(s: Scratch, f: FlowField, goals: readonly number[]): void {
-    const { cols, rows, flags } = this.t;
-    const { dist, step, mark, order, tile, next, orth, diag } = s;
+    const { cols } = this.t;
+    const { dist, step, mark, order, tile, next, ways, orth, diag } = s;
+    const off = NX.map((x, k) => NY[k] * cols + x);
     const extra = f.set.extra, seed = f.seed;
     const slack = TERRAIN.flowSlack * (1 << Math.min(12, f.searches++));
     const n = goals.length, gx = goals.map((v) => v % cols), gy = goals.map((v) => (v / cols) | 0);
@@ -377,24 +385,19 @@ export class FlowFields {
       mark[u] = done;
       order[settled++] = u;
       if (goals.includes(u) && --left === 0) limit = key + slack;
-      const d0 = dist[u], ux = u % cols, uy = (u / cols) | 0;
+      const d0 = dist[u], ux = u % cols, uy = (u / cols) | 0, go = ways[u];
       for (let k = 0; k < 8; k++) {
-        const x = ux + NX[k], y = uy + NY[k];
-        if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
-        const v = y * cols + x;
-        if (flags[v] & T_BLOCK) continue;
-        const a = uy * cols + x, b = y * cols + ux;
-        // No corner cutting past walls.
-        if (k >= 4 && (flags[a] & T_BLOCK || flags[b] & T_BLOCK)) continue;
+        if (!(go & (1 << k))) continue;
+        const v = u + off[k];
         let nd = d0 + (k < 4 ? orth[v] : diag[v]);
         // a diagonal step can't slip between two wall tiles
-        if (extra) nd += k < 4 ? extra[v] : Math.max(extra[v], extra[a], extra[b]);
+        if (extra) nd += k < 4 ? extra[v] : Math.max(extra[v], extra[u + NX[k]], extra[v - NX[k]]);
         if (mark[v] >= seen) {
           if (nd > dist[v]) continue;
           if (nd === dist[v]) {
             // As cheap by either step: the one nearer the target, then the lower index. That tile can
             // come up after v is settled, when the estimate ranks them level.
-            const o = step[v], p = v + NY[o] * cols + NX[o];
+            const p = v + off[step[v]];
             if (d0 < dist[p] || (d0 === dist[p] && u < p)) step[v] = OPP[k];
             continue;
           }
@@ -403,7 +406,7 @@ export class FlowFields {
         // v steps back toward u: the opposite of offset k.
         step[v] = OPP[k];
         mark[v] = seen;
-        push(nd + est(x, y), v);
+        push(nd + est(ux + NX[k], uy + NY[k]), v);
       }
     }
     this.stats.searches++;

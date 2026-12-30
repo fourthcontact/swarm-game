@@ -58,6 +58,8 @@ export interface PaceSim {
   wall(): number;
   /** multiplies the damage of dots, turrets and the Colossus */
   fight(w: World): number;
+  /** the Spear proposals (PACE.trial, #456) */
+  trial(): { charge: { speed: number; kinds: number[] }; dps: number; splash: number; fade: number; aim: number };
   /** multiplies every change standing dots make to a nest's control */
   capture(w: World): number;
   /** 0 before escalation, 1 once it is complete */

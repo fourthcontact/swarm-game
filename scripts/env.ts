@@ -5,6 +5,7 @@ import { ALL_IN, ATTUNE_BOT, BLINK_BOT, FLAG_BOT, LEVEL_BOT, WALL_BOT, WARP_BOT 
 import '../src/sim/playtestLoad';
 import { OPTIONAL_KEYS, RULES_DEFAULT, RULESET_NAMES, RULESETS, rulesetName, type Rules, type RulesetName } from '../src/sim/rules';
 import { PACE } from '../src/sim/pace';
+import { SMALL } from '../src/sim/small';
 import { CONVERT } from '../src/sim/convert';
 import type { CaveLevel, EventLevel, MapLayout, TerrainLevel } from '../src/sim/mapgen';
 
@@ -40,6 +41,8 @@ export const RULES_NAME = (OPTIONAL_KEYS.some((k) => RULES_DEFAULT[k]) ? null : 
 
 // The slower pace's numbers, with RULES='{"base":"tactical","pace":true}': PACE='{"capture":0.4,"bot":{"rest":30}}'
 if (process.env.PACE) mergeKnobs(PACE, JSON.parse(process.env.PACE));
+// The smaller scale's, with "small":true in RULES: SMALL='{"spear":0.75}'
+if (process.env.SMALL) mergeKnobs(SMALL, JSON.parse(process.env.SMALL));
 // Convert's numbers, with "convert":true in RULES: CONVERT='{"fee":0.4}'
 if (process.env.CONVERT) Object.assign(CONVERT, JSON.parse(process.env.CONVERT));
 

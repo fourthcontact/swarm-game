@@ -484,6 +484,8 @@ export class World {
   readonly outAr = new Float64Array(MAX_UNITS);
   /** Elbow room (#511): short-range attackers that hit this unit last tick */
   readonly crowd = new Uint8Array(MAX_UNITS);
+  /** ticks a Spear has had an enemy in reach, up to its aim time (PACE.trial.aim, #456) */
+  readonly aim = new Uint8Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
   readonly pack = new Uint8Array(MAX_UNITS);
   /** Swarm-call (#60): tick until which the unit is roused */
@@ -747,6 +749,7 @@ export function spawnUnit(
   w.fortify[i] = 0;
   w.pack[i] = 0;
   w.crowd[i] = 0;
+  w.aim[i] = 0;
   w.outNest[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;

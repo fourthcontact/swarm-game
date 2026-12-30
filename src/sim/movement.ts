@@ -2,7 +2,7 @@ import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN,
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
 import { rangeOf, sizeOf } from './rules';
-import { convertSim, moveOf, wallsSim } from './playtest';
+import { convertSim, fightOf, moveOf, paceOf, wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
 const blockOut = [0, 0, 0];
@@ -86,6 +86,17 @@ function packedAhead(w: World, i: number, reach: number, myD2: number): boolean 
   return false;
 }
 
+/**
+ * Is i charging (#456)? It has an enemy in sight that it can't hit yet, and it's on its way there: its
+ * order leads that way, or it stands at its order point and closes in. One walking away doesn't run.
+ */
+function charging(w: World, i: number): boolean {
+  const t = w.tgt[i];
+  if (t < 0 || w.engaged[i] || w.state[i] || w.wallHold[i] || w.wallGuard[i] || !w.alive[t] || w.uid[t] !== w.tgtUid[i]) return false;
+  const ox = w.ox[i] - w.x[i], oy = w.oy[i] - w.y[i], near = w.arrive[i] * 1.6 + 8;
+  return ox * ox + oy * oy <= near * near || ox * (w.x[t] - w.x[i]) + oy * (w.y[t] - w.y[i]) > 0;
+}
+
 export function updateMovement(w: World): void {
   const g = w.grid;
   const n = w.n;
@@ -95,6 +106,8 @@ export function updateMovement(w: World): void {
   const routed = w.wallSegs.length ? wallsSim() : null;
   /** the slower pace: 1 without it */
   const slow = moveOf(w);
+  /** Charge (#456, off by default): how much faster than it walks a dot runs at an enemy */
+  const ch = paceOf(w)?.trial().charge, run = ch && ch.speed > 0 ? Math.max(1, (ch.speed * fightOf(w)) / slow) : 1;
   // Tighter spacing (#456): more neighbours in the same cells, so the scan goes further to meet the near ones.
   const tight = sizeOf(w, 'spacing'), maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight)), settleIn = SETTLE_IN * tight;
   const wide = tr.wide;
@@ -124,6 +137,7 @@ export function updateMovement(w: World): void {
     let spd =
       slow * st.speed * fm.kind[w.kind[i]].speed * (surged && !fm.mend ? POWER.surgeSpeed : 1) * (fortified ? (fm.fortifyRoot ? 0 : POWER.fortifySlow) : 1);
     if (w.called[i] > w.tick) spd *= STRAINS.call.speed;
+    if (run > 1 && ch!.kinds[w.kind[i]] && charging(w, i)) spd *= run;
     if (tr.hasFields) {
       const fl = tr.flagsAt(x, y);
       if (fl & T_NEBULA) spd *= TERRAIN.nebulaSlow;

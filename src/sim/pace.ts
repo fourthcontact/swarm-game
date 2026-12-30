@@ -35,6 +35,25 @@ export const PACE = {
   fight: 0.7,
   /** taking, draining and repairing a nest by standing on it runs at this share of the usual speed. Nests are a few seconds apart, so this and not walking sets how fast the map is claimed */
   capture: 0.12,
+  /**
+   * Proposals to mend the Spears' counters (#456), all off: dots walk at 0.36 but shoot at 0.7, so
+   * Spears shoot about twice as long before anyone reaches them. Probes set these; none is approved.
+   */
+  trial: {
+    /**
+     * Charge: a dot of a kind marked in `kinds` (Swarmer, Shield, Spear, Raider) that has an enemy in sight and is
+     * on its way to it runs at `speed` times the pace of the fight (`fight`), not of the march. 0: off
+     */
+    charge: { speed: 0, kinds: [1, 0, 0, 1] },
+    /** what Spears deal, shot and splash */
+    dps: 1,
+    /** what their splash deals, on top of `dps`: 0.667 makes the usual 0.3 of the shot 0.2 */
+    splash: 1,
+    /** the second dot a splash hits takes this share of the first's */
+    fade: 1,
+    /** a Spear with an enemy in reach aims this long (s) before its first shot */
+    aim: 0,
+  },
   /** the comeback rules start to fade at `start` and are gone `ramp` later (s); 300 and 180 without the pace */
   escalation: { start: 600, ramp: 180 },
   /**
@@ -83,6 +102,7 @@ export const paceSim = {
   crystal: () => PACE.crystal,
   wall: () => PACE.wall,
   fight: (w: World) => PACE.fight + (PACE.ending.fight - PACE.fight) * ending(w),
+  trial: () => PACE.trial,
   capture: (w: World) => 1 - (1 - PACE.capture) * (1 - ending(w)),
   escalation: (w: World) => Math.max(0, Math.min(1, (w.tick / TICK_HZ - PACE.escalation.start) / PACE.escalation.ramp)),
   escalationAt: (k: number) => (PACE.escalation.start + PACE.escalation.ramp * k) * TICK_HZ,

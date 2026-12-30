@@ -1,7 +1,7 @@
 /**
  * How a tiny war is mixed (#456). Every sound has a place: each frame, a few of
  * the things that just happened near the ear are given a voice where they
- * happened. A shot leaves its shooter and lands on its target; feet, Raiders and
+ * happened. A shot leaves its shooter and lands on its target; feet and
  * cries come from the dots that make them. The shots are the ones you see. How
  * many you hear follows the size of the fight, up to a ceiling: past it the
  * fight grows by volleys, hums and level. ear.ts decides what is near.
@@ -10,7 +10,7 @@ import type { SfxCore } from '../audio/sfx/core';
 import { Kind } from '../sim/constants';
 import type { World } from '../sim/world';
 import { el } from '../ui/common/dom';
-import { blast, charge, feet, hit, hum, LOOP, NEST, roll, rush, shot, voice, volley } from './shots';
+import { blast, charge, feet, hit, hum, LOOP, NEST, roll, shot, voice, volley } from './shots';
 
 export interface Mix { id: string; name: string; say: string;
   shots: number; volleys: number; hum: number; hits: number; feet: number; roll: number;
@@ -21,7 +21,7 @@ export interface Mix { id: string; name: string; say: string;
 export const MIXES: Mix[] = [
   { id: 'was', name: 'Before', say: 'One pew, seven a second at most.', shots: 0, volleys: 0, hum: 0, hits: 0, feet: 0, roll: 0, afar: 0, voices: 0 },
   { id: 'lasers', name: 'Lasers', say: 'Shots and where they land. The clearest.', shots: 1, volleys: 0.6, hum: 0.6, hits: 1, feet: 0, roll: 0, afar: 0, voices: 0 },
-  { id: 'war', name: 'War', say: 'Lasers, marching feet, Raiders rushing by, a low roll, and far fighting off to its side.', shots: 1, volleys: 1, hum: 1, hits: 1, feet: 1, roll: 0.6, afar: 1, voices: 0 },
+  { id: 'war', name: 'War', say: 'Lasers, marching feet, a low roll, and far fighting off to its side.', shots: 1, volleys: 1, hum: 1, hits: 1, feet: 1, roll: 0.6, afar: 1, voices: 0 },
   { id: 'voices', name: 'War + voices', say: 'War, with tiny shouts and cries up close.', shots: 0.9, volleys: 1, hum: 0.8, hits: 1, feet: 1, roll: 0.6, afar: 1, voices: 1 },
 ];
 let mix = MIXES[2];
@@ -136,7 +136,7 @@ export class Battle {
   private loops: { src: AudioBufferSourceNode; gain: GainNode; pan: StereoPannerNode }[] = [];
   private live = 0;
   /** seconds to the next of each */
-  private readonly next = { shot: 0, volley: 0, feet: 0, rush: 0, afar: 0, bark: 0, charge: 0, hit: 0 };
+  private readonly next = { shot: 0, volley: 0, feet: 0, afar: 0, bark: 0, charge: 0, hit: 0 };
   private last = 0;
   /** shooters near the ear, each by how near, smoothed: the size of the fight; and as it was some seconds ago */
   size = 0;
@@ -170,7 +170,6 @@ export class Battle {
     this.add('hit', 5, () => hit(sr, false));
     this.add('ring', 5, () => hit(sr, true));
     for (const k of KINDS) this.add(`feet${k}`, 4, () => feet(sr, k));
-    this.add('rush', 4, () => rush(sr));
   }
 
   private buffer(d: Float32Array, rate = this.core.ctx!.sampleRate): AudioBuffer {
@@ -353,35 +352,26 @@ export class Battle {
       this.sound(`${farTag}.v`, farX, farY, 0.32 * mix.afar * p.left * Math.min(1, farN / 40), { top: 520, rate: 0.8, near: 1 - ss(p.reach, 3.2 * p.reach, d) });
       next.afar = gap(1 + 1.5 * Math.min(1, farN / 60));
     }
-    if (mix.feet > 0 && close > 0.05 && (next.feet <= 0 || next.rush <= 0)) this.march(w, close);
+    if (mix.feet > 0 && close > 0.05 && next.feet <= 0) this.march(w, close);
   }
 
-  /** Someone on the move near the ear, by lot, and a Raider going past it. */
+  /** Someone on the move near the ear, by lot. (Raiders going past had a whoosh of their own at first: it sounded like a towel wiped across a board, over everything.) */
   private march(w: World, close: number): void {
     const { next, place: p, s: at } = this;
-    let n = 0, who = -1, raider = -1;
+    let n = 0, who = -1;
     for (let i = 0; i < w.n; i++) {
-      if (!w.alive[i] || w.engaged[i]) continue;
-      const v2 = w.vx[i] ** 2 + w.vy[i] ** 2;
-      if (v2 < 60) continue;
-      const { near, d } = p.at(w.x[i], w.y[i], at);
+      if (!w.alive[i] || w.engaged[i] || w.vx[i] ** 2 + w.vy[i] ** 2 < 60) continue;
+      const { near } = p.at(w.x[i], w.y[i], at);
       if (near < 0.15) continue;
       const m = near * (w.kind[i] === Kind.Tank ? 2.5 : 1);
       n += m;
       if (Math.random() * n < m) who = i;
-      if (w.kind[i] === Kind.Swift && v2 > 45 * 45 && d < p.up * 1.7) raider = i;
     }
-    if (next.feet <= 0) {
-      if (who >= 0) {
-        const k = w.kind[who] === Kind.Tank || w.kind[who] === Kind.Swift ? w.kind[who] : Kind.Dot;
-        this.sound(`feet${k}`, w.x[who], w.y[who], 0.13 * mix.feet * close * Math.min(1, 0.45 + n / 40), { fly: [w.x[who] + w.vx[who] * 0.6, w.y[who] + w.vy[who] * 0.6] });
-      }
-      next.feet = gap((this.low() ? 3 : 5) * Math.min(1, 0.2 + n / 40));
+    if (who >= 0) {
+      const k = w.kind[who] === Kind.Tank || w.kind[who] === Kind.Swift ? w.kind[who] : Kind.Dot;
+      this.sound(`feet${k}`, w.x[who], w.y[who], 0.13 * mix.feet * close * Math.min(1, 0.45 + n / 40), { fly: [w.x[who] + w.vx[who] * 0.6, w.y[who] + w.vy[who] * 0.6] });
     }
-    if (next.rush <= 0) {
-      if (raider >= 0) this.sound('rush', w.x[raider], w.y[raider], 0.3 * mix.feet * close, { fly: [w.x[raider] + w.vx[raider] * 0.5, w.y[raider] + w.vy[raider] * 0.5] });
-      next.rush = raider >= 0 ? gap(1.6) + 0.2 : 0.1;
-    }
+    next.feet = gap((this.low() ? 3 : 5) * Math.min(1, 0.2 + n / 40));
   }
 
   /** A shot, from where it is fired; and, for some, its landing where it lands. */

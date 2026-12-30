@@ -215,20 +215,6 @@ export function feet(sr: number, kind: number, rand: Rand = Math.random): Float3
   return level(d, sr, 0.006);
 }
 
-/** A Raider going past: air, no edge to it. */
-export function rush(sr: number, rand: Rand = Math.random): Float32Array {
-  const n = Math.floor((0.3 + 0.1 * rand()) * sr), d = new Float32Array(n);
-  let lo = 0, band = 0;
-  for (let i = 0; i < n; i++) {
-    const k = i / n, f = 2 * Math.sin((Math.PI * (380 + 900 * Math.sin(Math.PI * k) ** 2)) / sr);
-    // a state-variable filter whose middle rises and falls as it passes
-    lo += f * band;
-    band += f * (rand() * 2 - 1 - lo - 0.5 * band);
-    d[i] = band * Math.sin(Math.PI * k) ** 2;
-  }
-  return level(d, sr, 0.003);
-}
-
 /** mouth shapes: three formants, Hz, for a mouth this small */
 const VOWELS = [[1150, 1900, 4100], [780, 2900, 4300], [900, 1500, 3900], [640, 1300, 3700]];
 /** A very small throat. `fall`: a cry that drops away; otherwise a short bark. */

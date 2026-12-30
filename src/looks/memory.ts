@@ -128,7 +128,7 @@ export class Memory {
       this.splat(this.dead, x, y, 70);
       this.splat(this.churn, x, y, 40);
       // (wide, so a battlefield is one patch and not a rash of dots)
-      for (let q = 0; q < 5; q++) this.splat(this.scorch, x + (q % 2) * (q - 2) * 7, y + ((q + 1) % 2) * (q - 2) * 3.5, 9);
+      for (let q = 0; q < 5; q++) this.splat(this.scorch, x + (q % 2) * (q - 2) * 7, y + ((q + 1) % 2) * (q - 2) * 3.5, 6);
       const c = Math.round(y / CELL) * this.cols + Math.round(x / CELL);
       for (const q of [c, c + 1, c - 1, c + this.cols, c - this.cols]) if (q >= 0 && q < this.whose.length) this.whose[q] = f;
       if (!w.deaths[k + 3]) this.husks.add(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, f, w.tick);

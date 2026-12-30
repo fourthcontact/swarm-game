@@ -195,7 +195,7 @@ export class Stamps {
     this.u8[b + 3] = Math.max(0, Math.min(255, a * 255));
   }
 
-  private flush(cam: ArrayLike<number>, rot: ArrayLike<number>, add: boolean): void {
+  private flush(cam: ArrayLike<number>, rot: ArrayLike<number>, add: boolean, light = false): void {
     if (!this.n) return;
     const gl = this.r.gl;
     gl.useProgram(this.prog);
@@ -203,7 +203,7 @@ export class Stamps {
     gl.uniform2f(gl.getUniformLocation(this.prog, 'u_rot'), rot[0], rot[1]);
     gl.uniform1f(gl.getUniformLocation(this.prog, 'u_add'), add ? 1 : 0);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFunc(light ? gl.DST_COLOR : gl.ONE, light ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER, this.f, gl.STREAM_DRAW, 0, this.n * 7);
@@ -211,9 +211,9 @@ export class Stamps {
     this.n = 0;
   }
 
-  /** Onto the bound target, as the camera sees it. */
-  toView(cam: Camera, add = false): void {
-    this.flush(cam.uniform(this.r['camU']), cam.rot(this.r['rotU']), add);
+  /** Onto the bound target, as the camera sees it. `light`: brightens what is there by its own color, up to twice. */
+  toView(cam: Camera, add = false, light = false): void {
+    this.flush(cam.uniform(this.r['camU']), cam.rot(this.r['rotU']), add || light, light);
   }
 }
 

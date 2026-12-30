@@ -15,8 +15,8 @@ import { Ear } from './ear';
 import { Finale } from './finale';
 import { Front } from './front';
 import { Ground, type Patch } from './ground';
-import { Hooks, swapShader, type Shot } from './hooks';
-import { drawLayered, makeProgram } from './kit';
+import { bodySize, Hooks, swapShader, type Shot } from './hooks';
+import { drawLayered, makeProgram, Stamps } from './kit';
 import { Lives } from './lives';
 import type { Level, Look, MakeLook } from './look';
 import { CELL, type Memory } from './memory';
@@ -37,21 +37,21 @@ const END = `
     // the star: rock stands up in it and throws a shadow; at night the floor is as dark as ever
     float shade = texture(u_shade, (w + 2.0) / u_shadeSpan).r * (1.0 - g_rock);
     float sun = u_day * (1.0 - 0.88 * shade);
-    vec3 star = u_star * sun;
+    vec3 star = u_star * sun, raw = col;
     // (its brightness only: a blue floor would turn cyan light blue)
     vec3 thing = vec3(dot(col, vec3(0.3, 0.45, 0.25)));
     col *= vec3(0.66, 0.72, 0.92) + star * mix(0.75, 1.5, g_rock);
     col += star * vec3(0.042, 0.044, 0.053) * (1.0 - g_rock);
+    // (a rift burns by itself, whatever the hour)
+    col = mix(col, raw, g_rift);
     ` + PAINT(0.03, 0.36) + `
-    // a dark pool round whoever stands there, so dots never sink into their own color
     vec4 spill = texture(u_spill, (w + 8.0) / u_span);
-    col *= 1.0 - mix(0.22, 0.62, smoothstep(0.40, 1.0, u_high)) * smoothstep(0.05, 0.75, spill.a) * (1.0 - g_rock);
     // burnt: a hole in the color, with a frayed pale lip
-    float ash = texture(u_burnt, at).r * (0.62 + 0.55 * vnoise(w * 0.055) + 0.25 * vnoise(w * 0.16));
+    float ash = texture(u_burnt, at).r * (0.62 + 0.55 * vnoise(w * 0.055) + 0.25 * vnoise(w * 0.16)) * (1.0 - g_rift);
     float hole = smoothstep(0.26, 0.60, ash) * (1.0 - g_rock);
     float lip = smoothstep(0.17, 0.28, ash) * (1.0 - smoothstep(0.30, 0.48, ash)) * (1.0 - g_rock);
-    col = mix(col, vec3(0.012, 0.011, 0.013) + star * 0.016, hole * mix(0.82, 0.60, u_high));
-    col += vec3(0.105, 0.088, 0.074) * lip * mix(0.55, 0.9, u_high);
+    col = mix(col, vec3(0.012, 0.011, 0.013) + star * 0.016, hole * mix(0.50, 0.42, u_high));
+    col += vec3(0.105, 0.088, 0.074) * lip * mix(0.40, 0.7, u_high);
     // the dots' light on the floor round them, and on the ledges that face them
     // in the thick of a crowd the floor stays darker than the dots on it
     spill.rgb *= 1.0 - 0.60 * spill.a * smoothstep(0.35, 1.0, max(spill.r, max(spill.g, spill.b)));
@@ -64,7 +64,7 @@ const END = `
       vec2 q = w * 0.017 + u_move * vec2(-0.085, -0.045);
       float n = vnoise(q + 1.3 * vnoise(q * 0.7 + u_move * 0.05 + 11.0));
       n = mix(n, 0.55 * n + 0.45 * vnoise(w * 0.052 + u_move * vec2(-0.13, 0.05)), u_full);
-      float a = smoothstep(0.05, 0.62, front.g * (0.15 + 1.6 * n)) * mix(0.72, 0.26, u_high);
+      float a = smoothstep(0.05, 0.62, front.g * (0.15 + 1.6 * n)) * mix(0.72, 0.26, u_high) * (1.0 - 0.6 * g_rift);
       vec3 lit = vec3(0.056, 0.060, 0.078) + star * 0.085 + spill.rgb * 0.52 + vec3(1.0, 0.84, 0.62) * front.r * 0.07;
       col = mix(col, lit, a);
     }
@@ -75,39 +75,107 @@ const END = `
 
 export const MIX_GROUND: Patch = { head: HEAD, grid: 'mix(0.7, 0.35, u_high)', end: END, border: true };
 
+/** One bolt in this many is a tracer: longer, white, and it lights the ground it flies over. */
+const TRACER = 3;
+/** lights drawn at once, at most: near the ground each covers a lot of screen */
+const LIGHTS = { full: 90, low: 30 };
+
 /** Bolts a second and how much of the way a bolt covers, by kind. A kind that is missing holds a beam. */
 const BOLT: Partial<Record<number, { rate: number; len: number; wide: number }>> = {
   [Kind.Dot]: { rate: 3, len: 0.42, wide: 1.9 },
   [Kind.Swift]: { rate: 5, len: 0.34, wide: 1.4 },
 };
 
+const DARK = [4, 4, 9];
+
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;
   const ground = new Ground(r, MIX_GROUND), undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
-  const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), shade = new RockShade(gl);
+  const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), stamps = new Stamps(r), shade = new RockShade(gl);
   const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, ray);
-  const ear = new Ear(app, { shells: 0.5, clash: 0.55, score: 0.75, step: 5 });
+  const ear = new Ear(app, { shells: 0.5, bolts: 0.75, score: 0.75, step: 5 });
   const finale = new Finale(app);
   ear.setOn(sound);
   ear.setLevel(level);
   let css = 1, now = 0, drift = 0, still = false;
+  /** this frame's shots as lights: x, y, reach, strength, r, g, b */
+  const lights: number[] = [], share: number[] = [];
+
+  function light(x: number, y: number, reach: number, k: number, b: Shot): void {
+    if (lights.length < LIGHTS[level] * 7 && css > 0.6) lights.push(x, y, reach, k, b.r, b.g, b.b);
+  }
+
+  /** On the bare ground and the haze: what the shots light up, then a thin dark edge under each dot. */
+  function under(w: World, al: number): void {
+    const n = lights.length / 7;
+    // a crowd's shots share one spot's worth of light: stacked, they would burn it white
+    share.length = 0;
+    for (let k = 0; k < n; k++) {
+      let sum = 0;
+      for (let q = 0; q < n; q++) {
+        const d = Math.hypot(lights[k * 7] - lights[q * 7], lights[k * 7 + 1] - lights[q * 7 + 1]);
+        if (d < 34) sum += lights[q * 7 + 3] * (1 - d / 34);
+      }
+      share.push(1 / (1 + 0.95 * sum));
+    }
+    // twice: by the ground's own color, so haze and ledges catch it most, then a little of the shot's
+    for (const own of [false, true]) {
+      for (let k = 0; k < n; k++) {
+        const [x, y, reach, full, cr, cg, cb] = lights.slice(k * 7, k * 7 + 7), pale = own ? 0.1 : 0.3, a = full * share[k];
+        stamps.add(x, y, reach, reach, 0, 0, [cr + (255 - cr) * pale, cg + (255 - cg) * pale, cb + (255 - cb) * pale], own ? a * 0.17 : a);
+      }
+      stamps.toView(cam, own, !own);
+    }
+    lights.length = 0;
+    // from higher up a dot could sink into its own color: an edge a pixel or two wide, not a shaded area
+    const k = Math.min(1, Math.max(0, (2.2 - css) / 1.2));
+    if (k <= 0) return;
+    const s = bodySize() / 2, edge = 1.9 / css;
+    for (let i = 0; i < w.n; i++) {
+      if (!w.alive[i] || w.wild[i]) continue;
+      const q = s * (w.kind[i] === Kind.Tank ? 1.5 : 1) + edge;
+      stamps.add(w.px[i] + (w.x[i] - w.px[i]) * al, w.py[i] + (w.y[i] - w.py[i]) * al, q, q, 2, 0, DARK, 0.7 * k);
+    }
+    stamps.toView(cam);
+  }
 
   function ray(s: number, _t: number, b: Shot, _k: number, w: World): boolean {
     // from high up the front says it
     const far = Math.max(0.35, Math.min(1, css / 1.4)), bolt = s >= 0 ? BOLT[w.kind[s]] : undefined;
     if (!bolt || still) {
       b.a *= far;
+      if (!still) {
+        // a beam crackles where it lands, and a pulse runs down it
+        const id = s < 0 ? 400 - s : s, beat = 0.5 + 0.5 * Math.sin(now * 23 + id * 2.4) * Math.sin(now * 13.7 + id);
+        light(b.x2, b.y2, 17, 0.35 + 0.5 * beat, b);
+        const p = (now * 1.8 + id * 0.618) % 1, x = b.x1 + (b.x2 - b.x1) * p, y = b.y1 + (b.y2 - b.y1) * p, l = 0.09;
+        hooks.beam(x, y, x + (b.x2 - b.x1) * l * (1 - p), y + (b.y2 - b.y1) * l * (1 - p), 255, 255, 255, 230 * far, b.w * 1.5);
+      }
       return true;
     }
-    const p = (now * bolt.rate + s * 0.618) % 1;
+    const beat = now * bolt.rate + s * 0.618, p = beat % 1, tracer = (Math.floor(beat) + s) % TRACER === 0;
     if (p > 0.62) return false;
     // out fast, then the tail runs in after the head
-    const at = Math.min(1, p / 0.4), head = 1 - (1 - at) * (1 - at), tail = Math.max(0, head - bolt.len) + (at >= 1 ? ((p - 0.4) / 0.22) * bolt.len : 0);
+    const at = Math.min(1, p / 0.4), head = 1 - (1 - at) * (1 - at), len = tracer ? 0.7 : bolt.len, tail = Math.max(0, head - len) + (at >= 1 ? ((p - 0.4) / 0.22) * len : 0);
+    if (tracer) {
+      // it flies on past, a little wide: in a melee that is what you see of it
+      const X = b.x2 - b.x1, Y = b.y2 - b.y1, more = 1 + 26 / Math.max(8, Math.hypot(X, Y)), off = 0.22 * Math.sin(Math.floor(beat) * 2.4 + s * 7.1);
+      b.x2 = b.x1 + (X - Y * off) * more;
+      b.y2 = b.y1 + (Y + X * off) * more;
+    }
     const dx = b.x2 - b.x1, dy = b.y2 - b.y1, a = Math.max(190, b.a) * far;
-    hooks.beam(b.x1 + dx * tail, b.y1 + dy * tail, b.x1 + dx * head, b.y1 + dy * head, b.r, b.g, b.b, a, b.w * bolt.wide);
+    hooks.beam(b.x1 + dx * tail, b.y1 + dy * tail, b.x1 + dx * head, b.y1 + dy * head, b.r, b.g, b.b, a, b.w * bolt.wide * (tracer ? 1.25 : 1));
+    // its glow in the air
+    hooks.beam(b.x1 + dx * tail, b.y1 + dy * tail, b.x1 + dx * head, b.y1 + dy * head, b.r, b.g, b.b, a * (tracer ? 0.42 : 0.22), b.w * (tracer ? 7 : 4.5));
     // white hot at the front half
     const mid = (tail + head) / 2;
-    hooks.beam(b.x1 + dx * mid, b.y1 + dy * mid, b.x1 + dx * head, b.y1 + dy * head, 255, 255, 255, a * 0.8, b.w * bolt.wide * 0.6);
+    hooks.beam(b.x1 + dx * mid, b.y1 + dy * mid, b.x1 + dx * head, b.y1 + dy * head, 255, 255, 255, tracer ? 255 * far : a * 0.85, b.w * bolt.wide * (tracer ? 0.95 : 0.6));
+    if (p < 0.12) {
+      // the muzzle
+      hooks.unit(b.x1 + dx * 0.12, b.y1 + dy * 0.12, 3.4 * (1 - p / 0.12) + 1, 255, 250, 235, 210 * far, 0, now * 9 + s);
+      light(b.x1, b.y1, tracer ? 24 : 15, (1 - p / 0.12) * 0.9, b);
+    } else if (tracer) light(b.x1 + dx * head, b.y1 + dy * head, 26, at < 1 ? 0.75 : 0.95 * (1 - (p - 0.4) / 0.22), b);
+    else if (at >= 1) light(b.x2, b.y2, 14, 0.7 * (1 - (p - 0.4) / 0.22), b);
     return false;
   }
 
@@ -141,7 +209,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
         cam,
         { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex, u_spill: spill.map.tex, u_shade: shade.map.tex, u_burnt: stain.burnt.tex },
         { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: won, u_winner: stain.winner, u_span: spill.span, u_shadeSpan: shade.cells, u_star: light.star, u_day: light.day, u_move: drift, u_full: level === 'full' ? 1 : 0 },
-        () => drawLayered(r, base, {}),
+        () => drawLayered(r, base, { shapes: () => under(w, g.session.alpha) }),
       );
       ear.update(w, dt, time, won);
     },

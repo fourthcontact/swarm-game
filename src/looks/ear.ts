@@ -15,14 +15,14 @@ import type { Level } from './look';
 export interface EarParts {
   /** each color rasps like its own insect as it fights */
   species?: number;
-  /** a dry crack for each death, in the dead one's color */
+  /** a soft pop for a death, in the dead one's color */
   shells?: number;
   /** feet on the ground */
   feet?: number;
   /** grains pouring: marching and fighting as one fine crackle */
   rustle?: number;
-  /** one soft crackle for the fight under the ear, with a few bolts and nothing else */
-  clash?: number;
+  /** laser bolts near the ear: a few a second, more in a bigger fight. (A crackle ran under them at first: 34 clicks a second, and they were all you heard.) */
+  bolts?: number;
   /** how much of the music is left from the whole map, 0..1 */
   score?: number;
   /** wind and a far bird, from high up */
@@ -107,14 +107,13 @@ function grains(ctx: BaseAudioContext, rate: number, f: number, body: number): A
   return buf;
 }
 
-/** One shell cracking. */
+/** One dot going: a soft, low pop. (A dry crack at first; it cut through everything.) */
 function crack(ctx: BaseAudioContext, faction: number): AudioBuffer {
   const sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.floor(0.07 * sr), sr), d = buf.getChannelData(0);
-  const f = Math.min(3200, voiceOf(faction).f) * (0.94 + Math.random() * 0.12);
-  for (let i = 0; i < 0.0012 * sr; i++) d[i] += (Math.random() * 2 - 1) * 0.9;
-  ping(d, 0, sr, f, 0.011, 1);
-  ping(d, 0, sr, f * 1.47, 0.007, 0.6);
-  ping(d, 0, sr, f * 2.09, 0.005, 0.4);
+  const f = (260 + 0.12 * voiceOf(faction).f) * (0.94 + Math.random() * 0.12);
+  ping(d, 0, sr, f, 0.014, 1);
+  ping(d, 0, sr, f * 1.5, 0.008, 0.35);
+  for (let i = 0; i < 0.003 * sr; i++) d[i] *= i / (0.003 * sr);
   let top = 0;
   for (const v of d) top = Math.max(top, Math.abs(v));
   for (let i = 0; i < d.length; i++) d[i] *= 0.5 / top;
@@ -146,10 +145,10 @@ export class Ear {
   private feet: Loop | null = null;
   private rustle: Loop[] = [];
   private wind: { gain: GainNode; leaves: GainNode; srcs: AudioScheduledSourceNode[] } | null = null;
-  private clash: Loop | null = null;
   private bolt: AudioBuffer | null = null;
   /** seconds to the next bolt */
   private next = 0;
+  private popAt = 0;
   private reach = 200;
   private left = 1;
   private readonly mid: [number, number] = [0, 0];
@@ -224,7 +223,7 @@ export class Ear {
     const spatial = c['spatial'].bind(c);
     own.spatial = (p, vol, t, dur) => {
       const wide = this.width / 0.8;
-      const out = spatial({ ...p, pan: Math.max(-1, Math.min(1, p.pan * wide)), wet: 0.04 + Math.min(0.3, p.outside * 0.2) }, vol, t, dur);
+      const out = spatial({ ...p, pan: Math.max(-1, Math.min(1, p.pan * wide)), wet: (0.04 + Math.min(0.3, p.outside * 0.2)) * this.left }, vol, t, dur);
       const chain = c['chains'].get(out);
       if (chain && this.world) {
         chain.g.disconnect(c.buses.sfx);
@@ -265,10 +264,7 @@ export class Ear {
     if (p.feet && !this.feet) return void (this.feet = this.loop(grains(ctx, 40, 3000, 1)));
     if (p.rustle && this.rustle.length < 2) return void this.rustle.push(this.loop(grains(ctx, this.rustle.length ? 260 : 60, this.rustle.length ? 4000 : 2500, 0)));
     if (p.garden && !this.wind) return this.makeWind();
-    if (p.clash && !this.clash) {
-      this.bolt = zap(ctx);
-      this.clash = this.loop(grains(ctx, 34, 2300, 0));
-    }
+    if (p.bolts && !this.bolt) this.bolt = zap(ctx);
   }
 
   private makeWind(): void {
@@ -319,16 +315,18 @@ export class Ear {
   }
 
   private shell(x: number, y: number, f: number, n: number): void {
-    // (too high up to make out one death)
-    if (this.left < 0.05) return;
+    // (too high up to make out one death: gone soon after play zoom)
+    if (this.left < 0.15 || this.time < this.popAt) return;
     const v = this.species.get(f) ?? this.species.get(NEUTRAL), c = this.core;
     if (!v) return;
     const p = c.place(x, y);
     if (p.gain < 0.08 || !c.room('minor') || !c.deathLimit.take()) return;
     const ctx = this.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner();
+    // deaths come in bursts: a few soft pops say it, one each would bury the rest
+    this.popAt = this.time + 0.16 + Math.random() * 0.12;
     s.buffer = v.shells[(Math.random() * v.shells.length) | 0];
     s.playbackRate.value = ((0.88 + Math.random() * 0.27) * 1) / n ** 0.12;
-    g.gain.value = this.parts.shells! * Math.min(0.8, 0.3 * Math.sqrt(n)) * Math.min(1, p.gain * 2);
+    g.gain.value = this.parts.shells! * Math.min(0.4, 0.2 * n ** 0.3) * Math.min(1, p.gain * 2) * Math.sqrt(this.left);
     pan.pan.value = (p.pan / 0.8) * this.width;
     s.connect(g).connect(pan).connect(this.world!);
     c.voices++;
@@ -354,7 +352,7 @@ export class Ear {
     const hush = time < this.hushUntil ? dB(-24) : 1;
     const h = hearing(cam.zoom / dpr);
     this.reach = h.reach;
-    this.left = h.left;
+    this.left = h.left * (1 - 0.5 * a);
     cam.middle(this.mid);
     const set = (p: AudioParam, v: number, k = 0.08) => p.setTargetAtTime(v, t, k);
     set(this.world!.gain, paused ? 0 : 1.25 * this.left * hush, hush < 1 ? 0.05 : 0.12);
@@ -382,7 +380,7 @@ export class Ear {
       this.since = 0;
       this.listen(w, t, paused);
     }
-    if (this.clash && !paused) this.bolts(w, dt);
+    if (this.bolt && !paused) this.bolts(w, dt);
     if (this.wind) {
       const gust = 0.65 + 0.35 * Math.sin(time * 0.5) * Math.sin(time * 0.17 + 1);
       set(this.wind.gain.gain, this.parts.garden! * 0.16 * (0.12 + 0.88 * a) * (1 - g) * gust, 0.6);
@@ -402,7 +400,7 @@ export class Ear {
     panX.fill(0);
     hurt.fill(0);
     seen.fill(0);
-    let march = 0, speed = 0, on = 0, side = 0;
+    let march = 0, speed = 0, on = 0;
     for (let i = 0; i < w.n; i++) {
       if (!w.alive[i]) continue;
       const fighting = w.engaged[i] !== 0, v2 = w.vx[i] ** 2 + w.vy[i] ** 2;
@@ -417,7 +415,6 @@ export class Ear {
         seen[f] += near;
         if (w.hp[i] < UNIT_HALF[w.kind[i]]) hurt[f] += near;
         on += near;
-        side += near * p.pan;
       } else {
         march += near * (w.kind[i] === Kind.Tank ? 3 : 1);
         speed += near * Math.sqrt(v2);
@@ -447,10 +444,6 @@ export class Ear {
       set(this.rustle[0].gain.gain, paused ? 0 : this.parts.rustle! * 0.3 * Math.sqrt(Math.min(1, march / 150)), 0.25);
       set(this.rustle[1].gain.gain, paused ? 0 : this.parts.rustle! * 0.7 * Math.sqrt(Math.min(1, on / 80)), on ? 0.1 : 0.5);
     }
-    if (this.clash) {
-      set(this.clash.gain.gain, paused ? 0 : this.parts.clash! * 1.1 * Math.sqrt(Math.min(1, on / 50)), on > 1 ? 0.12 : 0.5);
-      if (on > 0) set(this.clash.pan.pan, (side / on / 0.8) * this.width, 0.25);
-    }
   }
 
   /** One bolt now and then, from someone near the ear: more in a bigger fight, never more than seven a second. */
@@ -470,7 +463,7 @@ export class Ear {
     const ctx = this.ctx, src = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner();
     src.buffer = this.bolt;
     src.playbackRate.value = (w.kind[best] === Kind.Swift ? 1.35 : 1) * (0.9 + Math.random() * 0.2) * (0.92 + 0.05 * (w.owner[best] % 4));
-    g.gain.value = this.parts.clash! * 0.35 * top;
+    g.gain.value = this.parts.bolts! * 0.35 * top;
     pan.pan.value = (c.place(w.x[best], w.y[best]).pan / 0.8) * this.width;
     src.connect(g).connect(pan).connect(this.world!);
     c.voices++;
@@ -509,6 +502,7 @@ export class Ear {
   /** The match jumped. */
   reset(): void {
     this.hushUntil = -1;
+    this.popAt = 0;
     this.loud = false;
     this.fight = 0;
   }
@@ -522,10 +516,10 @@ export class Ear {
       for (const s of srcs) s.stop(t + 0.5);
     };
     for (const v of this.species.values()) for (const l of [v.solo, v.crowd]) end(l.gain, [l.src]);
-    for (const l of [this.feet, this.clash, ...this.rustle]) if (l) end(l.gain, [l.src]);
+    for (const l of [this.feet, ...this.rustle]) if (l) end(l.gain, [l.src]);
     if (this.wind) end(this.wind.gain, this.wind.srcs), end(this.wind.leaves, []);
     this.species.clear();
-    this.feet = this.wind = this.clash = null;
+    this.feet = this.wind = null;
     this.rustle = [];
   }
 

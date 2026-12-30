@@ -41,7 +41,8 @@ export const PAINT = (white = 0.13, deep = 0.42) => `
     // soaks out unevenly, so the map's cells don't show in its edge
     vec2 at = (w + 2.0 + 9.0 * (vec2(vnoise(w * 0.075), vnoise(w * 0.075 + 40.0)) - 0.5) + 5.0 * (vec2(vnoise(w * 0.19 + 8.0), vnoise(w * 0.19 + 71.0)) - 0.5)) / u_cells;
     vec4 d = texture(u_dye, at);
-    float free = 1.0 - 0.72 * g_rock;
+    // never over a rift, and thin over nebula: both have rules, so both must show
+    float free = (1.0 - 0.72 * g_rock) * (1.0 - g_rift) * (1.0 - 0.45 * smoothstep(0.1, 0.6, g_neb));
     vec3 own = d.rgb / max(d.a, 0.02);
     // soaked in, uneven at its edge, never glossy: slime can be the shiny one
     float soak = d.a * (0.80 + 0.40 * vnoise(w * 0.075));

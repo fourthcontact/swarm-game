@@ -197,6 +197,17 @@ export class Terrain {
     return d;
   }
 
+  /**
+   * Is this point in a wall or rock? The same answer as clearance() <= 0, but it looks only at the walls
+   * bucketed here: clearance() measures every wall on the map, and floods ask about thousands of points (#456).
+   */
+  solid(x: number, y: number): boolean {
+    if (this.rock && sampleRock(this.rock, x, y) <= 0) return true;
+    const c = this.ccy(y) * this.ccols + this.ccx(x);
+    for (let k = this.cellStart[c], e = this.cellStart[c + 1]; k < e; k++) if (capsuleDist(this.spec.walls[this.cellItems[k]], x, y) <= 0) return true;
+    return false;
+  }
+
   /** Nearest point at least `clear` from every wall (for order points, blinks). */
   freePoint(x: number, y: number, clear = 8): [number, number] {
     if (!this.hasWalls) return [x, y];

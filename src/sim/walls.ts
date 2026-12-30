@@ -675,11 +675,13 @@ function crosses(x1: number, y1: number, x2: number, y2: number, x3: number, y3:
 
 /**
  * Enclosures, derived from the standing segments alone: per owner, which nests
- * (by id) its walls enclose. Kept per world with the segments it was built
- * from, so it is rebuilt only when a segment rises or falls; a restored world
- * rebuilds the same answer.
+ * (by id) its walls enclose. Kept per world and owner with the segments it was
+ * built from, so it is rebuilt only when one of that owner's segments rises or
+ * falls: with eight players walling, some segment changes in one tick of eight,
+ * and each change used to redo all eight (#456). A restored world rebuilds the
+ * same answer.
  */
-const ENCLOSED = new WeakMap<World, { sig: string; by: Map<number, Uint8Array> }>();
+const ENCLOSED = new WeakMap<World, Map<number, { sig: string; nests: Uint8Array }>>();
 
 /**
  * Which nests p's standing walls enclose: a flood from each nest over a grid,
@@ -749,7 +751,7 @@ function enclosedBy(w: World, p: number): Uint8Array {
           open = true;
           break;
         }
-        if (tr.hasWalls && tr.clearance((nc + 0.5) * CELL, (nr + 0.5) * CELL) <= 0) continue;
+        if (tr.hasWalls && tr.solid((nc + 0.5) * CELL, (nr + 0.5) * CELL)) continue;
         mark[to] = 3;
         queue.push(to);
       }
@@ -765,21 +767,22 @@ function enclosedBy(w: World, p: number): Uint8Array {
 /** Ticks each nest has been sheltered, by nest id; a breach starts it over. */
 function shelter(w: World): void {
   const sh = (w.shelter ??= new Array<number>(w.nests.length).fill(0));
-  // Which segments stand: the enclosures follow from these alone.
-  let sig = '';
+  // Which segments of each owner stand: its enclosures follow from these alone.
+  const sigs: string[] = [];
   for (const L of w.walls!) {
-    sig += `${L.id}:`;
+    let sig = `${sigs[L.p] ?? ''}${L.id}:`;
     for (let k = 0; k < L.hp.length; k++) sig += stands(L, k) ? '1' : '0';
-    sig += ';';
+    sigs[L.p] = `${sig};`;
   }
-  let e = ENCLOSED.get(w);
-  if (!e || e.sig !== sig) ENCLOSED.set(w, (e = { sig, by: new Map() }));
+  let by = ENCLOSED.get(w);
+  if (!by) ENCLOSED.set(w, (by = new Map()));
   for (const nest of w.nests) {
     let ok = false;
     if (nest.owner >= 0 && nest.owner < NEUTRAL) {
-      let by = e.by.get(nest.owner);
-      if (!by) e.by.set(nest.owner, (by = enclosedBy(w, nest.owner)));
-      ok = by[nest.id] === 1;
+      const sig = sigs[nest.owner] ?? '';
+      let e = by.get(nest.owner);
+      if (e?.sig !== sig) by.set(nest.owner, (e = { sig, nests: enclosedBy(w, nest.owner) }));
+      ok = e.nests[nest.id] === 1;
     }
     sh[nest.id] = ok ? sh[nest.id] + 1 : 0;
     if (ok && WALLS.shelter.energy > 0) {

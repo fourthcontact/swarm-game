@@ -13,7 +13,10 @@ export const CLOUD_LEVELS: readonly CloudLevel[] = ['off', 'thin', 'full'];
 const KEY = 'swarm.clouds';
 let picked = CLOUD_LEVELS.find((c) => c === readKey(KEY));
 
-export const cloudLevel = (): CloudLevel => picked ?? (isMobile() ? 'off' : 'full');
+/** held at one level while a look is being timed */
+export const cloudTrial: { level: CloudLevel | null } = { level: null };
+
+export const cloudLevel = (): CloudLevel => cloudTrial.level ?? picked ?? (isMobile() ? 'off' : 'full');
 export function setCloudLevel(c: CloudLevel): void {
   picked = c;
   writeKey(KEY, c);

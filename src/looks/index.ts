@@ -18,6 +18,7 @@ import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
 import type { Level, Look, MakeLook } from './look';
 import { Memory } from './memory';
+import { showTiming, Timing } from './timing';
 import { SKIES, setSky, sky } from './sky';
 import { Replay } from './replay';
 
@@ -42,6 +43,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   /** a prepared fight is running up to its start */
   let fighting = false;
   const mem = new Memory();
+  const timing = new Timing(app);
   const replay = new Replay(app, mem, () => look?.reset());
 
   const r = app.renderer, draw = r.draw.bind(r);
@@ -53,8 +55,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     if (!fighting) replay.frame();
     const w = app.state.game?.world;
     if (w && !fighting) mem.step(w);
-    if (look && app.state.game) look.draw(() => draw(cam, time), time, dt);
-    else draw(cam, time);
+    timing.frame(() => (look && app.state.game ? look.draw(() => draw(cam, time), time, dt) : draw(cam, time)));
   };
   const drain = Feedback.prototype.drain;
   Feedback.prototype.drain = function (w, ...rest) {
@@ -70,7 +71,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     <div class="looks-row"><b>Light</b>${SKIES.map((s) => `<button data-sky="${s.id}">${s.name}</button>`).join('')}</div>
     <div class="looks-row"><b>Clouds</b>${CLOUD_LEVELS.map((c) => `<button data-cloud="${c}">${c[0].toUpperCase()}${c.slice(1)}</button>`).join('')}<button data-a="dye">Colored ground</button></div>
     <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="safer">Safer colors</button></div>
-    <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="hide">Hide</button></div>
+    <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="time">Time it</button><button data-a="hide">Hide</button></div>
     <p class="looks-say"></p></div>`);
   const tab = el('<button class="looks looks-tab">Looks</button>');
   const say = panel.querySelector<HTMLElement>('.looks-say')!;
@@ -111,6 +112,24 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
       sync();
     });
   };
+  const timeAll = async () => {
+    const was = look?.id ?? '', lvl = level;
+    if (timing.running || fighting) return;
+    if (!app.state.game || app.state.game.session.net) return void (say.textContent = 'Open a fight first: Tactical or Rush, above.');
+    const again = () => (replay.stop(), replay.start()), note = el('<div class="looks looks-tab">Timing</div>');
+    panel.remove(); // it would cost something itself
+    document.body.append(note);
+    try {
+      const text = await timing.run(async (id, l) => (look?.setLevel((level = l)), pick(id)), again, (s) => (note.textContent = s));
+      if (text) showTiming(text);
+    } finally {
+      note.remove();
+      document.body.append(panel);
+      replay.stop();
+      look?.setLevel((level = lvl));
+      await pick(was);
+    }
+  };
   panel.addEventListener('click', (e) => {
     const d = (e.target as HTMLElement).dataset;
     if (d.look !== undefined) void pick(d.look);
@@ -133,6 +152,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
       if (say.textContent !== 'Play a few seconds of a match first.') sync();
     } else if (d.a === 'level') look?.setLevel((level = level === 'full' ? 'low' : 'full')), sync();
     else if (d.a === 'sound') look?.setSound((sound = !sound)), sync();
+    else if (d.a === 'time') void timeAll();
     else if (d.a === 'hide') panel.remove(), document.body.append(tab);
     // the space bar and Enter stay the game's
     (e.target as HTMLElement).blur();

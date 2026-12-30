@@ -11,13 +11,14 @@ import { Finale } from './finale';
 import { Front } from './front';
 import { Ground, type Patch } from './ground';
 import { Hooks, swapShader } from './hooks';
+import { PAIR_FULL, PAIR_LOW } from './cheap';
 import { drawLayered, makeProgram } from './kit';
 import { Lives } from './lives';
 import type { Level, Look, MakeLook } from './look';
 import { CELL, type Memory } from './memory';
 import { Stain } from './stain';
 
-export const DYE_HEAD = `
+export const dyeHead = (low = false) => `${low ? PAIR_LOW : PAIR_FULL}
 uniform sampler2D u_dye, u_who, u_seam;
 uniform vec2 u_cells, u_seamSpan;
 uniform float u_won;
@@ -40,13 +41,14 @@ export const PAINT = (white = 0.13, deep = 0.42, high = 0.8) => `
     // the slide: rising, rock and grid sink and the colors take the board
     col *= mix(1.0, 0.62, u_high * g_rock);
     // soaks out unevenly, so the map's cells don't show in its edge
-    vec2 at = (w + 2.0 + 9.0 * (vec2(vnoise(w * 0.075), vnoise(w * 0.075 + 40.0)) - 0.5) + 5.0 * (vec2(vnoise(w * 0.19 + 8.0), vnoise(w * 0.19 + 71.0)) - 0.5)) / u_cells;
+    vec2 wa = pair(w * 0.075, 40.0), wb = pair(w * 0.19 + 8.0, 63.0);
+    vec2 at = (w + 2.0 + 9.0 * (wa - 0.5) + 5.0 * (wb - 0.5)) / u_cells;
     vec4 d = texture(u_dye, at);
     // never over a rift, and thin over nebula: both have rules, so both must show
     float free = (1.0 - 0.72 * g_rock) * (1.0 - g_rift) * (1.0 - 0.45 * smoothstep(0.1, 0.6, g_neb));
     vec3 own = d.rgb / max(d.a, 0.02);
     // soaked in, uneven at its edge, never glossy: slime can be the shiny one
-    float soak = d.a * (0.80 + 0.40 * vnoise(w * 0.075));
+    float soak = d.a * (0.80 + 0.40 * wa.x);
     float body = smoothstep(0.05, 0.26, soak) * (0.52 + 0.48 * smoothstep(0.1, 0.75, d.a));
     float rim = smoothstep(0.045, 0.10, soak) * (1.0 - smoothstep(0.10, 0.26, soak));
     float kind = floor(texture(u_who, at).r * 255.0 + 0.5);
@@ -71,7 +73,7 @@ const END = `
 /** Nests and rings a little quieter: the ground carries the color now. */
 export const QUIET_FS = SHAPE_FS.replace('* 0.28 * step(0.0, d);', () => '* 0.12 * step(0.0, d);');
 
-export const DYE_GROUND: Patch = { head: DYE_HEAD, floor: FLOOR, grid: 'mix(0.7, 0.35, u_high)', nebula: NEBULA, end: END, border: false };
+export const DYE_GROUND: Patch = { head: dyeHead(), floor: FLOOR, grid: 'mix(0.7, 0.35, u_high)', nebula: NEBULA, end: END, border: false };
 
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;

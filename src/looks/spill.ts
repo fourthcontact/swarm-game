@@ -26,9 +26,10 @@ export class Spill {
     this.map = new MapTex(gl);
   }
 
-  update(w: World, dt: number, every: number): void {
+  /** True when it did its work this frame. */
+  update(w: World, dt: number, every: number): boolean {
     this.since += dt;
-    if (this.since < every) return;
+    if (this.since < every) return false;
     this.since = 0;
     const cols = Math.ceil(w.width / CELL) + 1, rows = Math.ceil(w.height / CELL) + 1, n = cols * rows;
     if (cols !== this.cols || rows !== this.rows) {
@@ -69,6 +70,11 @@ export class Spill {
         if (v > top) (next = top), (top = v), (who = f);
         else if (v > next) next = v;
       }
+      if (all === 0 && now[k * 4 + 3] < 1) {
+        // nobody near, and nothing left to fade: most of the map
+        for (let q = 0; q < 4; q++) now[k * 4 + q] = out[k * 4 + q] = 0;
+        continue;
+      }
       const lead = top > 0 ? (top - next) / (top + next) : 0;
       const lit = 255 * (1 - Math.exp(-top * 1.5)) * Math.min(1, lead * 1.7);
       const c = who >= 0 ? MATCH_RGB[who] : null, o = k * 4;
@@ -77,6 +83,7 @@ export class Spill {
       for (let q = 0; q < 4; q++) out[o + q] = now[o + q];
     }
     this.map.put(out, cols, rows);
+    return true;
   }
 
   /** A 1-2-1 blur both ways. */

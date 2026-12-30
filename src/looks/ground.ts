@@ -125,6 +125,15 @@ export class MapTex {
     }
   }
 
+  /** `n` rows from row `y` on, of a picture that is up already. */
+  rows(data: Uint8Array, y: number, n: number): void {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, this.w, n, gl.RGBA, gl.UNSIGNED_BYTE, data, y * this.w * 4);
+  }
+
   free(): void {
     this.gl.deleteTexture(this.tex);
   }

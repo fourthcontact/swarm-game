@@ -47,7 +47,8 @@ export class Front {
     }
   }
 
-  update(w: World, dt: number, paused: boolean): void {
+  /** True when it did its work this frame. */
+  update(w: World, dt: number, paused: boolean): boolean {
     const c = Math.ceil(w.width / CELL) + 1, q = Math.ceil(w.height / CELL) + 1;
     if (c !== this.cols || q !== this.rows) {
       this.cols = c;
@@ -65,14 +66,15 @@ export class Front {
       this.fresh = false;
       for (let k = 0; k < 28; k++) this.step(w, 0.25);
       this.put();
-      return;
+      return true;
     }
-    if (paused) return;
+    if (paused) return false;
     this.since += dt;
-    if (this.since < EVERY) return;
+    if (this.since < EVERY) return false;
     this.step(w, this.since);
     this.since = 0;
     this.put();
+    return true;
   }
 
   private step(w: World, dt: number): void {

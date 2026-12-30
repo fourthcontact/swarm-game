@@ -7,7 +7,7 @@ import { CELL } from './memory';
 export class RockShade {
   readonly map: MapTex;
   readonly cells: [number, number] = [1, 1];
-  private of: World['terrain'] | null = null;
+  private of: World['terrain']['spec'] | null = null;
   private rock = new Float32Array(1);
   private mask = new Uint8Array(4);
   private cols = 1;
@@ -24,8 +24,8 @@ export class RockShade {
   update(w: World, angle: number, rot: Float32Array | readonly number[], dt: number, moving: boolean): [number, number] {
     this.since += dt;
     const x = Math.cos(angle), y = Math.sin(angle), to: [number, number] = [rot[0] * x + rot[1] * y, -rot[1] * x + rot[0] * y];
-    if (this.of !== w.terrain) {
-      this.of = w.terrain;
+    if (this.of !== w.terrain.spec) {
+      this.of = w.terrain.spec;
       const { data, tw, th } = bakeTerrain(w.terrain.spec, w.width, w.height);
       this.cols = tw;
       this.rows = th;

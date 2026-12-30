@@ -10,7 +10,9 @@ import { DEAL } from '../../src/looks/eyes';
 import { FIGHTS, fightSetup, seatBot } from '../../src/looks/fights';
 import { groundShader } from '../../src/looks/ground';
 import { Memory } from '../../src/looks/memory';
-import { MIX_GROUND } from '../../src/looks/mix';
+import { Lives } from '../../src/looks/lives';
+import { Stain } from '../../src/looks/stain';
+import { mixGround } from '../../src/looks/mix';
 import { MORNING_GROUND } from '../../src/looks/morning';
 import { Replay } from '../../src/looks/replay';
 import { at, typical } from '../../src/looks/timing';
@@ -115,6 +117,24 @@ describe('prototype looks (#456)', () => {
     offered.groundColors = false;
   });
 
+  it('refresh the ground in bands that add up to the whole map', () => {
+    const w = createWorld(botMatch(3)), mem = new Memory(), lives = new Lives();
+    const gl = new Proxy({}, { get: (_, k) => (k === 'createTexture' ? () => ({}) : typeof k === 'string' && /^[A-Z_0-9]+$/.test(k) ? 1 : () => {}) }) as WebGL2RenderingContext;
+    mem.start(w);
+    const banded = new Stain(gl, mem, lives);
+    banded.update(w, 0, 0.1);
+    runTicks(w, 600, { each: (x) => void (mem.note(x), mem.step(x)) });
+    banded.update(w, 1, 0.1, true); // another job had this frame
+    const pixels = (s: Stain) => s['pixels'] as Uint8Array;
+    expect(pixels(banded).some((v) => v > 0)).toBe(false);
+    for (let k = 0; k < 5; k++) banded.update(w, 1 + k / 60, 0.1);
+    const whole = new Stain(gl, mem, lives);
+    whole.update(w, 0, 0.1);
+    expect(pixels(whole).some((v) => v > 0)).toBe(true);
+    expect(pixels(banded)).toEqual(pixels(whole));
+    expect(banded['whose']).toEqual(whole['whose']);
+  });
+
   it('time a frame by its middle and its slow ones', () => {
     const ms = Array.from({ length: 100 }, (_, k) => 100 - k);
     expect([at(ms, 0.5), at(ms, 0.95)]).toEqual([51, 96]);
@@ -131,7 +151,7 @@ describe('prototype looks (#456)', () => {
       for (const rock of ROCK_STYLES) for (const rift of RIFT_STYLES) {
         setRockStyle(rock);
         setRiftStyle(rift);
-        for (const p of [UNDERTAKERS_GROUND, MORNING_GROUND, DYE_GROUND, MIX_GROUND]) expect(groundShader(p)).toContain(p.end);
+        for (const p of [UNDERTAKERS_GROUND, MORNING_GROUND, DYE_GROUND, mixGround(false), mixGround(true)]) expect(groundShader(p)).toContain(p.end);
       }
     } finally {
       setRockStyle('ledges');

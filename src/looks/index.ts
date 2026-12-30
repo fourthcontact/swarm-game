@@ -14,6 +14,7 @@ import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../gam
 import { Feedback } from '../game/view/feedback';
 import { groundColors, offered, setGroundColors } from '../render/groundColors';
 import { el } from '../ui/common/dom';
+import { isMobile } from '../ui/common/mobile';
 import { battleRow } from './battle';
 import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
@@ -37,7 +38,8 @@ const DISTANCES: [string, number][] = [['Ground', 5], ['Near', 2.6], ['Play', 1.
 export function startLooks(app: AppContext, q: URLSearchParams): void {
   offered.groundColors = true;
   let look: Look | null = null;
-  let level: Level = q.has('low') ? 'low' : 'full';
+  // a phone can't keep up with everything (#456)
+  let level: Level = q.has('low') || (isMobile() && !q.has('full')) ? 'low' : 'full';
   let sound = true;
   let last = 0;
   let eye = '', ground = groundColors(), clouds = cloudLevel();
@@ -93,6 +95,11 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     btn('loop').classList.toggle('on', replay.looping);
     say.textContent = look?.blurb ?? "Today's look and sound.";
   };
+  // (with no look on, too: the next one starts at it)
+  const setLevel = (l: Level) => {
+    level = l;
+    look?.setLevel(l);
+  };
   let picks = 0;
   const pick = async (id: string) => {
     const l = LOOKS.find((x) => x.id === id);
@@ -122,13 +129,13 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     panel.remove(); // it would cost something itself
     document.body.append(note);
     try {
-      const text = await timing.run(async (id, l) => (look?.setLevel((level = l)), pick(id)), again, (s) => (note.textContent = s));
+      const text = await timing.run(async (id, l) => (setLevel(l), pick(id)), again, (s) => (note.textContent = s));
       if (text) showTiming(text);
     } finally {
       note.remove();
       document.body.append(panel);
       replay.stop();
-      look?.setLevel((level = lvl));
+      setLevel(lvl);
       await pick(was);
     }
   };
@@ -152,8 +159,8 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
       if (replay.looping) replay.stop();
       else if (!replay.start()) say.textContent = 'Play a few seconds of a match first.';
       if (say.textContent !== 'Play a few seconds of a match first.') sync();
-    } else if (d.a === 'level') look?.setLevel((level = level === 'full' ? 'low' : 'full')), sync();
-    else if (d.a === 'sound') look?.setSound((sound = !sound)), sync();
+    } else if (d.a === 'level') setLevel(level === 'full' ? 'low' : 'full'), sync();
+    else if (d.a === 'sound') (sound = !sound), look?.setSound(sound), sync();
     else if (d.a === 'time') void timeAll();
     else if (d.a === 'hide') panel.remove(), document.body.append(tab);
     // the space bar and Enter stay the game's

@@ -9,7 +9,7 @@ import type { World } from '../sim/world';
 
 /** map units a cell */
 export const CELL = 4;
-/** ticks between looks at the dots */
+/** ticks between two looks at the same dot: a quarter of them each tick, so no frame pays for all */
 const EVERY = 4;
 export const HUSKS = 4000;
 
@@ -154,15 +154,18 @@ export class Memory {
     }
   }
 
-  /** Look at the dots, a few times a second of match time. */
+  /** Look at the dots, each a few times a second of match time. */
   step(w: World): void {
-    if (w.tick - this.last < EVERY) return;
     const ticks = Math.min(20, w.tick - this.last);
+    if (ticks < 1) return;
     this.last = w.tick;
     this.version++;
-    const { cols, rows } = this, k4 = ticks / EVERY;
+    const { cols, rows } = this;
     for (let i = 0; i < w.n; i++) {
       if (!w.alive[i]) continue;
+      // how often this dot's turn came round in these ticks
+      const k4 = Math.floor((w.tick + i) / EVERY) - Math.floor((w.tick - ticks + i) / EVERY);
+      if (!k4) continue;
       const x = w.x[i], y = w.y[i], f = w.wild[i] ? NEUTRAL : w.owner[i];
       const v2 = w.vx[i] * w.vx[i] + w.vy[i] * w.vy[i], big = w.kind[i] === Kind.Tank ? 1.6 : 1;
       if (w.engaged[i]) this.splat(this.churn, x, y, 9 * k4);
@@ -175,12 +178,12 @@ export class Memory {
         this.paint(gy * cols + gx, f, (d2 < 2 ? 9 : 4) * k4, 150);
       }
     }
-    this.nests(w);
+    this.nests(w, ticks);
     this.fade(ticks);
   }
 
   /** A nest dyes a pool round itself: it grows as the nest settles in, and with its level. */
-  private nests(w: World): void {
+  private nests(w: World, ticks: number): void {
     for (const n of w.nests) {
       const h = (this.held[n.id] ??= { owner: n.owner, since: -1e6 });
       if (h.owner !== n.owner) {
@@ -189,7 +192,7 @@ export class Memory {
       }
       if (n.owner < 0 || n.owner === NEUTRAL) continue;
       // each in turn, so a big map costs no more a step
-      if ((w.tick / EVERY + n.id) % 5 >= 1) continue;
+      if ((w.tick + n.id * EVERY) % 20 >= ticks) continue;
       const grow = Math.min(1, (w.tick - h.since) / (8 * TICK_HZ));
       const R = (52 + 16 * n.level) * (0.3 + 0.7 * grow), c = Math.ceil((R * 1.25) / CELL), cx = Math.round(n.x / CELL), cy = Math.round(n.y / CELL);
       for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) {

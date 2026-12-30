@@ -12,7 +12,8 @@ import { groundColors } from '../render/groundColors';
 import { Kind } from '../sim/constants';
 import type { World } from '../sim/world';
 import { stillMotion } from '../ui/common/motion';
-import { DYE_HEAD, PAINT, QUIET_FS } from './dye';
+import { Glare, Noise } from './cheap';
+import { dyeHead, PAINT, QUIET_FS } from './dye';
 import { cloudRise, Clouds } from './clouds';
 import { Ear } from './ear';
 import { Finale } from './finale';
@@ -28,14 +29,15 @@ import { lightAt } from './sky';
 import { Spill } from './spill';
 import { Stain } from './stain';
 
-const HEAD = DYE_HEAD + `
-uniform sampler2D u_spill, u_shade, u_burnt;
+const head = (low: boolean) => dyeHead(low) + `
+uniform sampler2D u_spill, u_shade, u_burnt, u_glare;
 uniform vec2 u_span, u_shadeSpan;
 uniform vec3 u_star;
-uniform float u_day, u_move, u_full;
+uniform float u_day, u_move;
 `;
 
-const END = `
+/** `low`: fewer, cheaper layers of noise, and the shots' light in the same pass. */
+const end = (low: boolean) => `
   if (inside > 0.5) {
     // the star: rock stands up in it and throws a shadow; at night the floor is as dark as ever
     float shade = texture(u_shade, (w + 2.0) / u_shadeSpan).r * (1.0 - g_rock);
@@ -50,7 +52,7 @@ const END = `
     ` + PAINT(0.03, 0.36, 0.16) + `
     vec4 spill = texture(u_spill, (w + 8.0) / u_span);
     // burnt: a hole in the color, with a frayed pale lip
-    float ash = texture(u_burnt, at).r * (0.62 + 0.55 * vnoise(w * 0.055) + 0.25 * vnoise(w * 0.16)) * (1.0 - g_rift);
+    float ash = texture(u_burnt, at).r * (0.62 + ${low ? '0.55 * wa.y + 0.25 * wb.y' : '0.55 * vnoise(w * 0.055) + 0.25 * vnoise(w * 0.16)'}) * (1.0 - g_rift);
     float hole = smoothstep(0.26, 0.60, ash) * (1.0 - g_rock);
     float lip = smoothstep(0.17, 0.28, ash) * (1.0 - smoothstep(0.30, 0.48, ash)) * (1.0 - g_rock);
     col = mix(col, vec3(0.012, 0.011, 0.013) + star * 0.016, hole * mix(0.50, 0.42, u_high));
@@ -64,27 +66,26 @@ const END = `
     col += (thing * 1.5 + 0.035) * vec3(1.0, 0.86, 0.66) * front.r * 0.6 * reach * dim;
     // haze over a fight: dark by itself, bright with whatever burns in it
     // (and thin banks of it wander over the rest)
-    float bank = u_full * 0.30 * smoothstep(0.52, 0.86, vnoise(w * 0.0062 + u_move * vec2(-0.034, -0.016)) * 0.7 + 0.3 * vnoise(w * 0.017 + u_move * vec2(-0.06, 0.02)));
+    float bank = 0.30 * smoothstep(0.52, 0.86, ${low ? '0.15 + 0.7 * pair(w * 0.0062 + u_move * vec2(-0.034, -0.016), 0.0).x' : 'vnoise(w * 0.0062 + u_move * vec2(-0.034, -0.016)) * 0.7 + 0.3 * vnoise(w * 0.017 + u_move * vec2(-0.06, 0.02))'});
     float dens = front.g * 1.35 + bank;
     if (dens > 0.01) {
       vec2 q = w * 0.017 + u_move * vec2(-0.150, -0.075);
-      float n = vnoise(q + 1.3 * vnoise(q * 0.7 + u_move * 0.09 + 11.0));
-      n = mix(n, 0.55 * n + 0.45 * vnoise(w * 0.052 + u_move * vec2(-0.13, 0.05)), u_full);
+      float n = ${low ? 'pair(q + 1.3 * pair(q * 0.7 + u_move * 0.09 + 11.0, 0.0).x, 0.0).x' : '0.55 * vnoise(q + 1.3 * vnoise(q * 0.7 + u_move * 0.09 + 11.0)) + 0.45 * vnoise(w * 0.052 + u_move * vec2(-0.13, 0.05))'};
       float a = smoothstep(0.05, 0.62, dens * (0.12 + 1.6 * n)) * mix(0.80, 0.30, u_high) * (1.0 - 0.6 * g_rift);
       vec3 lit = vec3(0.056, 0.060, 0.078) + star * 0.085 + spill.rgb * 0.52 + vec3(1.0, 0.84, 0.62) * front.r * 0.07;
       col = mix(col, lit, a);
     }
   }
-  // dark, slow gradients would band
+${low ? '  vec3 shot = texture(u_glare, gl_FragCoord.xy / u_res).rgb;\n  col += col * shot + shot * 0.17;\n' : ''}  // dark, slow gradients would band
   col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
 `;
 
-export const MIX_GROUND: Patch = { head: HEAD, grid: 'mix(0.7, 0.35, u_high)', end: END, border: true };
+export const mixGround = (low: boolean): Patch => ({ head: head(low), grid: 'mix(0.7, 0.35, u_high)', end: end(low), border: true });
 
 /** One bolt in this many is a tracer: longer, white, and it lights the ground it flies over. */
 const TRACER = 3;
 /** lights drawn at once, at most: near the ground each covers a lot of screen */
-const LIGHTS = { full: 90, low: 30 };
+const LIGHTS = { full: 90, low: 45 };
 
 /** Bolts a second and how much of the way a bolt covers, by kind. A kind that is missing holds a beam. */
 const BOLT: Partial<Record<number, { rate: number; len: number; wide: number }>> = {
@@ -96,8 +97,10 @@ const DARK = [4, 4, 9];
 
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;
-  const ground = new Ground(r, MIX_GROUND), undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
-  const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), stamps = new Stamps(r), shade = new RockShade(gl), clouds = new Clouds(r);
+  let ground = new Ground(r, mixGround(level === 'low'));
+  const undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
+  const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), stamps = new Stamps(r), shade = new RockShade(gl), noise = new Noise(gl), glare = new Glare(r);
+  let clouds = new Clouds(r, level === 'low');
   const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, ray);
   const ear = new Ear(app, { shells: 0.5, bolts: 0.75, guns: { rate: (k) => BOLT[k]?.rate ?? 1.8, tracer: TRACER }, score: 0.75, step: 8 });
   const finale = new Finale(app);
@@ -112,8 +115,8 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
     if (lights.length < LIGHTS[level] * 7 && (css > 0.6 || k > 0.3)) lights.push(x, y, reach * (1 + 0.9 * high), k, b.r, b.g, b.b);
   }
 
-  /** What the shots light up: the ground and the haze, and again on the clouds over them. */
-  function flash(k0: number): void {
+  /** What the shots light up: the ground and the haze, and again on the clouds over them. `once`: into Low's small target, which the ground reads. */
+  function flash(k0: number, once = false): void {
     const n = lights.length / 7;
     // a crowd's shots share one spot's worth of light: stacked, they would burn it white
     share.length = 0;
@@ -126,12 +129,12 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       share.push(1 / (1 + 0.95 * sum));
     }
     // twice: by the ground's own color, so haze and ledges catch it most, then a little of the shot's
-    for (const own of [false, true]) {
+    for (const own of once ? [false] : [false, true]) {
       for (let k = 0; k < n; k++) {
-        const [x, y, reach, full, cr, cg, cb] = lights.slice(k * 7, k * 7 + 7), pale = own ? 0.1 : 0.3, a = full * share[k] * k0;
+        const o = k * 7, x = lights[o], y = lights[o + 1], reach = lights[o + 2], full = lights[o + 3], cr = lights[o + 4], cg = lights[o + 5], cb = lights[o + 6], pale = own ? 0.1 : 0.3, a = full * share[k] * k0;
         stamps.add(x, y, reach, reach, 0, 0, [cr + (255 - cr) * pale, cg + (255 - cg) * pale, cb + (255 - cb) * pale], own ? a * 0.17 : a);
       }
-      stamps.toView(cam, own, !own);
+      stamps.toView(cam, own || once, !own && !once);
     }
   }
 
@@ -147,7 +150,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
 
   /** On the bare ground: the flashes, then a thin dark edge under each dot. */
   function under(w: World, al: number): void {
-    flash(1);
+    if (level === 'full') flash(1);
     // from higher up a dot could sink into its own color: an edge a pixel or two wide, not a shaded area
     const k = Math.min(1, Math.max(0, (2.2 - css) / 1.2));
     if (k <= 0) return;
@@ -225,20 +228,23 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       if (!still && !g.session.paused) drift += dt;
       lives.update(w, dt);
       const won = finale.update(time), sky = lightAt(w.tick);
-      front.update(w, dt, g.session.paused);
-      stain.update(w, time, level === 'low' ? 0.4 : 0.12);
-      spill.update(w, dt, level === 'low' ? 0.2 : 0.08);
-      shade.update(w, sky.angle, cam.rot(r['rotU']), dt, level === 'full');
+      const low = level === 'low';
+      // one of these a frame: together they made a phone miss it
+      const busy = front.update(w, dt, g.session.paused) || spill.update(w, dt, low ? 0.2 : 0.08);
+      stain.update(w, time, low ? 0.4 : 0.12, busy);
+      shade.update(w, sky.angle, cam.rot(r['rotU']), dt, !low && !busy);
+      if (low) glare.fill(() => flash(1, true));
+      const extra: Record<string, WebGLTexture> = low ? { u_noise: noise.tex, u_glare: glare.tex } : {};
       ground.with(
         cam,
-        { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex, u_spill: spill.map.tex, u_shade: shade.map.tex, u_burnt: stain.burnt.tex },
-        { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: groundColors() ? won : 0, u_winner: stain.winner, u_span: spill.span, u_shadeSpan: shade.cells, u_star: sky.star, u_day: sky.day, u_move: drift, u_full: level === 'full' ? 1 : 0 },
+        { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex, u_spill: spill.map.tex, u_shade: shade.map.tex, u_burnt: stain.burnt.tex, ...extra },
+        { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: groundColors() ? won : 0, u_winner: stain.winner, u_span: spill.span, u_shadeSpan: shade.cells, u_star: sky.star, u_day: sky.day, u_move: drift },
         () => drawLayered(r, base, {
           shapes: () => under(w, g.session.alpha),
           overlay: () => {
             if (high < 0.02) return;
-            clouds.draw(cam, time, high, { u_spill: spill.map.tex, u_front: front.map.tex }, { u_span: spill.span, u_frontSpan: front.span, u_star: sky.star, u_day: sky.day, u_move: drift, u_full: level === 'full' ? 1 : 0 });
-            flash(0.55 * high);
+            clouds.draw(cam, time, high, { u_spill: spill.map.tex, u_front: front.map.tex, ...extra }, { u_span: spill.span, u_frontSpan: front.span, u_star: sky.star, u_day: sky.day, u_move: drift });
+            if (!low) flash(0.55 * high);
             shine(w, g.session.alpha);
           },
         }),
@@ -247,6 +253,12 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       ear.update(w, dt, time, won);
     },
     setLevel(l) {
+      if (l !== level) {
+        ground.free();
+        clouds.free();
+        ground = new Ground(r, mixGround(l === 'low'));
+        clouds = new Clouds(r, l === 'low');
+      }
       level = l;
       ear.setLevel(l);
     },
@@ -258,7 +270,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       ground.free();
       stain.free();
       clouds.free();
-      for (const t of [front.map, spill.map, shade.map]) t.free();
+      for (const t of [front.map, spill.map, shade.map, noise, glare]) t.free();
     },
   };
 };

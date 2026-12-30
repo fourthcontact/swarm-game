@@ -12,13 +12,13 @@ import type { Level } from './look';
 export interface Case { name: string; look: string; clouds: CloudLevel; level: Level }
 export const CASES: Case[] = [
   { name: 'Today', look: '', clouds: 'off', level: 'full' },
-  { name: 'Glow, clouds', look: 'mix', clouds: 'full', level: 'full' },
-  { name: 'Glow, no clouds', look: 'mix', clouds: 'off', level: 'full' },
-  { name: 'Glow, no clouds, Low', look: 'mix', clouds: 'off', level: 'low' },
+  { name: 'Glow, Low', look: 'mix', clouds: 'off', level: 'low' },
+  { name: 'Glow, Low, clouds', look: 'mix', clouds: 'full', level: 'low' },
+  { name: 'Glow, Full', look: 'mix', clouds: 'off', level: 'full' },
 ];
 const ZOOMS: [string, number][] = [['Near', 2.6], ['Play', 1.35], ['Map', 0]];
-/** ms to settle, to count frames, and to time them */
-const SETTLE = 700, COUNT = 1200, TIME = 1200;
+/** ms to settle (and longer when the look has just been set up), to count frames, and to time them */
+const SETTLE = 700, FIRST = 1800, COUNT = 1200, TIME = 1200;
 
 export const at = (v: readonly number[], q: number): number => {
   const s = [...v].sort((a, b) => a - b);
@@ -65,13 +65,13 @@ export class Timing {
         await use(c.look, c.level);
         cloudTrial.level = c.clouds;
         const row = [c.name];
-        for (const [, z] of ZOOMS) {
+        for (const [i, [, z]] of ZOOMS.entries()) {
           say(`Timing: ${Math.round((100 * done++) / (CASES.length * ZOOMS.length))}%`);
           if (!restart()) return null;
           cam.range = null;
           if (z) cam.focus(mid[0], mid[1], z * r.dpr);
           else cam.fit();
-          await wait(SETTLE);
+          await wait(i ? SETTLE : FIRST);
           this.frames = 0;
           this.phase = 'count';
           const t = performance.now();

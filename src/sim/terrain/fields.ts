@@ -63,6 +63,8 @@ export interface FlowStats {
   searches: number;
   /** tiles settled by all searches: the real cost */
   tiles: number;
+  /** answers taken from the terrain's own field instead of a search */
+  borrowed: number;
   /** pages dropped for room */
   dropped: number;
 }
@@ -74,6 +76,8 @@ interface Scratch {
   slot: Uint8Array;
   /** per tile: the open area it is in (0: blocked). Tiles in different ones can't reach each other. */
   area: Int32Array;
+  /** per tile: a bit for each neighbour that can be stepped to: on the map, free, and no corner cut past walls */
+  ways: Uint8Array;
   /** per tile: cost of stepping off it, orthogonally and diagonally */
   orth: Uint8Array;
   diag: Uint8Array;
@@ -98,9 +102,9 @@ function open(dx: number, dy: number): number {
 /** A terrain's flow fields, for every set. */
 export class FlowFields {
   readonly own: FieldSet = { extra: null, fields: new Map() };
-  readonly stats: FlowStats = { searches: 0, tiles: 0, dropped: 0 };
+  readonly stats: FlowStats = { searches: 0, tiles: 0, borrowed: 0, dropped: 0 };
   private readonly live = new Set<FlowField>();
-  /** pages of PAGE tiles, each cost x 16 + dir + 1, or 0 for not known yet; page 0 is never used */
+  /** pages of PAGE tiles, each cost x 32 + 16 if the line is clear + step + 1, or 0 for not known yet; page 0 is never used */
   private pool = new Uint32Array(0);
   /** per pool page: the field it belongs to, its place in that field's table, and when it was last read (2 x tick, and 4) */
   private readonly owner: (FlowField | null)[] = [null];
@@ -148,13 +152,13 @@ export class FlowFields {
   /** Path cost from tile v to the target, in tenths of a tile (UNREACHED if there is no way). */
   dist(f: FlowField, v: number): number {
     const a = this.at(f, v);
-    return a ? a >>> 4 : UNREACHED;
+    return a ? a >>> 5 : UNREACHED;
   }
 
   /** Next step from tile v: neighbor index 0..7, STRAIGHT, or NONE. */
   dir(f: FlowField, v: number): number {
     const a = this.at(f, v);
-    return a ? (a & 15) - 1 : NONE;
+    return a ? (a & 16 ? STRAIGHT : (a & 15) - 1) : NONE;
   }
 
   /**
@@ -177,6 +181,26 @@ export class FlowFields {
     }
   }
 
+  /**
+   * About to ask field f for these tiles: search for all it doesn't know at once. One by one, each search
+   * starts over from the target, and a bot weighing every nest did ten or more in one tick (#456).
+   */
+  want(f: FlowField, tiles: readonly number[]): void {
+    const s = (this.s ??= this.scratch()), goals: number[] = [];
+    if (f.set.extra) this.want(this.field(f.target, f.used), tiles); // borrow() reads these
+    for (const v of tiles) {
+      const p = f.pages[s.page[v]];
+      if (goals.includes(v) || (p && this.pool[p * PAGE + s.slot[v]]) || !this.linked(s, f, v)) continue;
+      if (!f.set.extra || !this.borrow(s, f, v)) goals.push(v);
+    }
+    if (goals.length) this.search(s, f, goals);
+  }
+
+  /** Is there any way from tile v to f's target? */
+  private linked(s: Scratch, f: FlowField, v: number): boolean {
+    return v === f.seed || (s.area[v] !== 0 && s.area[v] === s.area[f.seed]);
+  }
+
   private at(f: FlowField, v: number): number {
     const s = (this.s ??= this.scratch());
     const p = f.pages[s.page[v]];
@@ -187,8 +211,8 @@ export class FlowFields {
         return a;
       }
     }
-    if (v !== f.seed && (!s.area[v] || s.area[v] !== s.area[f.seed])) return 0;
-    this.search(s, f, v);
+    if (!this.linked(s, f, v)) return 0;
+    if (!f.set.extra || !this.borrow(s, f, v)) this.search(s, f, [v]);
     const q = f.pages[s.page[v]];
     this.read[q] = f.used * 2 + 4;
     return this.pool[q * PAGE + s.slot[v]];
@@ -265,7 +289,7 @@ export class FlowFields {
     const { cols, rows, flags } = this.t;
     const n = cols * rows;
     const s: Scratch = {
-      page: new Uint16Array(n), slot: new Uint8Array(n), area: new Int32Array(n), orth: new Uint8Array(n), diag: new Uint8Array(n),
+      page: new Uint16Array(n), slot: new Uint8Array(n), area: new Int32Array(n), ways: new Uint8Array(n), orth: new Uint8Array(n), diag: new Uint8Array(n),
       dist: new Int32Array(n), step: new Uint8Array(n), mark: new Float64Array(n), line: new Float64Array(n),
       order: new Int32Array(n), tile: new Int32Array(n * 8 + 16), next: new Int32Array(n * 8 + 16),
     };
@@ -276,6 +300,11 @@ export class FlowFields {
       const m = f & T_DEEP ? TERRAIN.riftDeepCost : f & T_RIFT ? TERRAIN.riftCost : f & T_NEBULA ? TERRAIN.nebulaCost : 1;
       s.orth[v] = Math.round(10 * m);
       s.diag[v] = Math.round(14 * m);
+      for (let k = 0; k < 8; k++) {
+        const nx = x + NX[k], ny = y + NY[k];
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || flags[ny * cols + nx] & T_BLOCK) continue;
+        if (k < 4 || !((flags[y * cols + nx] | flags[ny * cols + x]) & T_BLOCK)) s.ways[v] |= 1 << k;
+      }
     }
     // Areas: a diagonal step needs both tiles beside it free, so orthogonal steps reach all there is.
     let areas = 0;
@@ -302,20 +331,26 @@ export class FlowFields {
   }
 
   /**
-   * Settle tile `goal` of field f and keep every tile settled on the way: A*
-   * from the target until nothing within `flowSlack` of the goal's own way is
-   * left. The slack doubles with each search of the same field, so a target
+   * Settle the tiles `goals` of field f and keep every tile settled on the way: A*
+   * from the target until nothing within `flowSlack` of the last goal's own way is
+   * left (the estimate is to the nearest goal, settled or not). The slack doubles with each search of the same field, so a target
    * many walk to soon has the whole map, in a handful of searches. The estimate
    * (open ground) never overshoots a step, so a settled tile's cost is final,
    * and so are all the steps that tie for it.
    */
-  private search(s: Scratch, f: FlowField, goal: number): void {
-    const { cols, rows, flags } = this.t;
-    const { dist, step, mark, order, tile, next, orth, diag } = s;
+  private search(s: Scratch, f: FlowField, goals: readonly number[]): void {
+    const { cols } = this.t;
+    const { dist, step, mark, order, tile, next, ways, orth, diag } = s;
+    const off = NX.map((x, k) => NY[k] * cols + x);
     const extra = f.set.extra, seed = f.seed;
     const slack = TERRAIN.flowSlack * (1 << Math.min(12, f.searches++));
-    const gx = goal % cols, gy = (goal / cols) | 0;
-    const est = (x: number, y: number): number => open(Math.abs(x - gx), Math.abs(y - gy));
+    const n = goals.length, gx = goals.map((v) => v % cols), gy = goals.map((v) => (v / cols) | 0);
+    const est = (x: number, y: number): number => {
+      let d = open(Math.abs(x - gx[0]), Math.abs(y - gy[0]));
+      for (let j = 1; j < n; j++) d = Math.min(d, open(Math.abs(x - gx[j]), Math.abs(y - gy[j])));
+      return d;
+    };
+    let left = n;
     // Buckets, one per total cost, used round and round: no step adds as much as there are.
     let most = 0;
     for (const m of [1, TERRAIN.nebulaCost, TERRAIN.riftCost, TERRAIN.riftDeepCost]) most = Math.max(most, Math.round(14 * m));
@@ -349,25 +384,20 @@ export class FlowFields {
       if (mark[u] === done) continue;
       mark[u] = done;
       order[settled++] = u;
-      if (u === goal) limit = key + slack;
-      const d0 = dist[u], ux = u % cols, uy = (u / cols) | 0;
+      if (goals.includes(u) && --left === 0) limit = key + slack;
+      const d0 = dist[u], ux = u % cols, uy = (u / cols) | 0, go = ways[u];
       for (let k = 0; k < 8; k++) {
-        const x = ux + NX[k], y = uy + NY[k];
-        if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
-        const v = y * cols + x;
-        if (flags[v] & T_BLOCK) continue;
-        const a = uy * cols + x, b = y * cols + ux;
-        // No corner cutting past walls.
-        if (k >= 4 && (flags[a] & T_BLOCK || flags[b] & T_BLOCK)) continue;
+        if (!(go & (1 << k))) continue;
+        const v = u + off[k];
         let nd = d0 + (k < 4 ? orth[v] : diag[v]);
         // a diagonal step can't slip between two wall tiles
-        if (extra) nd += k < 4 ? extra[v] : Math.max(extra[v], extra[a], extra[b]);
+        if (extra) nd += k < 4 ? extra[v] : Math.max(extra[v], extra[u + NX[k]], extra[v - NX[k]]);
         if (mark[v] >= seen) {
           if (nd > dist[v]) continue;
           if (nd === dist[v]) {
             // As cheap by either step: the one nearer the target, then the lower index. That tile can
             // come up after v is settled, when the estimate ranks them level.
-            const o = step[v], p = v + NY[o] * cols + NX[o];
+            const p = v + off[step[v]];
             if (d0 < dist[p] || (d0 === dist[p] && u < p)) step[v] = OPP[k];
             continue;
           }
@@ -376,7 +406,7 @@ export class FlowFields {
         // v steps back toward u: the opposite of offset k.
         step[v] = OPP[k];
         mark[v] = seen;
-        push(nd + est(x, y), v);
+        push(nd + est(ux + NX[k], uy + NY[k]), v);
       }
     }
     this.stats.searches++;
@@ -396,9 +426,46 @@ export class FlowFields {
       const straight = dist[v] <= open(Math.abs(x - sx), Math.abs(y - sy)) && (!lines || this.clear(s, extra, v, sx, sy, seen));
       const pg = s.page[v];
       const p = f.pages[pg] || (f.pages[pg] = this.newPage(f, pg));
-      this.pool[p * PAGE + s.slot[v]] = dist[v] * 16 + (straight ? STRAIGHT : step[v]) + 1;
+      this.pool[p * PAGE + s.slot[v]] = dist[v] * 32 + (straight ? 16 : 0) + step[v] + 1;
     }
     this.live.add(f); // in case the caller held on to a field that was dropped
+  }
+
+  /**
+   * Answer tile v of a field with extra costs from the terrain's own field to the same target, if the way
+   * there meets no extra cost; false if it does. The answer is the one a search would give. Extra costs only
+   * add, so a way free of them is still a cheapest one, and of the steps that tied without them some may
+   * drop out, but not the one chosen, which is on that way. The own fields outlive every breach and
+   * new segment, and those used to have each bot search the map again for its way to every nest (#456).
+   */
+  private borrow(s: Scratch, f: FlowField, v: number): boolean {
+    const { cols } = this.t, extra = f.set.extra!, own = this.field(f.target, f.used), seed = f.seed;
+    const tiles: number[] = [], answers: number[] = [];
+    for (let u = v; ; ) {
+      const a = this.at(own, u);
+      tiles.push(u);
+      answers.push(a);
+      if (u === seed) break;
+      const k = (a & 15) - 1, to = u + NY[k] * cols + NX[k];
+      // what search() charges for this step
+      if (extra[u] || (k >= 4 && (extra[u + NX[k]] || extra[u + NY[k] * cols]))) return false;
+      u = to;
+    }
+    const sx = seed % cols, sy = (seed / cols) | 0, seen = ++this.run * 2;
+    for (let j = 0; j < tiles.length; j++) {
+      const u = tiles[j], x = u % cols, y = (u / cols) | 0, d = answers[j] >>> 5;
+      // the box recost() checks: the way, and the lines, which lie between it and the target
+      if (x < f.x0) f.x0 = x;
+      if (x > f.x1) f.x1 = x;
+      if (y < f.y0) f.y0 = y;
+      if (y > f.y1) f.y1 = y;
+      const straight = d <= open(Math.abs(x - sx), Math.abs(y - sy)) && this.clear(s, extra, u, sx, sy, seen);
+      const pg = s.page[u], p = f.pages[pg] || (f.pages[pg] = this.newPage(f, pg));
+      this.pool[p * PAGE + s.slot[u]] = d * 32 + (straight ? 16 : 0) + (answers[j] & 15);
+    }
+    this.stats.borrowed++;
+    this.live.add(f); // as in search()
+    return true;
   }
 
   /**

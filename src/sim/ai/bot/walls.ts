@@ -8,7 +8,7 @@
 // - spearsFirst and wallAim: an attack on a walled nest takes Spears first,
 //   and goes for the weakest segment of a closed ring.
 import { sizeOf } from '../../rules';
-import { firstWall } from '../../wallRoute';
+import { firstWall, wantWalls } from '../../wallRoute';
 import { Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
 import { planWall, segCount, type Wall } from '../../walls';
@@ -222,6 +222,22 @@ export function wallDefence(w: World, me: number): Float64Array | null {
     for (let k = 0; k < L.hp.length; k++) if (L.up[k] === 1 && L.hp[k] > 0 && L.hp[k] < low) low = L.hp[k];
     return low === Infinity ? 0 : low * WALL_BOT.perHp * cut;
   });
+  // my nearest nest to each target, and the targets of each of mine
+  const home: (Nest | null)[] = w.nests.map(() => null), targets = new Map<Nest, Nest[]>();
+  for (const n of w.nests) {
+    if (n.owner === me) continue;
+    let from: Nest | null = null, bd = Infinity;
+    for (const m of mine) {
+      const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
+      if (d < bd) (bd = d), (from = m);
+    }
+    if (!from) continue;
+    home[n.id] = from;
+    const to = targets.get(from);
+    if (to) to.push(n);
+    else targets.set(from, [n]);
+  }
+  for (const [from, to] of targets) wantWalls(w, me, to, from.x, from.y);
   for (const n of w.nests) {
     if (n.owner === me) continue;
     let beside = -1;
@@ -231,11 +247,7 @@ export function wallDefence(w: World, me: number): Float64Array | null {
       beside = wi;
     });
     // in the way: the first wall my route there crosses, from my nearest nest
-    let from: Nest | null = null, bd = Infinity;
-    for (const m of mine) {
-      const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
-      if (d < bd) (bd = d), (from = m);
-    }
+    const from = home[n.id];
     if (!from) continue;
     // walked from the target back to my nest: the fields toward my few nests serve every target
     const wi = firstWall(w, me, n.x, n.y, from.x, from.y);

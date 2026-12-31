@@ -37,6 +37,7 @@
 // and no state is created, so such matches hash as before.
 import { rangeOf, sizeOf } from './rules';
 import { firstWall, isFoe, SEG, wallRoutesStale, wallSteer, wallWalkDist } from './wallRoute';
+import { fileWalls, wallsAtStep, wallsInBox } from './wallGrid';
 import { DT, ENERGY, Kind, NEUTRAL, POWER, TICK_HZ, UNIT_STATS, WALLS } from './constants';
 import { clamp, datan2, dcos, dsin } from './mathx';
 import { inArmy, pushFx, type Nest, type World } from './world';
@@ -614,6 +615,7 @@ export function updateWalls(w: World): void {
     }
   }
   walls.forEach((L, wi) => pushSegs(w, L, wi));
+  fileWalls(w);
   updateGuards(w);
   wallRoutesStale(w);
   if (WALLS.shelter.gain > 0 || WALLS.shelter.energy > 0) shelter(w);
@@ -675,11 +677,13 @@ function crosses(x1: number, y1: number, x2: number, y2: number, x3: number, y3:
 
 /**
  * Enclosures, derived from the standing segments alone: per owner, which nests
- * (by id) its walls enclose. Kept per world with the segments it was built
- * from, so it is rebuilt only when a segment rises or falls; a restored world
- * rebuilds the same answer.
+ * (by id) its walls enclose. Kept per world and owner with the segments it was
+ * built from, so it is rebuilt only when one of that owner's segments rises or
+ * falls: with eight players walling, some segment changes in one tick of eight,
+ * and each change used to redo all eight (#456). A restored world rebuilds the
+ * same answer.
  */
-const ENCLOSED = new WeakMap<World, { sig: string; by: Map<number, Uint8Array> }>();
+const ENCLOSED = new WeakMap<World, Map<number, { sig: string; nests: Uint8Array }>>();
 
 /**
  * Which nests p's standing walls enclose: a flood from each nest over a grid,
@@ -749,7 +753,7 @@ function enclosedBy(w: World, p: number): Uint8Array {
           open = true;
           break;
         }
-        if (tr.hasWalls && tr.clearance((nc + 0.5) * CELL, (nr + 0.5) * CELL) <= 0) continue;
+        if (tr.hasWalls && tr.solid((nc + 0.5) * CELL, (nr + 0.5) * CELL)) continue;
         mark[to] = 3;
         queue.push(to);
       }
@@ -765,21 +769,22 @@ function enclosedBy(w: World, p: number): Uint8Array {
 /** Ticks each nest has been sheltered, by nest id; a breach starts it over. */
 function shelter(w: World): void {
   const sh = (w.shelter ??= new Array<number>(w.nests.length).fill(0));
-  // Which segments stand: the enclosures follow from these alone.
-  let sig = '';
+  // Which segments of each owner stand: its enclosures follow from these alone.
+  const sigs: string[] = [];
   for (const L of w.walls!) {
-    sig += `${L.id}:`;
+    let sig = `${sigs[L.p] ?? ''}${L.id}:`;
     for (let k = 0; k < L.hp.length; k++) sig += stands(L, k) ? '1' : '0';
-    sig += ';';
+    sigs[L.p] = `${sig};`;
   }
-  let e = ENCLOSED.get(w);
-  if (!e || e.sig !== sig) ENCLOSED.set(w, (e = { sig, by: new Map() }));
+  let by = ENCLOSED.get(w);
+  if (!by) ENCLOSED.set(w, (by = new Map()));
   for (const nest of w.nests) {
     let ok = false;
     if (nest.owner >= 0 && nest.owner < NEUTRAL) {
-      let by = e.by.get(nest.owner);
-      if (!by) e.by.set(nest.owner, (by = enclosedBy(w, nest.owner)));
-      ok = by[nest.id] === 1;
+      const sig = sigs[nest.owner] ?? '';
+      let e = by.get(nest.owner);
+      if (e?.sig !== sig) by.set(nest.owner, (e = { sig, nests: enclosedBy(w, nest.owner) }));
+      ok = e.nests[nest.id] === 1;
     }
     sh[nest.id] = ok ? sh[nest.id] + 1 : 0;
     if (ok && WALLS.shelter.energy > 0) {
@@ -817,7 +822,9 @@ export function wallBlock(w: World, i: number, x0: number, y0: number, x1: numbe
   const st = UNIT_STATS[w.kind[i]];
   const th = WALLS.thick * sizeOf(w, 'wall') + st.size * 0.5;
   let hit = 0;
-  for (let k = 0; k < segs.length; k += SEG) {
+  // Only the segments near it (#456), until one moves it: from there on, every later one.
+  const near = wallsAtStep(w, x0, y0, x1, y1), end = segs.length;
+  for (let q = 0, k = near ? near[0] ?? end : 0; k < end; k = near && !out[2] ? near[++q] ?? end : k + SEG) {
     if (!isFoe(w, me, segs[k + 4])) continue;
     const ax = segs[k], ay = segs[k + 1], bx = segs[k + 2], by = segs[k + 3];
     const lo = Math.min(ax, bx) - th - 2, hi = Math.max(ax, bx) + th + 2;
@@ -874,8 +881,11 @@ export function hitWall(w: World, i: number, tx: number, ty: number, march = fal
   const rx = tx - x, ry = ty - y, len = hyp(rx, ry);
   const near = len > 0 ? Math.min(1, reach / len) : 0;
   let best = -1, bu = near, px = 0, py = 0, between = false;
-  // the first crossing on the way, within reach
-  for (let k = 0; k < segs.length && len > 0; k += SEG) {
+  // the first crossing on the way, within reach; the last in the list of two as near
+  // (whether one lies past its reach only matters with a target: `between`)
+  const far = march ? near : 1, way = len > 0 ? wallsInBox(w, x, y, x + rx * far, y + ry * far) : [];
+  for (let q = 0; q < way.length; q++) {
+    const k = way[q];
     if (!isFoe(w, me, segs[k + 4])) continue;
     const ax = segs[k], ay = segs[k + 1], sx = segs[k + 2] - ax, sy = segs[k + 3] - ay;
     const den = rx * sy - ry * sx;
@@ -883,7 +893,7 @@ export function hitWall(w: World, i: number, tx: number, ty: number, march = fal
     const u = ((ax - x) * sy - (ay - y) * sx) / den, v = ((ax - x) * ry - (ay - y) * rx) / den;
     if (u < 0 || u > 1 || v < 0 || v > 1) continue;
     between = true;
-    if (u <= bu) (bu = u), (best = k), (px = x + rx * u), (py = y + ry * u);
+    if (u < bu || (u === bu && k > best)) (bu = u), (best = k), (px = x + rx * u), (py = y + ry * u);
   }
   // A unit on its way somewhere else doesn't pick a fight with a wall over a
   // target behind it: bots' squads and defenders heading home wore walls down
@@ -896,14 +906,17 @@ export function hitWall(w: World, i: number, tx: number, ty: number, march = fal
   if (march && best >= 0 && firstWall(w, me, x, y, tx, ty) < 0) best = -1;
   if (best < 0 && w.wallHit[i]) {
     let bd = reach * reach;
-    for (let k = 0; k < segs.length; k += SEG) {
+    // the first in the list of two as near
+    const by = wallsInBox(w, x - reach, y - reach, x + reach, y + reach);
+    for (let q = 0; q < by.length; q++) {
+      const k = by[q];
       if (!isFoe(w, me, segs[k + 4])) continue;
       const ax = segs[k], ay = segs[k + 1], dx = segs[k + 2] - ax, dy = segs[k + 3] - ay;
       const l2 = dx * dx + dy * dy;
       const t = l2 > 0 ? clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1) : 0;
       const qx = ax + dx * t, qy = ay + dy * t;
       const d = (qx - x) ** 2 + (qy - y) ** 2;
-      if (d < bd) (bd = d), (best = k), (px = qx), (py = qy);
+      if (d < bd || (d === bd && k < best)) (bd = d), (best = k), (px = qx), (py = qy);
     }
   }
   if (best < 0) return 0;

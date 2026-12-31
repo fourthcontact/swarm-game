@@ -3,6 +3,7 @@
  * and dots shows what every choice does, in the colours the match will use.
  */
 import { BEST, COLOR_BLIND, colorBlind, colorSet, groundPatterns, picked, pickColor, setColorBlind, setGroundPatterns, SETS, sights, SIGHTS_OF, type ColorBlind, type Named } from '../../game/colorBlind';
+import { ownerNames, setOwnerNames } from '../../game/ownerNames';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { groundColors, offered } from '../../render/groundColors';
@@ -109,6 +110,7 @@ export const colorsHtml = (): string => `
       <div class="cb-bad" role="status"></div>
     </div>
     ${offered.groundColors ? `<label class="check"><input type="checkbox" data-a="patterns"> Patterns on each player's ground <span class="cb-rec">Recommended</span></label>` : ''}
+    <label class="check mouse-only"><input type="checkbox" data-a="cb-owners"> Names on hover <span class="cb-rec">Recommended</span></label>
     <div class="cb-many"><h3>More than six players <span class="cb-rec">Sides recommended</span></h3>
     <div class="seg" data-a="cb-sides"><button data-v="0">Players</button><button data-v="1"><span class="cb-trio"></span>Sides</button></div>
     <p class="hint">Past six, no set of colors stays apart. Sides shows you, allies and enemies.</p></div>`;
@@ -147,5 +149,9 @@ export function wireColors(m: HTMLElement): void {
   );
   q('[data-a=cb-reset]').addEventListener('click', () => (pickColor(0, null), show()));
   pats?.addEventListener('change', () => (setGroundPatterns(pats.checked), show()));
+  // (the same setting as on the Game page: a name needs no color to read)
+  const names = q<HTMLInputElement>('[data-a=cb-owners]');
+  names.checked = ownerNames();
+  names.addEventListener('change', () => setOwnerNames(names.checked));
   show();
 }

@@ -374,7 +374,8 @@ export class Ear {
     s.start();
   }
 
-  update(w: World, dt: number, time: number, won: number): void {
+  /** `shots`: the clock the look draws its shots by, so each is heard as it is seen. */
+  update(w: World, dt: number, time: number, won: number, shots = time): void {
     const c = this.core;
     this.time = time;
     if (!this.on || !c.ctx) return;
@@ -419,7 +420,7 @@ export class Ear {
       this.since = 0;
       this.listen(w, t, paused);
     }
-    this.battle?.update(w, dt, time, paused);
+    this.battle?.update(w, dt, shots, paused);
     if (this.bolt && !paused && (!this.battle || battleMix().id === 'was')) this.bolts(w, dt);
     if (this.wind) {
       const gust = 0.65 + 0.35 * Math.sin(time * 0.5) * Math.sin(time * 0.17 + 1);

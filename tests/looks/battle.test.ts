@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { admit, profileFor } from '../../src/audio/quality';
-import { crowded, depth, fired, MIXES, panFor, shotRate, voicesFor, volleyRate } from '../../src/looks/battle';
+import { crowded, depth, fired, MIXES, panFor, shotClock, shotRate, voicesFor, volleyRate } from '../../src/looks/battle';
 import { blast, charge, feet, hit, hum, LOOP, NEST, pew, roll, shot, voice, volley } from '../../src/looks/shots';
 import { drop, gate, othersLoud, plate, rally, rundown, sip, thump, wallOf, whistle, windup } from '../../src/looks/powers';
 import { Rng } from '../../src/sim/rng';
@@ -104,5 +104,23 @@ describe('the sound of a tiny war (#456)', () => {
     expect(shots).toBe(300);
     expect(tracers).toBe(100);
     expect(MIXES[0].id).toBe('was');
+  });
+
+  it('holds every shot where it is while the match is paused, and goes on from there', () => {
+    const g = { rate: () => 3, tracer: 3 };
+    /** a second of play with `pause` frames of pause in the middle */
+    const play = (pause: number) => {
+      const heard: number[] = [];
+      let now = 0;
+      for (let k = 0; k < 60 + pause; k++) {
+        const paused = k >= 25 && k < 25 + pause, was = now;
+        now = shotClock(now, 1 / 60, paused);
+        if (paused) expect(now).toBe(was);
+        for (let s = 0; s < 20; s++) if (fired(g, Kind.Dot, s, was, now)) heard.push(s);
+      }
+      return heard;
+    };
+    expect(play(0).length).toBeGreaterThan(50);
+    expect(play(500)).toEqual(play(0));
   });
 });

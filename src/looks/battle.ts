@@ -73,6 +73,9 @@ export function depth(d: number, up: number): { near: number; top: number; late:
 /** What mix.ts draws: shots a second by kind (for a beam, pulses), and one bolt in how many is a tracer. */
 export interface Guns { rate: (kind: number) => number; tracer: number }
 const isBolt = (kind: number) => kind === Kind.Dot || kind === Kind.Swift;
+/** The clock shots run on: it stops with the match, so they hang in the air on pause. What is seen and what is heard share it. */
+export const shotClock = (was: number, dt: number, paused: boolean): number => (paused ? was : was + dt);
+
 /** Did `s` (a slot, or a nest as in w.beams) fire between two moments, 1, and was it a tracer, 2? The same sums as `ray` in mix.ts. */
 export function fired(g: Guns, kind: number, s: number, from: number, to: number): 0 | 1 | 2 {
   const rate = g.rate(kind), id = s < 0 ? 400 - s : s, beat = Math.floor(to * rate + id * 0.618);

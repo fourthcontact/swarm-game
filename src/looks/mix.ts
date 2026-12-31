@@ -15,6 +15,7 @@ import { stillMotion } from '../ui/common/motion';
 import { Glare, Noise } from './cheap';
 import { dyeHead, PAINT, QUIET_FS } from './dye';
 import { cloudRise, Clouds } from './clouds';
+import { shotClock } from './battle';
 import { Ear } from './ear';
 import { Finale } from './finale';
 import { Front } from './front';
@@ -106,7 +107,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
   const finale = new Finale(app);
   ear.setOn(sound);
   ear.setLevel(level);
-  /** `high`: how far up into the clouds */
+  /** `high`: how far up into the clouds; `now`: the shots' clock */
   let css = 1, high = 0, now = 0, drift = 0, still = false;
   /** this frame's shots as lights: x, y, reach, strength, r, g, b */
   const lights: number[] = [], share: number[] = [];
@@ -223,7 +224,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       const g = app.state.game!, w = g.world;
       css = cam.zoom / r.dpr;
       high = cloudRise(css, cam.fitZoom / r.dpr);
-      now = time;
+      now = shotClock(now, dt, g.session.paused);
       still = stillMotion();
       if (!still && !g.session.paused) drift += dt;
       lives.update(w, dt);
@@ -250,7 +251,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
         }),
       );
       lights.length = 0;
-      ear.update(w, dt, time, won);
+      ear.update(w, dt, time, won, now);
     },
     setLevel(l) {
       if (l !== level) {

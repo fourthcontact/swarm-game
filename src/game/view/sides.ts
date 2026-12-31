@@ -1,11 +1,16 @@
 /**
  * Side colours in a match (#410 trial): whether they show, and Y to switch.
  * Only in a team match where you hold a seat: in free-for-all every rival is
- * an enemy, so three colours would only hide who is who.
+ * an enemy, so three colours would only hide who is who. With colour blindness
+ * set, a free-for-all of more than six may too (#456): that many player colours
+ * can't be told apart anyway, and yours can.
  */
+import { colorsVersion } from '../../content/factions';
 import { paintPlayers, paintSides, SIDE_HEX } from '../../render/palette';
 import type { World } from '../../sim/world';
 import { teamLayout } from '../../ui/hud/teams';
+import { NEUTRAL } from '../../sim/constants';
+import { BEST, colorBlind, spread } from '../colorBlind';
 import { sideColors, toggleSideColors } from '../sideColors';
 
 export class SideColours {
@@ -13,6 +18,10 @@ export class SideColours {
   private shown: boolean | null = null;
   /** a team match with you in it: worked out once, teams don't change */
   private able: boolean | null = null;
+  /** the players' ids; and whose colour each takes, worked out again when the colours change */
+  private ids: number[] = [];
+  private as: number[] | null = null;
+  private version = -1;
 
   /** Side colours show now. */
   get on(): boolean {
@@ -21,16 +30,22 @@ export class SideColours {
 
   /** Can this match show side colours? */
   allowed(w: World, human: number): boolean {
-    return (this.able ??= human >= 0 && teamLayout(w, human).team);
+    if (this.able === null) {
+      this.able = human >= 0 && teamLayout(w, human).team;
+      this.ids = w.factions.filter((f) => f.active && f.id !== NEUTRAL).map((f) => f.id);
+    }
+    return this.able || (human >= 0 && colorBlind() !== 'off' && this.ids.length > BEST);
   }
 
   /** Each frame: paint the palette if the setting (or the match) changed. Allocates nothing when it hasn't. */
   sync(w: World, human: number): void {
-    const on = sideColors() && this.allowed(w, human);
-    if (on === this.shown) return;
+    const on = this.allowed(w, human) && sideColors();
+    if (on === this.shown && this.version === colorsVersion) return;
     this.shown = on;
+    this.version = colorsVersion;
+    this.as = spread(this.ids);
     if (on) paintSides(teamLayout(w, human), human);
-    else paintPlayers();
+    else paintPlayers(this.as);
   }
 
   /** Y, or the team list's switch: flip the setting and say what shows now. */

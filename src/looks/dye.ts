@@ -23,13 +23,18 @@ uniform sampler2D u_dye, u_who, u_seam;
 uniform vec2 u_cells, u_seamSpan;
 uniform float u_won;
 uniform vec3 u_winner;
-// four weaves, seen only from high up: ownership that does not rest on color
+// six weaves, a setting: whose ground it is, not resting on color. As big on the
+// screen at any height, so they show at play zoom and on small maps too, and gone
+// from close up. 0 is no weave; src/ui/menu/colorsPage.ts draws the same six.
 float weave(vec2 w, float kind){
-  float step = exp2(floor(log2(7.0 / u_css) + 0.5));
-  vec2 p = w / step;
-  float on = smoothstep(1.05, 0.72, u_css);
-  float d = kind < 0.5 ? 1.0 : kind < 1.5 ? smoothstep(0.18, 0.32, abs(fract((p.x + p.y) * 0.5) - 0.5)) : kind > 2.5 ? smoothstep(0.18, 0.32, abs(fract((p.x - p.y) * 0.36) - 0.5)) : smoothstep(0.20, 0.34, length(fract(p) - 0.5));
-  return mix(1.0, 0.60 + 0.40 * d, on);
+  if (kind < 1.5) return 1.0;
+  vec2 p = w / exp2(floor(log2(9.0 / u_css) + 0.5)), q = abs(fract(p) - 0.5);
+  float d = kind < 2.5 ? smoothstep(0.18, 0.32, abs(fract((p.x + p.y) * 0.5) - 0.5))
+    : kind < 3.5 ? smoothstep(0.20, 0.34, length(q))
+    : kind < 4.5 ? smoothstep(0.18, 0.32, abs(fract((p.x - p.y) * 0.36) - 0.5))
+    : kind < 5.5 ? smoothstep(0.08, 0.20, min(q.x, q.y))
+    : smoothstep(-0.06, 0.06, (fract(p.x * 0.5) - 0.5) * (fract(p.y * 0.5) - 0.5) * 8.0);
+  return mix(1.0, 0.40 + 0.60 * d, smoothstep(2.8, 2.0, u_css));
 }
 `;
 
@@ -53,6 +58,8 @@ export const PAINT = (white = 0.13, deep = 0.42, high = 0.8) => `
     float rim = smoothstep(0.045, 0.10, soak) * (1.0 - smoothstep(0.10, 0.26, soak));
     float kind = floor(texture(u_who, at).r * 255.0 + 0.5);
     float deep = mix(0.095, ${deep.toFixed(3)}, u_high * u_high * u_high);
+    // (a weave needs more color under it to show at play zoom)
+    if (kind > 0.5) deep = max(deep, 0.20 * smoothstep(2.8, 2.0, u_css));
     vec3 paint = own * weave(w, kind);
     // the last color standing floods what is left
     float flood = u_won * smoothstep(1.0, 0.0, length((w - u_map * 0.5) / u_map) - u_won * 1.15 + 0.55);

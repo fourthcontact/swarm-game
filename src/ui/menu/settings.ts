@@ -17,6 +17,7 @@ import { groupLabels, setGroupLabels } from '../../game/groups/setting';
 import { RULESET_NAMES } from '../../sim/rules';
 import { RULESET_LABEL, rulesGlyph } from '../common/rulesSeg';
 import { KIND_ICON } from '../hud/cards';
+import { colorsHtml, wireColors } from './colorsPage';
 import { sideSwatches } from '../hud/sides';
 
 const MODE_LABEL: Record<UiMode, string> = { auto: 'Auto', mobile: 'Mobile', desktop: 'Desktop' };
@@ -28,11 +29,12 @@ const FX_LABEL: Record<EffectsPick, string> = { auto: 'Auto', full: 'Full', low:
 const AQ_LABEL: Record<AudioQuality, string> = { auto: 'Auto', high: 'High', low: 'Low' };
 
 /** The pages of Settings (#456). Controls is the pause menu's only: the main menu has How to play. */
-export type SettingsPage = 'Game' | 'Display' | 'Sound' | 'Advanced' | 'Controls';
-export const PAGES: readonly SettingsPage[] = ['Game', 'Display', 'Sound', 'Advanced'];
+export type SettingsPage = 'Game' | 'Colors' | 'Display' | 'Sound' | 'Advanced' | 'Controls';
+export const PAGES: readonly SettingsPage[] = ['Game', 'Colors', 'Display', 'Sound', 'Advanced'];
 
 const ICON: Record<SettingsPage, string> = {
   Game: '<circle cx="8" cy="8" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="12" cy="12" r="2"/><rect x="5" y="17" width="14" height="4" rx="2"/>',
+  Colors: '<path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   Display: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   Sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
   Advanced: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
@@ -55,6 +57,7 @@ export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> 
     ${offered.groundColors ? '<label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>' : ''}
     <label class="check mouse-only"><input type="checkbox" data-a="owners"> Names on hover</label>
     <label class="check"><input type="checkbox" data-a="weak"> Show enemy weak spots</label>`,
+  Colors: colorsHtml,
   Display: () => `
     <h3>Interface</h3>
     ${seg('mode', UI_MODES, MODE_LABEL)}
@@ -119,6 +122,7 @@ const WIRE: Record<Exclude<SettingsPage, 'Controls'>, (m: HTMLElement, audio: Au
     wireCheck(m, 'owners', ownerNames(), setOwnerNames);
     wireCheck(m, 'weak', weakSpots(), setWeakSpots);
   },
+  Colors: wireColors,
   Display: (m) => {
     wireSeg(m, 'mode', uiMode, (v) => setUiMode(v as UiMode));
     wireSeg(m, 'res', resolution, (v) => setResolution(v as Resolution));

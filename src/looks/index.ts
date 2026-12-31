@@ -11,12 +11,13 @@
 import './looks.css';
 import type { AppContext } from '../app/context';
 import { effectsLevel, effectsTrial, setEffects } from '../game/battleEffects';
+import { groundPatterns, setGroundPatterns } from '../game/colorBlind';
 import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../game/clouds';
 import { Feedback } from '../game/view/feedback';
 import { groundColors, offered, setGroundColors } from '../render/groundColors';
 import { el } from '../ui/common/dom';
 import { battleRow } from './battle';
-import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
+import { seeAs, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
 import type { Look, MakeLook } from './look';
 import { Memory } from './memory';
@@ -42,7 +43,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   let level = effectsLevel();
   let sound = true;
   let last = 0;
-  let eye = '', ground = groundColors(), clouds = cloudLevel();
+  let eye = '', ground = groundColors(), clouds = cloudLevel(), patterns = groundPatterns();
   /** a prepared fight is running up to its start */
   let fighting = false;
   const mem = new Memory();
@@ -54,7 +55,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     const dt = Math.min(0.1, Math.max(0, time - last));
     last = time;
     // (Settings has these too)
-    if (ground !== groundColors() || clouds !== cloudLevel() || level !== effectsLevel()) sync();
+    if (ground !== groundColors() || patterns !== groundPatterns() || clouds !== cloudLevel() || level !== effectsLevel()) sync();
     if (!fighting) replay.frame();
     const w = app.state.game?.world;
     if (w && !fighting) mem.step(w);
@@ -73,7 +74,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     <div class="looks-row"><b>Fight</b><button data-a="loop">Loop last 20 s</button>${FIGHTS.map((f) => `<button data-fight="${f.id}">${f.name.split(':')[0]}</button>`).join('')}</div>
     <div class="looks-row"><b>Light</b>${SKIES.map((s) => `<button data-sky="${s.id}">${s.name}</button>`).join('')}</div>
     <div class="looks-row"><b>Clouds</b>${CLOUD_LEVELS.map((c) => `<button data-cloud="${c}">${c[0].toUpperCase()}${c.slice(1)}</button>`).join('')}<button data-a="dye">Colored ground</button></div>
-    <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="safer">Safer colors</button></div>
+    <div class="looks-row"><b>Eyes</b>${SIGHTS.map((s) => `<button data-eye="${s.id}">${s.name}</button>`).join('')}<button data-a="patterns">Ground patterns</button></div>
     <div class="looks-row"><b>Cost</b><button data-a="level">Full</button><button data-a="sound">Its sound: on</button><button data-a="time">Time it</button><button data-a="hide">Hide</button></div>
     <p class="looks-say"></p></div>`);
   panel.querySelector('.looks-say')!.before(battleRow());
@@ -83,13 +84,14 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   const sync = () => {
     ground = groundColors();
     clouds = cloudLevel();
+    patterns = groundPatterns();
     if (level !== effectsLevel()) look?.setLevel((level = effectsLevel()));
     panel.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === (look?.id ?? '')));
     panel.querySelectorAll<HTMLElement>('[data-sky]').forEach((b) => b.classList.toggle('on', b.dataset.sky === sky()));
     panel.querySelectorAll<HTMLElement>('[data-eye]').forEach((b) => b.classList.toggle('on', b.dataset.eye === eye));
     panel.querySelectorAll<HTMLElement>('[data-cloud]').forEach((b) => b.classList.toggle('on', b.dataset.cloud === cloudLevel()));
     btn('dye').classList.toggle('on', groundColors());
-    btn('safer').classList.toggle('on', SAFER.on);
+    btn('patterns').classList.toggle('on', groundPatterns());
     btn('level').textContent = level === 'full' ? 'Full' : 'Low';
     btn('sound').textContent = `Its sound: ${sound ? 'on' : 'off'}`;
     btn('loop').textContent = replay.looping ? 'Back to the match' : 'Loop last 20 s';
@@ -143,7 +145,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     else if (d.cloud) setCloudLevel(d.cloud as CloudLevel), sync();
     else if (d.a === 'dye') setGroundColors(!groundColors()), sync();
     else if (d.eye !== undefined) seeAs(r.gl.canvas as HTMLCanvasElement, (eye = d.eye)), sync();
-    else if (d.a === 'safer') setSafer(!SAFER.on), look?.reset(), sync();
+    else if (d.a === 'patterns') setGroundPatterns(!groundPatterns()), sync();
     else if (d.fight) fight(d.fight);
     else if (d.z) {
       const z = DISTANCES[Number(d.z)][1], cam = app.camera;

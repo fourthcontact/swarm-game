@@ -18,6 +18,8 @@ export const FIGHTS: Fight[] = [
   { id: 'rush', name: 'Rush: a big fight', rules: 'rush', size: 'medium', players: 4, seed: 9, tick: 13180, seat: 1 },
   { id: 'fall', name: 'A color dies: 10 seconds in', rules: 'rush', size: 'medium', players: 4, seed: 5, tick: 14710, seat: 2 },
   { id: 'end', name: 'The war ends: 10 seconds in', rules: 'rush', size: 'medium', players: 4, seed: 5, tick: 16690, seat: 2 },
+  { id: 'six', name: 'Six players: a small map', rules: 'rush', size: 'small', players: 6, seed: 3, tick: 3600, seat: 1 },
+  { id: 'twelve', name: 'Twelve players: a giant map', rules: 'rush', size: 'giant', players: 12, seed: 3, tick: 7200, seat: 1 },
 ];
 
 export function fightSetup(f: Fight): MatchSetup {

@@ -7,7 +7,6 @@ import { cloudLevel, setCloudLevel } from '../../src/game/clouds';
 import { cloudRise } from '../../src/looks/clouds';
 import * as mobile from '../../src/ui/common/mobile';
 import { hearing, heard } from '../../src/looks/ear';
-import { DEAL } from '../../src/looks/eyes';
 import { FIGHTS, fightSetup, seatBot } from '../../src/looks/fights';
 import { groundShader } from '../../src/looks/ground';
 import { Memory } from '../../src/looks/memory';
@@ -161,10 +160,6 @@ describe('prototype looks (#456)', () => {
     expect([at(ms, 0.5), at(ms, 0.95)]).toEqual([51, 96]);
     // a clock in whole milliseconds, and one hiccup
     expect(typical([2, 3, 2, 3, 2, 3, 2, 3, 2, 90])).toBeCloseTo(2.5, 1);
-  });
-
-  it('deal the safer colors without giving two seats the same one', () => {
-    expect([...DEAL].sort((a, b) => a - b)).toEqual(DEAL.map((_, k) => k));
   });
 
   it('find every line of the ground shader they change, on every rock and rift style', () => {

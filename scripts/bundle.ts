@@ -28,7 +28,7 @@ export const BUDGET_KB = 178;
  * Tools and dev-only code that must load on first use, never with the menu
  * (#493). Paths are relative to the repo root; a trailing / means a folder.
  */
-export const NOT_IN_ENTRY = ['src/proxy/', 'src/net/transport/harness.ts', 'src/net/transport/fake.ts', 'src/app/dev/overlay.ts', 'src/app/dev/scenes.ts', 'src/looks/', 'src/campaign/briefings.ts', 'src/game/tutorial/run.ts', 'src/ui/menu/controls.ts'];
+export const NOT_IN_ENTRY = ['src/proxy/', 'src/net/transport/harness.ts', 'src/net/transport/fake.ts', 'src/app/dev/overlay.ts', 'src/app/dev/scenes.ts', 'src/looks/', 'src/campaign/briefings.ts', 'src/game/tutorial/run.ts', 'src/ui/menu/controls.ts', 'src/ui/menu/end.ts'];
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.indexOf(name);

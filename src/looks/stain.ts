@@ -1,7 +1,8 @@
 /** The ground's colors as textures (#456): how much of whose, which weave it wears, and what is burnt. */
 import { groundColors } from '../render/groundColors';
-import { groundPatterns } from '../game/colorBlind';
+import { groundPatterns, sights } from '../game/colorBlind';
 import { MATCH_HEX, MATCH_RGB, paletteVersion, SIDE_HEX, sidesShown } from '../render/palette';
+import { dealWeaves } from '../render/weaves';
 import { NEUTRAL } from '../sim/constants';
 import type { World } from '../sim/world';
 import { MapTex } from './ground';
@@ -12,11 +13,13 @@ import type { Memory } from './memory';
 const BANDS = 5;
 const GREY = [96, 94, 90];
 
-/** Each faction's weave, 1..6, or none: dealt out in seat order, so up to six never share one. With side colors, one a side. */
+/** Each faction's weave, 1..6, or none: dealt by how alike the colors look (render/weaves.ts). With side colors, one a side. */
 export function weaves(w: World, on: boolean): Uint8Array {
   const out = new Uint8Array(NEUTRAL + 1);
-  let seat = 0;
-  if (on) for (const f of w.factions) if (f.active && f.id < NEUTRAL) out[f.id] = 1 + (sidesShown ? [SIDE_HEX.you, SIDE_HEX.ally, SIDE_HEX.enemy].indexOf(MATCH_HEX[f.id]) : seat++ % 6);
+  if (!on) return out;
+  const ids = w.factions.filter((f) => f.active && f.id < NEUTRAL).map((f) => f.id), hex = ids.map((f) => MATCH_HEX[f]);
+  const kinds = sidesShown ? hex.map((h) => [SIDE_HEX.you, SIDE_HEX.ally, SIDE_HEX.enemy].indexOf(h)) : dealWeaves(hex, sights());
+  ids.forEach((f, i) => (out[f] = 1 + kinds[i]));
   return out;
 }
 
@@ -37,6 +40,8 @@ export class Stain {
   private on = true;
   private patterns = false;
   private palette = -1;
+  private seen: World | null = null;
+  private weave = new Uint8Array(NEUTRAL + 1);
 
   constructor(gl: WebGL2RenderingContext, private readonly mem: Memory, private readonly lives: Lives) {
     this.dye = new MapTex(gl);
@@ -53,14 +58,15 @@ export class Stain {
   update(w: World, time: number, every: number, busy = false): void {
     const { mem } = this;
     if (w.over) for (const f of w.factions) if (f.active && f.id < NEUTRAL && w.teamOf[f.id] === w.winnerTeam) MATCH_RGB[f.id].forEach((v, k) => (this.winner[k] = v / 255));
-    if (this.on !== groundColors() || this.patterns !== groundPatterns() || this.palette !== paletteVersion) {
+    if (this.on !== groundColors() || this.patterns !== groundPatterns() || this.palette !== paletteVersion || this.seen !== w) {
+      this.seen = w;
       this.on = groundColors();
       this.patterns = groundPatterns();
       this.palette = paletteVersion;
       this.reset();
     }
     const all = this.shown < 0;
-    if (all) this.row = 0;
+    if (all) (this.row = 0), (this.weave = weaves(w, this.patterns));
     else if (busy) return;
     else if (this.row >= mem.rows) {
       if (this.shown === mem.version || time - this.at < every) return;
@@ -92,8 +98,7 @@ export class Stain {
 
   /** Cells `a` up to `b`. */
   private band(w: World, a: number, b: number): { whose: boolean; ash: boolean } {
-    const { mem, lives, pixels, whose, ash } = this, c = [0, 0, 0], changed = { whose: false, ash: false };
-    const weave = weaves(w, this.patterns);
+    const { mem, lives, pixels, whose, ash } = this, c = [0, 0, 0], weave = this.weave, changed = { whose: false, ash: false };
     const pal = MATCH_RGB.map((_, f) => [...lives.rgb(f, GREY, c), 0.25 + 0.75 * (lives.life[f] ?? 1)]);
     for (let k = a, o = a * 4; k < b; k++, o += 4) {
       const f = mem.owner[k], p = pal[f] ?? pal[0], v = this.on ? (mem.dye[k] / 255) * p[3] : 0;

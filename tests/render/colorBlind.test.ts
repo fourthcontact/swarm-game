@@ -9,6 +9,7 @@ import { groundColors, setGroundColors } from '../../src/render/groundColors';
 import { MATCH_HEX, MATCH_NAMES, MATCH_RGB, paintPlayers, SIDE_HEX } from '../../src/render/palette';
 import { KEY_RGB } from '../../src/render/scene';
 import { apart, apartFor, labOf, rgbOf } from '../../src/render/sight';
+import { dealWeaves } from '../../src/render/weaves';
 import { NEUTRAL } from '../../src/sim/constants';
 import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { CLOSE, nameFor, troubles } from '../../src/ui/menu/colorsPage';
@@ -166,6 +167,26 @@ describe('color blindness (#456)', () => {
     expect(new SideColours().allowed(big, -1)).toBe(false);
   });
 
+  it('repeats a pattern only between colors that look far apart, past six players', () => {
+    for (const k of ['rg', 'by'] as const) {
+      const hex = SETS[k].map((c) => c[0]), eyes = SIGHTS_OF[k];
+      /** the closest two colors in one pattern */
+      const shared = (kinds: readonly number[]) => Math.min(...kinds.flatMap((a, i) => kinds.slice(0, i).flatMap((b, j) => (a === b ? [apartFor(hex[i], hex[j], eyes)] : []))));
+      const kinds = dealWeaves(hex, eyes);
+      expect(shared(kinds)).toBeGreaterThan(25);
+      // dealt in seat order, two that look much the same would
+      expect(shared(twelve.map((f) => f % 6))).toBeLessThan(16);
+      expect([0, 1, 2, 3, 4, 5].map((p) => kinds.filter((q) => q === p).length)).toEqual([2, 2, 2, 2, 2, 2]);
+      // seven: one repeat, and none for six
+      expect(new Set(dealWeaves(hex.slice(0, 7), eyes)).size).toBe(6);
+      expect(new Set(dealWeaves(hex.slice(0, 6), eyes)).size).toBe(6);
+    }
+    // colors of your own that look the same never share one, nor the two kinds of stripes
+    const twins = dealWeaves(['#ffff28', '#c300e1', '#5050ff', '#c3a500', '#a5694b', '#a5e1a5', '#fffa30', '#c3c3ff'], SIGHTS_OF.rg);
+    expect(new Set([`${twins[0]}`, `${twins[6]}`]).size).toBe(2);
+    expect([twins[0], twins[6]].sort()).not.toEqual([1, 3]);
+  });
+
   it('gives six players six patterns once asked, or one a side', () => {
     const w = createWorld(match([0, 1, 2, 3, 7, 9]));
     expect([...weaves(w, groundPatterns())].some((k) => k)).toBe(false);
@@ -173,7 +194,7 @@ describe('color blindness (#456)', () => {
     setGroundPatterns(true);
     // patterns need the ground colored
     expect(groundColors()).toBe(true);
-    expect([0, 1, 2, 3, 7, 9].map((f) => weaves(w, groundPatterns())[f])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect([0, 1, 2, 3, 7, 9].map((f) => weaves(w, groundPatterns())[f]).sort()).toEqual([1, 2, 3, 4, 5, 6]);
     expect(weaves(w, true)[NEUTRAL]).toBe(0);
     const team = createWorld(match([0, 1, 2, 3], 2));
     setSideColors(true);

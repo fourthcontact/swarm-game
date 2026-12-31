@@ -14,6 +14,8 @@ export type ColorBlind = 'off' | 'rg' | 'by';
 export const COLOR_BLIND: readonly ColorBlind[] = ['off', 'rg', 'by'];
 /** What each kind sees. Red-green covers both of its forms, so nobody has to know which is theirs. */
 export const SIGHTS_OF: Record<Exclude<ColorBlind, 'off'>, readonly Sight[]> = { rg: ['protan', 'deutan'], by: ['tritan'] };
+/** Whose eyes to judge colours by now. */
+export const sights = (): readonly Sight[] => (kind === 'off' ? ['normal'] : SIGHTS_OF[kind]);
 /** The colours that all stay apart: the first six. More than that don't, for anyone's eyes with colour blindness. */
 export const BEST = 6;
 

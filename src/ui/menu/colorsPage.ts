@@ -2,11 +2,12 @@
  * Settings > Colors (#456): colour blindness. A picture of six players' ground
  * and dots shows what every choice does, in the colours the match will use.
  */
-import { BEST, COLOR_BLIND, colorBlind, colorSet, groundPatterns, picked, pickColor, setColorBlind, setGroundPatterns, SETS, SIGHTS_OF, type ColorBlind, type Named } from '../../game/colorBlind';
+import { BEST, COLOR_BLIND, colorBlind, colorSet, groundPatterns, picked, pickColor, setColorBlind, setGroundPatterns, SETS, sights, SIGHTS_OF, type ColorBlind, type Named } from '../../game/colorBlind';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
 import { groundColors, offered } from '../../render/groundColors';
 import { apart, apartFor, labOf, rgbOf, type Sight } from '../../render/sight';
+import { dealWeaves } from '../../render/weaves';
 import { NEUTRAL } from '../../sim/constants';
 import { sideSwatches } from '../hud/sides';
 
@@ -60,7 +61,7 @@ function weave(kind: number, x: number, y: number): number {
 }
 
 /** Six players side by side: the ground each holds (while a look can draw it), a few dots and a nest. */
-export function drawPlayers(cv: HTMLCanvasElement, hex: readonly string[], ground: boolean, patterns: boolean): void {
+export function drawPlayers(cv: HTMLCanvasElement, hex: readonly string[], ground: boolean, patterns: readonly number[] | null): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1), W = 324, H = 132, w = Math.round(W * dpr), h = Math.round(H * dpr);
   cv.width = w;
   cv.height = h;
@@ -74,7 +75,7 @@ export function drawPlayers(cv: HTMLCanvasElement, hex: readonly string[], groun
         const d = Math.hypot(bx - at[i][0], (by - at[i][1]) * 1.25);
         if (d < near) (near = d), (who = i);
       }
-      const k = ground ? 0.3 * step(62, 50, near) * (patterns ? weave(who, X / 9, Y / 9) : 1) : 0;
+      const k = ground ? 0.3 * step(62, 50, near) * (patterns ? weave(patterns[who], X / 9, Y / 9) : 1) : 0;
       for (let q = 0; q < 3; q++) img.data[o + q] = [7, 7, 11][q] * (1 - k) + rgb[who][q] * k;
       img.data[o + 3] = 255;
     }
@@ -133,7 +134,7 @@ export function wireColors(m: HTMLElement): void {
     const bad = kind === 'off' ? [] : troubles(hex, SIGHTS_OF[kind]);
     const dot = (c: string) => `<i style="--c:${c}"></i>`;
     q('.cb-bad').innerHTML = bad.slice(0, 4).map((t) => `<span>${dot(t.a)}${t.b ? `${dot(t.b)} hard to tell apart` : ' too dark'}</span>`).join('');
-    drawPlayers(q<HTMLCanvasElement>('.cb-pic'), hex, offered.groundColors && groundColors(), groundPatterns());
+    drawPlayers(q<HTMLCanvasElement>('.cb-pic'), hex, offered.groundColors && groundColors(), groundPatterns() ? dealWeaves(hex, sights()) : null);
   };
   m.querySelectorAll<HTMLElement>('[data-a=cb] button').forEach((b) => b.addEventListener('click', () => (setColorBlind(b.dataset.v as ColorBlind), show())));
   m.querySelectorAll<HTMLElement>('[data-a=cb-sides] button').forEach((b) => b.addEventListener('click', () => (setSideColors(b.dataset.v === '1'), show())));

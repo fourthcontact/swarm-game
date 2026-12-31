@@ -1,1 +1,0 @@
-import{p as s,m as l}from"./index-DHLoYl_j.js";const e="swarm.groundColors";let n=l(e)!=="0";const d=()=>n;function f(o){n=o,s(e,o?"1":"0")}const i={groundColors:!1},a=["off","thin","full"],r="swarm.clouds";let t=a.find(o=>o===l(r));const c={level:null},C=()=>c.level??t??"full";function m(o){t=o,s(r,o)}export{a as C,f as a,c as b,C as c,d as g,i as o,m as s};

@@ -15,9 +15,13 @@ describe('settings pages (#456)', () => {
     for (mobile of [false, true]) {
       const all = PAGES.map((p) => PAGE_HTML[p as keyof typeof PAGE_HTML]()).join('');
       const found = [...all.matchAll(/data-(?:a|vol)="([\w-]+)"/g)].map((m) => m[1]).sort();
-      expect(found).toEqual(['ambience', 'aq', 'labels-rush', 'labels-tactical', 'master', 'mode', 'music', 'owners', 'rec', 'rec-clear', 'rec-dl', 'res', 'rift', 'rock', 'sfx', 'sides', 'theme', 'weak']);
+      expect(found).toEqual(['ambience', 'aq', 'cb', 'cb-owners', 'cb-reset', 'cb-sides', 'clouds', 'fx', 'ground', 'labels-rush', 'labels-tactical', 'master', 'mode', 'music', 'owners', 'patterns', 'rec', 'rec-clear', 'rec-dl', 'res', 'rift', 'rock', 'sfx', 'sides', 'theme', 'weak']);
       expect(all).toMatch(/class="relay-field"/);
     }
+  });
+
+  it('recommends names on hover for color blindness, with a mouse only', () => {
+    expect(PAGE_HTML.Colors()).toMatch(/class="check mouse-only"><input type="checkbox" data-a="cb-owners"> Names on hover <span class="cb-rec">Recommended/);
   });
 
   it('says what a recording holds and that it stays here', () => {

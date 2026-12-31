@@ -10,7 +10,7 @@
  * Display only: the sim never reads it. Lobby, menus and the campaign screens
  * keep using FACTION_HEX; only in-match drawing and the HUD go through here.
  */
-import { FACTION_HEX, FACTION_NAMES, FACTION_RGB, type RGB } from '../content/factions';
+import { colorsVersion, FACTION_HEX, FACTION_NAMES, FACTION_RGB, type RGB } from '../content/factions';
 import { NEUTRAL } from '../sim/constants';
 
 /**
@@ -20,8 +20,9 @@ import { NEUTRAL } from '../sim/constants';
  * the Bloom's pink-red wild swarms, key-nest gold, neutral grey and boon
  * violet. Your violet is dark enough that selected dots (mixed toward white)
  * still stand out. tests/render/palette.test.ts checks all of this.
+ * The colour blindness setting may swap in a trio of its own.
  */
-export const SIDE_HEX = { you: '#b956fb', ally: '#2efae5', enemy: '#e19270' } as const;
+export const SIDE_HEX = { you: '#b956fb', ally: '#2efae5', enemy: '#e19270' };
 export type SideKey = keyof typeof SIDE_HEX;
 
 /** The colours and names in use now, by faction id: drawing and HUD code read these each frame. */
@@ -110,8 +111,17 @@ export function paintSides(teams: SideTeams, human: number): void {
   paint(p.hex, p.names, true);
 }
 
-/** Back to the player colours; nothing to do (and nothing allocated) when they already show. */
-export function paintPlayers(): void {
-  if (!sidesShown) return;
-  paint(FACTION_HEX, FACTION_NAMES, false);
+let painted = colorsVersion;
+let paintedAs: readonly number[] | null = null;
+
+/**
+ * Back to the player colours; nothing to do (and nothing allocated) when they
+ * already show. `as`: whose colour each faction takes, when not its own.
+ */
+export function paintPlayers(as: readonly number[] | null = null): void {
+  if (!sidesShown && painted === colorsVersion && paintedAs === as) return;
+  painted = colorsVersion;
+  paintedAs = as;
+  if (as) paint(FACTION_HEX.map((h, f) => FACTION_HEX[as[f]] ?? h), FACTION_NAMES.map((n, f) => FACTION_NAMES[as[f]] ?? n), false);
+  else paint(FACTION_HEX, FACTION_NAMES, false);
 }

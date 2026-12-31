@@ -1,6 +1,6 @@
 import { playerCharacter } from '../../game/character';
 import { RULESET_NAMES, type RulesetName } from '../../sim/rules';
-import { FACTION_NAMES } from '../../content/factions';
+import { SEAT_NAMES } from '../../content/factions';
 import { cleanName, nameKey, rowName, uniqueName } from './names';
 import { LARGE_MAX_PLAYERS, randomMap, randomSeed, WAVE_NAMES, type SetupPrefs } from '../../game/matchSetup';
 import { type MatchSetup } from '../../sim/setup';
@@ -664,7 +664,7 @@ export class HostLobby {
     const name = cleanName(raw);
     if (!name) return '';
     // the colours too: a bot in a match goes by its colour, and so does a seat a bot takes over (#164)
-    return uniqueName(name, [...this.state.rows.flatMap((r, i) => (i === seat || r.k !== 'human' ? [] : [rowName(r, true)!, playerCharacter(r.char).name])), ...FACTION_NAMES]);
+    return uniqueName(name, [...this.state.rows.flatMap((r, i) => (i === seat || r.k !== 'human' ? [] : [rowName(r, true)!, playerCharacter(r.char).name])), ...SEAT_NAMES]);
   }
 
   /**

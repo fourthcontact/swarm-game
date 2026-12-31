@@ -55,8 +55,10 @@ export class Memory {
   /** whose ground, and how strongly */
   owner = new Uint8Array(1);
   dye = new Uint8Array(1);
-  /** burnt ground: novas, barrages, and where many fell close together. One death alone stays under what shows. */
+  /** burnt ground, where many fell close together. One death alone stays under what shows. */
   scorch = new Uint8Array(1);
+  /** where a nova or a barrage hit: 255 in the middle, straight down to 0 at the edge of the mark. The shader makes a rim and a floor of it. */
+  crater = new Uint8Array(1);
   readonly husks = new Husks();
   /** bumped whenever the maps change */
   version = 0;
@@ -71,7 +73,7 @@ export class Memory {
     this.cols = Math.ceil(w.width / CELL) + 1;
     this.rows = Math.ceil(w.height / CELL) + 1;
     const n = this.cols * this.rows;
-    for (const k of ['feet', 'churn', 'dead', 'whose', 'owner', 'dye', 'scorch'] as const) this[k] = new Uint8Array(n);
+    for (const k of ['feet', 'churn', 'dead', 'whose', 'owner', 'dye', 'scorch', 'crater'] as const) this[k] = new Uint8Array(n);
     this.husks.count = this.husks.head = 0;
     this.husks.state.fill(0);
     this.held = [];
@@ -94,7 +96,7 @@ export class Memory {
   /** Become a copy of `o`. */
   set(o: Memory): void {
     Object.assign(this, { cols: o.cols, rows: o.rows, last: o.last, at: o.at, round: o.round, version: this.version + 1, held: o.held.map((h) => ({ ...h })) });
-    for (const k of ['feet', 'churn', 'dead', 'whose', 'owner', 'dye', 'scorch'] as const) this[k] = o[k].slice();
+    for (const k of ['feet', 'churn', 'dead', 'whose', 'owner', 'dye', 'scorch', 'crater'] as const) this[k] = o[k].slice();
     this.husks.copy(o.husks);
   }
 
@@ -135,13 +137,26 @@ export class Memory {
     }
     for (const e of w.fx) if (e.type === 'nova' || e.type === 'barrageHit' || e.type === 'neutralize') {
       this.disc(this.churn, e.x, e.y, e.r, e.type === 'neutralize' ? 90 : 150);
-      if (e.type !== 'neutralize') this.disc(this.scorch, e.x, e.y, e.r, 235, 0);
+      if (e.type !== 'neutralize') this.pit(e.x, e.y, e.r * 0.5);
     }
   }
 
   /** One laid to rest at a nest: a midden's worth of grey. */
   bury(x: number, y: number): void {
     this.splat(this.dead, x, y, 160);
+  }
+
+  /** A blast's mark, a little out of round, no two the same way. */
+  private pit(x: number, y: number, r: number): void {
+    const c = Math.ceil((r * 1.15) / CELL), cx = Math.round(x / CELL), cy = Math.round(y / CELL), turn = x * 0.37 + y * 0.61;
+    for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) {
+      const gx = cx + i, gy = cy + j;
+      if (gx < 0 || gy < 0 || gx >= this.cols || gy >= this.rows) continue;
+      const dx = gx * CELL - x, dy = gy * CELL - y, a = Math.atan2(dy, dx);
+      const d = Math.hypot(dx, dy) / (r * (1 + 0.07 * Math.sin(a * 3 + turn) + 0.05 * Math.sin(a * 5 - turn * 2)));
+      const k = gy * this.cols + gx;
+      if (d < 1) this.crater[k] = Math.max(this.crater[k], 255 * (1 - d));
+    }
   }
 
   private disc(m: Uint8Array, x: number, y: number, r: number, v: number, rough = 0.4): void {
@@ -214,6 +229,7 @@ export class Memory {
       if (this.feet[k] && this.round % 3 !== 0) this.feet[k]--;
       if (this.churn[k] && this.round % 3 === 0) this.churn[k]--;
       if (this.scorch[k] && this.round % 2 === 0) this.scorch[k]--;
+      if (this.crater[k] && this.round % 2 === 0) this.crater[k]--;
       if (this.dead[k] && this.round % 8 === 0) this.dead[k]--;
       if (++this.at >= n) {
         this.at = 0;

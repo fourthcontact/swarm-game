@@ -9,7 +9,7 @@ import * as mobile from '../../src/ui/common/mobile';
 import { hearing, heard } from '../../src/looks/ear';
 import { FIGHTS, fightSetup, seatBot } from '../../src/looks/fights';
 import { groundShader } from '../../src/looks/ground';
-import { Memory } from '../../src/looks/memory';
+import { CELL, Memory } from '../../src/looks/memory';
 import { Lives } from '../../src/looks/lives';
 import { Stain } from '../../src/looks/stain';
 import { mixGround } from '../../src/looks/mix';
@@ -66,7 +66,7 @@ describe('prototype looks (#456)', () => {
     expect([live.tick, worldHash(live)]).toEqual([end, hash]);
   });
 
-  it('burn the ground where a nova lands, and not where one dot falls', () => {
+  it('leave a crater half as wide as a nova, and nothing where one dot falls', () => {
     const w = createWorld(botMatch(3)), mem = new Memory();
     mem.start(w);
     const top = () => mem.scorch.reduce((a, b) => Math.max(a, b), 0) / 255;
@@ -77,7 +77,12 @@ describe('prototype looks (#456)', () => {
     w.deaths.length = 0;
     w.fx.push({ type: 'nova', x: 600, y: 600, r: 60, owner: 0 } as never);
     mem.note(w);
-    expect(top()).toBeGreaterThan(0.6);
+    let wide = 0;
+    for (let x = 500; x <= 700; x += CELL) if (mem.crater[150 * mem.cols + x / CELL]) wide += CELL;
+    expect(mem.crater[150 * mem.cols + 150]).toBeGreaterThan(230);
+    expect(wide).toBeGreaterThan(48);
+    expect(wide).toBeLessThan(72);
+    expect(top()).toBeLessThan(0.12);
   });
 
   it('hear one place, and less from higher up', () => {

@@ -27,6 +27,7 @@ export class Stain {
   readonly dye: MapTex;
   /** r: the weave, 0 for none. Never blended between cells. */
   readonly who: MapTex;
+  /** r: burnt, g: craters, as in memory.ts */
   readonly burnt: MapTex;
   /** who won, 0..1 */
   readonly winner = [0, 0, 0];
@@ -108,6 +109,7 @@ export class Stain {
       pixels[o + 3] = v * 255;
       if (whose[o] !== weave[f]) (whose[o] = weave[f]), (changed.whose = true);
       if (ash[o] !== mem.scorch[k]) (ash[o] = mem.scorch[k]), (changed.ash = true);
+      if (ash[o + 1] !== mem.crater[k]) (ash[o + 1] = mem.crater[k]), (changed.ash = true);
     }
     return changed;
   }

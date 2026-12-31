@@ -32,9 +32,26 @@ import { Stain } from './stain';
 
 const head = (low: boolean) => dyeHead(low) + `
 uniform sampler2D u_spill, u_shade, u_burnt, u_glare;
-uniform vec2 u_span, u_shadeSpan;
+uniform vec2 u_span, u_shadeSpan, u_sun;
 uniform vec3 u_star;
 uniform float u_day, u_move;
+`;
+
+const CRATER = `
+    // a blast: a low rim that takes the light on one side, a dark floor, dust thrown outward
+    vec2 pit = (w + 2.0 + 2.5 * (wb - 0.5)) / u_cells;
+    float c = texture(u_burnt, pit).g;
+    if (c > 0.004) {
+      vec2 e = 3.0 / u_cells;
+      vec2 up = vec2(texture(u_burnt, pit + vec2(e.x, 0.0)).g - texture(u_burnt, pit - vec2(e.x, 0.0)).g, texture(u_burnt, pit + vec2(0.0, e.y)).g - texture(u_burnt, pit - vec2(0.0, e.y)).g);
+      vec2 away = -up / max(length(up), 0.02);
+      float on = (1.0 - g_rift) * (1.0 - 0.8 * g_rock);
+      float outer = smoothstep(0.06, 0.18, c) * (1.0 - smoothstep(0.22, 0.27, c)), inner = smoothstep(0.23, 0.30, c) * (1.0 - smoothstep(0.38, 0.62, c));
+      float lit = dot(away, u_sun) * (outer - inner), crest = smoothstep(0.15, 0.24, c) * (1.0 - smoothstep(0.25, 0.34, c));
+      float rays = smoothstep(0.0, 0.10, c) * (1.0 - smoothstep(0.12, 0.24, c)) * smoothstep(0.50, 0.85, vnoise(away * 6.0 + 40.0));
+      col *= 1.0 - on * (0.48 * smoothstep(0.24, 0.50, c) + 0.60 * max(-lit, 0.0));
+      col += on * (vec3(0.085, 0.078, 0.074) + star * 0.05) * (1.9 * max(lit, 0.0) + 0.55 * crest + 1.0 * rays);
+    }
 `;
 
 /** `low`: fewer, cheaper layers of noise, and the shots' light in the same pass. */
@@ -58,7 +75,7 @@ const end = (low: boolean) => `
     float lip = smoothstep(0.17, 0.28, ash) * (1.0 - smoothstep(0.30, 0.48, ash)) * (1.0 - g_rock);
     col = mix(col, vec3(0.012, 0.011, 0.013) + star * 0.016, hole * mix(0.50, 0.42, u_high));
     col += vec3(0.105, 0.088, 0.074) * lip * mix(0.40, 0.7, u_high);
-    // the dots' light on the floor round them, and on the ledges that face them
+` + CRATER + `    // the dots' light on the floor round them, and on the ledges that face them
     // in the thick of a crowd the floor stays darker than the dots on it
     spill.rgb *= 1.0 - 0.60 * spill.a * smoothstep(0.35, 1.0, max(spill.r, max(spill.g, spill.b)));
     float reach = mix(1.0, smoothstep(-30.0, -1.0, g_wd) * 1.7, g_rock);
@@ -209,7 +226,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
   return {
     id: 'mix',
     name: 'Glow',
-    blurb: 'Colors hold the ground, and grow bolder as you rise. Dots light what they pass, fights raise a haze, blasts leave burnt holes. From high up, battles glow through clouds. You hear only what is near the middle of the view.',
+    blurb: 'Colors hold the ground, and grow bolder as you rise. Dots light what they pass, fights raise a haze, blasts leave craters. From high up, battles glow through clouds. You hear only what is near the middle of the view.',
     reset() {
       stain.reset();
       front.reset();
@@ -228,18 +245,18 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       still = stillMotion();
       if (!still && !g.session.paused) drift += dt;
       lives.update(w, dt);
-      const won = finale.update(time), sky = lightAt(w.tick);
+      const won = finale.update(time), sky = lightAt(w.tick), rot = cam.rot(r['rotU']);
       const low = level === 'low';
       // one of these a frame: together they made a phone miss it
       const busy = front.update(w, dt, g.session.paused) || spill.update(w, dt, low ? 0.2 : 0.08);
       stain.update(w, time, low ? 0.4 : 0.12, busy);
-      shade.update(w, sky.angle, cam.rot(r['rotU']), dt, !low && !busy);
+      const fall = shade.update(w, sky.angle, rot, dt, !low && !busy);
       if (low) glare.fill(() => flash(1, true));
       const extra: Record<string, WebGLTexture> = low ? { u_noise: noise.tex, u_glare: glare.tex } : {};
       ground.with(
         cam,
         { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex, u_spill: spill.map.tex, u_shade: shade.map.tex, u_burnt: stain.burnt.tex, ...extra },
-        { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: groundColors() ? won : 0, u_winner: stain.winner, u_span: spill.span, u_shadeSpan: shade.cells, u_star: sky.star, u_day: sky.day, u_move: drift },
+        { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: groundColors() ? won : 0, u_winner: stain.winner, u_span: spill.span, u_shadeSpan: shade.cells, u_sun: [-fall[0], -fall[1]], u_star: sky.star, u_day: sky.day, u_move: drift },
         () => drawLayered(r, base, {
           shapes: () => under(w, g.session.alpha),
           overlay: () => {

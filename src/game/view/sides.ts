@@ -2,15 +2,15 @@
  * Side colours in a match (#410 trial): whether they show, and Y to switch.
  * Only in a team match where you hold a seat: in free-for-all every rival is
  * an enemy, so three colours would only hide who is who. With colour blindness
- * set, a free-for-all of more than six may too (#456): that many player colours
- * can't be told apart anyway, and yours can.
+ * set, any match may (#456): past six players their colours can't be told apart
+ * anyway, and below that a switch that did nothing looked broken.
  */
 import { colorsVersion } from '../../content/factions';
 import { paintPlayers, paintSides, SIDE_HEX } from '../../render/palette';
 import type { World } from '../../sim/world';
 import { teamLayout } from '../../ui/hud/teams';
 import { NEUTRAL } from '../../sim/constants';
-import { BEST, colorBlind, spread } from '../colorBlind';
+import { colorBlind, spread } from '../colorBlind';
 import { sideColors, toggleSideColors } from '../sideColors';
 
 export class SideColours {
@@ -34,7 +34,7 @@ export class SideColours {
       this.able = human >= 0 && teamLayout(w, human).team;
       this.ids = w.factions.filter((f) => f.active && f.id !== NEUTRAL).map((f) => f.id);
     }
-    return this.able || (human >= 0 && colorBlind() !== 'off' && this.ids.length > BEST);
+    return this.able || (human >= 0 && colorBlind() !== 'off');
   }
 
   /** Each frame: paint the palette if the setting (or the match) changed. Allocates nothing when it hasn't. */
@@ -51,7 +51,7 @@ export class SideColours {
   /** Y, or the team list's switch: flip the setting and say what shows now. */
   toggle(w: World, human: number, toast: (msg: string, color?: string) => void): void {
     if (!this.allowed(w, human)) {
-      toast(human < 0 ? 'Side colours: not while watching' : 'Side colours: team matches only', '#9aa4c7');
+      toast(human < 0 ? 'Side colours: not while watching' : 'Side colours: team matches, or with color blindness set', '#9aa4c7');
       return;
     }
     const on = toggleSideColors();

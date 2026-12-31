@@ -93,7 +93,7 @@ describe('side colours (#410)', () => {
     f.sync(ffa, 0);
     expect(MATCH_HEX[0]).toBe(FACTION_HEX[0]);
     f.toggle(ffa, 0, (m) => toasts.push(m));
-    expect(toasts).toEqual(['Side colours: team matches only']);
+    expect(toasts).toEqual(['Side colours: team matches, or with color blindness set']);
     expect(sideColors()).toBe(true);
     // nor with no seat (watching), and Y says that instead
     const watch = new SideColours();

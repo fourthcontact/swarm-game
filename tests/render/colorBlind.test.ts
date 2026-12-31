@@ -153,7 +153,7 @@ describe('color blindness (#456)', () => {
     expect(MATCH_HEX).toEqual(USUAL);
   });
 
-  it('offers side colors in a big free-for-all, only with color blindness set', () => {
+  it('offers side colors in a free-for-all of any size, only with color blindness set', () => {
     const big = createWorld(match(twelve)), small = createWorld(match([0, 1, 2, 3, 4, 5]));
     const s = new SideColours(), t = new SideColours();
     setSideColors(true);
@@ -163,6 +163,14 @@ describe('color blindness (#456)', () => {
     s.sync(big, 0);
     expect(MATCH_HEX.slice(0, 12)).toEqual([SIDE_HEX.you, ...Array<string>(11).fill(SIDE_HEX.enemy)]);
     expect(new Set(MATCH_NAMES).size).toBe(MATCH_NAMES.length);
+    t.sync(small, 0);
+    expect(MATCH_HEX.slice(0, 6)).toEqual([SIDE_HEX.you, ...Array<string>(5).fill(SIDE_HEX.enemy)]);
+    // Y goes back to the players' own colors, and says so
+    const said: string[] = [];
+    t.toggle(small, 0, (msg) => said.push(msg));
+    expect(MATCH_HEX.slice(0, 6)).toEqual(SETS.by.slice(0, 6).map((c) => c[0]));
+    expect(said).toEqual(['Player colours']);
+    setColorBlind('off');
     expect(t.allowed(small, 0)).toBe(false);
     expect(new SideColours().allowed(big, -1)).toBe(false);
   });

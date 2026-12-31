@@ -53,7 +53,7 @@ export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> 
     <div class="row">${RULESET_NAMES.map((r) => `<label class="check"><input type="checkbox" data-a="labels-${r}"> ${rulesGlyph(r)} ${RULESET_LABEL[r]}</label>`).join('')}</div>
     <h3>Who's who</h3>
     <div class="seg" data-a="sides"><button data-v="0">Players</button><button data-v="1">${sideSwatches()}Sides</button></div>
-    <p class="hint">Side colours: team matches only. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
+    <p class="hint">Side colours: team matches, or any match with color blindness set. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
     ${offered.groundColors ? '<label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>' : ''}
     <label class="check mouse-only"><input type="checkbox" data-a="owners"> Names on hover</label>
     <label class="check"><input type="checkbox" data-a="weak"> Show enemy weak spots</label>`,

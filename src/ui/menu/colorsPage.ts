@@ -111,9 +111,9 @@ export const colorsHtml = (): string => `
     </div>
     ${offered.groundColors ? `<label class="check"><input type="checkbox" data-a="patterns"> Patterns on each player's ground <span class="cb-rec">Recommended</span></label>` : ''}
     <label class="check mouse-only"><input type="checkbox" data-a="cb-owners"> Names on hover <span class="cb-rec">Recommended</span></label>
-    <div class="cb-many"><h3>More than six players <span class="cb-rec">Sides recommended</span></h3>
+    <div class="cb-many"><h3>Who's who <span class="cb-rec">Sides for more than six</span></h3>
     <div class="seg" data-a="cb-sides"><button data-v="0">Players</button><button data-v="1"><span class="cb-trio"></span>Sides</button></div>
-    <p class="hint">Past six, no set of colors stays apart. Sides shows you, allies and enemies.</p></div>`;
+    <p class="hint">Sides shows you, allies and enemies. Past six players, no set of colors stays apart.</p></div>`;
 
 export function wireColors(m: HTMLElement): void {
   const q = <T extends HTMLElement>(s: string) => m.querySelector<T>(s)!;

@@ -4,6 +4,8 @@
 //   npx vite-node scripts/net/snapdiff.ts --dump rec.json <tick> out.snap
 //       replay a recording (its first match) to <tick> and write that tick's snapshot
 // Exit code 1 when the snapshots differ, so it can gate scripts.
+// Tactical recordings need the code of walls (#534), the slower pace and Convert
+import '../../src/sim/playtestLoad';
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Command } from '../../src/sim/commands';
 import { createWorld } from '../../src/sim/setup';

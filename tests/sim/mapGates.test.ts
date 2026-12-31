@@ -101,8 +101,9 @@ describe('map gates in generation (#408)', () => {
   });
 
   it('a nest gives way to an end, the same one in every sector, so starts stay alike', () => {
-    // seeds where open ground alone finds no pair (4 and 6 starts: a pair per start, and fewer copies than starts)
-    for (const [players, seed] of [[4, 608], [4, 623], [6, 607]]) {
+    // seeds where open ground alone finds no pair (4 and 6 starts: a pair per start, and fewer copies than starts);
+    // the 4-start ones were picked again when those moved to the corners (#456)
+    for (const [players, seed] of [[4, 633], [4, 641], [6, 607]]) {
       const p = { seed, size: 'giant' as const, players, teams: Array.from({ length: players }, (_, i) => i), terrain: 'standard' as const };
       const off = generateMap(p), on = generateMap({ ...p, gates: true });
       const lost = off.nests.length - on.nests.length;

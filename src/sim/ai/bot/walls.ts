@@ -7,13 +7,15 @@
 //   so for a bot with many Spears;
 // - spearsFirst and wallAim: an attack on a walled nest takes Spears first,
 //   and goes for the weakest segment of a closed ring.
-import { firstWall } from '../../wallRoute';
-import { Kind, NEUTRAL, TICK_HZ, WALLS } from '../../constants';
+import { sizeOf } from '../../rules';
+import { firstWall, wantWalls } from '../../wallRoute';
+import { Kind, NEUTRAL, TICK_HZ, UNIT_STATS, WALLS } from '../../constants';
 import { TAU, dcos, dsin } from '../../mathx';
 import { planWall, segCount, type Wall } from '../../walls';
 import { queryRadius } from '../../spatial';
 import { nestMouths, type Mouth } from '../chokes';
 import type { Nest, World } from '../../world';
+import { allIn } from './allIn';
 import { WALL_BOT } from './config';
 import { registerWallsBot } from '../../playtest';
 import { scratch, type ThinkCtx } from './context';
@@ -21,15 +23,35 @@ import type { Bot } from './index';
 
 const near = (L: Wall, n: Nest, r: number): boolean => L.posts.some((q) => (q.x - n.x) ** 2 + (q.y - n.y) ** 2 <= r * r);
 
+/** A wild nest's guard: it never leaves its nest, so it's no threat to a neighbour. A roaming wild swarm is. */
+const guardsWild = (w: World, s: number): boolean => w.owner[s] === NEUTRAL && !w.wild[s];
+
+/**
+ * The threat at own nest n (as assess counts it) without the guards of a wild
+ * nest next door. Counting them, a bot with a wild nest beside its start ringed
+ * it in the first minute, and most of its army stood in that ring all match (#456).
+ */
+function threatAt(w: World, t: ThinkCtx, n: Nest): number {
+  let h = t.hostile[n.id];
+  if (h <= 0) return 0;
+  queryRadius(w, n.x, n.y, n.r + 70, scratch);
+  for (const s of scratch) if (guardsWild(w, s)) h -= UNIT_STATS[w.kind[s]].weight;
+  // rounding leaves crumbs
+  return h > 0.01 ? h : 0;
+}
+
 /** Does p already have a wall within 100 px of nest n? */
 function walled(w: World, p: number, n: Nest): boolean {
   for (const L of w.walls ?? []) if (L.p === p && near(L, n, n.r + 100)) return true;
   return false;
 }
 
+/** The smallest ring round n that keeps clear of it. */
+const tightest = (w: World, n: Nest): number => n.r + WALLS.clear * sizeOf(w, 'clear') + 1;
+
 /** A ring stroke round n for `count` Shields, as the player's ring tap makes it. */
-function ring(n: Nest, count: number): number[] {
-  const r = Math.max(n.r + WALLS.clear + 1, Math.min(130, (Math.min(count, WALL_BOT.max) * WALLS.space) / TAU));
+function ring(w: World, n: Nest, count: number): number[] {
+  const r = Math.max(tightest(w, n), Math.min(130, (Math.min(count, WALL_BOT.max) * WALLS.space * sizeOf(w, 'wall')) / TAU));
   const pts: number[] = [];
   for (let k = 0; k <= 16; k++) pts.push(n.x + r * dcos((k / 16) * TAU), n.y + r * dsin((k / 16) * TAU));
   return pts;
@@ -39,7 +61,7 @@ function ring(n: Nest, count: number): number[] {
 function openMouths(w: World, p: number, n: Nest): Mouth[] {
   if (!w.terrain.hasWalls) return [];
   return nestMouths(w)[n.id].filter((m) => {
-    if ((m.x - n.x) ** 2 + (m.y - n.y) ** 2 < (n.r + WALLS.clear + 12) ** 2) return false;
+    if ((m.x - n.x) ** 2 + (m.y - n.y) ** 2 < (tightest(w, n) + 11) ** 2) return false;
     for (const L of w.walls ?? []) if (L.p === p && L.posts.some((q) => (q.x - m.x) ** 2 + (q.y - m.y) ** 2 <= (m.width / 2 + 20) ** 2)) return false;
     return true;
   });
@@ -56,7 +78,7 @@ function chokeLine(b: Bot, w: World, t: ThinkCtx, n: Nest): boolean {
   for (const m of openMouths(w, me, n)) {
     let foes = 0;
     queryRadius(w, m.x, m.y, WALL_BOT.mouthWatch, scratch);
-    for (const s of scratch) if (w.hostile(me, w.owner[s])) foes++;
+    for (const s of scratch) if (w.hostile(me, w.owner[s]) && !guardsWild(w, s)) foes++;
     if (foes > most) (most = foes), (pick = m);
   }
   if (!pick) return false;
@@ -88,9 +110,11 @@ function chokeLine(b: Bot, w: World, t: ThinkCtx, n: Nest): boolean {
  * nearby posted behind it, Spears first. With spikes gone a wall alone only delays; guards make it
  * cost the attacker. The guards of a wall still under threat are kept out of this think's other
  * orders; once it is quiet they are idle units like any other, and the next order frees them.
+ * So are guards past the bot's share: an army all on guard can't attack.
  */
 function guardUp(b: Bot, w: World, t: ThinkCtx): void {
   const { me, idle, used } = t;
+  const watch: { L: Wall; cx: number; cy: number; sx: number; sy: number; segs: number; foes: number }[] = [];
   for (const L of w.walls ?? []) {
     if (L.p !== me) continue;
     let cx = 0, cy = 0, segs = 0, sx = 0, sy = 0, struck = 0;
@@ -107,16 +131,24 @@ function guardUp(b: Bot, w: World, t: ThinkCtx): void {
     for (const q of L.posts) ext = Math.max(ext, (q.x - cx) ** 2 + (q.y - cy) ** 2);
     let foes = 0;
     queryRadius(w, cx, cy, Math.sqrt(ext) + WALL_BOT.guardWatch, scratch);
-    for (const s of scratch) if (w.hostile(me, w.owner[s]) && !w.wild[s]) foes++;
+    // not those minding a wall of their own, nor a wild nest's guards: they aren't coming
+    for (const s of scratch) if (w.hostile(me, w.owner[s]) && w.owner[s] !== NEUTRAL && !w.wallHold[s] && !w.wallGuard[s]) foes++;
     if (!foes && !(struck && w.tick - struck < WALL_BOT.guardHit * TICK_HZ)) continue;
+    watch.push({ L, cx, cy, sx, sy, segs, foes });
+  }
+  watch.sort((a, c) => c.foes - a.foes || a.L.id - c.L.id);
+  let left = Math.max(WALL_BOT.guardFloor, Math.floor(t.total * WALL_BOT.guardShare));
+  for (const { L, cx, cy, sx, sy, segs, foes } of watch) {
+    if (left <= 0) break;
     // its guards stay
     const posted: number[] = [];
     const g = w.guards ?? [];
     for (let k = 0; k < g.length; k += 5) {
       const s = g[k + 3] === L.id ? w.uidToSlot.get(g[k]) : undefined;
-      if (s !== undefined && w.alive[s] && w.owner[s] === me) (posted.push(s), used.add(s));
+      if (s !== undefined && w.alive[s] && w.owner[s] === me && posted.length < left) (posted.push(s), used.add(s));
     }
-    const want = Math.min(segs * WALL_BOT.guardPer, Math.max(foes, 4)) - posted.length;
+    left -= posted.length;
+    const want = Math.min(segs * WALL_BOT.guardPer - posted.length, Math.max(foes, 4) - posted.length, left);
     if (want <= 0) continue;
     const r2 = WALL_BOT.reach * WALL_BOT.reach;
     const cand = idle.filter((s) => !used.has(s) && w.kind[s] !== Kind.Tank && !w.wallHold[s] && (w.x[s] - cx) ** 2 + (w.y[s] - cy) ** 2 <= r2);
@@ -125,6 +157,7 @@ function guardUp(b: Bot, w: World, t: ThinkCtx): void {
     cand.sort((a, c) => spear(a) - spear(c) || (w.x[a] - cx) ** 2 + (w.y[a] - cy) ** 2 - ((w.x[c] - cx) ** 2 + (w.y[c] - cy) ** 2) || a - c);
     const take = cand.slice(0, want);
     for (const s of take) used.add(s);
+    left -= take.length;
     // with those already there, so the posts are shared out afresh and none doubles up
     b.issue(w, { t: 'guard', p: me, units: [...posted, ...take].map((s) => w.uid[s]), x: sx, y: sy });
   }
@@ -134,12 +167,12 @@ function guardUp(b: Bot, w: World, t: ThinkCtx): void {
 export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   if (!w.rules.walls) return;
   guardUp(b, w, t);
-  const { me, mine, hostile, idle, used } = t;
+  const { me, mine, idle, used } = t;
   if (w.factions[me].energy < WALL_BOT.energy) return;
   const roll = b.rng.next();
   let pick: Nest | null = null, best = 0;
   for (const n of mine) {
-    const threat = hostile[n.id];
+    const threat = threatAt(w, t, n);
     // threatened first; a quiet upgraded nest only on the calm roll
     const score = threat > 0 ? 10 + threat : n.level >= 2 ? 1 : 0;
     if (score <= best || (walled(w, me, n) && !openMouths(w, me, n).length)) continue;
@@ -153,11 +186,11 @@ export function wallUp(b: Bot, w: World, t: ThinkCtx): void {
   const r2 = WALL_BOT.reach * WALL_BOT.reach;
   for (const s of idle) if (!used.has(s) && w.kind[s] === Kind.Tank && !w.wallHold[s] && (w.x[s] - pick.x) ** 2 + (w.y[s] - pick.y) ** 2 <= r2) shields.push(s);
   // enough to close the smallest ring that keeps clear of the nest: an arc defends nothing
-  if (shields.length < Math.max(WALL_BOT.min, Math.ceil((TAU * (pick.r + WALLS.clear + 1)) / WALLS.space))) return;
+  if (shields.length < Math.max(WALL_BOT.min, Math.ceil((TAU * tightest(w, pick)) / (WALLS.space * sizeOf(w, 'wall'))))) return;
   shields.sort((a, c) => (w.x[a] - pick!.x) ** 2 + (w.y[a] - pick!.y) ** 2 - ((w.x[c] - pick!.x) ** 2 + (w.y[c] - pick!.y) ** 2) || a - c);
   const take = shields.slice(0, WALL_BOT.max);
   for (const s of take) used.add(s);
-  b.issue(w, { t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts: ring(pick, take.length) });
+  b.issue(w, { t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts: ring(w, pick, take.length) });
 }
 
 /**
@@ -189,6 +222,22 @@ export function wallDefence(w: World, me: number): Float64Array | null {
     for (let k = 0; k < L.hp.length; k++) if (L.up[k] === 1 && L.hp[k] > 0 && L.hp[k] < low) low = L.hp[k];
     return low === Infinity ? 0 : low * WALL_BOT.perHp * cut;
   });
+  // my nearest nest to each target, and the targets of each of mine
+  const home: (Nest | null)[] = w.nests.map(() => null), targets = new Map<Nest, Nest[]>();
+  for (const n of w.nests) {
+    if (n.owner === me) continue;
+    let from: Nest | null = null, bd = Infinity;
+    for (const m of mine) {
+      const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
+      if (d < bd) (bd = d), (from = m);
+    }
+    if (!from) continue;
+    home[n.id] = from;
+    const to = targets.get(from);
+    if (to) to.push(n);
+    else targets.set(from, [n]);
+  }
+  for (const [from, to] of targets) wantWalls(w, me, to, from.x, from.y);
   for (const n of w.nests) {
     if (n.owner === me) continue;
     let beside = -1;
@@ -198,11 +247,7 @@ export function wallDefence(w: World, me: number): Float64Array | null {
       beside = wi;
     });
     // in the way: the first wall my route there crosses, from my nearest nest
-    let from: Nest | null = null, bd = Infinity;
-    for (const m of mine) {
-      const d = (m.x - n.x) ** 2 + (m.y - n.y) ** 2;
-      if (d < bd) (bd = d), (from = m);
-    }
+    const from = home[n.id];
     if (!from) continue;
     // walked from the target back to my nest: the fields toward my few nests serve every target
     const wi = firstWall(w, me, n.x, n.y, from.x, from.y);
@@ -248,4 +293,4 @@ export function wallAim(w: World, me: number, n: Nest): [number, number] | null 
   return best;
 }
 
-registerWallsBot({ wallUp, wallDefence, spearsFirst, wallAim, walled: (w, me, fx, fy, tx, ty) => firstWall(w, me, fx, fy, tx, ty) >= 0 });
+registerWallsBot({ allIn, wallUp, wallDefence, spearsFirst, wallAim, walled: (w, me, fx, fy, tx, ty) => firstWall(w, me, fx, fy, tx, ty) >= 0 });

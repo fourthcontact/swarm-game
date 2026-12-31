@@ -162,7 +162,9 @@ void main(){
   } else if (shape > 2.5) {
     d = max(abs(r.y) * 1.8 + r.x, -r.x / 0.8);
   } else if (shape > 1.5) {
-    d = abs(r.x) / 1.45 + abs(r.y) / 0.38;
+    // A Spear that turns slowly (#456, +0.25) is a kite, so its front shows: long ahead, short behind.
+    float kite = step(2.2, shape), rx = r.x + kite * 0.4;
+    d = abs(rx) / mix(1.45, rx > 0.0 ? 2.0 : 0.7, kite) + abs(r.y) / (shape - kite * 0.25 - 1.62); // 0.38, plus the shape's fraction (drawSize.ts)
   } else if (shape > 0.5) {
     inner = sq < 0.42 ? 0.22 : 1.0;
   }
@@ -307,7 +309,8 @@ void main(){
     float t = max(v_par.w, v_px * 1.5);
     float d = abs(L - 1.0) - t * 0.5;
     float ring = 1.0 - smoothstep(0.0, aa, d);
-    float glow = exp(-max(d, 0.0) / (t * 2.0 + v_px * 3.0)) * 0.3;
+    // (out before the edge of the square it's drawn in, EXT, or a thick ring shows its box close in)
+    float glow = exp(-max(d, 0.0) / (t * 2.0 + v_px * 3.0)) * 0.3 * (1.0 - smoothstep(1.1, 1.35, L));
     col = v_c1.rgb * (ring + glow) * v_c1.a * arc(v_p, v_par.y);
   } else if (shape == 7) {
     // soft filled disc: used for shockwave flash / selection halos

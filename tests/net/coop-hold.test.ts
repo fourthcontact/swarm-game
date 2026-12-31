@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { worldHash } from '../../src/sim/hash';
 import { play } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /** Co-op Hold the line (#228) in a room: host and guests through the lobby into lockstep matches, to the end. */
 describe('co-op Hold the line in a room (#228)', () => {

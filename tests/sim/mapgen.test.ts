@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEST_RADIUS } from '../../src/sim/constants';
+import { CAPITAL, NEST_RADIUS } from '../../src/sim/constants';
 import { T_RIFT, Terrain, capsuleDist, segDist2, type FieldSpec } from '../../src/sim/terrain';
 import { CAVE_LEVELS, CLASSIC_LAYOUTS, expansionSpread, generateMap, groundHeight, MAP_FORMS, MAP_LAYOUTS, MAP_SIZES, type CaveLevel, type MapForm, type MapParams, type MapSize, type MapSpec } from '../../src/sim/mapgen';
 import { fbm, ridged, vnoise } from '../../src/sim/mathx';
@@ -59,7 +59,7 @@ describe('map layouts (#38)', () => {
   });
 
   it('the seed picks the shape and density (#98): every aspect comes up, density spans its range', () => {
-    for (const [players, want] of [[2, [1, 1.3, 1.6, 2]], [4, [1, 1.3, 1.6]], [6, [1, 1.3]]] as [number, number[]][]) {
+    for (const [players, want] of [[2, [1, 1.3, 1.6, 2]], [3, [1, 1.3]], [4, [1, 1.3, 1.6]], [6, [1, 1.3]]] as [number, number[]][]) {
       const aspects = new Set<number>(), dens: number[] = [];
       for (let s = 0; s < 60; s++) {
         const m = plainMap(s, 'medium', players);
@@ -105,6 +105,62 @@ describe('fair starts', () => {
       for (let s = 0; s < 30; s++) {
         const m = generateMap({ seed: 700 + s, size: players === 6 ? 'large' : 'medium', players });
         expect(expansionSpread(m.nests, players)).toBeLessThan(1.35);
+      }
+    }
+  });
+
+  // Two starts at the ends of a wide map won twice as many bot matches as two in the middle of its long sides (#456).
+  it('puts four starts in the corners: all as far from the middle, and from each side', () => {
+    let wide = 0;
+    for (const size of ['small', 'medium', 'large'] as MapSize[]) {
+      for (let s = 0; s < 20; s++) {
+        const m = plainMap(300 + s, size, 4);
+        if (m.width > m.height * 1.2) wide++;
+        const off = m.nests.slice(0, 4).map((n) => [n.x - m.width / 2, n.y - m.height / 2]);
+        for (const [dx, dy] of off) {
+          // (to a pixel or so: the sim's sines come from a table)
+          expect(Math.abs(Math.abs(dx) - Math.abs(off[0][0]))).toBeLessThan(1.5);
+          expect(Math.abs(Math.abs(dy) - Math.abs(off[0][1]))).toBeLessThan(1.5);
+        }
+        // one in each corner
+        expect(new Set(off.map(([dx, dy]) => `${dx > 0} ${dy > 0}`)).size).toBe(4);
+      }
+    }
+    expect(wide).toBeGreaterThan(10);
+  });
+
+  it('puts three, five or more starts on a circle, and fills the ends of a wide map beyond it', () => {
+    let wide = 0, beyond = 0;
+    for (const [players, size] of [[3, 'small'], [3, 'medium'], [5, 'medium'], [6, 'medium'], [6, 'large'], [8, 'giant']] as [number, MapSize][]) {
+      for (let s = 0; s < 15; s++) {
+        const m = plainMap(300 + s, size, players);
+        const off = (n: { x: number; y: number }) => Math.sqrt((n.x - m.width / 2) ** 2 + (n.y - m.height / 2) ** 2);
+        const caps = m.nests.slice(0, players), R = off(caps[0]);
+        for (const [i, c] of caps.entries()) {
+          expect(Math.abs(off(c) - R)).toBeLessThan(1.5);
+          // and as far from the next one round
+          const d = caps[(i + 1) % players], e = caps[(i + 2) % players];
+          expect(Math.abs(Math.hypot(c.x - d.x, c.y - d.y) - Math.hypot(d.x - e.x, d.y - e.y))).toBeLessThan(3);
+          expect(Math.min(c.x, c.y, m.width - c.x, m.height - c.y)).toBeGreaterThan(60);
+        }
+        if (m.width > m.height * 1.2) {
+          wide++;
+          if (m.nests.some((n) => off(n) > m.height / 2)) beyond++;
+        }
+      }
+    }
+    expect(wide).toBeGreaterThan(20);
+    expect(beyond).toBeGreaterThan(3);
+  });
+
+  it('islands keep neutral nests out of the starts\' turret reach, without losing any (#456)', () => {
+    // In reach, the guards and a start's dots shot each other from the first second, and some matches never got going.
+    for (const [players, size] of [[2, 'small'], [4, 'small'], [3, 'medium'], [5, 'medium'], [6, 'medium']] as [number, MapSize][]) {
+      for (let s = 0; s < 15; s++) {
+        const m = generateMap({ seed: s, size, players, form: 'islands', terrain: 'standard' });
+        const caps = m.nests.slice(0, players), rest = m.nests.slice(players);
+        for (const c of caps) for (const n of rest) expect(Math.hypot(n.x - c.x, n.y - c.y)).toBeGreaterThan(CAPITAL.range);
+        expect(m.nests.length / players).toBeGreaterThanOrEqual(3);
       }
     }
   });
@@ -323,9 +379,24 @@ describe('noise terrain (#98)', () => {
     }
   });
 
+  it('islands: a small map still has an island of its own between the players (#456)', () => {
+    let bare = 0;
+    for (let s = 0; s < 60; s++) {
+      const players = 3, m = generateMap({ seed: s * 313 + 5, size: 'small', players, terrain: 'standard', form: 'islands', events: 'normal' });
+      const caps = m.nests.slice(0, players);
+      // a home island is at most 0.27 of the map's shorter half, or 144 px (layout.ts)
+      const home = Math.max(144, 0.27 * Math.min(m.width * 0.44, m.height * 0.42)) * 1.1;
+      const out = m.nests.filter((n) => n.player < 0 && Math.hypot(n.x - m.width / 2, n.y - m.height / 2) > 5 && caps.every((c) => Math.hypot(n.x - c.x, n.y - c.y) > home));
+      if (!out.length) bare++;
+    }
+    // (now and then an island has no nest on it)
+    expect(bare).toBeLessThanOrEqual(3);
+  });
+
   it('islands: off caves, a rift sea with dry bridges joining every nest; in caves, rock', () => {
-    for (let s = 0; s < 8; s++) {
-      const players = 2 + (s % 3);
+    for (let s = 0; s < 12; s++) {
+      // up to 5: with the sectors alike, a rock on one bridge is on them all (#456)
+      const players = 2 + (s % 4);
       const m = generateMap({ seed: 600 + s, size: s % 2 ? 'large' : 'medium', players, form: 'islands', terrain: 'standard' });
       expect(m.terrain.cave).toBeFalsy();
       const rifts = m.terrain.fields.filter((f) => f.kind === 'rift');

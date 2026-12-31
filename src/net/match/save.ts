@@ -20,19 +20,6 @@ export interface MatchSave extends MatchResume {
   lobby: LobbyState;
 }
 
-/** How many saved matches a browser keeps (#191): the oldest goes first. */
-export const MAX_SAVED_MATCHES = 4;
-
-/**
- * Adding `next` to the saves we have: the rooms to drop so at most
- * MAX_SAVED_MATCHES remain, oldest first. A room saved again replaces its
- * old save and drops nothing else for it.
- */
-export function keepNewest(have: readonly Pick<MatchSave, 'room' | 'savedAt'>[], next: Pick<MatchSave, 'room' | 'savedAt'>, max = MAX_SAVED_MATCHES): { drop: string[] } {
-  const others = have.filter((m) => m.room !== next.room).sort((a, b) => b.savedAt - a.savedAt);
-  return { drop: others.slice(Math.max(0, max - 1)).map((m) => m.room) };
-}
-
 /**
  * A save we can pick up (#191): mid-match, and one of its seats was sealed
  * with our token, so the room run from it knows us. A save made where

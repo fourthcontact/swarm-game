@@ -17,6 +17,7 @@ import { MATCH_NAMES } from '../../render/palette';
 import type { DesyncReport } from '../../net/lockstep/desync';
 import { relayOnly } from '../../net/transport/ice';
 import type { GuestLobby, HostGo, HostLobby, HostLobbyOptions, LobbyState, StartInfo } from '../../net/lobby';
+import { roomRules } from '../../net/lobby';
 import type { MatchSave } from '../../net/match/save';
 import type { Router, Transport } from '../../net/transport/transport';
 import type { MatchSetup } from '../../sim/setup';
@@ -24,13 +25,14 @@ import { isMobile, onCellData } from '../../ui/common/mobile';
 import { formatTime } from '../../ui/common/format';
 import type { LobbyView } from '../../ui/lobby';
 import { endNetSpec, leaveConfirm } from '../../ui/lobby/roomExit';
-import { endButtons, endScreen } from '../../ui/menu';
-import { loadPrefs, randomSeed } from '../../game/matchSetup';
-import { loadPlaytest } from '../../game/playtest';
-import { playtestLoaded } from '../../sim/playtest';
+import { endButtons, endScreen } from '../../ui/menu/end';
+import { loadPrefs, matchRules, randomSeed } from '../../game/matchSetup';
+import { lacksPlaytest } from '../../sim/playtest';
 import { lagLink } from '../dev/lag';
 import { netLog } from '../dev/netdebug';
 import type { AppContext } from '../context';
+import { loadFailedCard, type Lazy } from '../lazy';
+import { partFor } from '../tacticalPart';
 import { InMatchUi } from './inMatch';
 import { addTold, hostsAgain, loadHosted, loadTold, parseRoom, roomCode, saveHosted, seatToken, setSeatToken } from './storage';
 import { loadEchoes, saveEchoes } from './echoPref';
@@ -46,6 +48,9 @@ sceneHooks.echoFeedback = echoFeedback;
 export type Mp = typeof import('../../net/mp');
 let mpModule: Promise<Mp> | null = null;
 const loadMp = (): Promise<Mp> => (mpModule ??= import('../../net/mp'));
+
+/** A Tactical match's code didn't load (#456). */
+const NO_CODE = 'Couldn’t load the match. Check your connection, then reload the page.';
 
 /** A multiplayer room this tab is in (#162): its lobby, and the screen showing it. */
 export interface Room {
@@ -112,6 +117,10 @@ export class RoomLifecycle {
   saveFailed = false;
   /** we picked the room's match up from our save, and nobody is back yet (#191): saved again now and then, until someone is */
   private resumeKeep: ReturnType<typeof setInterval> | null = null;
+  /** a Tactical room's code (loadCode): on its way, or it didn't come */
+  private code: 'loading' | 'failed' | null = null;
+  /** the last match the host started for us, while we load what it needs (guestGo) */
+  private start: StartInfo | null = null;
   /** the match's own UI: the pause menu and the desync card (inMatch.ts, #332) */
   readonly ui: InMatchUi;
 
@@ -127,6 +136,8 @@ export class RoomLifecycle {
     const mp = (this.mp = await loadMp());
     const { localMatch } = await mp.loadLocal();
     const seat = setup.players.find((p) => p.human)?.faction ?? 0;
+    // the session builds its world before startGame could load what it needs
+    if (lacksPlaytest(setup.rules)) await partFor(setup.rules).get();
     this.app.startGame(setup, { scenario, match: localMatch(setup, seat, lagLink()!) });
   }
 
@@ -479,8 +490,13 @@ export class RoomLifecycle {
   private resumeSaved(): void {
     const r = this.room, mp = this.mp, save = r?.save;
     if (!r?.router || !mp || !save || !(r.lobby instanceof mp.GuestLobby)) return;
-    // Drawn walls (#534): a saved walls match needs their code before its world is built.
-    if (save.setup.rules?.walls && !playtestLoaded()) return void loadPlaytest().then(() => this.resumeSaved());
+    // a saved Tactical match needs its code (#456) before its world is built
+    if (lacksPlaytest(save.setup.rules)) {
+      return void partFor(save.setup.rules).get().then(
+        () => this.room === r && this.resumeSaved(),
+        () => this.room === r && this.app.setModal(loadFailedCard(() => this.leaveRoom())),
+      );
+    }
     // a host turned up meanwhile (another player picked it up): theirs it is, we rejoin it
     if (r.lobby.host) return;
     if (!mp.canResume(save, `${r.id}.${r.secret}`)) return this.cantResume(r.id);
@@ -606,7 +622,36 @@ export class RoomLifecycle {
     const r = this.room;
     if (!r?.lobby || !r.router) return;
     const l = r.lobby;
-    r.view.render(l.state, r.router.transport.self, r.host && (l as HostLobby).canStart());
+    const rules = l.state ? matchRules(roomRules(l.state), l.state.mode) : undefined, lacking = lacksPlaytest(rules);
+    if (lacking) this.loadCode(r, partFor(rules));
+    else if (this.code === 'failed') {
+      // back to Rush: the room can play after all
+      this.code = null;
+      r.view.status('');
+    }
+    r.view.render(l.state, r.router.transport.self, r.host && !lacking && (l as HostLobby).canStart());
+  }
+
+  /**
+   * The code a room's match needs (#456), loaded while everyone waits: the
+   * host's Start stays off until it is here, so a countdown never ends on a
+   * host who can't play the match. A Rush room loads the varied maps only.
+   */
+  private loadCode(r: Room, part: Lazy<unknown>): void {
+    if (this.code === 'loading') return;
+    const failed = this.code === 'failed';
+    this.code = 'loading';
+    part.get().then(
+      () => {
+        this.code = null;
+        if (failed) this.room?.view.status('');
+        this.renderRoom();
+      },
+      () => {
+        this.code = 'failed';
+        if (this.room === r) r.view.status(NO_CODE, true);
+      },
+    );
   }
 
   /** The host's lobby says go: every guest is ready. */
@@ -620,9 +665,14 @@ export class RoomLifecycle {
     const r = this.room;
     const mp = this.mp;
     if (!r?.router || r.host || !mp) return;
-    // Drawn walls (#534): the host's rules come with the setup, and a guest without `?walls` has
-    // no walls code yet. Load it first: the session builds its world before startGame could.
-    if (s.setup.rules?.walls && !playtestLoaded()) return void loadPlaytest().then(() => this.guestGo(s), () => r.view.status('The host sent a match this version can’t play.', true));
+    // A Tactical match's code (#456), if it hasn't come yet: the session builds its world before startGame could load it.
+    // Without it, a reload gets the page this seat back (#164).
+    // By the time it comes the host may have ended this match, or started another: then this start is void.
+    this.start = s;
+    if (lacksPlaytest(s.setup.rules)) {
+      const still = () => this.room === r && this.start === s && r.lobby?.state?.phase !== 'lobby';
+      return void partFor(s.setup.rules).get().then(() => still() && this.guestGo(s), () => still() && r.view.status(NO_CODE, true));
+    }
     // back after a reload (#164): the match is under way, a snapshot of it is on its way
     const resume = s.tick > 0;
     try {

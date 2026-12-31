@@ -34,13 +34,17 @@ import { Coach } from './coach';
 import { Feedback } from './feedback';
 import { EdgeMarkers } from './markers';
 import type { AlertMarks } from './alertMarks';
+import type { GroupMarks } from '../groups/marks';
 import { PingBudget, PingMarks, pingAllowed, pingTarget } from './pings';
 import { homeOf, MateMarks, tagSpot, type MateSpot, type TagSpot } from './mates';
 import { startPickSpot, type StartPickSpot } from './startPick';
 import { AllyFlash } from './allyFlash';
 import { WarpAim } from './warp';
+import { convertSim } from '../../sim/playtest';
 import { WallDraw } from './wallDraw';
+import type { ConvertUi } from '../../ui/hud/convert';
 import { gateAt } from '../../sim/gates';
+import { sizeOf } from '../../sim/rules';
 import * as sel from './selection';
 
 export { hex } from './feedback';
@@ -64,7 +68,7 @@ export function localSeat(setup: MatchSetup, seat?: number): number {
   return seat;
 }
 
-const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade', attune: 'Attune' };
+const POWER_LABEL: Partial<Record<Command['t'], string>> = { surge: 'Surge', nova: 'Nova', fortify: 'Fortify', barrage: 'Barrage', blink: 'Blink', lockdown: 'Lockdown', warp: 'Warp', upgrade: 'the upgrade', attune: 'Attune', convert: 'Convert' };
 
 /** What to tell the player when an order did nothing (null: nothing worth a toast). */
 export function rejectText(cmd: Command, why: OrderFail, blood: boolean): string | null {
@@ -109,7 +113,7 @@ export class GameView {
   /** a targeted power waiting for a click (touch / HUD buttons) */
   aim: NestPower | null = null;
   /** the last render time (s), for the flash */
-  private now = 0;
+  now = 0;
   /** "you are here" on your home nest at the start (#235) */
   private readonly beacon = new Beacon();
   private beaconNest = -1;
@@ -173,8 +177,12 @@ export class GameView {
   readonly warp: WarpAim;
   /** Drawn walls (#534): drawing them, and their art where they're on */
   readonly walls: WallDraw;
+  /** Convert's button, badges and art (ui/hud/convert.ts), set once it has loaded; only in matches with it on */
+  convert: ConvertUi | null = null;
   /** your nests under attack, and quick defend (#523): a lazy chunk, here a moment after the match starts */
   alerts: AlertMarks | null = null;
+  /** your groups' labels and the controls that came with them (#456), not in the tutorial: a box drag's orders leave rally points alone */
+  groups: GroupMarks | null = null;
   /** who the camera follows while you watch (#406): set by the room's UI (a lazy chunk), the first time you watch */
   watch: Watch | null = null;
   private mask = new Uint8Array(MAX_UNITS);
@@ -199,7 +207,7 @@ export class GameView {
   warlord: { faction: number; trait: TraitId } | null = null;
   constructor(
     readonly setup: MatchSetup,
-    private readonly s: Services,
+    readonly s: Services,
     record: { scenario?: string; mobile: boolean } | null = null,
     opts: { seat?: number; session?: Session; spectate?: boolean } = {},
   ) {
@@ -226,6 +234,8 @@ export class GameView {
         get ringDur() { return view.ringDur(); },
       });
     });
+    if (this.human >= 0)
+      void import('../groups/marks').then((m) => m.startGroups(this));
     this.warp = new WarpAim(s, {
       get world() { return view.world; },
       human: this.human,
@@ -525,6 +535,7 @@ export class GameView {
     o.frame = this.frame;
     o.selected = this.selection.units.size ? this.selection.mask(this.world, this.mask) : null;
     o.selectedNests = this.selection.nests;
+    o.dotsLead = !this.selection.rallies;
     o.hoverNest = this.hoverNest;
     o.human = this.human;
     o.warlord = this.warlord;
@@ -544,6 +555,7 @@ export class GameView {
     }
     this.aimMarks.draw(this, time);
     this.walls.draw(time);
+    this.convert?.draw(time);
     this.warp.draw(this.cursor, time, o.alpha, o.allies);
     this.aimMarks.drawBlinkFlash(time);
     this.allyFlash.draw(this.s.renderer, this.world, time);
@@ -573,13 +585,14 @@ export class GameView {
 
   /** How far Blink carries your dots: the same reach the sim clamps to (commands.ts). */
   blinkRange(): number {
-    return POWER.blinkRange * powerBoost(this.world, this.human, 'blink') * this.world.factions[this.human].mods.blinkRange;
+    return POWER.blinkRange * powerBoost(this.world, this.human, 'blink') * this.world.factions[this.human].mods.blinkRange * sizeOf(this.world, 'blink');
   }
 
   /** Your army vs your supply cap. */
   supply(): { units: number; cap: number; blocked: boolean } {
     const w = this.world;
-    const units = w.unitCount[this.human] ?? 0;
+    // Convert: dots inside a nest still use supply (nests.ts).
+    const units = Math.floor((w.unitCount[this.human] ?? 0) + (w.converts?.length ? convertSim().held(w, this.human) : 0));
     const cap = supplyCap(w, this.human);
     return { units, cap, blocked: units >= cap };
   }
@@ -660,7 +673,8 @@ export class GameView {
     const n = this.nestAt(wx, wy);
     const own = n && n.owner === this.human ? n : null;
     const units = this.ownUnitsIn((x, y) => (x - wx) ** 2 + (y - wy) ** 2 <= radius * radius);
-    const onCore = own && (own.x - wx) ** 2 + (own.y - wy) ** 2 <= (own.r * 0.4) ** 2;
+    // with group labels (#456) the label picks the dots, so the whole nest picks the nest
+    const onCore = own && (own.x - wx) ** 2 + (own.y - wy) ** 2 <= (own.r * (this.groups ? 1 : 0.4)) ** 2;
     if (own && (onCore || units.length === 0)) {
       if (additive && this.selection.nests.has(own.id)) this.selection.nests.delete(own.id);
       else this.selection.set([], [own.id], additive);
@@ -701,10 +715,21 @@ export class GameView {
   }
 
   selectAll(): void {
-    this.selection.set(this.ownUnitsIn(() => true), [], false);
+    this.pick(this.ownUnitsIn(() => true), 'all');
+  }
+
+  /** Shift+Z (#456): keep the half of the selected dots toward the cursor, to send it off on its own. */
+  selectHalf(): void {
+    const units = this.selection.units;
+    if (units.size > 1 && this.cursor) this.pick(sel.halfToward(this.world, units, ...this.cursor), 'half');
+  }
+
+  /** Select these dots, and no nests. */
+  pick(units: number[], method: SelectMethod, additive = false): void {
+    this.selection.set(units, [], additive);
     this.typeCycle = null;
     this.s.sfx.click();
-    this.noteSelection('all');
+    this.noteSelection(method);
   }
 
   // ---- picking unit types out of a selection ------------------------------
@@ -723,12 +748,10 @@ export class GameView {
 
   /** Keep only `kind` in the selection (or drop it, when `remove`). */
   filterSelection(kind: number, remove = false): void {
+    if (this.convert?.choose(kind)) return;
     const keep = [...this.selection.units].filter((u) => (this.kindOf(u) === kind) !== remove);
     if (!keep.length) return;
-    this.selection.set(keep, [], false);
-    this.typeCycle = null;
-    this.s.sfx.click();
-    this.noteSelection('filter');
+    this.pick(keep, 'filter');
   }
 
   /** Every own unit of `kind` inside the given world rect (the screen). */
@@ -740,10 +763,7 @@ export class GameView {
       if (w.x[i] >= x0 && w.x[i] <= x1 && w.y[i] >= y0 && w.y[i] <= y1) units.push(w.uid[i]);
     }
     if (!units.length) return;
-    this.selection.set(units, [], false);
-    this.typeCycle = null;
-    this.s.sfx.click();
-    this.noteSelection('kind');
+    this.pick(units, 'kind');
   }
 
   /**
@@ -752,6 +772,7 @@ export class GameView {
    * has none of this type, grab that type on screen instead.
    */
   selectType(kind: number): void {
+    if (this.convert?.choose(kind)) return;
     const base = this.typeCycle?.base ?? [...this.selection.units];
     const pick = base.filter((u) => this.kindOf(u) === kind);
     if (!pick.length) return this.selectKindOnScreen(kind);
@@ -763,6 +784,7 @@ export class GameView {
 
   /** Every own unit of `kind` currently on screen. */
   selectKindOnScreen(kind: number): void {
+    if (this.convert?.choose(kind)) return;
     const cam = this.s.camera;
     // On a turned view the corners swap, so sort them.
     const [ax, ay] = cam.toWorld(0, 0);
@@ -868,7 +890,8 @@ export class GameView {
       const move: Command = { t: 'move', p: this.human, units: [...sel.units], x: wx, y: wy, nest: n ? n.id : -1 };
       sent = this.order(loose ? { ...move, loose } : move) || sent;
     }
-    if (sel.nests.size) {
+    // With group labels (#456), nests boxed along with dots keep their rally points: select nests alone to move those.
+    if (sel.rallies) {
       sent = this.order({ t: 'rally', p: this.human, nests: [...sel.nests], x: tx, y: ty }) || sent;
     }
     const c = MATCH_RGB[this.human];
@@ -1084,6 +1107,11 @@ export class GameView {
   }
 
   /** Attune (#461): retype your nest `nest` to `type`. */
+  /** Convert: send `units` into nest `nest`. False when the order didn't go. */
+  convertAt(nest: number, units: number[]): boolean {
+    return this.order({ t: 'convert', p: this.human, nest, units });
+  }
+
   attune(nest: number, type: number): void {
     this.order({ t: 'attune', p: this.human, nest, type }, ATTUNE.cost);
   }

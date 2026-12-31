@@ -8,6 +8,7 @@ import { MATCH_RGB } from '../../render/palette';
 import type { Renderer } from '../../render/renderer';
 import { NEUTRAL, POWER } from '../../sim/index';
 import { barrageLaunch, powerBoost } from '../../sim/commands';
+import { sizeOf } from '../../sim/rules';
 import type { GameView } from './index';
 
 /** Barrage aim outside every nest's range */
@@ -65,10 +66,10 @@ export class AimMarks {
     if (!power || !cur) return;
     const boost = powerBoost(v.world, v.human, power);
     if (power === 'barrage') {
-      const R = POWER.barrageRadius * boost;
+      const R = POWER.barrageRadius * boost * sizeOf(v.world, 'barrage');
       // Where it can reach: a ring around every nest we own.
       for (const n of v.world.nests) {
-        if (n.owner === v.human) r.shape(true, n.x, n.y, POWER.barrageRange, 0, 1, 0, 0.006, c, 55);
+        if (n.owner === v.human) r.shape(true, n.x, n.y, POWER.barrageRange * sizeOf(v.world, 'launch'), 0, 1, 0, 0.006, c, 55);
       }
       const from = barrageLaunch(v.world, v.human, cur[0], cur[1]);
       if (!from) {

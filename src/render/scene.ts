@@ -1,6 +1,7 @@
 import { WHITE, mixRgb, type RGB } from '../content/factions';
 import { MATCH_RGB } from './palette';
 import { bastionRange, keyRates, keyScores, DAMAGE_VS, EVENTS, KEYS, Kind, NEUTRAL, NestType, POWER, TERRAIN, UNIT_FEEDING, UNIT_RETREAT, UNIT_STATS, UPGRADE_COST, VARIANTS } from '../sim/index';
+import { sizeOf } from '../sim/rules';
 import { HEART, heartSlot, standingNests } from '../sim/modes/heart';
 import { SIEGE } from '../sim/modes/siege';
 import { WILD_HEART, type Drop, type Nest, type World } from '../sim/world';
@@ -10,6 +11,7 @@ import { upX, upY, uprightFor } from './upright';
 import type { TraitId } from '../campaign/warlords';
 import { BLOOM_GLOW, BLOOM_RGB, bloomBreath, drawBloomNests, drawHeartBody, type BloomView } from './bloom';
 import { drawCover } from './cover';
+import { DRAW, dotScale, unitShape } from './drawSize';
 import { drawSpearSiege } from './spearSiege';
 import { CounterHits, drawHitMarks, flinch, STRONG, WEAK, type Flinch } from './counterHits';
 
@@ -20,6 +22,8 @@ export interface SceneOpts {
   /** slot mask of selected units, or null */
   selected: Uint8Array | null;
   selectedNests: ReadonlySet<number>;
+  /** an order now would leave the selected nests' rally points alone (#456): their lines stay dim */
+  dotsLead?: boolean;
   hoverNest: number;
   human: number;
   /** a campaign warlord in this battle (#66, #100): its units wear its trait's look */
@@ -55,7 +59,9 @@ export const sceneHooks: {
   echoes: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
   /** Echoes' feedback (game/view/echoFeedback.ts) */
   echoFeedback: typeof import('../game/view/echoFeedback').echoFeedback | null;
-} = { echoes: null, echoFeedback: null };
+  /** the smaller scale (game/scale, #456): called each frame before the nests are drawn */
+  small: ((r: Renderer, w: World, o: SceneOpts) => void) | null;
+} = { echoes: null, echoFeedback: null, small: null };
 const SELECT_MIX = 0.5;
 /** A key nest's diamond, top, right, bottom, left, in units of its half-width (#232). */
 const DIA_X = [0, 1, 0, -1], DIA_Y = [-1.3, 0, 1.3, 0];
@@ -69,6 +75,7 @@ export function drawWorld(r: Renderer, w: World, o: SceneOpts): void {
   uprightFor(o.turn, up);
   r.useTerrain(w.terrain);
   drawCrystals(r, w, o);
+  sceneHooks.small?.(r, w, o);
   drawNests(r, w, o);
   if (o.bloom) drawBloomNests(r, w, o.bloom, o.time);
   drawBeams(r, w, o);
@@ -91,16 +98,18 @@ function drawCrystals(r: Renderer, w: World, o: SceneOpts): void {
     const held = c.holder >= 0;
     const col = held ? mixRgb(MATCH_RGB[c.holder], WHITE, 0.25) : CRYSTAL_RGB;
     const pulse = 0.5 + 0.5 * Math.sin(o.time * 3 + k);
+    // beside small nests a zone at full strength would look like the bigger prize
+    const dim = DRAW.nest < 1 ? 0.5 : 1;
     // Zone ring: dim when free, the holder's color while charging.
-    r.shape(false, c.x, c.y, c.r, 0, 1, 0, 0.025, col, held ? Math.round(110 + 70 * pulse) : 55);
+    r.shape(false, c.x, c.y, c.r, 0, 1, 0, 0.025, col, Math.round(dim * (held ? 110 + 70 * pulse : 55)));
     r.shape(false, c.x, c.y, c.r, 7, 1, 0, 0, col, held ? 22 : 10);
     // Core: a slow hex with shards orbiting it, more of them the more it pays (#114).
-    r.shape(false, c.x, c.y, 9, 1, 0, o.time * 0.6 + k, 0.6, col, 230);
+    r.shape(false, c.x, c.y, 9 * DRAW.crystal, 1, 0, o.time * 0.6 + k, 0.6, col, 230);
     const shards = c.value > 1 ? 4 : c.value < 1 ? 2 : 3;
     for (let s = 0; s < shards; s++) {
       const a = o.time * (held ? 1.6 : 0.5) + (s * Math.PI * 2) / shards + k;
-      const d = 14 + 2 * Math.sin(o.time * 2 + s);
-      r.unit(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 4.2, col[0], col[1], col[2], 235, 2, a + Math.PI / 2);
+      const d = (14 + 2 * Math.sin(o.time * 2 + s)) * DRAW.crystal;
+      r.unit(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 4.2 * DRAW.crystal, col[0], col[1], col[2], 235, 2, a + Math.PI / 2);
     }
   }
 }
@@ -140,7 +149,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     // Levels read at any zoom: a bigger, brighter body, harder spawn pulses,
     // and one extra orbit ring per level.
     const lv = n.level - 1;
-    const R = n.r * (1 + 0.1 * lv);
+    const R = n.r * (1 + 0.1 * lv) * DRAW.nest;
     const spawnPulse = Math.max(0, 1 - (w.tick - n.lastSpawn) / 8) * (0.6 + 0.3 * lv);
     const bodyA = n.owner < 0 ? 170 : n.owner === NEUTRAL ? 200 : 255;
     r.shape(false, n.x, n.y, R, NEST_SHAPE[n.type], progress, o.time * NEST_SPIN[n.type], spawnPulse + 0.12 * lv, c, bodyA, ringC, ringA);
@@ -194,7 +203,7 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
 
     // Capitals wear a second, slowly counter-rotating ring.
     if (n.capital && n.owner >= 0 && n.owner !== NEUTRAL) {
-      r.shape(false, n.x, n.y, n.r * 1.2, 0, 0.92, 0, 0.035, c, 120);
+      r.shape(false, n.x, n.y, n.r * 1.2 * DRAW.nest, 0, 0.92, 0, 0.035, c, 120);
     }
     // Key nests (#87): a pulsing gold ring (the holder's color once taken), faint while still sealed.
     if (key) {
@@ -221,10 +230,10 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     }
 
     // Level pips under the nest: a row across the screen, below it (#404).
-    const pipY = R * (1.25 + 0.13 * lv) + 6;
+    const pipY = R * (1.25 + 0.13 * lv) + 6 * DRAW.nest;
     for (let l = 0; l < n.level; l++) {
-      const px = (l - (n.level - 1) / 2) * 8;
-      r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
+      const px = (l - (n.level - 1) / 2) * 8 * DRAW.dot;
+      r.unit(upX(up, n.x, px, pipY), upY(up, n.y, px, pipY), 4 * DRAW.dot, c[0], c[1], c[2], n.owner < 0 ? 140 : 255);
     }
 
     // Feeding meter: solid for dots delivered, faint for dots on the way.
@@ -243,9 +252,10 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
     }
 
     if (own && (n.rallyX !== n.x || n.rallyY !== n.y)) {
-      const a = selected ? 150 : 45;
+      const lit = selected && !o.dotsLead;
+      const a = lit ? 150 : 45;
       r.beam(n.x, n.y, n.rallyX, n.rallyY, c[0], c[1], c[2], a);
-      r.shape(true, n.rallyX, n.rallyY, 6, 0, 1, o.time, 0.25, c, selected ? 200 : 70);
+      r.shape(true, n.rallyX, n.rallyY, 6 * DRAW.nest, 0, 1, o.time, 0.25, c, lit ? 200 : 70);
     }
 
     // Lockdown: a white ring that drains as the lock runs out.
@@ -255,10 +265,12 @@ function drawNests(r: Renderer, w: World, o: SceneOpts): void {
       r.shape(true, n.x, n.y, n.r * 0.9, 4, 0, o.time * 3, 0.5, WHITE, 120);
     }
 
+    // (a small building's own circle is the capture edge: the ring sits just outside it)
+    const mark = n.r * (DRAW.nest < 1 ? 1.15 : 1.5);
     if (selected) {
-      r.shape(true, n.x, n.y, n.r * 1.5, 0, 1, 0, 0.04, WHITE, Math.round(140 + 80 * pulseT));
+      r.shape(true, n.x, n.y, mark, 0, 1, 0, 0.04, WHITE, Math.round(140 + 80 * pulseT));
     } else if (hover) {
-      r.shape(true, n.x, n.y, n.r * 1.5, 0, 1, 0, 0.03, WHITE, 70);
+      r.shape(true, n.x, n.y, mark, 0, 1, 0, 0.03, WHITE, 70);
     }
   }
 }
@@ -343,7 +355,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
       continue;
     }
     let c = sel && sel[i] ? lit[owner] : wild ? wildC : MATCH_RGB[owner];
-    let size = UNIT_STATS[kind].size;
+    let size = UNIT_STATS[kind].size * dotScale(kind);
     if (wild && kind !== Kind.Colossus) size *= 1 + 0.06 * breath;
     let alpha = owner === NEUTRAL ? 200 : 255;
     const surged = w.surge[i] > w.tick;
@@ -379,7 +391,8 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     if (kind === Kind.Colossus) angle = o.time * 0.4 + i;
     else if (kind === Kind.Lancer || kind === Kind.Swift) {
       const t = w.tgt[i];
-      if (w.engaged[i] && t >= 0) angle = Math.atan2(w.y[t] - w.y[i], w.x[t] - w.x[i]);
+      if (w.dirX[i] || w.dirY[i]) angle = Math.atan2(w.dirY[i], w.dirX[i]); // it turns slowly (#456)
+      else if (w.engaged[i] && t >= 0) angle = Math.atan2(w.y[t] - w.y[i], w.x[t] - w.x[i]);
       else angle = Math.atan2(w.vy[i], w.vx[i]);
     }
     // Swifts leave a faint streak behind them (a Raider-king's, long and bright).
@@ -399,7 +412,7 @@ function drawUnits(r: Renderer, w: World, o: SceneOpts): void {
     // Every Bloom unit but the Colossus adds its share of the swarm's liquid body (#94),
     // sized by how far apart its kind keeps, so Shields, Spears and Raiders merge too.
     if (wild !== 0 && kind !== Kind.Colossus) r.gooBlob(x, y, UNIT_STATS[kind].sep * 2.05);
-    const shape = (blob ? 5 : kind) + (w.fortify[i] > w.tick ? 10 : 0);
+    const shape = (blob ? 5 : unitShape(kind)) + (w.dirX[i] || w.dirY[i] ? 0.25 : 0) + (w.fortify[i] > w.tick ? 10 : 0);
     // Counter hits (#470): a countered unit flinches, flashes and sheds chips; a resisted hit glances off.
     if (flinch(hits, w, i, x, y, size, c, o.time, fl)) {
       x += fl.dx;
@@ -507,7 +520,7 @@ export const BOON_RGB: RGB = [196, 150, 255];
 
 /** A drop: a falling beacon while `telegraph` runs, then its capture ring. */
 function drawDrop(r: Renderer, w: World, o: SceneOpts, d: Drop, telegraph: number, c: RGB): void {
-  const R = EVENTS.dropRadius;
+  const k = sizeOf(w, 'drop'), R = EVENTS.dropRadius * k;
   const left = (d.lands - w.tick - o.alpha) / telegraph;
   if (left > 0) {
     // Incoming: a ring closing in, and a column of light.
@@ -520,10 +533,10 @@ function drawDrop(r: Renderer, w: World, o: SceneOpts, d: Drop, telegraph: numbe
   }
   const pulse = 0.5 + 0.5 * Math.sin(o.time * 4);
   const hc = d.holder >= 0 ? MATCH_RGB[d.holder] : c;
-  r.shape(false, d.x, d.y, 11, 2, 0, o.time * 1.5, 0.5, c, 240);
+  r.shape(false, d.x, d.y, 11 * k, 2, 0, o.time * 1.5, 0.5, c, 240);
   r.shape(false, d.x, d.y, R, 7, 1, 0, 0, c, Math.round(14 + 14 * pulse));
   r.shape(true, d.x, d.y, R, 0, 1, 0, 0.02, c, Math.round(70 + 60 * pulse));
-  if (d.progress > 0) r.shape(true, d.x, d.y, R + 6, 0, d.progress, 0, 0.07, hc, 235);
+  if (d.progress > 0) r.shape(true, d.x, d.y, R + 6 * k, 0, d.progress, 0, 0.07, hc, 235);
 }
 
 /** The Bloom's heart rings and lobs: its body colour (#94). */

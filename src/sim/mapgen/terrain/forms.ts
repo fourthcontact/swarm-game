@@ -57,6 +57,10 @@ export function placeWalls(ctx: TerrainCtx): void {
     }
   } else if (f.form === 'islands' && f.islands && !cp) {
     seaOfRift(spec, f, scale);
+    // Rocks count the sea as blocked, so none lands on the only dry way to a nest (#456: with the
+    // sectors true copies, a rock on one bridge is on every sector's).
+    const sea = spec.fields.filter((c) => c.kind === 'rift');
+    if (blocked.connected(points, sea)) blocked.add(sea);
   } else if (spiralGap && tp.walls > 0) {
     // Walls between the arms, with gaps.
     const segs = 6;

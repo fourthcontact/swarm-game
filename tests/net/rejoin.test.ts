@@ -6,6 +6,7 @@ import { DT } from '../../src/sim/constants';
 import { fullHash } from '../../src/sim/snapshot';
 import { play, ROOM_KEY } from '../rig';
 import { seal } from '../../src/net/wire/seal';
+import '../../src/sim/playtestLoad';
 
 /** Every hash each peer reported, by tick. */
 function hashes(matches: Map<string, NetMatch>) {
@@ -82,7 +83,8 @@ describe('away, drop and rejoin (#164)', () => {
     expect(b2.session.seatBot).toBe(false);
     // its orders number on above the old page's, so none is dropped as a duplicate
     expect(b2.session.issued).toBeGreaterThan(0);
-    expect(lost).toEqual([]);
+    // (The sim may still refuse one it can't afford: which ones depends on the map, #456.)
+    expect(lost.filter((why) => why === 'lost')).toEqual([]);
     run(3000);
     const { common, bad } = agree(['H', 'A', 'B2']);
     expect(common).toBeGreaterThan(10);
@@ -176,7 +178,8 @@ describe('rejoin after hosting moved (#192)', () => {
   });
 
   it('the old host, back on a new page, gets its own seat back from its bot', () => {
-    const { matches, run, rejoin, room, h } = moved();
+    // no rival bot: on the maps since #456 it would take the idle seat's start first
+    const { matches, run, rejoin, room, h } = moved({ bot: false });
     const seatH = h.lobby.mySeat;
     run(40_000); // long enough for H's seat to get its bot
     expect(matches.get('A')!.seq!.seatState(seatH)).toBe('bot');

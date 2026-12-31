@@ -7,6 +7,7 @@ import { nudgeWorld, type DesyncReport } from '../../src/net/lockstep/desync';
 import { LOBBY_KINDS } from '../../src/net/transport/transport';
 import { DT } from '../../src/sim/constants';
 import { play, prefs, ROOM_KEY } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /** Every hash each peer reports from now on, by tick, and the longest wait each saw between new turns. */
 function watch(matches: Map<string, NetMatch>, clock: { now: number }) {
@@ -394,7 +395,7 @@ describe('election edge cases (#166, second review)', () => {
   it('hosting passes during a desync halt: the new host looks at everyone’s worlds again, and can resync', () => {
     const { matches, run, clock, leave } = play({ guests: ['A', 'B', 'C'], bot: false });
     const seatC = matches.get('C')!.session.localSeat;
-    matches.get('C')!.session.beforeStep = (t, w) => void (t === 301 && nudgeWorld(w));
+    matches.get('C')!.session.beforeStep = (t, w) => void (t === 331 && nudgeWorld(w));
     run(30_000);
     for (const m of matches.values()) expect(m.session.halted).toBeGreaterThan(0);
     const a = matches.get('A')!;

@@ -9,8 +9,7 @@ import type { CaveLevel, EventLevel, MapLayout, MapSize, TerrainLevel } from '..
 import { hashString } from '../sim/rng';
 import { NEUTRAL, OPENING_TICKS } from '../sim/constants';
 import { MAX_DEFENDERS, type MatchSetup } from '../sim/setup';
-import { RULESET_NAMES, ruleset, type RulesetName } from '../sim/rules';
-import { playtestRules } from './playtest';
+import { RULESET_NAMES, ruleset, type Rules, type RulesetName } from '../sim/rules';
 import { siegeAt, type SiegeSetup } from '../sim/modes/siege';
 import { readJson, writeJson } from '../common/storage';
 
@@ -112,6 +111,20 @@ export function personalityPicker(seed: number): (p: Personality | 'random') => 
   };
 }
 
+/**
+ * The rules of a skirmish or room (#456). Tactical there also has drawn walls,
+ * retype, Convert, the smaller scale and the slower pace; Hold the line leaves
+ * out the pace, as its waves keep their own clock. Both have varied maps and
+ * finer paths. They are added here and not in
+ * RULESETS.tactical, which the campaign, the tutorial and RULES_DEFAULT build
+ * on: the campaign's balance was tuned without them.
+ */
+export function matchRules(name: RulesetName, mode: MatchMode): Rules {
+  const rules = { ...ruleset(name), gaps: true, varied: true };
+  if (name !== 'tactical') return rules;
+  return { ...rules, small: true, walls: true, retype: true, convert: true, ...(mode === 'hold' ? {} : { pace: true }) };
+}
+
 export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
   const seed = seedOf(seedText);
   const pick = personalityPicker(seed);
@@ -125,7 +138,7 @@ export function buildSetup(p: SetupPrefs, seedText: string): MatchSetup {
     caves: p.caves,
     layout: p.layout,
     events: p.events,
-    rules: playtestRules(ruleset(p.rules)),
+    rules: matchRules(p.rules, p.mode),
     players: [
       { faction: p.color, team: 0, human: true },
       ...bots.map((b, i) => ({

@@ -6,7 +6,7 @@ import { nodeSetup } from '../../src/campaign/battle';
 import { RULESETS } from '../../src/sim/rules';
 import { listRuns, loadHistory, loadRun, saveRun, type PastRun } from '../../src/campaign/store';
 import { loadGuide } from '../../src/campaign/tour';
-import { buildSetup, loadPrefs, prefsProblem, type SetupPrefs } from '../../src/game/matchSetup';
+import { buildSetup, loadPrefs, matchRules, prefsProblem, type SetupPrefs } from '../../src/game/matchSetup';
 import { loadProgress, MISSIONS, type TutorialProgress } from '../../src/game/tutorial';
 import { HostLobby, parseLobby, type LobbyState } from '../../src/net/lobby';
 import { NetMatch } from '../../src/net/match';
@@ -17,6 +17,7 @@ import { LOBBY_KINDS, MATCH_KINDS } from '../../src/net/transport/transport';
 import { fullHash, isCurrentSnap } from '../../src/sim/snapshot';
 import { allFixtures, memoryStorage, rawOf, revive, type SaveFixture } from '../fixtures/saves/fixture';
 import { prefs, room } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * Saves written by older builds (#319), loaded through today's loaders.
@@ -104,7 +105,7 @@ const CHECKS: Record<string, (f: SaveFixture) => void> = {
     expect(prefsProblem(p)).toBeNull();
     expect(() => buildSetup(p, 'fixture')).not.toThrow();
     // Rulesets (#520): prefs from before them play Rush, the skirmish default
-    if ((f.value as Partial<SetupPrefs>).rules === undefined) expect(buildSetup(p, 'fixture').rules).toEqual(RULESETS.rush);
+    if ((f.value as Partial<SetupPrefs>).rules === undefined) expect(buildSetup(p, 'fixture').rules).toEqual(matchRules('rush', 'conquest'));
   },
   'seat-token': (f) => {
     restore(f);

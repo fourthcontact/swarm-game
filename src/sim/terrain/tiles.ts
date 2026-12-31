@@ -2,6 +2,8 @@
 import { segDist2, type Capsule } from './geom';
 
 export const TILE = 16;
+/** the finer grid of a match with the `gaps` rule (#456): dots path through gaps the coarse one misses or finds by luck */
+export const FINE_TILE = 8;
 /** tile center too close to a wall to path through */
 export const T_BLOCK = 1;
 export const T_NEBULA = 2;
@@ -10,15 +12,15 @@ export const T_RIFT = 4;
 export const T_DEEP = 8;
 
 /** Flag every tile whose center lies within the capsule (grown by margin). */
-export function rasterCapsule(flags: Uint8Array, cols: number, rows: number, c: Capsule, margin: number, bit: number): void {
+export function rasterCapsule(flags: Uint8Array, cols: number, rows: number, c: Capsule, margin: number, bit: number, tile = TILE): void {
   const R = c.r + margin;
-  const tx0 = Math.max(0, Math.floor((Math.min(c.x1, c.x2) - R) / TILE));
-  const tx1 = Math.min(cols - 1, Math.floor((Math.max(c.x1, c.x2) + R) / TILE));
-  const ty0 = Math.max(0, Math.floor((Math.min(c.y1, c.y2) - R) / TILE));
-  const ty1 = Math.min(rows - 1, Math.floor((Math.max(c.y1, c.y2) + R) / TILE));
+  const tx0 = Math.max(0, Math.floor((Math.min(c.x1, c.x2) - R) / tile));
+  const tx1 = Math.min(cols - 1, Math.floor((Math.max(c.x1, c.x2) + R) / tile));
+  const ty0 = Math.max(0, Math.floor((Math.min(c.y1, c.y2) - R) / tile));
+  const ty1 = Math.min(rows - 1, Math.floor((Math.max(c.y1, c.y2) + R) / tile));
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
-      const d2 = segDist2((tx + 0.5) * TILE, (ty + 0.5) * TILE, c.x1, c.y1, c.x2, c.y2);
+      const d2 = segDist2((tx + 0.5) * tile, (ty + 0.5) * tile, c.x1, c.y1, c.x2, c.y2);
       if (d2 < R * R) flags[ty * cols + tx] |= bit;
     }
   }

@@ -1,5 +1,6 @@
 import { FORMATION, POWER, TICK_HZ, WARP } from '../../sim/constants';
-import { wallsFlag } from '../../game/playtest';
+import type { Rules } from '../../sim/rules';
+import { groupLabels, labelMode } from '../../game/groups/setting';
 import { isMobile } from '../common/mobile';
 import { el } from '../common/dom';
 
@@ -7,9 +8,10 @@ const CONTROLS_HTML = `
   <dl class="controls">
     <dt>Drag</dt><dd>Box-select dots (and your nests)</dd>
     <dt>Hold Space + move</dt><dd>Paint-select dots under the cursor (great on trackpads)</dd>
-    <dt>Click</dt><dd>Select a blob of dots · click a nest's center to select the nest</dd>
-    <dt>Double-click / Z</dt><dd>Double-click a unit: all of that type on screen · empty ground or Z: all your dots</dd>
+    <dt>Click</dt><dd>Select a blob of dots · click a nest to select it</dd>
+    <dt>Double-click / Z</dt><dd>Double-click a unit: all of that type on screen · Z: all your dots</dd>
     <dt>1 / 2 / 3 / 4</dt><dd>Keep only Swarmers / Shields / Spears / Raiders from your group (or grab that type on screen). Shift+number drops the type. The type chips do the same; Tab cycles</dd>
+    <dt>Shift+Z</dt><dd>Split: keep the half of the selected dots nearer the cursor, some of each type. Again: a quarter</dd>
     <dt>Right-click</dt><dd>Send dots / set the rally point of selected nests</dd>
     <dt>Q / E</dt><dd>Surge / Nova on the selected dots</dd>
     <dt>R / F / G / T</dt><dd>Nest powers: Fortify, Barrage, Blink, Lockdown, at the cursor; G aims Blink first, showing its reach (click, or G again). They appear when you hold a Forge, Spire, Den or Bastion</dd>
@@ -56,17 +58,37 @@ function withFormation(touch: boolean, on: boolean): string {
     : html.replace('<dt>Q / E</dt>', `${FORMATION_KEY}\n    <dt>Q / E</dt>`);
 }
 
-/** The `?walls` playtest (#534): drawing walls and retyping nests, left button or touch only. */
-const WALLS_KEYS = `<dt>K</dt><dd>Walls (playtest): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
-    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`;
-const WALLS_TAP = `<dt>Wall</dt><dd>Walls (playtest): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
-    <dt>Type buttons</dt><dd>Retype (playtest): with your nests in the selection, the four type buttons change what they make</dd>`;
+/** Drawn walls and retyping nests (#534), left button or touch only. */
+const WALLS_KEYS = `<dt>K</dt><dd>Walls (Tactical): with Shields selected, press K or the Wall button, then drag a line for them to hold, or click one of your nests to ring it. A click elsewhere, K or Esc cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, box-dragged with dots or not, the four type buttons change what they make</dd>`;
+const WALLS_TAP = `<dt>Wall</dt><dd>Walls (Tactical): with Shields selected, tap Wall, then drag a line for them to hold, or tap one of your nests to ring it. A tap elsewhere cancels</dd>
+    <dt>Type buttons</dt><dd>Retype (Tactical): with your nests in the selection, the four type buttons change what they make</dd>`;
 
-/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does. */
-export function controlsHtml(formation = FORMATION.on): string {
+/** Convert: dots into a nest, out as its kind. */
+const convertHelp = (touch: boolean): string => `<dt>${touch ? 'Ring button' : 'J'}</dt><dd>Convert (Tactical): selected dots walk into a Hive, Forge, Spire or Den of yours that you ${touch ? 'tap' : 'click'} next, and come out as its kind</dd>`;
+
+/** The whole map at a glance, where the camera stays close (#456, game/scale/peek.ts). */
+const PEEK_KEYS = `<dt>Hold \` or 0</dt><dd>Tactical: see the whole map. Let go to return, or click a spot to go there</dd>`;
+const PEEK_TAP = `<dt>Pinch far out</dt><dd>Tactical: see the whole map. Tap a spot to go there; with dots selected, a tap sends them and returns</dd>`;
+
+/** Group labels (#456), where they are switched on. */
+const LABELS_KEYS = `<dt>Group labels</dt><dd>Click a label to select that group, or one shape in it for that type (Shift adds). Drag from a selected group's label to send it; Esc cancels</dd>`;
+const LABELS_TAP = `<dt>Group labels</dt><dd>Tap a label's total to select that group, or one shape in it for that type, then tap where to send it or drag from the label. Tap it again to keep half of them, and again for all</dd>`;
+/** The controls that came with them, everywhere but in the tutorial: box drags leave rally points alone, a finger's order lets go. */
+const GROUPS_KEYS = `<dt>Rally points</dt><dd>Select nests alone to set their rally point. A box over dots and nests moves only the dots</dd>`;
+const GROUPS_TAP = `<dt>Orders</dt><dd>An order lets go of the dots it sends</dd>
+    <dt>Rally points</dt><dd>Select nests alone to set their rally point. A drag over dots and nests moves only the dots</dd>`;
+
+/** What the list says with no match to follow, from the main menu: all of Tactical's. */
+const ALL: Partial<Rules> = { walls: true, convert: true, positioning: true, small: true };
+
+/** Controls list for the current interface mode; `formation`: the match has formation moves (#520), as Tactical does; `rules`: the match's; `tutorial`: a mission, which has no group labels or their controls. */
+export function controlsHtml(formation = FORMATION.on, rules: Partial<Rules> = ALL, tutorial = false): string {
   const touch = isMobile();
   const html = withFormation(touch, formation);
-  return wallsFlag() ? html.replace('</dl>', `  ${touch ? WALLS_TAP : WALLS_KEYS}\n  </dl>`) : html;
+  const groups = tutorial ? '' : (groupLabels(labelMode(rules)) ? (touch ? LABELS_TAP : LABELS_KEYS) : '') + (touch ? GROUPS_TAP : GROUPS_KEYS);
+  const play = (rules.walls ? (touch ? WALLS_TAP : WALLS_KEYS) : '') + (rules.convert ? convertHelp(touch) : '') + groups + (rules.small ? (touch ? PEEK_TAP : PEEK_KEYS) : '');
+  return play ? html.replace('</dl>', `  ${play}\n  </dl>`) : html;
 }
 
 const secs = (ticks: number) => Math.round(ticks / TICK_HZ);
@@ -87,10 +109,10 @@ const POWERS_HTML = `
     <dd>Your selected dots take half damage but move at ${Math.round(POWER.fortifySlow * 100)}% speed for ${secs(POWER.fortifyTicks)} seconds.${POWER.fortifyCover > 0 ? ` A fortified Shield also takes ${Math.round(POWER.fortifyCover * 100)}% of the damage to your dots around it.` : ''}${POWER.fortifyPerDot || POWER.fortifyPerOwn ? ` It costs ${perDot(POWER.fortifyPerDot, POWER.fortifyPerOwn, 'Shield')}; short of energy, it fortifies the dots it can pay for.` : ''}
       <i>Tip:</i> hold a nest against a wave, or push into turret fire. Don't use it to chase.</dd></div>
     <div><dt><b>Barrage</b> <kbd>F</kbd><span class="cost">${POWER.barrageCost}</span><span class="from"><i class="n-dia"></i>Spire</span></dt>
-    <dd>Your nearest nest fires a shell that lands where you aim, up to ${POWER.barrageRange} px from one of your nests, and hurts only enemies. It flies for a moment first, and one shell has a damage limit, so it wipes out a small group but only dents a big one.
+    <dd>Your nearest nest fires a shell that lands where you aim, inside the rings that show round your nests, and hurts only enemies. It flies for a moment first, and one shell has a damage limit, so it wipes out a small group but only dents a big one.
       <i>Tip:</i> clear a neutral nest's guards before you capture it, or break a group sitting on your nest. Aim at dots that are standing still.</dd></div>
     <div><dt><b>Blink</b> <kbd>G</kbd><span class="cost">${POWER.blinkCost}${POWER.blinkPerDot || POWER.blinkPerOwn ? '+' : ''}</span><span class="from"><i class="n-tri"></i>Den</span></dt>
-    <dd>Your selected dots jump up to ${POWER.blinkRange} px toward where you aim, even over walls.${POWER.blinkPerDot || POWER.blinkPerOwn ? ` It costs ${perDot(POWER.blinkPerDot, POWER.blinkPerOwn, 'Raider')}.` : ''}
+    <dd>Your selected dots jump a short way toward where you aim, even over walls.${POWER.blinkPerDot || POWER.blinkPerOwn ? ` It costs ${perDot(POWER.blinkPerDot, POWER.blinkPerOwn, 'Raider')}.` : ''}
       <i>Tip:</i> get inside a fortress, take a nest from behind its defenders, or pull a losing group out of a fight.</dd></div>
     <div><dt><b>Lockdown</b> <kbd>T</kbd><span class="cost">${POWER.lockdownCost}</span><span class="from"><i class="n-oct"></i>Bastion</span></dt>
     <dd>A rival's nest stops spawning and can't repair itself for ${secs(POWER.lockdownTicks)} seconds.

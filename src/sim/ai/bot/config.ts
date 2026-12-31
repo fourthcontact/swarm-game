@@ -162,6 +162,9 @@ export const CITADEL_BOT = {
   far: 0.35,
 };
 
+/** A bot that can't afford its best target yet takes a lesser one only up to `detour` times as far away, and saves up otherwise (#456). */
+export const SAVE_UP = { detour: 1.5 };
+
 /** At (near) the supply cap: reserve share, attack margin and nest value multipliers. */
 export const SUPPLY_BOT = { near: 0.92, reserve: 0.4, margin: 0.85, value: 1.3 };
 
@@ -226,14 +229,43 @@ export const WALL_BOT = {
    * Guards: with enemies within `guardWatch` px of one of its walls, or the wall struck in the last
    * `guardHit` seconds, a bot posts idle units near it behind it with the `guard` order: chance `guard`
    * per think, times upgradeSkill; one for each enemy there, at most `guardPer` a segment; Spears first.
-   * They stay while the threat does, then are free for other orders.
+   * They stay while the threat does, then are free for other orders. An enemy holding or guarding a
+   * wall of its own isn't a threat, and all a bot's guards together are at most `guardShare` of its
+   * army (`guardFloor` in a small one), the most threatened walls first. Without that, two walls in
+   * sight of each other pinned both garrisons for good, and no bot had dots left to attack with.
    */
   guard: 0.6,
   guardWatch: 160,
   guardHit: 5,
   guardPer: 2,
+  guardShare: 0.15,
+  guardFloor: 8,
   /** retype under Rules.retype: chance per think, times upgradeSkill (ATTUNE_BOT's policy otherwise) */
   retype: 0.15,
+};
+
+/** The all-in (allIn.ts, #534), only with Rules.walls on. Times in seconds. `every: 0` turns it off. */
+export const ALL_IN = {
+  /** none before this, nor before escalation is complete */
+  from: 1020,
+  /** each stretch of this long is one side's turn, picked by the match's seed */
+  every: 60,
+  /** ...and it goes in the first `start` of its turn or not at all */
+  start: 3,
+  /** a bot with fewer dots than this doesn't */
+  min: 40,
+  /** gathering: at most this long, or until `ready` of them are within `gather` px */
+  muster: 25,
+  gather: 190,
+  ready: 0.75,
+  /** a nest not taken in this long is left for another */
+  leg: 45,
+  /** picking a nest: its defence plus `base`, times 1 + the way there over `reach` px */
+  base: 15,
+  reach: 250,
+  /** over once this few are left, or this share of those that set out */
+  spent: 10,
+  quit: 0.12,
 };
 
 export const UPGRADE_BOT = {

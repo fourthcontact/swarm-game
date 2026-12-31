@@ -294,7 +294,8 @@ describe('co-op Hold the line (#228)', () => {
   it('walls in every defender, and every spawn and capital can walk to each', () => {
     for (const size of ['small', 'medium', 'large'] as const)
       for (const n of [2, 3, 4])
-        for (let seed = 0; seed < 6; seed++) {
+        // 153, 549, 569, 578 (small, 4 players): two forts shut in the swarm's way in between them, and one went unwalled (#456)
+        for (const seed of [0, 1, 2, 3, 4, 5, ...(size === 'small' && n === 4 ? [153, 549, 569, 578] : [])]) {
           const open = generateMap({ seed, size, players: n, terrain: 'standard', events: 'calm' });
           const m = generateMap({ seed, size, players: n, terrain: 'standard', events: 'calm', fortress: Array.from({ length: n }, (_, i) => i) });
           const t = new Terrain(m.terrain, m.width, m.height);

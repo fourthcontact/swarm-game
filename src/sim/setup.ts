@@ -1,4 +1,4 @@
-import { needPlaytest } from './playtest';
+import { needPlaytest, variedMap } from './playtest';
 import { DOMINATION, KEYS, START_PICK, Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEST_RADIUS, NEUTRAL, NUM_FACTIONS, SURGE, TICK_HZ } from './constants';
 import { defaultMods, type FactionMods } from './mods';
 import { Bot, DIFFICULTY, type BotConfig } from './ai/bot';
@@ -10,7 +10,7 @@ import { fixedGate } from './gates';
 import { initHeart } from './modes/heart';
 import { initSiege, type SiegeSetup } from './modes/siege';
 import { TAU, dcos, dsin } from './mathx';
-import { rulesOf, type Rules } from './rules';
+import { rulesOf, sizeOf, type Rules } from './rules';
 import { spawnUnit, World, type HeartRule } from './world';
 
 export interface PlayerSetup {
@@ -123,6 +123,12 @@ export function mapParamsOf(setup: MatchSetup): MapParams {
   };
 }
 
+/** The map a setup without its own plays on. */
+export function mapOf(setup: MatchSetup, rules = rulesOf(setup.rules)): MapSpec {
+  const map = generateMap(mapParamsOf(setup));
+  return rules.varied ? variedMap(map, setup) : map;
+}
+
 /** A siege's defenders (#228): every human seat (the first seat if there are none, as in campaign probes). */
 function siegeSeats(setup: MatchSetup): number[] {
   const seats = setup.players.flatMap((p, i) => (p.human ? [i] : []));
@@ -150,13 +156,15 @@ function teamDomShares(w: World, setup: MatchSetup): void {
 export function createWorld(setup: MatchSetup): World {
   validateSetup(setup);
   // Drawn walls (#534): their code loads on first use; a match that needs it must have it.
-  needPlaytest(setup.rules);
-  const map = setup.map ?? generateMap(mapParamsOf(setup));
-  const w = new World(setup.seed, map.width, map.height, map.terrain);
+  const rules = rulesOf(setup.rules);
+  needPlaytest(rules);
+  const map = setup.map ?? mapOf(setup, rules);
+  const w = new World(setup.seed, map.width, map.height, map.terrain, rules.gaps);
   w.domShare = setup.domShare ?? DOMINATION.share[setup.size] ?? 0.7;
   w.endless = !!setup.endless;
   w.opening = Math.max(0, Math.floor(setup.opening ?? 0));
-  w.rules = rulesOf(setup.rules);
+  w.rules = rules;
+  for (const c of w.crystals) c.r *= sizeOf(w, 'crystal');
   // Choose your start (#514): not on hand-made maps (the tutorial's), nor in Hold the line, whose start is a fortress
   if ((w.rules.startPick || START_PICK.all) && !setup.map && !setup.siege) w.startUntil = w.opening + START_PICK.secs * TICK_HZ;
   // Warp (#407): Large and Giant generated maps, in skirmish and room matches. Tutorial maps are
@@ -226,7 +234,7 @@ export function createWorld(setup: MatchSetup): World {
     if (s.player < 0) w.nests[id].garrison = count;
     for (let k = 0; k < count; k++) {
       const a = (k / count) * TAU + w.rng.next() * 0.4;
-      const rr = r * (0.5 + w.rng.next() * 0.6);
+      const rr = r * (0.5 + w.rng.next() * 0.6) * sizeOf(w, 'home');
       const x = s.x + dcos(a) * rr, y = s.y + dsin(a) * rr;
       const ar = s.player >= 0 ? r + 14 : 6;
       const u = spawnUnit(w, owner, army ? kinds[k].kind : gk, x, y, s.player >= 0 ? s.x : x, s.player >= 0 ? s.y : y, ar);

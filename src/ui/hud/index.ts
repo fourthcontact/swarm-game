@@ -7,6 +7,8 @@ import { readKey, writeKey } from '../../common/storage';
 import { setDisabled, setHtml, setStyle, setText, setTitle } from '../common/patch';
 import type { AttuneStrip } from './attune';
 import type { WallButton } from './wallButton';
+import type { ConvertUi } from './convert';
+import type { ConcedeCard } from './concede';
 import { formatTime } from '../common/format';
 import { speedMark } from '../../game/speed';
 import { isMobile, LAYOUT_EVENT } from '../common/mobile';
@@ -128,9 +130,11 @@ export class Hud {
   private readonly cards: SelectionCards;
   /** Attune (#461): the nest-type buttons for a selected nest; loaded only while attune is on, so the parked feature stays out of the main chunk */
   private attune: AttuneStrip | null = null;
-  /** Playtest rules (#534): the Wall button, and the attune strip under retype, loaded once a match has them */
+  /** Tactical's extra rules (#534): the Wall button, and the attune strip under retype, loaded once a match has them */
   private wallBtn: WallButton | null = null;
-  private playLoad = { walls: false, attune: false };
+  private concede: ConcedeCard | null = null;
+  private convert: ConvertUi | null = null;
+  private playLoad = { walls: false, attune: false, concede: false, convert: false };
   private tip: HTMLDivElement;
   private aimHint: HTMLDivElement;
   private bottom: HTMLDivElement;
@@ -223,7 +227,7 @@ export class Hud {
           <button data-a="surge" class="power">Surge<kbd>Q</kbd><small>${POWER.surgeCost}</small></button>
           <button data-a="nova" class="power">Nova<kbd>E</kbd><small>${POWER.novaCost}</small></button>
           <button data-a="fortify" class="power nest" title="Selected dots take half damage but move slower. From a Forge.">Fortify<kbd>R</kbd><small>${POWER.fortifyCost}</small></button>
-          <button data-a="barrage" class="power nest" title="Artillery shell launched from your nearest nest: lands at the cursor after a short warning. Needs a Spire; reaches about ${POWER.barrageRange} px from your nests.">Barrage<kbd>F</kbd><small>${POWER.barrageCost}</small></button>
+          <button data-a="barrage" class="power nest" title="A shell on the cursor after a short warning, inside your nests' rings. From a Spire.">Barrage<kbd>F</kbd><small>${POWER.barrageCost}</small></button>
           <button data-a="blink" class="power nest" title="Teleport the selected dots toward the cursor. From a Den.">Blink<kbd>G</kbd><small>${POWER.blinkCost}</small></button>
           <button data-a="lockdown" class="power nest" title="Stop an enemy nest spawning for a while. From a Bastion.">Lockdown<kbd>T</kbd><small>${POWER.lockdownCost}</small></button>
           <button data-a="warp" class="power" style="display:none" title="Open a gate between two nests your team holds: your team's orders go through it when that's shorter.">Warp<kbd>X</kbd><small>${WARP.cost}</small></button>
@@ -477,6 +481,7 @@ export class Hud {
    */
   placeYou(g: GameView): void {
     this.pings.place(g.pings.spots);
+    g.groups?.frame(this.el, g.now);
     const spots = g.alerts?.spots;
     if (spots?.length && !this.alertMarks && !this.alertsLoading) {
       this.alertsLoading = true;
@@ -537,6 +542,15 @@ export class Hud {
     if (!L.walls && g.world.rules.walls) {
       L.walls = true;
       void import('./wallButton').then(({ WallButton }) => (this.wallBtn = new WallButton(this.actionsEl, () => this.game)));
+    }
+    if (!L.convert && g.world.rules.convert) {
+      L.convert = true;
+      void import('./convert').then(({ ConvertUi }) => (this.convert = new ConvertUi(this.actionsEl, this.el)));
+    }
+    // bots asking to resign (the slower pace)
+    if (!L.concede && g.world.concedes) {
+      L.concede = true;
+      void import('./concede').then(({ ConcedeCard }) => (this.concede = new ConcedeCard(this.el, () => this.game, (f) => this.names(f))));
     }
   }
 
@@ -777,6 +791,8 @@ export class Hud {
     this.playtest(g);
     this.attune?.update(g);
     this.wallBtn?.update(g);
+    this.convert?.update(g);
+    this.concede?.update(g);
     // Last, after every content write: one layout for all the reads (#312).
     this.measure();
   }

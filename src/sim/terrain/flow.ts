@@ -2,7 +2,7 @@
 // per-target costs and steps that fields.ts searches and keeps.
 import type { Terrain } from './index';
 import { type FlowField, NONE, NX, NY, STRAIGHT, UNREACHED } from './fields';
-import { nearestFreeTile, TILE } from './tiles';
+import { nearestFreeTile } from './tiles';
 
 export { type FieldSet, type FlowField, STRAIGHT, UNREACHED } from './fields';
 
@@ -26,7 +26,7 @@ export function steer(t: Terrain, x: number, y: number, tx: number, ty: number, 
 
 /** steer() on a given field. */
 export function steerIn(t: Terrain, f: FlowField, x: number, y: number, tx: number, ty: number): boolean {
-  const fx = x / TILE - 0.5, fy = y / TILE - 0.5;
+  const fx = x / t.tile - 0.5, fy = y / t.tile - 0.5;
   let x0 = Math.floor(fx), y0 = Math.floor(fy);
   const ax = fx - x0, ay = fy - y0;
   let sx = 0, sy = 0, straight = 0, wsum = 0;
@@ -60,7 +60,7 @@ export function steerIn(t: Terrain, f: FlowField, x: number, y: number, tx: numb
       }
     }
     if (best < 0) return false;
-    const bx = ((best % t.cols) + 0.5) * TILE - x, by = (((best / t.cols) | 0) + 0.5) * TILE - y;
+    const bx = ((best % t.cols) + 0.5) * t.tile - x, by = (((best / t.cols) | 0) + 0.5) * t.tile - y;
     const l = Math.sqrt(bx * bx + by * by) || 1;
     t.ox = bx / l;
     t.oy = by / l;
@@ -85,7 +85,7 @@ export function pathDist(t: Terrain, fx: number, fy: number, tx: number, ty: num
   if (!t.hasPaths) return Math.sqrt((fx - tx) ** 2 + (fy - ty) ** 2);
   const f = t.field(t.tileOf(tx, ty), tick);
   const d = t.flows.dist(f, nearestFreeIn(t, f, t.tileOf(fx, fy)));
-  return d === UNREACHED ? Infinity : (d / 10) * TILE;
+  return d === UNREACHED ? Infinity : (d / 10) * t.tile;
 }
 
 /**
@@ -101,7 +101,7 @@ export function walkDist(t: Terrain, x: number, y: number, tx: number, ty: numbe
   const k = nearestFreeIn(t, f, t.tileOf(x, y));
   if (t.flows.dir(f, k) === STRAIGHT) return d;
   const p = t.flows.dist(f, k);
-  return p === UNREACHED ? d : Math.max(d, (p / 10) * TILE);
+  return p === UNREACHED ? d : Math.max(d, (p / 10) * t.tile);
 }
 
 /**
@@ -113,7 +113,7 @@ export function trace(t: Terrain, fx: number, fy: number, tx: number, ty: number
   const line = (x: number, y: number, len: number) => {
     const dx = tx - x, dy = ty - y;
     const L = Math.sqrt(dx * dx + dy * dy);
-    for (let s = TILE; s < L && len + s <= maxPx; s += TILE) out.push(x + (dx * s) / L, y + (dy * s) / L);
+    for (let s = t.tile; s < L && len + s <= maxPx; s += t.tile) out.push(x + (dx * s) / L, y + (dy * s) / L);
     if (len + L <= maxPx) out.push(tx, ty);
   };
   if (!t.hasPaths) {
@@ -125,7 +125,7 @@ export function trace(t: Terrain, fx: number, fy: number, tx: number, ty: number
   let k = nearestFreeIn(t, f, t.tileOf(fx, fy));
   let len = 0;
   for (;;) {
-    const x = ((k % t.cols) + 0.5) * TILE, y = (((k / t.cols) | 0) + 0.5) * TILE;
+    const x = ((k % t.cols) + 0.5) * t.tile, y = (((k / t.cols) | 0) + 0.5) * t.tile;
     out.push(x, y);
     const d = t.flows.dir(f, k);
     if (d === STRAIGHT) {
@@ -134,6 +134,6 @@ export function trace(t: Terrain, fx: number, fy: number, tx: number, ty: number
     }
     if (d === NONE || len >= maxPx) return out;
     k += NY[d] * t.cols + NX[d];
-    len += d >= 4 ? TILE * 1.4142135623730951 : TILE;
+    len += d >= 4 ? t.tile * 1.4142135623730951 : t.tile;
   }
 }

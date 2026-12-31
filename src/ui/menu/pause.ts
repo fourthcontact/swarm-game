@@ -1,14 +1,13 @@
 import type { AudioEngine } from '../../audio/engine';
 import { el } from '../common/dom';
-import { settingsFields } from './settings';
 import { speedSeg } from './speed';
 import { applySpeed } from '../../game/speed';
 import type { Session } from '../../game/session';
 import { formationOn } from '../../sim/formation';
 
-type Controls = typeof import('./controls');
-/** the controls list's module, once a pause menu has loaded it */
-let controls: Controls | null = null;
+type Settings = [typeof import('./settings'), typeof import('./controls') | null];
+/** the modules of the settings and the controls list, once a pause menu has loaded them */
+let settings: Settings | null = null;
 
 /**
  * The pause menu. In a networked match (#162) there's no restart, the title
@@ -31,8 +30,10 @@ export function pauseMenu(h: {
   more?: { label: string; on: () => void }[];
   /** a room host's buttons (#292), in a group of their own below the playing ones */
   hosting?: { label: string; on: () => void }[];
-  /** the match's session: a single-player one gets the game speed buttons (#458), which change it now */
+  /** the match's session: the controls list follows its rules, and a single-player one gets the game speed buttons (#458), which change it now */
   session?: Session;
+  /** a tutorial mission */
+  tutorial?: boolean;
 }): HTMLDivElement {
   const m = el(`
     <div class="screen modal dim">
@@ -49,27 +50,20 @@ export function pauseMenu(h: {
         ${h.players ? `<h3>Players</h3>${h.players}` : ''}
         ${h.teams ? `<h3>Teams</h3>${h.teams}` : ''}
         <div class="fields"></div>
-        <h3 class="ctl-title">Controls</h3>
-        <div class="ctl"></div>
       </div>
     </div>`);
-  const ctl = m.querySelector('.ctl')!;
-  // The controls list is help text the menu doesn't need (#493): it loads with How to play's chunk, which the menu
-  // prefetches. Once loaded it fills in at once; if it can't load (offline before the prefetch), the section hides.
-  const fill = (c: Controls) => (ctl.innerHTML = c.controlsHtml(h.session ? formationOn(h.session.world) : undefined));
-  const showControls = () => {
-    if (controls) return void fill(controls);
-    import('./controls').then(
-      (c) => fill((controls = c)),
-      () => m.querySelectorAll('.ctl, .ctl-title').forEach((e) => ((e as HTMLElement).hidden = true)),
-    );
-  };
-  const fields = settingsFields(h.audio, showControls);
-  m.querySelector('.fields')!.replaceWith(fields);
-  // first among the settings: the one a single-player match changes most (#458)
-  const sp = h.session;
-  if (sp && !sp.net) fields.prepend(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
-  showControls();
+  // Game speed is the setting a single-player match changes most (#458), so it stays out here.
+  const fields = m.querySelector('.fields')!, sp = h.session;
+  if (sp && !sp.net) fields.append(el('<h3>Game speed</h3>'), speedSeg((v) => applySpeed(sp, v)));
+  // The settings and the controls list are pages behind tiles (#456), and chunks the menu prefetches (#493): once
+  // loaded they are there at once; one that can't load (offline before the prefetch) has no tile, and is tried again next time.
+  const show = ([s, c]: Settings) => fields.append(s.settingsTiles(m, h.audio, c && (() => c.controlsHtml(sp && formationOn(sp.world), sp?.world.rules, h.tutorial))));
+  if (settings) show(settings);
+  else
+    Promise.all([import('./settings'), import('./controls').catch(() => null)]).then((s) => {
+      if (s[1]) settings = s;
+      show(s);
+    }, () => {});
   m.querySelector('[data-a=resume]')!.addEventListener('click', h.resume);
   if (h.restart) m.querySelector('[data-a=restart]')!.addEventListener('click', h.restart);
   (h.more ?? []).forEach((b, i) => m.querySelector(`[data-more="${i}"]`)!.addEventListener('click', b.on));

@@ -1,6 +1,8 @@
 import { FACTION_HEX } from '../../content/factions';
-import { CAVE_LEVELS, generateMap, MAP_FORMS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize } from '../../sim/mapgen';
-import { mapParamsOf, type MatchSetup } from '../../sim/setup';
+import { CAVE_LEVELS, MAP_FORMS, MAP_SIZES, type CaveLevel, type MapForm, type MapSize } from '../../sim/mapgen';
+import { mapOf, type MatchSetup } from '../../sim/setup';
+import { matchRules } from '../../game/matchSetup';
+import '../../sim/mapgen/varied';
 import { drawBattleMap } from '../campaign/fx';
 
 /**
@@ -24,7 +26,7 @@ export function mapGrid(play: (setup: MatchSetup) => void): HTMLDivElement {
         <h2>MAPS</h2>
         <button data-a="reroll">Next 24</button>
         ${opts('size', Object.keys(MAP_SIZES) as MapSize[], size)}
-        ${opts('players', [2, 3, 4, 6, 8, 12], players)}
+        ${opts('players', [2, 3, 4, 5, 6, 8, 12], players)}
         ${opts('caves', CAVE_LEVELS, caves)}
         ${opts('form', ['random', ...MAP_FORMS] as (MapForm | 'random')[], form)}
         <span class="hint">seeds ${base}–${base + 23}</span>
@@ -40,10 +42,11 @@ export function mapGrid(play: (setup: MatchSetup) => void): HTMLDivElement {
         caves,
         form,
         events: 'calm',
+        rules: matchRules('tactical', 'conquest'),
         players: Array.from({ length: players }, (_, k) => (k === 0 ? { faction: 0, team: 0, human: true } : { faction: k, team: k, human: false, bot: { difficulty: 1, personality: 'expander' } })),
       };
       // The match's own params, so the preview has the nests (and map gates, #408) the match will.
-      const m = generateMap(mapParamsOf(setup));
+      const m = mapOf(setup);
       const cell = document.createElement('figure');
       const cv = document.createElement('canvas');
       // Same scale for every map, so size and shape compare at a glance.

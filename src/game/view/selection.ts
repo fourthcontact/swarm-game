@@ -138,3 +138,34 @@ export function selectionCenter(w: World, units: Iterable<number>, nests: Iterab
   }
   return c ? [x / c, y / c] : null;
 }
+
+/**
+ * The half of `units` toward (tx, ty), with half of each kind (#456). Cut
+ * straight across, not by distance: with the point in the middle of a group,
+ * the nearest half would be its core and leave a ring. An odd dot goes to one
+ * kind or another, so the whole comes out even; ties go to the lower uid. A
+ * lone dot stays. Shields holding a wall (#534) are left out while there are
+ * others, as a move order leaves them on it (keepHolders in sim/walls.ts).
+ */
+export function halfToward(w: World, units: Iterable<number>, tx: number, ty: number): number[] {
+  const all = [...units].filter((u) => w.uidToSlot.has(u));
+  const free = all.filter((u) => !w.wallHold[w.uidToSlot.get(u)!]);
+  const live = free.length ? free : all;
+  const mid = new Float64Array(2);
+  unitCenter(w, live, mid);
+  let dx = tx - mid[0];
+  const dy = ty - mid[1];
+  if (!dx && !dy) dx = 1;
+  const along = (u: number) => {
+    const s = w.uidToSlot.get(u)!;
+    return w.x[s] * dx + w.y[s] * dy;
+  };
+  const out: number[] = [];
+  let seen = 0;
+  for (let k = 0; k < 4; k++) {
+    const of = live.filter((u) => kindOf(w, u) === k).map((u) => ({ u, d: along(u) })).sort((a, b) => b.d - a.d || a.u - b.u);
+    seen += of.length;
+    for (const { u } of of.slice(0, Math.ceil(seen / 2) - out.length)) out.push(u);
+  }
+  return out;
+}

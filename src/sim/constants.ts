@@ -298,8 +298,8 @@ export const ATTUNE = {
   levels: 1,
 };
 /**
- * Drawn walls (#534), with Rules.walls on (off in every ruleset; the `?walls`
- * dev flag and RULES='{"base":"tactical","walls":true}' turn it on). A stroke
+ * Drawn walls (#534), with Rules.walls on (Tactical skirmishes and
+ * rooms, and probes with RULES='{"base":"tactical","walls":true}'). A stroke
  * is cut into segments and one Shield stands in the middle of each. While it
  * is in place its segment stands, and it builds it up for energy. A standing
  * segment stops enemies (allies walk through) until its hit points run out,
@@ -727,6 +727,8 @@ export const SURGE = {
 export const TERRAIN = {
   /** pathing keeps tile centers this far from walls */
   wallMargin: 6,
+  /** the same on the finer grid of the `gaps` rule (#456): just over a Shield's radius, so what is open fits every dot */
+  fineMargin: 3.4,
   /** largest unit radius, for bucketing walls by cell */
   maxUnitRadius: 4,
   /** shots may graze this far into a wall's edge */

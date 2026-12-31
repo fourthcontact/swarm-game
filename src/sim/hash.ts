@@ -90,6 +90,14 @@ export function worldHash(w: World): number {
       mix(w.via[i]);
     }
   }
+  // Convert: only once a batch has gone in, so other matches hash as before.
+  // (`coming` is left out: every nest update counts it anew before anything reads it)
+  if (w.converts) for (const c of w.converts) {
+    for (const v of [c.nest, c.p, c.kind, c.out, Math.round(c.x * 64), Math.round(c.y * 64)]) mix(v);
+    for (const v of [c.inside, c.bank, c.work]) mix(Math.round(v * 1e4));
+    mix(c.back.length);
+    for (const u of c.back) mix(u);
+  }
   // Drawn walls (#534): only once one is drawn, so other matches hash as before.
   if (w.walls) wallsSim().mix(w, mix);
   return h >>> 0;

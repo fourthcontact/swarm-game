@@ -31,12 +31,15 @@
  * - `upgradeFrom`: no level-ups before then; the recordings expand first.
  */
 
-import { barrageLaunch, feedNeed, hasPower, surgeOrderCost, surgePick, type Command } from '../sim/commands';
+import { barrageLaunch, feedNeed, hasPower, novaHits, surgeOrderCost, surgePick, type Command } from '../sim/commands';
 import { orderCost } from '../sim/powerPrice';
-import { Kind, LEVEL, MAX_LEVEL, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, WALLS, bastionTurret } from '../sim/constants';
+import { Kind, LEVEL, MAX_LEVEL, NEST_KIND, NEUTRAL, NestType, POWER, START_PICK, TICK_HZ, UNIT_STATS, UPGRADE_COST, UPGRADE_PICK_RADIUS, WALLS, bastionTurret } from '../sim/constants';
 import { TAU, dcos, dsin } from '../sim/mathx';
 import { heartSlot, shieldedHeart, standingNests } from '../sim/modes/heart';
 import { POWER_LOCK } from '../sim/mods';
+import { supplyCap } from '../sim/nests';
+import { convertSim } from '../sim/playtest';
+import { sizeOf } from '../sim/rules';
 import { queryRadius } from '../sim/spatial';
 import { canPickStart } from '../sim/starts';
 import { inArmy, orderX, orderY, type Nest, type World } from '../sim/world';
@@ -152,6 +155,21 @@ export interface ProxyKnobs {
   wallSize: number;
   wallFrom: number;
   wallAt: 'rear' | 'front' | 'all' | 'threat';
+  /**
+   * Convert, with Rules.convert on: a batch whenever one of our nests makes a
+   * kind the army has too little of for `convertMix` (shares by Swarmer,
+   * Shield, Spear, Raider), from the kind it has most too much of.
+   */
+  convert: boolean;
+  convertMix: number[];
+  /** ...only with this many dots, and no more batches at once than `convertMost` */
+  convertFrom: number;
+  convertMost: number;
+  /** ...only these kinds go in, and only with the army at this share of its supply cap or more */
+  convertKinds: number[];
+  convertFill: number;
+  /** ...or pick by the fight probe instead: spare Raiders into Shields and Spears, and Swarmers into Spears only against a rival army heavy in Shields */
+  convertCounter: boolean;
 }
 
 /** Tuned to the recordings (see the module comment). */
@@ -188,6 +206,13 @@ export const EXPERT: ProxyKnobs = {
   wallSize: 10,
   wallFrom: 60,
   wallAt: 'rear',
+  convert: false,
+  convertMix: [0.3, 0.4, 0.3, 0],
+  convertFrom: 0,
+  convertMost: 99,
+  convertKinds: [0, 1, 2, 3],
+  convertFill: 0,
+  convertCounter: false,
 };
 
 /**
@@ -494,6 +519,7 @@ export class Proxy {
     if (due(TICK_HZ)) this.powers(w, army, out);
     if (!due(Math.max(1, Math.round(this.k.every * TICK_HZ)))) return out;
 
+    if (this.k.convert && w.rules.convert) this.converting(w, army, out);
     const mine = w.nests.filter((n) => n.owner === me);
     const enemyNests = w.nests.filter((n) => this.hostile(w, n.owner));
     const mySize = weight[me];
@@ -772,6 +798,44 @@ export class Proxy {
    * The raiding detachment (#457), topped up to its share of the army with
    * Raiders first, if it has an enemy nest weak enough to take; else none.
    */
+  /** Convert: see the `convert` knob. The sim turns down what a nest can't take. The dots sent leave `army`, as they leave a player's selection. */
+  private converting(w: World, army: number[], out: Command[]): void {
+    if (army.length < this.k.convertFrom || (this.k.convertFill > 0 && w.unitCount[this.f] < this.k.convertFill * supplyCap(w, this.f))) return;
+    let busy = (w.converts ?? []).filter((c) => c.p === this.f).length;
+    let mix = this.k.convertMix;
+    const have = [0, 0, 0, 0];
+    for (const s of army) have[w.kind[s]]++;
+    let kinds = this.k.convertKinds;
+    if (this.k.convertCounter) {
+      const foe = [0, 0, 0, 0];
+      let all = 1;
+      for (let i = 0; i < w.n; i++) if (inArmy(w, i) && w.owner[i] !== NEUTRAL && this.hostile(w, w.owner[i])) (foe[w.kind[i]] += UNIT_STATS[w.kind[i]].interval), (all += UNIT_STATS[w.kind[i]].interval);
+      const shields = foe[Kind.Tank] / all > 0.4, spears = foe[Kind.Lancer] / all > 0.4;
+      kinds = shields ? [Kind.Dot, Kind.Swift] : spears ? [Kind.Tank, Kind.Swift] : [Kind.Swift];
+      mix = shields ? [0.4, 0.2, 0.4, 0] : spears ? [0.7, 0.1, 0.2, 0] : [0, 0.5, 0.5, 0];
+    }
+    for (const n of w.nests) {
+      const to = NEST_KIND[n.type];
+      if (busy >= this.k.convertMost) return;
+      if (n.owner !== this.f || to < 0 || have[to] >= army.length * mix[to] || w.converts?.some((c) => c.nest === n.id)) continue;
+      const over = (k: number) => have[k] - army.length * mix[k];
+      const from = kinds.filter((k) => k !== to).sort((a, b) => over(b) - over(a) || a - b)[0];
+      if (from === undefined) continue;
+      // no batch bigger than what there is too much of
+      const spare = Math.floor(over(from));
+      if (spare < 8) continue;
+      const pick = convertSim().pick(w, this.f, n, army.filter((s) => w.kind[s] === from))?.slots.slice(0, spare);
+      if (!pick?.length) continue;
+      out.push({ t: 'convert', p: this.f, nest: n.id, units: pick.map((s) => w.uid[s]) });
+      busy++;
+      const gone = new Set(pick);
+      const keep = army.filter((s) => !gone.has(s));
+      army.length = 0;
+      army.push(...keep);
+      have[from] -= pick.length;
+    }
+  }
+
   /**
    * Drawn walls (#534): keep up to `walls` rings. Returns the uids on (or
    * walking to) our walls. A wall down to fewer than WALLS.min holders is
@@ -820,7 +884,7 @@ export class Proxy {
     }
     if (!best) return held;
     const take = this.nearest(w, pool, best.x, best.y, this.k.wallSize);
-    const r = Math.max(best.r + 26, Math.min(130, (take.length * WALLS.space) / TAU));
+    const r = Math.max(best.r + 26 * sizeOf(w, 'clear'), Math.min(130, (take.length * WALLS.space * sizeOf(w, 'wall')) / TAU));
     const pts: number[] = [];
     for (let k = 0; k <= 16; k++) pts.push(best.x + dcos((k / 16) * TAU) * r, best.y + dsin((k / 16) * TAU) * r);
     out.push({ t: 'wall', p: me, units: take.map((s) => w.uid[s]), pts });
@@ -1066,6 +1130,13 @@ export class Proxy {
     return w.tick - (this.lastPower[power] ?? -1e9) >= this.k.powerEvery * TICK_HZ;
   }
 
+  /** Would a smaller Nova (#456) still hit a crowd from the middle of these dots? */
+  private novaReaches(w: World, own: number[]): boolean {
+    let x = 0, y = 0;
+    for (const s of own) (x += w.x[s]), (y += w.y[s]);
+    return novaHits(w, this.f, x / own.length, y / own.length, own.length) >= 12;
+  }
+
   /** Surge into real fights, Fortify a defense, Barrage clumps, Nova big brawls. Protected, so a test can count the calls (#356). */
   protected powers(w: World, army: number[], out: Command[]): void {
     const me = this.f;
@@ -1102,7 +1173,7 @@ export class Proxy {
       this.lastPower[c.t] = w.tick;
     };
     const novaLocked = this.novaLocked || (w.factions[me].mods.lockedPowers & POWER_LOCK.nova) !== 0;
-    if (!novaLocked && most >= 20 && own.length >= 15 && e >= POWER.novaCost && this.ready(w, 'nova')) cast({ t: 'nova', p: me, units: own });
+    if (!novaLocked && most >= 20 && own.length >= 15 && e >= POWER.novaCost && this.ready(w, 'nova') && (sizeOf(w, 'nova') === 1 || this.novaReaches(w, mine))) cast({ t: 'nova', p: me, units: own });
     else if (ne >= 12 && e >= POWER.barrageCost && this.ready(w, 'barrage') && hasPower(w, me, 'barrage') && barrageLaunch(w, me, ex / ne, ey / ne)) cast({ t: 'barrage', p: me, x: ex / ne, y: ey / ne });
     else if (this.mode === 'punish' && own.length >= 10 && e >= orderCost(w, me, 'fortify', own) && this.ready(w, 'fortify') && hasPower(w, me, 'fortify')) cast({ t: 'fortify', p: me, units: own });
     else if (own.length >= (flush ? 3 : 6) && (flush || this.ready(w, 'surge'))) {

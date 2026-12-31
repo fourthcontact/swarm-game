@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { HostLobby } from '../../src/net/lobby';
 import { LONELY_MS, NetMatch, type MatchResume } from '../../src/net/match';
-import { canResume, keepNewest } from '../../src/net/match/save';
+import { canResume } from '../../src/net/match/save';
+import { keepNewest } from '../../src/net/match/saveList';
 import { LOBBY_KINDS, MATCH_KINDS } from '../../src/net/transport/transport';
 import { fullHash } from '../../src/sim/snapshot';
 import { play, prefs, ROOM_KEY } from '../rig';
+import '../../src/sim/playtestLoad';
 
 type Play = ReturnType<typeof play>;
 

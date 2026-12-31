@@ -1,0 +1,25 @@
+/* Group labels and the trouble glow (#456). Cell widths come from layout.ts. */
+.groups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.grp {
+  position: absolute; left: 0; top: 0; height: 24px; box-sizing: border-box; padding: 0 2px; will-change: transform;
+  display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--c); background: rgba(10, 13, 28, 0.8);
+  color: #dfe5ff; font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.grp span { flex: none; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.grp svg { flex: none; width: 10px; height: 10px; fill: currentColor; }
+.grp svg .hollow { fill: none; stroke: currentColor; stroke-width: 3; }
+/* selected: filled in, as the dots on the map are */
+.grp span.lit { background: var(--c); color: #080a16; }
+/* a second tap on a phone kept half of them */
+.grp span.half { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--c); }
+.grp span.hot { box-shadow: inset 0 0 0 1.5px #fff; }
+.grp.held { border-color: #fff; }
+body.mobile .grp { height: 30px; padding: 0 3px; border-radius: 15px; }
+body.mobile .grp span { height: 24px; border-radius: 12px; gap: 2px; font-size: 12px; }
+body.mobile .grp svg { width: 9px; height: 9px; }
+
+/* Half of it lies past the view's rim, along which it stretches. Moved by transform and opacity only. */
+.trouble {
+  position: absolute; left: -75vmin; top: -30vmin; width: 150vmin; height: 60vmin; opacity: 0; will-change: transform, opacity;
+  background: radial-gradient(closest-side, rgba(255, 45, 70, 0.95), rgba(255, 45, 70, 0.4) 45%, rgba(255, 45, 70, 0.12) 72%, transparent);
+}

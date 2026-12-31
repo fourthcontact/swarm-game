@@ -9,6 +9,7 @@ import { createWorld, type MatchSetup } from '../../src/sim/setup';
 import { fullHash } from '../../src/sim/snapshot';
 import { DT } from '../../src/sim/constants';
 import { play } from '../rig';
+import '../../src/sim/playtestLoad';
 
 /**
  * Turn histories are a window, not the whole match (#316): long matches
@@ -48,7 +49,9 @@ describe('turn histories after a long match (#316)', () => {
     const a = matches.get('A')!;
     expect(seatHasBot(a.session.world, seatC)).toBe(true);
     const wentBot = a.session.ctrlLog.find((e) => e.ctrl.k === 'seat' && e.ctrl.seat === seatC && e.ctrl.state === 'bot')!.tick;
-    run(30_000); // the turn that said so is long out of every window
+    // the turn that said so is long out of every window; not much longer, or the others knock C's bot out first
+    // (they do by 81 s since four starts moved to the corners, #456)
+    run(20_000);
     expect(a.session.closedTurns().first).toBeGreaterThan(wentBot);
     kill('H');
     run(15_000);

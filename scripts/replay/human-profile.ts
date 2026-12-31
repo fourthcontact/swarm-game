@@ -3,6 +3,8 @@
 // Human numbers come from the recorded trace; bot tempo needs a replay, so it is
 // only shown for recordings that still replay to their recorded hash.
 // Work runs on WORKERS threads (default 8, ../probes/threads.ts).
+// Tactical recordings need the code of walls (#534), the slower pace and Convert
+import '../../src/sim/playtestLoad';
 import { mapJobs } from '../probes/threads';
 import type { Command } from '../../src/sim/commands';
 import { Bot } from '../../src/sim/ai/bot';

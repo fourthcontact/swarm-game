@@ -6,8 +6,8 @@ import { MATCH_HEX, nameOf, paintPlayers, setRoomNames } from './render/palette'
 import { GameView, type Services } from './game/view';
 import { recordSession, type EndReason } from './game/replay/recording';
 import { recordingEnabled, saveRecording } from './game/replay/store';
-import { loadPlaytest, wallsFlag } from './game/playtest';
-import { playtestLoaded } from './sim/playtest';
+import { lacksPlaytest } from './sim/playtest';
+import { RULES_DEFAULT } from './sim/rules';
 import { LocalSession } from './game/session';
 import { loadProgress, nextMission, saveProgress } from './game/tutorial/progress';
 import { MISSION_LIST } from './game/tutorial/catalog';
@@ -19,6 +19,7 @@ import { InputController } from './input/controller';
 import { Camera } from './render/camera';
 import { Particles, Rings } from './render/particles';
 import { Renderer } from './render/renderer';
+import { useRocks } from './render/rockStyle';
 import { drawWorld, type SceneOpts } from './render/scene';
 import { PERSONALITIES } from './sim/ai/bot/config';
 import { NEUTRAL, TICK_HZ } from './sim/constants';
@@ -28,7 +29,7 @@ import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu, settingsScreen } from './ui/menu';
+import { campaignMenu, randomSetup, skirmishMenu, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu } from './ui/menu';
 import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
@@ -38,6 +39,7 @@ import { exposeApp, lagLink, LazyPerfOverlay, netLog, StepTimer, wantsDevScene, 
 import { applyFormation } from './app/dev/formation';
 import { applyPositioning } from './app/dev/positioning';
 import { Lazy, loadFailedCard, prefetchWhenIdle, withPart } from './app/lazy';
+import { partFor, tacticalPart, variedPart } from './app/tacticalPart';
 
 class App implements DevContext {
   private canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -91,10 +93,16 @@ class App implements DevContext {
   private readonly devPart = new Lazy(() => import('./app/dev/start'));
   /** How to play and the controls list (ui/menu/controls.ts, #493): text a first visit may never open */
   private readonly helpPart = new Lazy(() => import('./ui/menu/controls'));
+  /** the settings (ui/menu/settings.ts, #456) */
+  private readonly settingsPart = new Lazy(() => import('./ui/menu/settings'));
   /** a skirmish's first briefing for its match type (app/skirmishBrief.ts, #493) */
   private readonly briefPart = new Lazy(() => import('./app/skirmishBrief'));
+  /** how a match looks and sounds past the plain drawing (#456); a match without it yet is only plainer */
+  private readonly glowPart = new Lazy(() => import('./looks').then((m) => new m.Glow(this)));
   /** the custom skirmish screen (#520: loads on first use, to keep the main chunk in budget) */
   private readonly setupPart = new Lazy(() => import('./ui/menu/setup'));
+  /** a match's results (#456: loads with the menu's other parts, to keep the main chunk in budget) */
+  private readonly endPart = new Lazy(() => import('./ui/menu/end'));
   /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
   get campaign(): CampaignFlow | null { return this.campaignPart.value; }
   private get tutorial(): TutorialFlow | null { return this.tutorialPart.value; }
@@ -127,6 +135,7 @@ class App implements DevContext {
 
   constructor() {
     this.renderer = new Renderer(this.canvas);
+    useRocks(this.renderer);
     this.input = new InputController(this.canvas, this.camera, this.renderer);
     this.input.onPause = () => this.togglePause();
     this.services = {
@@ -185,21 +194,22 @@ class App implements DevContext {
     const q = new URLSearchParams(location.search);
     applyPositioning(q.get('positioning'));
     applyFormation(q.get('formation'));
-    // Drawn walls (#534): their code loads with the `?walls` flag, before any match can start.
-    if (wallsFlag()) void loadPlaytest();
     // Dev: poke at the running app from the console.
     if (q.has('debug')) {
       exposeApp(this);
       this.steps.on = true;
+      void Promise.all([this.glowPart.get(), import('./looks/panel')]).then(([glow, m]) => m.startPanel(this, glow, q));
     }
     // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
-    if (wantsDevScene(q)) this.withPart(this.devPart, (d) => d.devStart(this, q));
-    else {
+    if (wantsDevScene(q)) {
+      this.withPart(this.devPart, (d) => d.devStart(this, q));
+      this.glowPart.prefetch();
+    } else {
       this.showMenu();
       // a room link: straight into that room
       this.joinFromHash();
-      // The campaign, the tutorial, How to play and a skirmish's briefing are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.briefPart, this.setupPart]);
+      // The campaign, the tutorial, How to play, a skirmish's briefing and a Tactical match are a click away from the menu: load them once it's up (#197, #493).
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, this.endPart, tacticalPart, this.glowPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -262,7 +272,7 @@ class App implements DevContext {
       multiplayer: () => this.withPart(this.netPart, (n) => void n.showMultiplayer()),
       campaign: () => this.showCampaign(),
       howto: () => this.withPart(this.helpPart, (h) => this.setModal(h.howToPlay(() => this.setModal(null)))),
-      settings: () => this.setModal(settingsScreen(this.sfx, () => this.setModal(null))),
+      settings: () => this.withPart(this.settingsPart, (s) => this.setModal(s.settingsScreen(this.sfx, () => this.setModal(null)))),
     });
     const card = this.menuSuggestion();
     if (shouldShowMobileNotice()) {
@@ -357,8 +367,7 @@ class App implements DevContext {
         quick: (difficulty) => {
           const setup = randomSetup(difficulty);
           if (lagLink()) return this.withPart(this.netPart, (n) => void n.startLagged(setup));
-          this.startGame(setup);
-          this.quick = difficulty;
+          this.startGame(setup, { quick: difficulty });
         },
         custom: () => this.showSetup(),
         back: () => this.setModal(null),
@@ -370,7 +379,15 @@ class App implements DevContext {
     this.withPart(this.setupPart, (m) => this.setModal(m.skirmishSetup((setup, scenario) => (lagLink() ? this.withPart(this.netPart, (n) => void n.startLagged(setup, scenario)) : this.startGame(setup, { scenario })), () => this.showSkirmish())));
   }
 
-  private startDemo(): void {
+  /** `varied`: on the maps matches play on (#456), whose code comes first; without it, on the plain ones. */
+  private startDemo(varied = true): void {
+    const rules = varied ? { ...RULES_DEFAULT, gaps: true, varied } : undefined;
+    if (lacksPlaytest(rules)) {
+      this.demo = null;
+      const go = (ok: boolean) => this.game || this.startDemo(ok);
+      return void variedPart.get().then(() => go(true), () => go(false));
+    }
+    tacticalPart.value?.fitScale(this);
     const n = 4;
     const seed = (Math.random() * 2 ** 32) >>> 0;
     const setup: MatchSetup = {
@@ -378,6 +395,7 @@ class App implements DevContext {
       size: 'medium',
       terrain: 'standard',
       events: 'normal',
+      rules,
       players: Array.from({ length: n }, (_, i) => ({
         faction: (i + seed) % NEUTRAL,
         team: i,
@@ -404,9 +422,10 @@ class App implements DevContext {
    * `opts.match`: a networked match (#162), which brings its own session.
    */
   startGame(setup: MatchSetup, opts: StartOpts = {}, prevEnd: EndReason = 'quit'): void {
-    // A replay or setup with walls (#534) waits for their code.
-    if (setup.rules?.walls && !playtestLoaded()) return void loadPlaytest().then(() => this.startGame(setup, opts, prevEnd));
+    // A Tactical match clicked before its code came (#456): a spinner, then the match, or an offer to reload.
+    if (lacksPlaytest(setup.rules)) return this.withPart(partFor(setup.rules), () => this.startGame(setup, opts, prevEnd));
     this.endGame(prevEnd);
+    tacticalPart.value?.fitScale(this, setup.rules);
     this.match = opts.match ?? null;
     // a phone running the match hands it on when its page hides (#193): it freezes there
     if (this.match) this.match.handOffWhenHidden = isMobile();
@@ -417,7 +436,7 @@ class App implements DevContext {
     this.endEl = null;
     this.syncAwake();
     this.recSaved = false;
-    this.quick = null;
+    this.quick = opts.quick ?? null;
     this.run = null;
     const record = opts.record !== false && recordingEnabled();
     this.game = new GameView(setup, this.services, record ? { scenario: opts.scenario, mobile: isMobile() } : null, { seat: opts.seat, session: this.match?.session, spectate: !!(this.match && this.net?.room) });
@@ -432,7 +451,8 @@ class App implements DevContext {
       nova: () => this.game?.nova(),
       upgrade: () => this.game?.upgrade(),
       clear: () => this.game?.clearSelection(),
-      nearest: () => this.game?.toNearestNest(),
+      // the touch button: like a tap's order, it lets go with group labels on (#456)
+      nearest: () => void (this.game?.toNearestNest() && this.game.groups?.release()),
       home: () => this.game?.rallyHome(),
       pause: () => this.togglePause(),
       mute: () => this.toggleMute(),
@@ -506,6 +526,7 @@ class App implements DevContext {
     this.net?.endGame();
     this.net?.ui.endGame();
     this.tutorial?.endGame();
+    this.glowPart.value?.rest();
     this.hud?.destroy();
     this.hud = null;
     this.camera.setInsets(0, 0);
@@ -557,6 +578,7 @@ class App implements DevContext {
           }],
           audio: this.sfx,
           session: g.session,
+          tutorial: !!g.mission,
           // Who's on your team (#74), in a team match.
           teams: teamLayout(g.world, g.human).team ? teamsList(g.world, g.human, this.hud?.names) : undefined,
         });
@@ -599,20 +621,19 @@ class App implements DevContext {
     if (this.campaign?.showEnd(won)) return;
     if (this.tutorial?.showEnd(g, won)) return;
     if (this.net?.showEnd(g, won)) return;
-    this.setModal(
-      endScreen(g.world, g.human, g.result === 'victory', {
-        rematch: () => {
-          const q = this.quick;
-          this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined });
-          this.quick = q;
-        },
-        newMap: () => {
-          const q = this.quick;
-          this.startGame(q !== null ? randomSetup(q) : buildSetup(loadPrefs(), randomSeed()));
-          this.quick = q;
-        },
-        quit: () => this.showMenu(),
-      }),
+    this.withPart(this.endPart, (m) =>
+      this.setModal(
+        m.endScreen(g.world, g.human, won, {
+          rematch: () => {
+            this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, quick: this.quick });
+          },
+          newMap: () => {
+            const q = this.quick;
+            this.startGame(q !== null ? randomSetup(q) : buildSetup(loadPrefs(), randomSeed()), { quick: q });
+          },
+          quit: () => this.showMenu(),
+        }),
+      ),
     );
   }
 

@@ -1,7 +1,7 @@
 // Picking and launching an attack (#344): how the rivals stand, then every
 // nest scored by value / defense / distance, and the best one we can afford
 // attacked, staged outside a mouth where that pays.
-import { Kind, NEUTRAL, NestType, escalation } from '../../constants';
+import { Kind, NEUTRAL, NestType } from '../../constants';
 import { dropsOnTake, supplyCap } from '../../nests';
 import { queryRadius } from '../../spatial';
 import { orderX, orderY, type Nest, type World } from '../../world';
@@ -12,9 +12,10 @@ import { dangerWeigh, flagValue } from './flags';
 import { isPlayer, playerMask, playersOpen, recallFromPlayers } from './gentle';
 import type { Bot } from './index';
 import { supportAttack } from './powers';
-import { stageFor } from './staging';
+import { stageFor, stageTicks } from './staging';
+import { muster, strength, tooFar, worth } from './strength';
 import { warpFor } from './warp';
-import { wallsBot } from '../../playtest';
+import { wallsBot, escalationOf, moveOf, paceOf } from '../../playtest';
 
 let bucketHead = new Int32Array(0), bucketNext = new Int32Array(0);
 
@@ -73,7 +74,7 @@ export function crowdPressure(w: World, myTeam: number): Float64Array {
  * afford to. Sets the context's home, opening, reserve and guard.
  */
 export function attack(b: Bot, w: World, t: ThinkCtx): void {
-  const { me, myTeam, idle, total, hostile, mine, mouths, used, take, send, cit, threatened } = t;
+  const { me, myTeam, idle, total, hostile, mine, mouths, used, send, cit, threatened } = t;
   let hx = 0, hy = 0;
   if (mine.length > 0) {
     for (const n of mine) {
@@ -117,7 +118,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     const vsMe = w.unitCount[leader] / Math.max(1, w.unitCount[me]);
     const k = Math.min((share - RUNAWAY.share) / 0.25, (vsMe - RUNAWAY.vsMe) / 1.5, 1);
     // Late game: stop propping up the pack so someone can close it out.
-    if (k > 0) leaderBonus = 1 + 0.9 * k * (1 - escalation(w.tick));
+    if (k > 0) leaderBonus = 1 + 0.9 * k * (1 - escalationOf(w));
   }
 
   // Finish off stragglers: a rival down to one nest and a tiny army is a
@@ -126,7 +127,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   const nestCount = new Int32Array(NEUTRAL + 1);
   for (const n of w.nests) if (n.owner >= 0 && n.owner < NEUTRAL) nestCount[n.owner]++;
   // Escalation widens what counts as a straggler, so endgames consolidate.
-  const L = escalation(w.tick);
+  const L = escalationOf(w);
   const straggler = (f: number) =>
     nestCount[f] <= 1 + 2 * L && myUnits >= 30 && w.unitCount[f] < myUnits * (0.3 + 0.3 * L);
 
@@ -155,8 +156,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     }
   }
 
+  const pace = paceOf(w);
   // Opening: everyone builds an economy first; personalities show after.
-  const opening = w.tick < OPENING.ticks;
+  const opening = w.tick < Math.max(OPENING.ticks / moveOf(w), pace?.openingEnd(w, me) ?? 0);
   t.opening = opening;
 
   // Counter-picking: value the nest type that beats what rivals are fielding
@@ -180,10 +182,12 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   let best: Nest | null = null;
   let bestScore = -Infinity;
   let bestNeed = 0;
+  let bestDist = 0;
   // Best target we can afford right now, so small bots still act.
   let fallback: Nest | null = null;
   let fallbackScore = -Infinity;
   let fallbackNeed = 0;
+  let fallbackDist = 0;
   // Supply blocked: a capped army only has value if it's used, so keep a
   // thinner reserve, take riskier fights and reach for more nests.
   const capped = myUnits >= supplyCap(w, me) * SUPPLY_BOT.near;
@@ -192,7 +196,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
   const reserve = Math.max(guard, threatened ? 0 : Math.max(0, Math.floor(total * b.p.reserve * (capped ? SUPPLY_BOT.reserve : 1) * (opening ? b.d.openReserve : 1)) - t.guarded));
   t.guard = guard;
   t.reserve = reserve;
-  const available = idle.length - used.size - reserve;
+  // Dots count for their strength, as the defenders in `need` do (#456); the reserve too.
+  const each = worth(w, t);
+  const available = (idle.length - used.size - reserve) * each;
   // A passive bot keeps to the nests nearer its home than any rival's.
   const rivalHomes = b.cfg.passive ? w.nests.filter((n) => n.capital && n.owner >= 0 && n.owner !== NEUTRAL && w.teamOf[n.owner] !== myTeam) : [];
   // A gentle bot leaves players alone outside its turn (#117).
@@ -209,6 +215,7 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       const mineD = (n.x - hx) ** 2 + (n.y - hy) ** 2;
       if (rivalHomes.some((r) => (n.x - r.x) ** 2 + (n.y - r.y) ** 2 < mineD)) continue;
     }
+    if (pace?.holdsOff(b, w, n)) continue;
     const def = hostile[n.id];
     let value = n.type === NestType.Bastion ? 0.95 * b.p.bastion : n.type === NestType.Hive ? 1 : 1.1;
     // A warlord in its stronghold stays near its walls instead of racing for the map.
@@ -254,8 +261,9 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
     }
     // Domination (#401): the key nest to break an enemy's hold at.
     if (n.id === t.keyFocus) [value, margin] = keyPush(b, t, value, margin);
-    // Walking distance, so a nest behind a wall counts as far as it is.
-    const dist = w.terrain.pathDist(hx, hy, n.x, n.y, w.tick);
+    // Walking distance, so a nest behind a wall counts as far as it is, and farther when dots walk slower:
+    // bots crossed the map for a nest that had been taken by the time they got there (#456).
+    const dist = w.terrain.pathDist(hx, hy, n.x, n.y, w.tick) / moveOf(w);
     let score = value / (def + 4) / (1 + (dist / 420) * b.p.reach);
     if (n.id === b.focus) score *= 1.25; // stick with a plan
     score *= 1 + (b.rng.next() - 0.5) * b.d.noise;
@@ -264,36 +272,44 @@ export function attack(b: Bot, w: World, t: ThinkCtx): void {
       bestScore = score;
       best = n;
       bestNeed = need;
+      bestDist = dist;
     }
     if (need <= available && score > fallbackScore) {
       fallbackScore = score;
       fallback = n;
       fallbackNeed = need;
+      fallbackDist = dist;
     }
   }
 
   // Prefer the best target; if we can't afford it, take the best
-  // affordable one when it is at least half as good.
-  if (best && available < bestNeed && fallback && fallbackScore >= bestScore * 0.5) {
+  // affordable one when it is at least half as good. And only one about as near: else save up.
+  if (best && available < bestNeed && fallback && fallbackScore >= bestScore * 0.5 && !tooFar(fallbackDist, bestDist)) {
     best = fallback;
     bestNeed = fallbackNeed;
   }
   if (best && available >= bestNeed) {
     b.focus = best.id;
     const walls = w.walls?.length ? wallsBot().wallDefence(w, me) : null;
-    const count = Math.min(available, bestNeed * b.d.push + 8);
+    const want = Math.min(available, bestNeed * b.d.push + 8), count = want / each;
     // Drawn walls (#534): Spears first into a walled nest; a closed ring is hit at its weakest segment.
     const walled = w.walls?.length && walls && walls[best.id] > 0;
     const pre = walled ? wallsBot().spearsFirst(w, t, best, count) : [];
-    const group = pre.length ? pre.concat(take(best.x, best.y, count - pre.length, 1e9)) : take(best.x, best.y, count, 1e9);
-    const aim = walled ? wallsBot().wallAim(w, me, best) : null;
+    const group = muster(w, t, best.x, best.y, want, pre);
+    // Not at the slower pace: the bot rests once it has attacked, and nothing would send dots stopped
+    // outside the wall on in. Sent at the nest, they break the wall in their way and go through.
+    const aim = walled && !pace ? wallsBot().wallAim(w, me, best) : null;
     // Into a held chamber: gather outside its mouth first instead of trickling in single file.
     const rival = best.owner >= 0 && best.owner !== NEUTRAL;
-    const stage = mouths && CHOKE_BOT.stage && group.length >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
-    if (stage) {
+    const stage = mouths && CHOKE_BOT.stage && strength(w, group) >= 6 && (rival || hostile[best.id] >= 4) ? stageFor(b, w, group, best, mouths[best.id]) : null;
+    pace?.startRest(b, w, best);
+    // The slower pace: a big attack gathers in the open first, where its target can see it coming.
+    if (!stage && pace?.gather(b, w, t, group, best)) {
+      // staging.ts sends it in
+    } else if (stage) {
       const uids = group.map((s) => w.uid[s]);
       b.issue(w, { t: 'move', p: me, units: uids, x: stage.sx, y: stage.sy, nest: -1 });
-      b.staged.push({ uids, size: uids.length, target: best.id, x: stage.sx, y: stage.sy, until: w.tick + CHOKE_BOT.stageTicks });
+      b.staged.push({ uids, size: uids.length, target: best.id, x: stage.sx, y: stage.sy, until: w.tick + stageTicks(w) });
     } else {
       // a long walk to a target the team holds a nest beside: a gate first, and the order routes through it (#407)
       if (w.warpOn) warpFor(b, w, t, 'attack', group, best.x, best.y);

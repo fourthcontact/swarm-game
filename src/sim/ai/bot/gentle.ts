@@ -1,6 +1,7 @@
 // Gentle bots (#117, split out in #344): who counts as a player, whose turn it
 // is to attack players, and calling groups back outside a bot's turn.
 import { NEUTRAL } from '../../constants';
+import { moveOf } from '../../playtest';
 import { orderX, orderY, type Nest, type World } from '../../world';
 import { RECALL_NEAR, type Gentle } from './config';
 import type { Bot } from './index';
@@ -75,7 +76,8 @@ export function playersOpen(b: Bot, w: World, players = playerMask(w)): boolean 
   const t = w.tick - g.grace;
   if (t < 0) return false;
   const cycle = g.turn + g.rest;
-  if (t % cycle >= g.turn) return false;
+  // Longer when dots walk slower, or its attacks are called back on the way; still one bot's turn a cycle.
+  if (t % cycle >= g.turn / moveOf(w)) return false;
   return turnOwner(w, g, Math.floor(t / cycle), players) === b.faction;
 }
 

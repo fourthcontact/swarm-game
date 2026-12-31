@@ -1,7 +1,7 @@
 /** Battle node icons on the run map and its cards, in four styles. */
 
 import type { RunNode, RunState } from '../../../campaign/run';
-import { FACTION_HEX } from '../../../content/factions';
+import { colorsVersion, FACTION_HEX } from '../../../content/factions';
 import type { MapSpec } from '../../../sim/mapgen';
 import { CARD_MAPS, artFor, sprites } from './art';
 import { cardMap, drawBattleMap } from './battleMap';
@@ -51,7 +51,7 @@ function mapFor(run: RunState, n: RunNode): MapSpec | null {
 
 /** The map art for a node (constellation or minimap), cached as a sprite `d` pixels across. */
 function mapSprite(run: RunState, n: RunNode, style: 'constellation' | 'minimap', d: number, me: string): HTMLCanvasElement | null {
-  const key = `${n.seed}:${style}:${d}:${me}`;
+  const key = `${n.seed}:${style}:${d}:${me}:${colorsVersion}`;
   const hit = sprites.get(key);
   if (hit) return hit;
   const m = mapFor(run, n);

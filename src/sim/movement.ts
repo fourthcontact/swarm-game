@@ -1,7 +1,8 @@
 import { DT, HOLD_EXTRA, Kind, LEASH, LEVEL, MAX_LEVEL, POWER, STRAINS, TERRAIN, TRAITS, UNIT_STATS, UPGRADE_COST, VARIANTS } from './constants';
 import { riftDps, T_NEBULA, T_RIFT } from './terrain';
 import { marchSpeed } from './formation';
-import { wallsSim } from './playtest';
+import { rangeOf, sizeOf } from './rules';
+import { convertSim, fightOf, moveOf, paceOf, wallsSim } from './playtest';
 
 /** wallBlock's output, reused (#534) */
 const blockOut = [0, 0, 0];
@@ -85,6 +86,17 @@ function packedAhead(w: World, i: number, reach: number, myD2: number): boolean 
   return false;
 }
 
+/**
+ * Is i charging (#456)? It has an enemy in sight that it can't hit yet, and it's on its way there: its
+ * order leads that way, or it stands at its order point and closes in. One walking away doesn't run.
+ */
+function charging(w: World, i: number): boolean {
+  const t = w.tgt[i];
+  if (t < 0 || w.engaged[i] || w.state[i] || w.wallHold[i] || w.wallGuard[i] || !w.alive[t] || w.uid[t] !== w.tgtUid[i]) return false;
+  const ox = w.ox[i] - w.x[i], oy = w.oy[i] - w.y[i], near = w.arrive[i] * 1.6 + 8;
+  return ox * ox + oy * oy <= near * near || ox * (w.x[t] - w.x[i]) + oy * (w.y[t] - w.y[i]) > 0;
+}
+
 export function updateMovement(w: World): void {
   const g = w.grid;
   const n = w.n;
@@ -92,8 +104,24 @@ export function updateMovement(w: World): void {
   const tr = w.terrain;
   // Drawn walls (#534): with any standing, routes price in the walls hostile to the unit's owner.
   const routed = w.wallSegs.length ? wallsSim() : null;
-  const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean =>
-    routed ? routed.steer(w, w.owner[i], x, y, tx, ty) : tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
+  /** the slower pace: 1 without it */
+  const slow = moveOf(w);
+  /** Charge (#456, off by default): how much faster than it walks a dot runs at an enemy */
+  const ch = paceOf(w)?.trial().charge, run = ch && ch.speed > 0 ? Math.max(1, (ch.speed * fightOf(w)) / slow) : 1;
+  const turn = paceOf(w)?.turning();
+  // Tighter spacing (#456): more neighbours in the same cells, so the scan goes further to meet the near ones.
+  const tight = sizeOf(w, 'spacing'), maxScan = Math.ceil(MAX_SEP_SCAN / (tight * tight)), settleIn = SETTLE_IN * tight;
+  const wide = tr.wide;
+  const steer = (i: number, x: number, y: number, tx: number, ty: number): boolean => {
+    // A Colossus keeps to the wide ways (#456). (It goes straight at drawn walls, and breaks them.)
+    if (wide && w.kind[i] === Kind.Colossus) {
+      const go = wide.steer(x, y, tx, ty, w.tick);
+      tr.ox = wide.ox;
+      tr.oy = wide.oy;
+      return go;
+    }
+    return routed ? routed.steer(w, w.owner[i], x, y, tx, ty) : tr.hasPaths && tr.steer(x, y, tx, ty, w.tick);
+  };
   for (let i = 0; i < n; i++) {
     // The Bloom's heart is rooted (modes/heart.ts).
     if (!w.alive[i] || w.wild[i] === WILD_HEART) continue;
@@ -108,8 +136,9 @@ export function updateMovement(w: World): void {
       w.hp[i] = Math.min(max, w.hp[i] + (max * VARIANTS.mend.heal) / (POWER.surgeTicks * fm.surgeTicks));
     }
     let spd =
-      st.speed * fm.kind[w.kind[i]].speed * (surged && !fm.mend ? POWER.surgeSpeed : 1) * (fortified ? (fm.fortifyRoot ? 0 : POWER.fortifySlow) : 1);
+      slow * st.speed * fm.kind[w.kind[i]].speed * (surged && !fm.mend ? POWER.surgeSpeed : 1) * (fortified ? (fm.fortifyRoot ? 0 : POWER.fortifySlow) : 1);
     if (w.called[i] > w.tick) spd *= STRAINS.call.speed;
+    if (run > 1 && ch!.kinds[w.kind[i]] && charging(w, i)) spd *= run;
     if (tr.hasFields) {
       const fl = tr.flagsAt(x, y);
       if (fl & T_NEBULA) spd *= TERRAIN.nebulaSlow;
@@ -125,9 +154,12 @@ export function updateMovement(w: World): void {
     /** at the order point itself, where a group's packing starts (#481) */
     let home = false;
 
+    // Convert (convert.ts): on its way into a nest, unless it just went in or was called back.
+    const conv = w.state[i] === UNIT_FEEDING && w.feedNest[i] < -1;
+    if (conv && !convertSim().walk(w, i)) continue;
     if (w.state[i] === UNIT_FEEDING) {
-      const nest = w.nests[w.feedNest[i]];
-      if (!nest || nest.owner !== w.owner[i] || (nest.level >= MAX_LEVEL && nest.control >= 1)) {
+      const nest = w.nests[conv ? -2 - w.feedNest[i] : w.feedNest[i]];
+      if (!conv && (!nest || nest.owner !== w.owner[i] || (nest.level >= MAX_LEVEL && nest.control >= 1))) {
         // Nest lost or maxed while en route: stand down where we are.
         nest && nest.feedIncoming--;
         w.state[i] = 0;
@@ -135,9 +167,13 @@ export function updateMovement(w: World): void {
         w.oy[i] = y;
         w.arrive[i] = 20;
       } else {
-        const dx = nest.x - x, dy = nest.y - y;
+        // Converting dots make for the machine beside the nest.
+        const to = conv ? convertSim().at(w, nest.id)! : nest;
+        const dx = to.x - x, dy = to.y - y;
         const d = Math.sqrt(dx * dx + dy * dy);
-        if (d < nest.r * 0.35) {
+        /** feeding dots hurry; converting ones don't, so it's no way to run */
+        const hurry = conv ? 1 : 1.3;
+        if (!conv && d < nest.r * 0.35) {
           removeUnit(w, i);
           // Repair first, then grow.
           if (nest.control < 1) {
@@ -152,11 +188,11 @@ export function updateMovement(w: World): void {
           }
           continue;
         }
-        if (d > nest.r && steer(i, x, y, nest.x, nest.y)) {
-          desX = tr.ox * spd * 1.3;
-          desY = tr.oy * spd * 1.3;
+        if ((conv || d > nest.r) && steer(i, x, y, to.x, to.y)) {
+          desX = tr.ox * spd * hurry;
+          desY = tr.oy * spd * hurry;
         } else {
-          const s = (spd * 1.3) / (d || 1);
+          const s = (spd * hurry) / (d || 1);
           desX = dx * s;
           desY = dy * s;
         }
@@ -182,17 +218,17 @@ export function updateMovement(w: World): void {
       const line = Math.sqrt(dx * dx + dy * dy);
       const ar = w.arrive[i];
       // Arrival goes by distance on foot (#481): across a wall from the order point is not there yet.
-      const stop = Math.min(ar, SETTLE_IN);
+      const stop = Math.min(ar, settleIn);
       // Only where it can matter: past the steering, chase and slow-down radii the line already decides.
-      const near = line > SETTLE_IN && line <= Math.max(ar + 8, ar * 1.6 + 8, stop + 12);
+      const near = line > settleIn && line <= Math.max(ar + 8, ar * 1.6 + 8, stop + 12);
       const d = !near ? line : routed ? routed.walkDist(w, w.owner[i], x, y, w.ox[i], w.oy[i]) : tr.hasWalls ? tr.walkDist(x, y, w.ox[i], w.oy[i], w.tick) : line;
       const walled = d > line + 1;
       // A big group's arrive radius is how far it spreads, not where each unit stops (#481): inside it
       // a unit keeps closing in until it reaches the middle or meets the group packed ahead of it.
-      settle = d <= ar && ar > SETTLE_IN;
+      settle = d <= ar && ar > settleIn;
       home = d <= stop;
       // A formation's march pace (#505): travel only, so the chase below and a fight keep full speed.
-      const go = marchSpeed(w, i, spd, d, ar, SETTLE_IN);
+      const go = marchSpeed(w, i, spd, d, ar, settleIn);
       if (d > stop) {
         const f = Math.min(1, (d - stop) / 12);
         // Route around walls and bad ground; straight when nothing is in the way. A Shield rooted in a
@@ -222,7 +258,10 @@ export function updateMovement(w: World): void {
         const lx = w.x[t] - w.ox[i], ly = w.y[t] - w.oy[i];
         const hold = holdRadius(w, w.ox[i], w.oy[i]);
         const leash = hold > 0 ? Math.max(ar, hold) + HOLD_EXTRA : ar + LEASH;
-        if (lx * lx + ly * ly < leash * leash) {
+        // With smaller zones or shorter range (#456): not one it couldn't shoot from as far out as this
+        // chase goes, or it steps out, turns back and steps out again.
+        const far = w.rules.small ? Math.min(leash, ar * 1.6 + 8 + st.range * w.factions[w.owner[i]].mods.kind[w.kind[i]].range * rangeOf(w, w.kind[i]) * 0.9) : leash;
+        if (lx * lx + ly * ly < far * far) {
           const tx = w.x[t] - x, ty = w.y[t] - y;
           const td = Math.sqrt(tx * tx + ty * ty) || 1;
           desX = (tx / td) * spd;
@@ -235,7 +274,7 @@ export function updateMovement(w: World): void {
     // Separation: push away from close neighbors (any faction) so swarms
     // spread into blobs. Scan is capped so dense crowds stay cheap.
     let sepX = 0, sepY = 0;
-    const sep = st.sep;
+    const sep = st.sep * tight;
     const sep2 = sep * sep;
     // Dots also count nearby friendly Dots for the pack bonus (used next tick),
     // and Shields count Shields for Phalanx.
@@ -277,7 +316,7 @@ export function updateMovement(w: World): void {
               sepX += i < j ? spd : -spd;
             }
           }
-          if (++scanned >= MAX_SEP_SCAN) break outer;
+          if (++scanned >= maxScan) break outer;
         }
       }
     }
@@ -302,6 +341,8 @@ export function updateMovement(w: World): void {
     }
     w.vx[i] = vx;
     w.vy[i] = vy;
+    // It faces the way it walks (#456). Being jostled where it stands doesn't turn it.
+    if (turn && kind === Kind.Lancer && !w.engaged[i] && (desX || desY) && vx * vx + vy * vy > 0.09 * spd * spd) turn(w, i, vx, vy);
     let nx = x + vx * DT, ny = y + vy * DT;
     if (nx < 2) nx = 2;
     else if (nx > W - 2) nx = W - 2;

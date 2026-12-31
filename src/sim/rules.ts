@@ -1,3 +1,5 @@
+import { Kind } from './constants';
+
 /**
  * Rulesets (#520): which of the #456 rules a match plays with. Each match
  * carries its own in MatchSetup.rules, so rooms and replays run the same
@@ -24,17 +26,47 @@ export interface Rules {
   /** choose your start (#514, START_PICK): generated maps, and never in Hold the line */
   startPick: boolean;
   /**
-   * Playtest rules (#534), off in every ruleset and absent unless on, so
-   * setups, saves and goldens without them are unchanged. `?walls` turns
-   * both on for Tactical. Drawn walls held by Shields, and shelter (WALLS).
+   * Drawn walls held by Shields, and shelter (WALLS, #534). This key and the
+   * ones below are on in every Tactical skirmish and room (matchRules in
+   * game/matchSetup.ts, #456). RULESETS leaves them out, since the campaign
+   * and the tutorial play Tactical without them. They are absent unless on,
+   * so setups, saves and goldens without them are unchanged.
    */
   walls?: boolean;
   /** retype a nest by attune, with a changeover (RETYPE) */
   retype?: boolean;
+  /** the slower pace (PACE in pace.ts); not in Hold the line */
+  pace?: boolean;
+  /** Convert (convert.ts): dots walk into a nest and come out as its type */
+  convert?: boolean;
+  /** paths on a finer grid, through any gap a dot fits (FINE_TILE); on in Rush too */
+  gaps?: boolean;
+  /** rocks and rifts of many shapes (mapgen/varied.ts), except on hand-made maps; on in Rush too */
+  varied?: boolean;
+  /**
+   * The smaller scale (small.ts): dots stand closer and shoot less far, and what
+   * they stand on, build and cast is smaller. The view goes with it: smaller
+   * dots and nests, and a closer camera (game/scale).
+   */
+  small?: boolean;
 }
 
-/** The playtest keys (#534): optional, and only ever present as true. */
-export const PLAYTEST_KEYS = ['walls', 'retype'] as const;
+type Sizes = typeof import('./small').SMALL;
+export type SizeKey = keyof Sizes;
+/** The small scale's table (small.ts), loaded with Tactical's code: it registers itself, as playtest.ts's parts do. */
+let sizes: Sizes | null = null;
+export function registerSmall(table: Sizes): void {
+  sizes = table;
+}
+
+/** This match's share of the usual size for `k`: 1 without the `small` rule. */
+export const sizeOf = (w: { rules: Rules }, k: SizeKey): number => (w.rules.small ? sizes![k] : 1);
+
+/** The same for how far a dot of `kind` shoots. */
+export const rangeOf = (w: { rules: Rules }, kind: number): number => sizeOf(w, kind === Kind.Lancer ? 'spear' : 'range');
+
+/** The optional keys (#534): only ever present as true. */
+export const OPTIONAL_KEYS = ['walls', 'retype', 'pace', 'convert', 'gaps', 'varied', 'small'] as const;
 
 export type RulesetName = 'rush' | 'tactical';
 export const RULESET_NAMES: readonly RulesetName[] = ['rush', 'tactical'];
@@ -60,7 +92,7 @@ export function rulesOf(rules: Rules | undefined): Rules {
   return { ...(rules ?? RULES_DEFAULT) };
 }
 
-/** The preset these rules are, or null for a mix (probes). Playtest keys (#534) don't count: a label, not an identity. */
+/** The preset these rules are, or null for a mix (probes). OPTIONAL_KEYS don't count: a label, not an identity. */
 export function rulesetName(r: Rules): RulesetName | null {
   return RULESET_NAMES.find((k) => RULE_KEYS.every((key) => RULESETS[k][key] === r[key])) ?? null;
 }
@@ -75,10 +107,10 @@ const LATER_KEYS: Partial<Rules> = { quickMarch: false };
 export function parseRules(o: unknown): Rules | null {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const r: Record<string, unknown> = { ...LATER_KEYS, ...(o as Record<string, unknown>) };
-  // Playtest keys (#534) may come along, each a boolean; kept only when on.
+  // Optional keys (#534) may come along, each a boolean; kept only when on.
   let extra = 0;
   const play: Partial<Rules> = {};
-  for (const k of PLAYTEST_KEYS) {
+  for (const k of OPTIONAL_KEYS) {
     if (!(k in r)) continue;
     if (typeof r[k] !== 'boolean') return null;
     extra++;

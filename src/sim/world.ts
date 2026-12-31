@@ -9,6 +9,7 @@ import type { Ping } from './pings';
 import type { Gate } from './gates';
 import type { Wall } from './walls';
 import type { EchoState } from './echoes';
+import { paceOf } from './playtest';
 import { rulesOf, type Rules } from './rules';
 
 export interface Nest {
@@ -377,6 +378,43 @@ export function historyEvery(sec: number): number {
  * by slot; dead slots are recycled through `free`. `uid` is a stable id used
  * by commands, since slots get reused.
  */
+/** A side of bots thinking of giving up (the `pace` rule, ai/bot/resign.ts). */
+export interface Concede {
+  team: number;
+  /** the tick it fell too far behind; 0 when it isn't */
+  since: number;
+  /** players are being asked until this tick; 0 when they aren't */
+  until: number;
+  /** it may ask again from this tick */
+  again: number;
+  /** who said yes, and who said no */
+  yes: number[];
+  no: number[];
+  /** its bots resign at their next think */
+  granted: boolean;
+}
+
+/** Convert (convert.ts): the batch one nest is working on. */
+export interface Convert {
+  nest: number;
+  p: number;
+  /** the kind going in, and the kind promised to come out, whatever the nest makes by then */
+  kind: number;
+  out: number;
+  /** the machine they walk into and come out of, just outside the nest */
+  x: number;
+  y: number;
+  /** dots still walking there, as of the last nest update */
+  coming: number;
+  /** uids of dots called off to defend the nest: they turn round again once it is clear, unless given another order */
+  back: number[];
+  /** dots gone in, less the share of them already come out again: they use supply until then */
+  inside: number;
+  /** spawn time (s) banked and not yet come out as dots, and how much is worked off toward the next */
+  bank: number;
+  work: number;
+}
+
 export class World {
   tick = 0;
   readonly seed: number;
@@ -421,6 +459,7 @@ export class World {
   readonly state = new Uint8Array(MAX_UNITS);
   readonly engaged = new Uint8Array(MAX_UNITS);
   readonly lastHit = new Int8Array(MAX_UNITS);
+  /** the nest a UNIT_FEEDING unit walks to; -2 - its id for one going in to convert (convert.ts); else -1 */
   readonly feedNest = new Int16Array(MAX_UNITS);
   readonly uid = new Uint32Array(MAX_UNITS);
   readonly tgt = new Int32Array(MAX_UNITS);
@@ -445,6 +484,11 @@ export class World {
   readonly outAr = new Float64Array(MAX_UNITS);
   /** Elbow room (#511): short-range attackers that hit this unit last tick */
   readonly crowd = new Uint8Array(MAX_UNITS);
+  /** ticks a Spear has had an enemy in reach, up to its aim time (PACE.trial.aim, #456) */
+  readonly aim = new Uint8Array(MAX_UNITS);
+  /** the way a Spear faces, a unit vector (facing.ts, PACE.spear, #456); 0 without the slower pace */
+  readonly dirX = new Float64Array(MAX_UNITS);
+  readonly dirY = new Float64Array(MAX_UNITS);
   /** nearby friendly Dots last tick (pack bonus) */
   readonly pack = new Uint8Array(MAX_UNITS);
   /** Swarm-call (#60): tick until which the unit is roused */
@@ -554,6 +598,10 @@ export class World {
    * rebuilt at every step's start, so snapshots skip them.
    */
   walls?: Wall[];
+  /** the slower pace: sides of bots that see no way back, and the players' answers (ai/bot/resign.ts); absent until the first */
+  concedes?: Concede[];
+  /** Convert (convert.ts): batches under way, one a nest at most; absent until the first */
+  converts?: Convert[];
   wallSeq?: number;
   shelter?: number[];
   /** wear a Shield took with it off a standing segment: [uid, hit points, tick last struck, ...]; its next segment starts from that */
@@ -597,13 +645,13 @@ export class World {
    */
   readonly history: number[][] = [];
 
-  constructor(seed: number, width: number, height: number, terrain: TerrainSpec = emptyTerrain()) {
+  constructor(seed: number, width: number, height: number, terrain: TerrainSpec = emptyTerrain(), fine = false) {
     this.seed = seed >>> 0;
     this.width = width;
     this.height = height;
     this.rng = new Rng(seed ^ 0x51f15e);
     this.grid = new Grid(width, height);
-    this.terrain = new Terrain(terrain, width, height);
+    this.terrain = new Terrain(terrain, width, height, fine);
     this.crystals = terrain.crystals.map((c) => ({ x: c.x, y: c.y, r: c.r, value: c.value ?? 1, holder: -1, last: -1 }));
     for (let f = 0; f < NUM_FACTIONS; f++) {
       this.factions.push({
@@ -628,7 +676,8 @@ export class World {
 
   /** the share of nests `team` must hold to dominate */
   domShareOf(team: number): number {
-    return (team >= 0 && this.domShares[team]) || this.domShare;
+    const share = (team >= 0 && this.domShares[team]) || this.domShare;
+    return paceOf(this)?.winShare(this, share) ?? share;
   }
 
   /** how many nests `team` must hold to dominate */
@@ -703,6 +752,9 @@ export function spawnUnit(
   w.fortify[i] = 0;
   w.pack[i] = 0;
   w.crowd[i] = 0;
+  w.aim[i] = 0;
+  w.dirX[i] = 0;
+  w.dirY[i] = 0;
   w.outNest[i] = 0;
   w.called[i] = 0;
   w.heat[i] = 0;

@@ -15,6 +15,12 @@ export interface Frame {
   base: number;
   pos: (r: number, a: number) => [number, number];
   polarOf: (x: number, y: number) => [number, number];
+  /**
+   * starts on a circle (#456): past polar radius `r` the ground runs outward faster. The most px per polar
+   * unit inside it (`inner`) and beyond (`outer`), and the most px from the middle just past the starts
+   * (`wide`, at radius 1.1); null on a plain ellipse
+   */
+  knee: { r: number; inner: number; outer: number; wide: number } | null;
   nests: NestSpec[];
   polar: Polar[];
   size: MapSize;

@@ -100,6 +100,10 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
     case 'attune':
       // Any nest type the sim knows; the sim decides whether this one may be attuned (#461).
       return nestOk(w, r.nest) && isInt(r.type) && r.type >= 0 && r.type < NEST_TYPES ? { t: 'attune', p, nest: r.nest, type: r.type } : null;
+    case 'convert': {
+      const u = units();
+      return u && nestOk(w, r.nest) ? { t: 'convert', p, nest: r.nest, units: u } : null;
+    }
     case 'surge':
     case 'nova':
     case 'fortify': {
@@ -122,6 +126,8 @@ export function sanitizeCommand(w: CommandLimits, c: unknown): Command | null {
       return isInt(r.k) && r.k >= 0 && r.k < BOON_CHOICES ? { t: 'boon', p, k: r.k } : null;
     case 'resign':
       return { t: 'resign', p };
+    case 'concede':
+      return isInt(r.team) && r.team >= 0 && r.team < NEUTRAL && typeof r.ok === 'boolean' ? { t: 'concede', p, team: r.team, ok: r.ok } : null;
     case 'ping': {
       const at = point(w, r.x, r.y);
       if (!at || !isInt(r.k) || r.k < 0 || r.k >= KIND_COUNT) return null;

@@ -13,11 +13,12 @@ import { attune } from './attune';
 import { feed } from './feeding';
 import { answerFlags, copyFlagMemo, heedDanger, newFlagMemo, sendFlags, type FlagMemo } from './flags';
 import { guardCitadel, keepHolders, takeObjective } from './objectives';
+import type { AllIn } from './allIn';
 import { dodge, usePowers } from './powers';
 import { advanceStaged, type Staged } from './staging';
 import { attack } from './targeting';
 import { guardGates, warpDefend } from './warp';
-import { wallsBot } from '../../playtest';
+import { paceOf, wallsBot } from '../../playtest';
 
 export {
   BEGINNER,
@@ -43,6 +44,10 @@ export interface BotState {
   staged: Staged[];
   seen: number[];
   flags?: FlagMemo;
+  /** the slower pace: no new attack on a player before this tick (absent while 0) */
+  rest?: number;
+  /** its all-in, while one is under way (#534) */
+  allIn?: AllIn;
 }
 
 /**
@@ -66,6 +71,10 @@ export class Bot {
   staged: Staged[] = [];
   /** Barrages already reacted to (by landing tick and spot). */
   seen = new Set<number>();
+  /** The slower pace: no new attack on a player before this tick. */
+  restUntil = 0;
+  /** Its all-in, while one is under way (#534). */
+  allIn: AllIn | null = null;
   /** Flags answered and sent (#403). */
   flags: FlagMemo = newFlagMemo();
   /** Gates opened by reason (WARP_WHY), for probes (#407): never read by the bot, so not part of its state. */
@@ -89,6 +98,8 @@ export class Bot {
       staged: this.staged.map((s) => ({ ...s, uids: s.uids.slice() })),
       seen: [...this.seen],
       flags: copyFlagMemo(this.flags),
+      ...(this.restUntil ? { rest: this.restUntil } : {}),
+      ...(this.allIn ? { allIn: { ...this.allIn, uids: this.allIn.uids.slice() } } : {}),
     };
   }
 
@@ -99,6 +110,8 @@ export class Bot {
     this.staged = s.staged.map((st) => ({ ...st, uids: st.uids.slice() }));
     this.seen = new Set(s.seen);
     this.flags = s.flags ? copyFlagMemo(s.flags) : newFlagMemo();
+    this.restUntil = s.rest ?? 0;
+    this.allIn = s.allIn ? { ...s.allIn, uids: s.allIn.uids.slice() } : null;
   }
 
   /** Roll for choke play. Certain odds draw nothing, so bots that never roll keep their rng stream. */
@@ -129,9 +142,13 @@ export class Bot {
 
   /** One decision. The steps run in this order: each draws from the rng and issues commands in turn. */
   private think(w: World): void {
+    // The slower pace: a side with no way back gives up.
+    if (paceOf(w)?.concede(this, w)) return;
     const t = assess(this, w);
     // Warp (#407), only where it's on: an enemy gate's exit counts as a threat, and a far nest may get a gate.
     if (w.warpOn) guardGates(this, w, t);
+    // An all-in under way keeps its dots from every step below.
+    if (w.rules.walls) wallsBot().allIn(this, w, t);
     // Drawn walls (#534), only where they're on: ring a threatened nest before defend takes the Shields.
     if (w.rules.walls) wallsBot().wallUp(this, w, t);
     defend(this, w, t);

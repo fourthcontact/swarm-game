@@ -585,6 +585,27 @@ describe('drawn walls', () => {
     expect(w.shelter![n.id]).toBe(0);
   });
 
+  it("another player's wall going up and falling leaves a shelter as it was (#456)", () => {
+    const run = (other: boolean): number[] => {
+      const { w, holders } = walled();
+      const n = nest(w, 0, 200, 300, { spawnAcc: -1e9 }), s: number[] = [];
+      for (let k = 0; k < 40; k++) s.push(spawnUnit(w, 0, Kind.Tank, 200 + (k % 8) * 9, 380 + Math.floor(k / 8) * 9, 200 + (k % 8) * 9, 380 + Math.floor(k / 8) * 9, 10));
+      const pts: number[] = [];
+      for (let k = 0; k <= 24; k++) pts.push(200 + 90 * Math.cos((k * Math.PI) / 12), 300 + 90 * Math.sin((k * Math.PI) / 12));
+      expect(applyCommand(w, { t: 'wall', p: 0, units: s.map((i) => w.uid[i]), pts })).toBeNull();
+      const out: number[] = [];
+      for (let k = 0; k < 30; k++) {
+        if (other && k === 20) removeUnit(w, holders[2]);
+        runTicks(w, 30);
+        out.push(w.shelter![n.id]);
+      }
+      return out;
+    };
+    const alone = run(false);
+    expect(alone[29]).toBeGreaterThan(300);
+    expect(run(true)).toEqual(alone);
+  });
+
   it("a wall joined to the map's edge at both ends shelters the nest behind it", () => {
     const w = walledArena();
     const n = nest(w, 1, 40, 300, { spawnAcc: -1e9 });

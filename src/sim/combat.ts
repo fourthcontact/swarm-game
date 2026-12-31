@@ -1,5 +1,6 @@
-import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TRAITS, UNIT_STATS, WALLS } from './constants';
-import { wallsSim } from './playtest';
+import { rangeOf, sizeOf } from './rules';
+import { AGGRO_EXTRA, ALERT_EVERY, ALERT_RADIUS, DAMAGE_VS, ELBOW, RETALIATE_EXTRA, DT, ENERGY, Kind, MAX_UNITS, NEUTRAL, NUM_FACTIONS, POSITIONING, POWER, RETARGET, SPEAR_SIEGE, STRAINS, TICK_HZ, TRAITS, UNIT_STATS, WALLS } from './constants';
+import { fightOf, paceOf, wallsSim } from './playtest';
 import { phalanxOf, pierceLineOf } from './doctrine';
 import { drainNest, nestUnder, siegeDrain, siegeNest } from './nests';
 import { queryRadius } from './spatial';
@@ -118,8 +119,14 @@ export function updateCombat(w: World): void {
   // units pass it by on their way to the wards instead of stalling there.
   const skip = shieldedHeart(w);
   const elbow = elbowOn(w);
+  const dt = DT * fightOf(w);
   const siegeOn = w.rules.siege && SPEAR_SIEGE.drain > 0;
   const spearClose = w.rules.positioning && POSITIONING.spearCloseDmg !== 1;
+  const guardReach = WALLS.guard.reach * sizeOf(w, 'guard');
+  const far = rangeOf(w, Kind.Dot), farSpear = rangeOf(w, Kind.Lancer), close2 = (POSITIONING.spearClose * farSpear) ** 2;
+  // The Spear proposals (#456), off by default.
+  const trial = paceOf(w)?.trial(), aimTicks = Math.round((paceOf(w)?.aim(w) ?? 0) * TICK_HZ), spearDps = trial ? trial.dps : 1, splashDps = spearDps * (trial ? trial.splash : 1), fade = trial ? trial.fade : 1;
+  const turn = paceOf(w)?.turning();
   if (elbow) crowdNow.fill(0, 0, n);
   for (let i = 0; i < n; i++) {
     w.engaged[i] = 0;
@@ -130,7 +137,8 @@ export function updateCombat(w: World): void {
     const st = UNIT_STATS[w.kind[i]];
     const km = w.factions[w.owner[i]].mods.kind[w.kind[i]];
     // Drawn walls (#534): a guard at its post reaches at least WALLS.guard.reach, whatever its kind.
-    const range = w.wallGuard[i] ? Math.max(st.range * km.range, WALLS.guard.reach) : st.range * km.range;
+    const own = (w.kind[i] === Kind.Lancer ? farSpear : far) * (st.range * km.range);
+    const range = w.wallGuard[i] ? Math.max(own, guardReach) : own;
     const aggro = range + AGGRO_EXTRA;
 
     // Targets stay valid a little past notice range, so a unit can keep
@@ -160,6 +168,7 @@ export function updateCombat(w: World): void {
         w.tgtUid[i] = t >= 0 ? w.uid[t] : 0;
       }
       if (t < 0) {
+        w.aim[i] = 0;
         // Drawn walls (#534): nobody to fight and an enemy wall in the way to its order point: break it.
         if (w.wallSegs.length && wallsSim().hitWall(w, i, w.ox[i], w.oy[i], true)) {
           w.engaged[i] = 1;
@@ -183,6 +192,15 @@ export function updateCombat(w: World): void {
     }
     if (d2 <= range * range) {
       const k = w.kind[i];
+      if (aimTicks && k === Kind.Lancer && w.aim[i] < aimTicks) {
+        w.aim[i]++;
+        w.engaged[i] = 1;
+        continue;
+      }
+      if (turn && k === Kind.Lancer && !turn(w, i, w.x[t] - w.x[i], w.y[t] - w.y[i])) {
+        w.engaged[i] = 1;
+        continue;
+      }
       // Elbow room (#511): slots go in slot order, so who fires is deterministic.
       // A shooter left out doesn't fire, and isn't engaged: it presses on.
       if (elbow && k !== Kind.Lancer) {
@@ -196,8 +214,9 @@ export function updateCombat(w: World): void {
       if (k === Kind.Dot) mult *= 1 + Math.min(TRAITS.pack.max * km.pack, w.pack[i] * TRAITS.pack.perAlly * km.pack);
       if (w.called[i] > w.tick) mult *= 1 + km.call;
       // Spear range payoff (#467): weaker up close, so holding Spears back pays.
-      if (k === Kind.Lancer && spearClose && d2 < POSITIONING.spearClose * POSITIONING.spearClose) mult *= POSITIONING.spearCloseDmg;
-      const dmg = st.dps * km.dps * mult * DT;
+      if (k === Kind.Lancer && spearClose && d2 < close2) mult *= POSITIONING.spearCloseDmg;
+      if (k === Kind.Lancer) mult *= spearDps;
+      const dmg = st.dps * km.dps * mult * dt;
       w.dmg[t] += dmg;
       // Spikes, and Thorns while fortified: some of the damage it takes comes back at whoever struck it.
       const tm = w.factions[w.owner[t]].mods;
@@ -211,8 +230,8 @@ export function updateCombat(w: World): void {
       w.attackerUid[t] = w.uid[i];
       if (w.tick - w.alertTick[t] >= ALERT_EVERY) alert(w, t, i);
       if (k === Kind.Lancer) {
-        if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * DT);
-        else pierce(w, i, t, st.dps * km.dps * DT, km.splash);
+        if (pierceLineOf(w, w.owner[i], km.pierceLine)) pierceLine(w, i, t, st.dps * km.dps * dt);
+        else pierce(w, i, t, st.dps * km.dps * splashDps * dt, km.splash, fade);
         // Siege (#468): a hit on a unit standing on an enemy nest drains the nest too.
         if (siegeOn && w.owner[i] !== NEUTRAL && !w.wild[i]) {
           const id = nestUnder(w, t, w.teamOf[w.owner[i]]);
@@ -223,7 +242,7 @@ export function updateCombat(w: World): void {
       const b = w.beamCount++ * 2;
       w.beams[b] = i;
       w.beams[b + 1] = t;
-    }
+    } else w.aim[i] = 0;
   }
   if (elbow) w.crowd.set(crowdNow.subarray(0, n));
 }
@@ -261,13 +280,13 @@ function alert(w: World, t: number, a: number): void {
 }
 
 /** Lancer shots splash onto a few enemies packed around the target. */
-function pierce(w: World, i: number, t: number, base: number, splash: number): void {
+function pierce(w: World, i: number, t: number, base: number, splash: number, fade: number): void {
   queryRadius(w, w.x[t], w.y[t], TRAITS.pierce.radius * splash, pierceScratch);
   let hit = 0;
   const owner = w.owner[i];
   for (const j of pierceScratch) {
     if (j === t || !w.hostile(w.owner[j], owner)) continue;
-    w.dmg[j] += base * TRAITS.pierce.damage * DAMAGE_VS[Kind.Lancer][w.kind[j]];
+    w.dmg[j] += base * (hit ? fade : 1) * TRAITS.pierce.damage * DAMAGE_VS[Kind.Lancer][w.kind[j]];
     w.lastHit[j] = owner;
     if (++hit >= TRAITS.pierce.extra) break;
   }

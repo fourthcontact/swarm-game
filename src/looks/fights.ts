@@ -1,4 +1,4 @@
-/** Fixed fights for `?look&fight=<id>` (#456): the same seed and tick every time, bots on every seat. */
+/** Fixed fights for `?debug&fight=<id>` (#456): the same seed and tick every time, bots on every seat. */
 import type { AppContext } from '../app/context';
 import { matchRules } from '../game/matchSetup';
 import { Bot, PERSONALITIES } from '../sim/ai/bot';

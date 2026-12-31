@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { admit, profileFor } from '../../src/audio/quality';
-import { crowded, depth, fired, MIXES, panFor, shotClock, shotRate, voicesFor, volleyRate } from '../../src/looks/battle';
+import { crowded, depth, battleMix, fired, panFor, shotClock, shotRate, voicesFor, volleyRate } from '../../src/looks/battle';
 import { blast, charge, feet, hit, hum, LOOP, NEST, pew, roll, shot, voice, volley } from '../../src/looks/shots';
 import { drop, gate, othersLoud, plate, rally, rundown, sip, thump, wallOf, whistle, windup } from '../../src/looks/powers';
 import { Rng } from '../../src/sim/rng';
@@ -103,7 +103,7 @@ describe('the sound of a tiny war (#456)', () => {
     }
     expect(shots).toBe(300);
     expect(tracers).toBe(100);
-    expect(MIXES[0].id).toBe('was');
+    expect(battleMix().id).toBe('war');
   });
 
   it('holds every shot where it is while the match is paused, and goes on from there', () => {

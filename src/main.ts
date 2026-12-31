@@ -97,6 +97,8 @@ class App implements DevContext {
   private readonly settingsPart = new Lazy(() => import('./ui/menu/settings'));
   /** a skirmish's first briefing for its match type (app/skirmishBrief.ts, #493) */
   private readonly briefPart = new Lazy(() => import('./app/skirmishBrief'));
+  /** how a match looks and sounds past the plain drawing (#456); a match without it yet is only plainer */
+  private readonly glowPart = new Lazy(() => import('./looks').then((m) => new m.Glow(this)));
   /** the custom skirmish screen (#520: loads on first use, to keep the main chunk in budget) */
   private readonly setupPart = new Lazy(() => import('./ui/menu/setup'));
   /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
@@ -194,17 +196,18 @@ class App implements DevContext {
     if (q.has('debug')) {
       exposeApp(this);
       this.steps.on = true;
+      void Promise.all([this.glowPart.get(), import('./looks/panel')]).then(([glow, m]) => m.startPanel(this, glow, q));
     }
-    // Dev: prototype looks to flip between (#456)
-    if (q.has('look')) void import('./looks').then((m) => m.startLooks(this, q));
     // Dev flags (?bench, ?maps, ?playtest…) open a test scene instead of the menu.
-    if (wantsDevScene(q)) this.withPart(this.devPart, (d) => d.devStart(this, q));
-    else {
+    if (wantsDevScene(q)) {
+      this.withPart(this.devPart, (d) => d.devStart(this, q));
+      this.glowPart.prefetch();
+    } else {
       this.showMenu();
       // a room link: straight into that room
       this.joinFromHash();
       // The campaign, the tutorial, How to play, a skirmish's briefing and a Tactical match are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, tacticalPart]);
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, tacticalPart, this.glowPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -521,6 +524,7 @@ class App implements DevContext {
     this.net?.endGame();
     this.net?.ui.endGame();
     this.tutorial?.endGame();
+    this.glowPart.value?.rest();
     this.hud?.destroy();
     this.hud = null;
     this.camera.setInsets(0, 0);

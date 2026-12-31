@@ -12,7 +12,7 @@ export class Finale {
   /** 0..1 through the rise; 0 while the match runs. */
   update(time: number): number {
     const g = this.app.state.game, cam = this.app.camera;
-    if (!g?.result || !g.world.over) {
+    if (!g?.result || !g.world.over || stillMotion()) {
       this.from = null;
       return 0;
     }
@@ -25,7 +25,7 @@ export class Finale {
       cam.range = null;
     }
     const f = this.from, k = Math.min(1, (time - f.t) / RISE), e = k * k * (3 - 2 * k);
-    if (k < 1 && !stillMotion()) {
+    if (k < 1) {
       const to = cam.fitZoom;
       cam.focus(f.x + (cam.mapW / 2 - f.x) * e, f.y + (cam.mapH / 2 - f.y) * e, f.z * (to / f.z) ** e);
     }

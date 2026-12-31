@@ -3,10 +3,11 @@
  * and dots shows what every choice does, in the colours the match will use.
  */
 import { BEST, COLOR_BLIND, colorBlind, colorSet, groundPatterns, picked, pickColor, setColorBlind, setGroundPatterns, SETS, sights, SIGHTS_OF, type ColorBlind, type Named } from '../../game/colorBlind';
+import { effectsLevel, wakeEffects } from '../../game/battleEffects';
 import { ownerNames, setOwnerNames } from '../../game/ownerNames';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { FACTION_HEX, FACTION_NAMES } from '../../content/factions';
-import { groundColors, offered } from '../../render/groundColors';
+import { groundColors } from '../../render/groundColors';
 import { apart, apartFor, labOf, rgbOf, type Sight } from '../../render/sight';
 import { dealWeaves } from '../../render/weaves';
 import { NEUTRAL } from '../../sim/constants';
@@ -109,7 +110,7 @@ export const colorsHtml = (): string => `
       <p class="hint">Tap a color to change it.</p>
       <div class="cb-bad" role="status"></div>
     </div>
-    ${offered.groundColors ? `<label class="check"><input type="checkbox" data-a="patterns"> Patterns on each player's ground <span class="cb-rec">Recommended</span></label>` : ''}
+    <label class="check"><input type="checkbox" data-a="patterns"> Patterns on each player's ground <span class="cb-rec">Recommended</span></label>
     <label class="check mouse-only"><input type="checkbox" data-a="cb-owners"> Names on hover <span class="cb-rec">Recommended</span></label>
     <div class="cb-many"><h3>Who's who <span class="cb-rec">Sides for more than six</span></h3>
     <div class="seg" data-a="cb-sides"><button data-v="0">Players</button><button data-v="1"><span class="cb-trio"></span>Sides</button></div>
@@ -117,7 +118,7 @@ export const colorsHtml = (): string => `
 
 export function wireColors(m: HTMLElement): void {
   const q = <T extends HTMLElement>(s: string) => m.querySelector<T>(s)!;
-  const inputs = [...m.querySelectorAll<HTMLInputElement>('[data-pick]')], pats = m.querySelector<HTMLInputElement>('[data-a=patterns]');
+  const inputs = [...m.querySelectorAll<HTMLInputElement>('[data-pick]')], pats = q<HTMLInputElement>('[data-a=patterns]');
   const show = () => {
     const kind = colorBlind(), hex = FACTION_HEX.slice(0, BEST);
     m.querySelectorAll<HTMLElement>('[data-a=cb] button').forEach((b) => b.classList.toggle('on', b.dataset.v === kind));
@@ -126,7 +127,7 @@ export function wireColors(m: HTMLElement): void {
     for (const s of ['.cb-set', '.cb-many']) q(s).hidden = kind === 'off';
     q('[data-a=cb-reset]').hidden = !picked();
     q('.cb-trio').innerHTML = sideSwatches();
-    if (pats) pats.checked = groundPatterns();
+    pats.checked = groundPatterns() && effectsLevel() !== 'off';
     inputs.forEach((inp, f) => {
       if (inp.value !== hex[f]) inp.value = hex[f];
       inp.parentElement!.style.setProperty('--c', hex[f]);
@@ -136,7 +137,7 @@ export function wireColors(m: HTMLElement): void {
     const bad = kind === 'off' ? [] : troubles(hex, SIGHTS_OF[kind]);
     const dot = (c: string) => `<i style="--c:${c}"></i>`;
     q('.cb-bad').innerHTML = bad.slice(0, 4).map((t) => `<span>${dot(t.a)}${t.b ? `${dot(t.b)} hard to tell apart` : ' too dark'}</span>`).join('');
-    drawPlayers(q<HTMLCanvasElement>('.cb-pic'), hex, offered.groundColors && groundColors(), groundPatterns() ? dealWeaves(hex, sights()) : null);
+    drawPlayers(q<HTMLCanvasElement>('.cb-pic'), hex, groundColors() && effectsLevel() !== 'off', groundPatterns() && effectsLevel() !== 'off' ? dealWeaves(hex, sights()) : null);
   };
   m.querySelectorAll<HTMLElement>('[data-a=cb] button').forEach((b) => b.addEventListener('click', () => (setColorBlind(b.dataset.v as ColorBlind), show())));
   m.querySelectorAll<HTMLElement>('[data-a=cb-sides] button').forEach((b) => b.addEventListener('click', () => (setSideColors(b.dataset.v === '1'), show())));
@@ -148,7 +149,7 @@ export function wireColors(m: HTMLElement): void {
     }),
   );
   q('[data-a=cb-reset]').addEventListener('click', () => (pickColor(0, null), show()));
-  pats?.addEventListener('change', () => (setGroundPatterns(pats.checked), show()));
+  pats.addEventListener('change', () => (setGroundPatterns(pats.checked), pats.checked && wakeEffects(), show()));
   // (the same setting as on the Game page: a name needs no color to read)
   const names = q<HTMLInputElement>('[data-a=cb-owners]');
   names.checked = ownerNames();

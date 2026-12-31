@@ -9,7 +9,6 @@
 import type { SfxCore } from '../audio/sfx/core';
 import { Kind } from '../sim/constants';
 import type { World } from '../sim/world';
-import { el } from '../ui/common/dom';
 import { blast, charge, feet, hit, hum, LOOP, NEST, roll, shot, voice, volley } from './shots';
 
 export interface Mix { id: string; name: string; say: string;
@@ -17,36 +16,19 @@ export interface Mix { id: string; name: string; say: string;
   /** fighting beyond the ear's reach, muffled, from the side it is on */
   afar: number;
   voices: number }
-/** What the panel's Battle row offers. `was`: the one pew of before, to compare. */
+/** War is the game's; the others are to compare, in the `?debug` panel. */
 export const MIXES: Mix[] = [
-  { id: 'was', name: 'Before', say: 'One pew, seven a second at most.', shots: 0, volleys: 0, hum: 0, hits: 0, feet: 0, roll: 0, afar: 0, voices: 0 },
   { id: 'lasers', name: 'Lasers', say: 'Shots and where they land. The clearest.', shots: 1, volleys: 0.6, hum: 0.6, hits: 1, feet: 0, roll: 0, afar: 0, voices: 0 },
   { id: 'war', name: 'War', say: 'Lasers, marching feet, a low roll, and far fighting off to its side.', shots: 1, volleys: 1, hum: 1, hits: 1, feet: 1, roll: 0.6, afar: 1, voices: 0 },
   { id: 'voices', name: 'War + voices', say: 'War, with tiny shouts and cries up close.', shots: 0.9, volleys: 1, hum: 0.8, hits: 1, feet: 1, roll: 0.6, afar: 1, voices: 1 },
 ];
-let mix = MIXES[2];
+let mix = MIXES[1];
 /** place sounds for headphones: in front, behind and to the side, not just left to right */
 let phones = false;
 export const battleMix = (): Mix => mix;
 export const setBattleMix = (id: string): void => void (mix = MIXES.find((m) => m.id === id) ?? mix);
+export const inHeadphones = (): boolean => phones;
 export const setHeadphones = (on: boolean): void => void (phones = on);
-
-/** The panel's row. `?battle=<id>` starts on one, `?headphones` with them on. */
-export function battleRow(): HTMLElement {
-  const q = new URLSearchParams(location.search);
-  setBattleMix(q.get('battle') ?? '');
-  setHeadphones(q.has('headphones'));
-  const row = el(`<div class="looks-row"><b>Battle</b>${MIXES.map((m) => `<button data-battle="${m.id}" title="${m.say}">${m.name}</button>`).join('')}<button data-battle="" title="Places sounds in front and behind as well. For headphones only.">Headphones</button></div>`);
-  const sync = () => row.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.battle ? b.dataset.battle === mix.id : phones));
-  row.addEventListener('click', (e) => {
-    const id = (e.target as HTMLElement).dataset.battle;
-    if (id) setBattleMix(id);
-    else if (id === '') setHeadphones(!phones);
-    sync();
-  });
-  sync();
-  return row;
-}
 
 const ss = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -334,7 +316,7 @@ export class Battle {
       if (k < 3 && n[k] > 0) l.pan.pan.setTargetAtTime((x[k] / n[k]) * p.width, t, 0.2);
       if (k < 3) l.src.playbackRate.setTargetAtTime(key, t, 0.5);
     }
-    if (quiet || mix.id === 'was') return;
+    if (quiet) return;
 
     // the fight ebbs and swells: a steady rate sounds like a machine
     const ebb = 1 + 0.35 * Math.sin(time * 1.9) * Math.sin(time * 0.73 + 1);

@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../src/app/context';
 import { LocalSession } from '../../src/game/session';
-import { DYE_GROUND } from '../../src/looks/dye';
-import { effectsLevel, effectsTrial, setEffects } from '../../src/game/battleEffects';
+import { effectsLevel, effectsPick, effectsTrial, setEffects, wakeEffects } from '../../src/game/battleEffects';
 import { cloudLevel, setCloudLevel } from '../../src/game/clouds';
 import { cloudRise } from '../../src/looks/clouds';
 import * as mobile from '../../src/ui/common/mobile';
@@ -13,11 +12,9 @@ import { CELL, Memory } from '../../src/looks/memory';
 import { Lives } from '../../src/looks/lives';
 import { Stain } from '../../src/looks/stain';
 import { mixGround } from '../../src/looks/mix';
-import { MORNING_GROUND } from '../../src/looks/morning';
 import { Replay } from '../../src/looks/replay';
 import { at, typical } from '../../src/looks/timing';
-import { UNDERTAKERS_GROUND } from '../../src/looks/undertakers';
-import { groundColors, offered } from '../../src/render/groundColors';
+import { groundColors } from '../../src/render/groundColors';
 import { RIFT_STYLES, ROCK_STYLES, setRiftStyle, setRockStyle } from '../../src/render/rockStyle';
 import '../../src/sim/playtestLoad';
 import { PAGE_HTML } from '../../src/ui/menu/settings';
@@ -26,7 +23,7 @@ import { worldHash } from '../../src/sim/hash';
 import { createWorld } from '../../src/sim/setup';
 import { botMatch, runTicks } from '../helpers';
 
-describe('prototype looks (#456)', () => {
+describe('Glow (#456)', () => {
   it('watch a match without changing it', () => {
     const plain = createWorld(botMatch(3)), seen = createWorld(botMatch(3)), mem = new Memory();
     mem.start(seen);
@@ -113,17 +110,24 @@ describe('prototype looks (#456)', () => {
     phone.mockRestore();
   });
 
-  it('color the ground unless it is switched off, and offer that only with a look to draw it', () => {
+  it('color the ground unless it is switched off, and say so in Settings', () => {
     expect(groundColors()).toBe(true);
     const phone = vi.spyOn(mobile, 'isMobile').mockReturnValue(false);
-    expect(PAGE_HTML.Game()).not.toContain('data-a="ground"');
-    expect(PAGE_HTML.Display()).not.toContain('data-a="fx"');
-    offered.groundColors = true;
     expect(PAGE_HTML.Game()).toContain('data-a="ground"');
     expect(PAGE_HTML.Display()).toContain('data-a="fx"');
     expect(PAGE_HTML.Display()).toContain('data-a="clouds"');
-    offered.groundColors = false;
     phone.mockRestore();
+  });
+
+  it('can be switched off, and comes back with whatever needs it', () => {
+    setEffects('off');
+    expect(effectsLevel()).toBe('off');
+    wakeEffects();
+    expect(effectsPick()).toBe('auto');
+    setEffects('low');
+    wakeEffects();
+    expect(effectsPick()).toBe('low');
+    setEffects('auto');
   });
 
   it('take the cheap effects on a phone until one is picked, and time a look at any level', () => {
@@ -172,7 +176,7 @@ describe('prototype looks (#456)', () => {
       for (const rock of ROCK_STYLES) for (const rift of RIFT_STYLES) {
         setRockStyle(rock);
         setRiftStyle(rift);
-        for (const p of [UNDERTAKERS_GROUND, MORNING_GROUND, DYE_GROUND, mixGround(false), mixGround(true)]) expect(groundShader(p)).toContain(p.end);
+        for (const p of [mixGround(false), mixGround(true)]) expect(groundShader(p)).toContain(p.end);
       }
     } finally {
       setRockStyle('ledges');

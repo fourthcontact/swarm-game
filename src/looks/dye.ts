@@ -1,22 +1,10 @@
 /**
- * Dye (#456), from the readability review. Nothing glows for free: every color on
- * the board was carried there by something that walked, and fades if nobody comes
- * back. Up close a scuffle in the dark; from above, a map being argued over.
+ * The colored ground's shader (#456). Nothing glows for free: every color on
+ * the board was carried there by something that walked, and fades if nobody
+ * comes back. Up close a scuffle in the dark; from above, a map being argued over.
  */
-import type { AppContext } from '../app/context';
-import { groundColors } from '../render/groundColors';
-import { SHAPE_FS, SHAPE_VS } from '../render/shaders';
-import { Ear } from './ear';
-import { Finale } from './finale';
-import { Front } from './front';
-import { Ground, type Patch } from './ground';
-import { Hooks, swapShader } from './hooks';
+import { SHAPE_FS } from '../render/shaders';
 import { PAIR_FULL, PAIR_LOW } from './cheap';
-import { drawLayered, makeProgram } from './kit';
-import { Lives } from './lives';
-import type { Level, Look, MakeLook } from './look';
-import { CELL, type Memory } from './memory';
-import { Stain } from './stain';
 
 export const dyeHead = (low = false) => `${low ? PAIR_LOW : PAIR_FULL}
 uniform sampler2D u_dye, u_who, u_seam;
@@ -37,9 +25,6 @@ float weave(vec2 w, float kind){
   return mix(1.0, 0.40 + 0.60 * d, smoothstep(2.8, 2.0, u_css));
 }
 `;
-
-const FLOOR = 'base = mix(vec3(0.002, 0.002, 0.004), vec3(0.021, 0.023, 0.034), inside);';
-const NEBULA = 'col += vec3(0.055, 0.060, 0.085) * neb * (0.45 + 0.6 * n1 + 0.35 * n2);';
 
 /** The colors on the ground. Inside the map's braces; `front` is the fighting there now. */
 export const PAINT = (white = 0.13, deep = 0.42, high = 0.8) => `
@@ -73,68 +58,5 @@ export const PAINT = (white = 0.13, deep = 0.42, high = 0.8) => `
     float hot = smoothstep(0.10, 0.62, s * mix(0.72 + 0.56 * vnoise(w * 0.3), 1.0, u_high));
     col = mix(col, vec3(0.96, 0.93, 0.85), hot * mix(${white.toFixed(3)}, ${high.toFixed(3)}, smoothstep(0.35, 0.95, u_high)));
 `;
-const END = `
-  if (inside > 0.5) {` + PAINT() + `  }
-`;
-
 /** Nests and rings a little quieter: the ground carries the color now. */
 export const QUIET_FS = SHAPE_FS.replace('* 0.28 * step(0.0, d);', () => '* 0.12 * step(0.0, d);');
-
-export const DYE_GROUND: Patch = { head: dyeHead(), floor: FLOOR, grid: 'mix(0.7, 0.35, u_high)', nebula: NEBULA, end: END, border: false };
-
-const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
-  const r = app.renderer, cam = app.camera, gl = r.gl;
-  const ground = new Ground(r, DYE_GROUND);
-  const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl);
-  const undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
-  let css = 1;
-  const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, (_s, _t, b) => {
-    // from high up the seam says it
-    b.a *= Math.max(0.3, Math.min(1, css / 1.4));
-    return true;
-  });
-  const ear = new Ear(app, { shells: 0.9, feet: 0.4, rustle: 1, step: 5 });
-  const finale = new Finale(app);
-  ear.setOn(sound);
-  ear.setLevel(level);
-
-  return {
-    id: 'dye',
-    name: 'Dye',
-    blurb: 'Dots dye the ground they walk, and it fades if nobody comes back. Up close a scuffle in the dark; from above, countries with a white-hot seam.',
-    reset() {
-      stain.reset();
-      front.reset();
-      ear.reset();
-      finale.reset();
-    },
-    tap(w) {
-      front.tap(w);
-      ear.tap(w);
-    },
-    draw(base, time, dt) {
-      const g = app.state.game!, w = g.world;
-      css = cam.zoom / r.dpr;
-      lives.update(w, dt);
-      const won = finale.update(time);
-      front.update(w, dt, g.session.paused);
-      stain.update(w, time, level === 'low' ? 0.4 : 0.12);
-      ground.with(cam, { u_dye: stain.dye.tex, u_who: stain.who.tex, u_seam: front.map.tex }, { u_cells: [mem.cols * CELL, mem.rows * CELL], u_seamSpan: front.span, u_won: groundColors() ? won : 0, u_winner: stain.winner }, () => drawLayered(r, base, {}));
-      ear.update(w, dt, time, won);
-    },
-    setLevel(l) {
-      level = l;
-      ear.setLevel(l);
-    },
-    setSound: (on) => ear.setOn(on),
-    stop() {
-      hooks.stop();
-      ear.stop();
-      undo();
-      ground.free();
-      stain.free();
-      front.map.free();
-    },
-  };
-};
-export default make;

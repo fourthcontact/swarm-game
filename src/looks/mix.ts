@@ -1,6 +1,6 @@
 /**
- * Glow (#456): the parts of the first three looks the user kept, in one. Dye's
- * colors hold the ground, the dots' own light falls on floor and ledges, fights
+ * Glow (#456): how a match looks and sounds, over the game's plain drawing. The
+ * players' colors hold the ground, the dots' own light falls on floor and ledges, fights
  * raise a haze that light shows up in, and a far star rises and sets over it all.
  * Lasers for the quick kinds, beams for the reaching ones. No bodies, no roads:
  * only blasts and heavy fighting mark the ground.
@@ -98,7 +98,7 @@ ${low ? '  vec3 shot = texture(u_glare, gl_FragCoord.xy / u_res).rgb;\n  col += 
   col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
 `;
 
-export const mixGround = (low: boolean): Patch => ({ head: head(low), grid: 'mix(0.7, 0.35, u_high)', end: end(low), border: true });
+export const mixGround = (low: boolean): Patch => ({ head: head(low), grid: 'mix(0.7, 0.35, u_high)', end: end(low) });
 
 /** One bolt in this many is a tracer: longer, white, and it lights the ground it flies over. */
 const TRACER = 3;
@@ -116,11 +116,11 @@ const DARK = [4, 4, 9];
 const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boolean): Look => {
   const r = app.renderer, cam = app.camera, gl = r.gl;
   let ground = new Ground(r, mixGround(level === 'low'));
-  const undo = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
+  const quiet = swapShader(r, 'shapePass', makeProgram(gl, SHAPE_VS, QUIET_FS));
   const lives = new Lives(), stain = new Stain(gl, mem, lives), front = new Front(gl), spill = new Spill(gl), stamps = new Stamps(r), shade = new RockShade(gl), noise = new Noise(gl), glare = new Glare(r);
   let clouds = new Clouds(r, level === 'low');
-  const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), null, ray);
-  const ear = new Ear(app, { shells: 0.5, bolts: 0.75, guns: { rate: (k) => BOLT[k]?.rate ?? 1.8, tracer: TRACER }, score: 0.75, step: 8 });
+  const hooks = new Hooks(r, () => (app.state.game ? { w: app.state.game.world, alpha: app.state.game.session.alpha } : null), ray);
+  const ear = new Ear(app, { shells: 0.5, guns: { rate: (k) => BOLT[k]?.rate ?? 1.8, tracer: TRACER }, score: 0.75, step: 8 });
   const finale = new Finale(app);
   ear.setOn(sound);
   ear.setLevel(level);
@@ -224,9 +224,10 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
   }
 
   return {
-    id: 'mix',
-    name: 'Glow',
-    blurb: 'Colors hold the ground, and grow bolder as you rise. Dots light what they pass, fights raise a haze, blasts leave craters. From high up, battles glow through clouds. You hear only what is near the middle of the view.',
+    rest() {
+      quiet.off();
+      ear.stop();
+    },
     reset() {
       stain.reset();
       front.reset();
@@ -240,6 +241,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
     draw(base, time, dt) {
       const g = app.state.game!, w = g.world;
       css = cam.zoom / r.dpr;
+      quiet.on();
       high = cloudRise(css, cam.fitZoom / r.dpr);
       now = shotClock(now, dt, g.session.paused);
       still = stillMotion();
@@ -271,12 +273,10 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
       ear.update(w, dt, time, won, now);
     },
     setLevel(l) {
-      if (l !== level) {
-        ground.free();
-        clouds.free();
-        ground = new Ground(r, mixGround(l === 'low'));
-        clouds = new Clouds(r, l === 'low');
-      }
+      ground.free();
+      clouds.free();
+      ground = new Ground(r, mixGround(l === 'low'));
+      clouds = new Clouds(r, l === 'low');
       level = l;
       ear.setLevel(l);
     },
@@ -284,7 +284,7 @@ const make: MakeLook = (app: AppContext, mem: Memory, level: Level, sound: boole
     stop() {
       hooks.stop();
       ear.stop();
-      undo();
+      quiet.free();
       ground.free();
       stain.free();
       clouds.free();

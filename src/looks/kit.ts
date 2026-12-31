@@ -1,5 +1,5 @@
 /**
- * WebGL pieces the prototype looks share (#456): blended whole-screen quads and
+ * WebGL pieces the look's parts share (#456): blended whole-screen quads and
  * instanced marks. No off-screen targets, so phones keep drawing straight to the
  * screen. A look slips its own
  * layers between the renderer's passes with `Layers`, so renderer.ts stays as it is.

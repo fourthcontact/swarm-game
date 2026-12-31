@@ -1,7 +1,7 @@
 /**
  * Coloured ground (#456): each player's colour soaked into the ground they hold.
- * Looks only, per device, on by default. Only the `?look` prototypes draw it so
- * far, so Settings offers it only while one can be picked (`offered`).
+ * Looks only, per device, on by default. Drawn by src/looks/, so not with Battle
+ * effects off.
  */
 import { readKey, writeKey } from '../common/storage';
 
@@ -13,4 +13,3 @@ export function setGroundColors(v: boolean): void {
   on = v;
   writeKey(KEY, v ? '1' : '0');
 }
-export const offered = { groundColors: false };

@@ -1,5 +1,5 @@
 /**
- * "Time it" (#456): what each look costs on this device, on the same stretch of
+ * "Time it" (#456): what each level of the battle effects costs on this device, on the same stretch of
  * the same fight. Frames a second stop at the screen's own rate, so they hide the
  * headroom; this also times a frame drawn to its end, by reading one pixel back,
  * which works on phones, where GPU timer queries mostly don't.
@@ -7,17 +7,17 @@
 import type { AppContext } from '../app/context';
 import { cloudTrial, type CloudLevel } from '../game/clouds';
 import { el } from '../ui/common/dom';
-import type { Level } from './look';
+import type { EffectsLevel } from '../game/battleEffects';
 
-export interface Case { name: string; look: string; clouds: CloudLevel; level: Level }
+export interface Case { name: string; clouds: CloudLevel; level: EffectsLevel }
 export const CASES: Case[] = [
-  { name: 'Today', look: '', clouds: 'off', level: 'full' },
-  { name: 'Glow, Low', look: 'mix', clouds: 'off', level: 'low' },
-  { name: 'Glow, Low, clouds', look: 'mix', clouds: 'full', level: 'low' },
-  { name: 'Glow, Full', look: 'mix', clouds: 'off', level: 'full' },
+  { name: 'Off', clouds: 'off', level: 'off' },
+  { name: 'Low', clouds: 'off', level: 'low' },
+  { name: 'Low, clouds', clouds: 'full', level: 'low' },
+  { name: 'Full', clouds: 'off', level: 'full' },
 ];
 const ZOOMS: [string, number][] = [['Near', 2.6], ['Play', 1.35], ['Map', 0]];
-/** ms to settle (and longer when the look has just been set up), to count frames, and to time them */
+/** ms to settle (and longer when the level has just been set), to count frames, and to time them */
 const SETTLE = 700, FIRST = 1800, COUNT = 1200, TIME = 1200;
 
 export const at = (v: readonly number[], q: number): number => {
@@ -53,8 +53,8 @@ export class Timing {
     this.ms.push(performance.now() - t);
   }
 
-  /** Every case at every distance. `use` sets a look up; `restart` plays the stretch from its start. */
-  async run(use: (look: string, level: Level) => Promise<void>, restart: () => boolean, say: (s: string) => void): Promise<string | null> {
+  /** Every case at every distance. `use` sets a level; `restart` plays the stretch from its start. */
+  async run(use: (level: EffectsLevel) => void, restart: () => boolean, say: (s: string) => void): Promise<string | null> {
     const { renderer: r, camera: cam } = this.app, wait = (ms: number) => new Promise((go) => setTimeout(go, ms));
     const mid = cam.middle([0, 0]) as [number, number], zoom = cam.zoom;
     const rows: string[][] = [['', ...ZOOMS.map(([n]) => n)]];
@@ -62,7 +62,7 @@ export class Timing {
     this.running = true;
     try {
       for (const c of CASES) {
-        await use(c.look, c.level);
+        use(c.level);
         cloudTrial.level = c.clouds;
         const row = [c.name];
         for (const [i, [, z]] of ZOOMS.entries()) {

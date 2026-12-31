@@ -9,7 +9,7 @@ import type { AudioEngine } from '../audio/engine';
 import type { SfxCore } from '../audio/sfx/core';
 import { TICK_HZ } from '../sim/constants';
 import type { World } from '../sim/world';
-import { battleMix, type Battle } from './battle';
+import type { Battle } from './battle';
 import { dull, level, voice } from './shots';
 
 type Rand = () => number;
@@ -213,7 +213,7 @@ export function soundPowers(sfx: AudioEngine, core: SfxCore, battle: () => Battl
     (was as unknown as typeof target)[n] = old;
     target[n] = (...a) => {
       const b = battle();
-      if (!b || !core.ctx || battleMix().id === 'was') return old.apply(sfx, a);
+      if (!b || !core.ctx) return old.apply(sfx, a);
       if (made?.b !== b) made = { b, own: own(b) };
       (made.own as unknown as typeof target)[n](...a);
     };

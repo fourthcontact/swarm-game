@@ -1,5 +1,5 @@
 /**
- * The game's own ground shader with a look's lines in it (#456), so light, stains
+ * The game's own ground shader with the look's lines in it (#456), so light, stains
  * and haze cost one pass, not a chain of them. Same trick as rockLook.ts.
  */
 import type { Renderer } from '../render/renderer';
@@ -11,18 +11,10 @@ import { heightOf } from './kit';
 export interface Patch {
   /** uniforms and helpers */
   head: string;
-  /** sets `base`, the bare floor; `inside` is 1 on the map */
-  floor?: string;
   /** the grid lines' strength */
   grid?: string;
-  /** nebula in place of the game's: sees `neb`, `n1`, `n2` */
-  nebula?: string;
   /** after everything on the map, before the screen: sees col, w, px, db, inside, and g_wd, g_rock, g_face, g_rift (1 in a rift, fading just outside), g_neb */
   end: string;
-  /** lines of the game's own to change */
-  swaps?: [string, string][];
-  /** keep the glowing map border */
-  border?: boolean;
 }
 
 const COMMON = `
@@ -37,15 +29,8 @@ export function groundShader(p: Patch): string {
     fs = fs.replace(from, () => to);
   };
   swap('void main(){', COMMON + p.head + 'void main(){');
-  if (p.floor) swap('vec3 base = mix(vec3(0.010, 0.010, 0.022), vec3(0.030, 0.034, 0.068), inside);', 'vec3 base; ' + p.floor);
   if (p.grid) swap('vec3 col = base + vec3(0.05, 0.07, 0.13)', `vec3 col = base + (${p.grid}) * vec3(0.05, 0.07, 0.13)`);
-  if (p.nebula) {
-    swap('col += vec3(0.15, 0.07, 0.28) * neb * (0.35 + 0.5 * n1 + 0.3 * n2);', p.nebula);
-    swap('col += vec3(0.30, 0.20, 0.55) * neb * smoothstep(0.82, 0.95, n2) * 0.25;', '');
-  }
   swap('    col = mix(col, rock, win);', `    col = mix(col, rock, win); g_wd = wd; g_rock = win; g_neb = neb; g_rift = max(rin, 0.75 * exp(-max(rd, 0.0) / 5.0)) * (1.0 - win);${fs.includes('float face') ? ' g_face = face;' : ''}`);
-  if (!p.border) swap('col += vec3(0.18, 0.26, 0.5) * edge * 0.6;', '');
-  for (const [from, to] of p.swaps ?? []) swap(from, to);
   swap('  col *= 1.0 - dot(uv, uv) * 0.7;', p.end);
   return fs;
 }

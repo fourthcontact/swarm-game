@@ -1,6 +1,6 @@
 /**
- * The last stretch of a match on a loop (#456), to compare looks on the same
- * fight. It keeps a snapshot every few seconds; a loop restores one and plays
+ * The last stretch of a match on a loop (#456), to compare settings on the
+ * same fight. It keeps a snapshot every few seconds; a loop restores one and plays
  * the logged orders again. The live match waits, untouched, and comes back.
  */
 import type { AppContext } from '../app/context';
@@ -41,8 +41,6 @@ export class Replay {
       this.game = g;
       this.snaps = [];
       this.loop = null;
-      if (g) this.mem.start(g.world);
-      this.jumped();
     }
     if (!g || g.session.net || this.loop || g.world.over || g.world.tick === 0) return;
     const last = this.snaps[this.snaps.length - 1];

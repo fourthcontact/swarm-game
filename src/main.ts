@@ -29,7 +29,7 @@ import { Hud } from './ui/hud';
 import { ScreenAwake } from './ui/common/wakeLock';
 import { initUiMode, isMobile, markMobileNoticeSeen, setUiMode, shouldShowMobileNotice } from './ui/common/mobile';
 import { canResign, resign, resignCard, RESIGN_LABEL } from './ui/hud/resign';
-import { campaignMenu, randomSetup, skirmishMenu, endScreen, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu } from './ui/menu';
+import { campaignMenu, randomSetup, skirmishMenu, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, pauseMenu } from './ui/menu';
 import { buildSetup, loadPrefs, quickSetup, randomSeed, type SuggestedMatch } from './game/matchSetup';
 import { disposeNode, esc } from './ui/common/dom';
 import { coversDemo } from './ui/common/cover';
@@ -101,6 +101,8 @@ class App implements DevContext {
   private readonly glowPart = new Lazy(() => import('./looks').then((m) => new m.Glow(this)));
   /** the custom skirmish screen (#520: loads on first use, to keep the main chunk in budget) */
   private readonly setupPart = new Lazy(() => import('./ui/menu/setup'));
+  /** a match's results (#456: loads with the menu's other parts, to keep the main chunk in budget) */
+  private readonly endPart = new Lazy(() => import('./ui/menu/end'));
   /** Null until it loads; a flow's hooks below only matter once it has, as only it starts its matches. */
   get campaign(): CampaignFlow | null { return this.campaignPart.value; }
   private get tutorial(): TutorialFlow | null { return this.tutorialPart.value; }
@@ -207,7 +209,7 @@ class App implements DevContext {
       // a room link: straight into that room
       this.joinFromHash();
       // The campaign, the tutorial, How to play, a skirmish's briefing and a Tactical match are a click away from the menu: load them once it's up (#197, #493).
-      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, tacticalPart, this.glowPart]);
+      prefetchWhenIdle([this.campaignPart, this.tutorialPart, this.helpPart, this.settingsPart, this.briefPart, this.setupPart, this.endPart, tacticalPart, this.glowPart]);
     }
     // a room link opened in a tab that already has the game: only the hash changes
     window.addEventListener('hashchange', () => this.joinFromHash());
@@ -619,17 +621,19 @@ class App implements DevContext {
     if (this.campaign?.showEnd(won)) return;
     if (this.tutorial?.showEnd(g, won)) return;
     if (this.net?.showEnd(g, won)) return;
-    this.setModal(
-      endScreen(g.world, g.human, g.result === 'victory', {
-        rematch: () => {
-          this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, quick: this.quick });
-        },
-        newMap: () => {
-          const q = this.quick;
-          this.startGame(q !== null ? randomSetup(q) : buildSetup(loadPrefs(), randomSeed()), { quick: q });
-        },
-        quit: () => this.showMenu(),
-      }),
+    this.withPart(this.endPart, (m) =>
+      this.setModal(
+        m.endScreen(g.world, g.human, won, {
+          rematch: () => {
+            this.startGame(g.setup, { scenario: g.rec?.scenario, seat: g.human >= 0 ? g.human : undefined, quick: this.quick });
+          },
+          newMap: () => {
+            const q = this.quick;
+            this.startGame(q !== null ? randomSetup(q) : buildSetup(loadPrefs(), randomSeed()), { quick: q });
+          },
+          quit: () => this.showMenu(),
+        }),
+      ),
     );
   }
 

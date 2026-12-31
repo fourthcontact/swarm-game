@@ -5,4 +5,4 @@ export { campaignMenu, mainMenu, menuCard, mobileNotice, NEXT_STEP_TEXT, randomS
 // Settings (./settings) load on first use (#456): import them dynamically, or directly from a lazy chunk.
 // How to play and the controls list (./controls) load on first use (#493): import them dynamically, not from here.
 export { pauseMenu } from './pause';
-export { endButtons, endScreen } from './end';
+// The results screen (./end) loads on first use (#456): import it dynamically, or directly from a lazy chunk.

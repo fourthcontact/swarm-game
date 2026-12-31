@@ -25,7 +25,7 @@ import { isMobile, onCellData } from '../../ui/common/mobile';
 import { formatTime } from '../../ui/common/format';
 import type { LobbyView } from '../../ui/lobby';
 import { endNetSpec, leaveConfirm } from '../../ui/lobby/roomExit';
-import { endButtons, endScreen } from '../../ui/menu';
+import { endButtons, endScreen } from '../../ui/menu/end';
 import { loadPrefs, matchRules, randomSeed } from '../../game/matchSetup';
 import { lacksPlaytest } from '../../sim/playtest';
 import { lagLink } from '../dev/lag';

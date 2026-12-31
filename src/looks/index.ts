@@ -10,15 +10,15 @@
  */
 import './looks.css';
 import type { AppContext } from '../app/context';
+import { effectsLevel, effectsTrial, setEffects } from '../game/battleEffects';
 import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../game/clouds';
 import { Feedback } from '../game/view/feedback';
 import { groundColors, offered, setGroundColors } from '../render/groundColors';
 import { el } from '../ui/common/dom';
-import { isMobile } from '../ui/common/mobile';
 import { battleRow } from './battle';
 import { SAFER, seeAs, setSafer, SIGHTS } from './eyes';
 import { FIGHTS, startFight } from './fights';
-import type { Level, Look, MakeLook } from './look';
+import type { Look, MakeLook } from './look';
 import { Memory } from './memory';
 import { showTiming, Timing } from './timing';
 import { SKIES, setSky, sky } from './sky';
@@ -38,8 +38,8 @@ const DISTANCES: [string, number][] = [['Ground', 5], ['Near', 2.6], ['Play', 1.
 export function startLooks(app: AppContext, q: URLSearchParams): void {
   offered.groundColors = true;
   let look: Look | null = null;
-  // a phone can't keep up with everything (#456)
-  let level: Level = q.has('low') || (isMobile() && !q.has('full')) ? 'low' : 'full';
+  if (q.has('low') || q.has('full')) effectsTrial.level = q.has('low') ? 'low' : 'full';
+  let level = effectsLevel();
   let sound = true;
   let last = 0;
   let eye = '', ground = groundColors(), clouds = cloudLevel();
@@ -54,7 +54,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     const dt = Math.min(0.1, Math.max(0, time - last));
     last = time;
     // (Settings has these too)
-    if (ground !== groundColors() || clouds !== cloudLevel()) sync();
+    if (ground !== groundColors() || clouds !== cloudLevel() || level !== effectsLevel()) sync();
     if (!fighting) replay.frame();
     const w = app.state.game?.world;
     if (w && !fighting) mem.step(w);
@@ -83,6 +83,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
   const sync = () => {
     ground = groundColors();
     clouds = cloudLevel();
+    if (level !== effectsLevel()) look?.setLevel((level = effectsLevel()));
     panel.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === (look?.id ?? '')));
     panel.querySelectorAll<HTMLElement>('[data-sky]').forEach((b) => b.classList.toggle('on', b.dataset.sky === sky()));
     panel.querySelectorAll<HTMLElement>('[data-eye]').forEach((b) => b.classList.toggle('on', b.dataset.eye === eye));
@@ -94,11 +95,6 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     btn('loop').textContent = replay.looping ? 'Back to the match' : 'Loop last 20 s';
     btn('loop').classList.toggle('on', replay.looping);
     say.textContent = look?.blurb ?? "Today's look and sound.";
-  };
-  // (with no look on, too: the next one starts at it)
-  const setLevel = (l: Level) => {
-    level = l;
-    look?.setLevel(l);
   };
   let picks = 0;
   const pick = async (id: string) => {
@@ -122,20 +118,21 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
     });
   };
   const timeAll = async () => {
-    const was = look?.id ?? '', lvl = level;
+    const was = look?.id ?? '', held = effectsTrial.level;
     if (timing.running || fighting) return;
     if (!app.state.game || app.state.game.session.net) return void (say.textContent = 'Open a fight first: Tactical or Rush, above.');
     const again = () => (replay.stop(), replay.start()), note = el('<div class="looks looks-tab">Timing</div>');
     panel.remove(); // it would cost something itself
     document.body.append(note);
     try {
-      const text = await timing.run(async (id, l) => (setLevel(l), pick(id)), again, (s) => (note.textContent = s));
+      const text = await timing.run(async (id, l) => ((effectsTrial.level = l), sync(), pick(id)), again, (s) => (note.textContent = s));
       if (text) showTiming(text);
     } finally {
       note.remove();
       document.body.append(panel);
       replay.stop();
-      setLevel(lvl);
+      effectsTrial.level = held;
+      sync();
       await pick(was);
     }
   };
@@ -159,7 +156,7 @@ export function startLooks(app: AppContext, q: URLSearchParams): void {
       if (replay.looping) replay.stop();
       else if (!replay.start()) say.textContent = 'Play a few seconds of a match first.';
       if (say.textContent !== 'Play a few seconds of a match first.') sync();
-    } else if (d.a === 'level') setLevel(level === 'full' ? 'low' : 'full'), sync();
+    } else if (d.a === 'level') setEffects(level === 'full' ? 'low' : 'full'), sync();
     else if (d.a === 'sound') (sound = !sound), look?.setSound(sound), sync();
     else if (d.a === 'time') void timeAll();
     else if (d.a === 'hide') panel.remove(), document.body.append(tab);

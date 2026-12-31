@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../src/app/context';
 import { LocalSession } from '../../src/game/session';
 import { DYE_GROUND } from '../../src/looks/dye';
+import { effectsLevel, effectsTrial, setEffects } from '../../src/game/battleEffects';
 import { cloudLevel, setCloudLevel } from '../../src/game/clouds';
 import { cloudRise } from '../../src/looks/clouds';
 import * as mobile from '../../src/ui/common/mobile';
@@ -110,11 +111,31 @@ describe('prototype looks (#456)', () => {
 
   it('color the ground unless it is switched off, and offer that only with a look to draw it', () => {
     expect(groundColors()).toBe(true);
-    expect(PAGE_HTML.Display()).not.toContain('data-a="ground"');
+    const phone = vi.spyOn(mobile, 'isMobile').mockReturnValue(false);
+    expect(PAGE_HTML.Game()).not.toContain('data-a="ground"');
+    expect(PAGE_HTML.Display()).not.toContain('data-a="fx"');
     offered.groundColors = true;
-    expect(PAGE_HTML.Display()).toContain('data-a="ground"');
+    expect(PAGE_HTML.Game()).toContain('data-a="ground"');
+    expect(PAGE_HTML.Display()).toContain('data-a="fx"');
     expect(PAGE_HTML.Display()).toContain('data-a="clouds"');
     offered.groundColors = false;
+    phone.mockRestore();
+  });
+
+  it('take the cheap effects on a phone until one is picked, and time a look at any level', () => {
+    const phone = vi.spyOn(mobile, 'isMobile').mockReturnValue(true);
+    expect(effectsLevel()).toBe('low');
+    phone.mockReturnValue(false);
+    expect(effectsLevel()).toBe('full');
+    effectsTrial.level = 'low';
+    expect(effectsLevel()).toBe('low');
+    // a pick ends the trial, and holds in either layout
+    setEffects('full');
+    phone.mockReturnValue(true);
+    expect(effectsLevel()).toBe('full');
+    setEffects('auto');
+    expect(effectsLevel()).toBe('low');
+    phone.mockRestore();
   });
 
   it('refresh the ground in bands that add up to the whole map', () => {

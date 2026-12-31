@@ -4,11 +4,12 @@
  * deaths and fx events) and draws or sounds over the game's own calls.
  */
 import type { AppContext } from '../app/context';
+import type { EffectsLevel } from '../game/battleEffects';
 import type { World } from '../sim/world';
 import type { Memory } from './memory';
 
-/** What a look costs: everything, the cheap version, or none of its sound or picture. */
-export type Level = 'full' | 'low';
+/** What a look costs: everything, or the cheap version. */
+export type Level = EffectsLevel;
 
 export interface Look {
   readonly id: string;

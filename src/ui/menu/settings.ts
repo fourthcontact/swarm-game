@@ -9,6 +9,7 @@ import { RESOLUTIONS, resolution, setResolution, type Resolution } from '../../r
 import { AUDIO_QUALITIES, type AudioQuality } from '../../audio/quality';
 import { el, onDispose } from '../common/dom';
 import { CLOUD_LEVELS, cloudLevel, setCloudLevel, type CloudLevel } from '../../game/clouds';
+import { EFFECTS, effectsPick, setEffects, type EffectsPick } from '../../game/battleEffects';
 import { setSideColors, sideColors } from '../../game/sideColors';
 import { ownerNames, setOwnerNames } from '../../game/ownerNames';
 import { setWeakSpots, weakSpots } from '../../game/weakSpots';
@@ -23,6 +24,7 @@ const RES_LABEL: Record<Resolution, string> = { sharp: 'Sharp', balanced: 'Balan
 const ROCK_LABEL: Record<RockStyle, string> = { ledges: 'Ledges', facets: 'Facets', plain: 'Plain' };
 const RIFT_LABEL: Record<RiftStyle, string> = { lava: 'Lava', classic: 'Classic' };
 const CLOUD_LABEL: Record<CloudLevel, string> = { off: 'Off', thin: 'Thin', full: 'Full' };
+const FX_LABEL: Record<EffectsPick, string> = { auto: 'Auto', full: 'Full', low: 'Low' };
 const AQ_LABEL: Record<AudioQuality, string> = { auto: 'Auto', high: 'High', low: 'Low' };
 
 /** The pages of Settings (#456). Controls is the pause menu's only: the main menu has How to play. */
@@ -50,6 +52,7 @@ export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> 
     <h3>Who's who</h3>
     <div class="seg" data-a="sides"><button data-v="0">Players</button><button data-v="1">${sideSwatches()}Sides</button></div>
     <p class="hint">Side colours: team matches only. ${isMobile() ? 'Tap the team strip to switch' : 'Y switches'} in a match.</p>
+    ${offered.groundColors ? '<label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>' : ''}
     <label class="check mouse-only"><input type="checkbox" data-a="owners"> Names on hover</label>
     <label class="check"><input type="checkbox" data-a="weak"> Show enemy weak spots</label>`,
   Display: () => `
@@ -63,7 +66,7 @@ export const PAGE_HTML: Record<Exclude<SettingsPage, 'Controls'>, () => string> 
     ${seg('rock', ROCK_STYLES, ROCK_LABEL)}
     <h3>Rifts</h3>
     ${seg('rift', RIFT_STYLES, RIFT_LABEL)}
-    ${offered.groundColors ? `<h3>Clouds</h3>${seg('clouds', CLOUD_LEVELS, CLOUD_LABEL)}<h3>Ground</h3><label class="check"><input type="checkbox" data-a="ground"> Colour the ground each player holds</label>` : ''}`,
+    ${offered.groundColors ? `<h3>Battle effects</h3>${seg('fx', EFFECTS, FX_LABEL)}<p class="hint">Low is lighter on the graphics chip and looks nearly the same. Auto picks it on phones and tablets.</p><h3>Clouds</h3>${seg('clouds', CLOUD_LEVELS, CLOUD_LABEL)}` : ''}`,
   Sound: () => `
     <h3>Volume</h3>
     <div class="vols">
@@ -112,6 +115,7 @@ const WIRE: Record<Exclude<SettingsPage, 'Controls'>, (m: HTMLElement, audio: Au
   Game: (m) => {
     for (const r of RULESET_NAMES) wireCheck(m, `labels-${r}`, groupLabels(r), (on) => setGroupLabels(r, on));
     wireSeg(m, 'sides', () => (sideColors() ? '1' : '0'), (v) => setSideColors(v === '1'));
+    if (offered.groundColors) wireCheck(m, 'ground', groundColors(), setGroundColors);
     wireCheck(m, 'owners', ownerNames(), setOwnerNames);
     wireCheck(m, 'weak', weakSpots(), setWeakSpots);
   },
@@ -121,8 +125,8 @@ const WIRE: Record<Exclude<SettingsPage, 'Controls'>, (m: HTMLElement, audio: Au
     wireSeg(m, 'rock', rockStyle, (v) => setRockStyle(v as RockStyle));
     wireSeg(m, 'rift', riftStyle, (v) => setRiftStyle(v as RiftStyle));
     if (offered.groundColors) {
+      wireSeg(m, 'fx', effectsPick, (v) => setEffects(v as EffectsPick));
       wireSeg(m, 'clouds', cloudLevel, (v) => setCloudLevel(v as CloudLevel));
-      wireCheck(m, 'ground', groundColors(), setGroundColors);
     }
   },
   Sound: (m, audio) => {

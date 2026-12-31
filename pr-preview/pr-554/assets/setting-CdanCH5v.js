@@ -1,0 +1,1 @@
+import{n as e,q as o}from"./index-B6vkmNx_.js";const t="swarm.groupLabels.",r={};function c(s){return r[s]??=e(t+s)!=="0"}function i(s,a){r[s]=a,o(t+s,a?"1":"0")}const l=s=>s.positioning?"tactical":"rush";export{c as g,l,i as s};
